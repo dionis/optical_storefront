@@ -214,4 +214,39 @@ describe("vision-measure answers", () => {
     expect(visionUsageEvents({ ok: true, status: "pending", jobId: "j" })).toEqual([]);
     expect(visionUsageEvents({ providers: [] })).toEqual([]);
   });
+
+  it("sanitizes duration_ms and preserves end-to-end totalLatencyMs for tryon_render", () => {
+    expect(cleanUsageEvent({ provider: "gemini", activity: "tryon_render", duration_ms: 75432.6 })).toMatchObject({
+      event: { duration_ms: 75433 },
+    });
+    expect(cleanUsageEvent({ provider: "gemini", activity: "tryon_render" })).toMatchObject({
+      event: { duration_ms: null },
+    });
+    expect(cleanUsageEvent({ provider: "gemini", activity: "tryon_render", duration_ms: -5 })).toMatchObject({
+      event: { duration_ms: null },
+    });
+    expect(cleanUsageEvent({ provider: "gemini", activity: "tryon_render", duration_ms: 90_000_000 })).toMatchObject({
+      event: { duration_ms: null },
+    });
+
+    const withTotal = visionUsageEvents({
+      requestId: "req2",
+      totalLatencyMs: 82500,
+      results: [{ ok: true, provider: "gemini", model: "gemini-3.1-pro-preview", latencyMs: 3200, cost: { inputTokens: 100, outputTokens: 50, totalCost: 0.001 } }],
+      tryOn: { ok: true, provider: "gemini", model: "gemini-3-pro-image-preview", latencyMs: 41000, imageDataUrl: "data:image/png;base64,AAA" },
+      tryOnProfile: { ok: true, provider: "gemini", model: "gemini-3-pro-image-preview", latencyMs: 38000, imageDataUrl: "data:image/png;base64,BBB" },
+    });
+    expect(withTotal.map((e) => [e.activity, e.duration_ms])).toEqual([
+      ["vision_measure", 3200],
+      ["tryon_render", 82500],
+      ["tryon_render", 38000],
+    ]);
+
+    const withoutTotal = visionUsageEvents({
+      requestId: "req3",
+      results: [],
+      tryOn: { ok: true, provider: "gemini", model: "gemini-3-pro-image-preview", latencyMs: 41000, imageDataUrl: "data:image/png;base64,AAA" },
+    });
+    expect(withoutTotal[0].duration_ms).toBe(41000);
+  });
 });

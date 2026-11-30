@@ -290,6 +290,7 @@ def _build_measure_payload(
     `providers.RetryCallback`); el runner del trabajo asíncrono lo usa para publicar el
     progreso que consulta el panel mientras espera.
     """
+    started = time.time()
     strategy = (request.strategy or "B").strip().upper()
 
     # One id per run, shared by every proposal inside it and stamped on every log line.
@@ -403,6 +404,7 @@ def _build_measure_payload(
         if request.skipMeasurement and not results:
             payload["ok"] = bool(rendered[0].get("ok"))
 
+    payload["totalLatencyMs"] = max(0, int((time.time() - started) * 1000))
     return payload
 
 
@@ -439,10 +441,13 @@ def _run_job(job_id: str, request: MeasureRequest) -> None:
         with _JOBS_LOCK:
             job = _JOBS.get(job_id)
             if job is not None:
+                finished = time.time()
+                if job.get("createdAt") is not None:
+                    payload["totalLatencyMs"] = max(0, int((finished - job["createdAt"]) * 1000))
                 job["status"] = "done"
                 job["result"] = payload
                 job["progress"] = None
-                job["finishedAt"] = time.time()
+                job["finishedAt"] = finished
     except Exception as exc:  # noqa: BLE001 - reportamos cualquier fallo al cliente
         with _JOBS_LOCK:
             job = _JOBS.get(job_id)
