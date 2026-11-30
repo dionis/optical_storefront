@@ -14,6 +14,7 @@ import {
   groupSellerStats,
   normalizeSellerCode,
   normalizeSellerSource,
+  normalizeSocial,
   parseCommissionPct,
   sellerLinks,
   parseSellerLink,
@@ -448,5 +449,38 @@ describe("goalProgress (HU-40)", () => {
     expect(goalProgress(Number.NaN, 5000)).toBeNull();
     const { sellers } = groupSellerStats([], [{ id: "sel_1", code: "V1", name: "Ana", commission_pct: 10, active: true, user_id: "user_1" }]);
     expect(sellers[0]).toMatchObject({ user_id: "user_1", goal: null });
+  });
+});
+
+describe("online promoters (kind = 'promoter')", () => {
+  it("exempts promoters from physical store/till placement rules", () => {
+    expect(sellerPlacementProblem({ kind: "promoter", active: true, establishment_id: null, terminal_id: null }, [], [])).toBeNull();
+    expect(sellerPlacementProblem({ kind: "counter", active: true, establishment_id: null, terminal_id: null }, [], [])).toBe("store_required");
+  });
+
+  it("normalizes YouTube, X, Telegram and custom other[] social links", () => {
+    const social = normalizeSocial({
+      tiktok: " @sofia ",
+      youtube: " @sofiaoptics ",
+      other: [
+        { label: "Pinterest", value: "pinterest.com/sofia" },
+        { label: "", value: "ignored" },
+      ],
+    });
+    expect(social).toEqual({
+      tiktok: "@sofia",
+      youtube: "@sofiaoptics",
+      other: [{ label: "Pinterest", value: "pinterest.com/sofia" }],
+    });
+  });
+
+  it("builds clean /r/CODE short links and /promotor dashboard links for promoters", () => {
+    const links = sellerLinks({ id: "sel_p1", code: "SOFIA", token_version: 2, kind: "promoter" });
+    expect(links.short_url).toBe("https://shop.example/r/SOFIA");
+    expect(links.referral_url).toBe("https://shop.example/r/SOFIA");
+    expect(links.social_links.youtube).toBe("https://shop.example/r/SOFIA?src=youtube");
+    expect(links.social_links.tiktok).toBe("https://shop.example/r/SOFIA?src=tiktok");
+    expect(links.promoter_dashboard_url.startsWith("https://shop.example/promotor?t=")).toBe(true);
+    expect(links.dashboard_url).toBe(links.promoter_dashboard_url);
   });
 });

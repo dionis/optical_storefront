@@ -603,13 +603,15 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
     // activo) ampliamos aún más el margen (histéresis) para que el conteo no se
     // caiga por un ligero movimiento justo antes de disparar.
     const holding = holdStartRef.current > 0;
+    const isPortrait = v.videoHeight > v.videoWidth;
+    const minFaceW = (isPortrait ? 0.24 : 0.15) - (holding ? 0.03 : 0);
     const cLo = holding ? 0.32 : 0.35, cHi = holding ? 0.68 : 0.65;
     const centered = r > cLo && r < cHi;
     const turned = r < (holding ? 0.40 : 0.37) || r > (holding ? 0.60 : 0.63);
 
     let ok = false, msg = "";
     if (ph === "front") {
-      if (faceW < 0.09) msg = t("cap.closer");
+      if (faceW < minFaceW) msg = t("cap.closer");
       else if (!centered) msg = t("cap.lookFront");
       else if (wearingGlasses(v, L)) { msg = t("cap.glasses"); }
       else { ok = true; msg = t("cap.hold"); }

@@ -3,6 +3,8 @@ import type { Logger } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { parseBoardDate } from "../../../lib/board-dates";
 import { fetchBoardOrdersByIds } from "../../../lib/order-board";
+import { computePayoutBalance, listSellerPayouts } from "../../../lib/referral-payouts";
+import { conversionRatePct, visitStatsBySeller } from "../../../lib/referral-visits";
 import { referralSourcesByOrder, sellerFactOrders } from "../../../lib/sales-analytics";
 import {
   attributeSale,
@@ -20,22 +22,12 @@ import {
 } from "../../../lib/sellers";
 
 /**
- * GET /store/seller-dashboard?token=T&from&to — what a seller sees of their
- * own sales. Public route: the token in the link IS the credential (HMAC of
- * seller id + token_version; rotate-link in the admin invalidates it).
+ * GET /store/seller-dashboard?token=T&from&to — public portal for a seller or
+ * online promoter (`/vendedor?t=...` or `/promotor?t=...`).
  *
- * Source: `sale_fact`, the same rows, local-day filter and attribution rule
- * (`attributeSale`: the till user first, then the referral code) as
- * `/admin/sellers/stats` — so the number a seller reads here is the number
- * the owner reads in Vendedores, to the cent (commission per line on the
- * net, `saleCommission`). Until 5-nov-2026 this read the order board's
- * window by referral code only, with the commission on the gross: a counter
- * seller saw $0, and a web seller saw a commission on the sales tax.
- *
- * Privacy: a seller is not staff. Every order row is reduced to number, date,
- * totals, stage and the customer's INITIALS — never email, phone, address,
- * items' prescription or anything that identifies the buyer. Period defaults
- * to the current month; `all_time` is every live sale of theirs.
+ * For `kind === "promoter"`, strictly filters to `channel === "web"` orders and
+ * enriches with visit/click counts, conversion rate, masked payout account,
+ * payout history, and pending balance.
  */
 const MAX_ROWS = 200;
 
@@ -61,17 +53,21 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   const to = toQ ?? month.to;
 
   try {
-    // Every live sale ever (one bounded read, the Executive's own rows), then
-    // the period is cut by LOCAL day in memory: both figures from one source.
-    const all = statsDayFilter({ from: null, to: null });
-    const period = statsDayFilter({ from, to });
-    const [facts, sellers] = await Promise.all([sellerFactOrders(req.scope, all), listSellers(req.scope)]);
-    // The same maps Vendedores attributes with: a till sale of a user who is
-    // another record goes to that record, whatever code the receipt printed.
+    const isPromoter = seller.kind === "promoter";
+    const all = statsDayFilter({ from: null, to: null, store: isPromoter ? "web" : null });
+    const period = statsDayFilter({ from, to, store: isPromoter ? "web" : null });
+    const [facts, sellers, periodVisitsMap, allVisitsMap, payouts] = await Promise.all([
+      sellerFactOrders(req.scope, all),
+      listSellers(req.scope),
+      visitStatsBySeller(req.scope, { from: period.from, to: period.to, sellerIds: [seller.id] }),
+      visitStatsBySeller(req.scope, { sellerIds: [seller.id] }),
+      listSellerPayouts(req.scope, seller.id),
+    ]);
+
     const byUser = new Map(sellers.filter((s) => s.user_id).map((s) => [s.user_id as string, s.code]));
     const byCode = new Map(sellers.map((s) => [s.code, true]));
     const mine: DashboardOrder[] = facts.orders
-      .filter((o) => attributeSale(o, byUser, byCode) === seller.code)
+      .filter((o) => (!isPromoter || o.channel === "web") && attributeSale(o, byUser, byCode) === seller.code)
       .map((o) => ({
         id: o.order_id,
         seller_id: o.seller_id,
@@ -93,24 +89,62 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     const pct = seller.commission_pct;
     const figures = dashboardFigures(mine, pct, { from: period.from, to: period.to });
     const page = figures.in_period.slice(0, MAX_ROWS);
-    // Display number, stage and the customer's initials come from the order
-    // itself, only for the rows shown.
     const board = new Map((await fetchBoardOrdersByIds(req.scope, page.map((o) => o.id))).map((b) => [b.id, b]));
     const currency = String(board.values().next().value?.currency_code ?? "usd");
     const links = sellerLinks(seller);
 
+    const periodVisits = periodVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
+    const allVisits = allVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
+    const balance = computePayoutBalance(figures.all_time.commission, payouts);
+
     res.json({
       seller: {
+        kind: seller.kind,
         name: seller.name,
+        email: seller.email,
+        phone: seller.phone,
+        photo_url: seller.photo_url,
         code: seller.code,
         commission_pct: pct,
+        attribution_days: seller.attribution_days,
+        allow_self_edit: seller.allow_self_edit,
         referral_url: links.referral_url,
+        short_url: links.short_url,
+        promoter_dashboard_url: links.promoter_dashboard_url,
         social_links: links.social_links,
         social: seller.social,
+        payout_account_masked: seller.payout_account_masked,
       },
       period: { from, to },
-      totals: { ...figures.period, currency_code: currency, by_source: figures.by_source },
-      all_time: figures.all_time,
+      totals: {
+        ...figures.period,
+        currency_code: currency,
+        by_source: figures.by_source,
+        visits: periodVisits.visits,
+        unique_visitors: periodVisits.unique_visitors,
+        conversion_rate: conversionRatePct(figures.period.orders, periodVisits.unique_visitors),
+        visits_by_source: periodVisits.visits_by_source,
+      },
+      all_time: {
+        ...figures.all_time,
+        visits: allVisits.visits,
+        unique_visitors: allVisits.unique_visitors,
+        conversion_rate: conversionRatePct(figures.all_time.orders, allVisits.unique_visitors),
+      },
+      balance,
+      payouts: payouts.map((p) => ({
+        id: p.id,
+        amount: p.amount,
+        currency_code: p.currency_code,
+        method: p.method,
+        provider: p.provider,
+        status: p.status,
+        reference: p.reference,
+        period_from: p.period_from,
+        period_to: p.period_to,
+        paid_at: p.paid_at,
+        created_at: p.created_at,
+      })),
       truncated: facts.truncated,
       orders: page.map((o) => {
         const b = board.get(o.id);

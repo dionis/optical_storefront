@@ -110,7 +110,7 @@ def prepare_image(
         raise MeasurementError(f"La imagen '{label}' llegó vacía.")
 
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
     except ImportError:
         # Pillow is a declared dependency; if it is missing, pass the bytes through
         # rather than failing the whole run.
@@ -124,6 +124,7 @@ def prepare_image(
     try:
         image = Image.open(io.BytesIO(raw))
         image.load()
+        image = ImageOps.exif_transpose(image)
     except Exception as exc:
         raise MeasurementError(f"No se pudo decodificar la imagen '{label}': {exc}") from exc
 

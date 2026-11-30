@@ -4,15 +4,14 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { shareLinks } from "./adminSellers.js";
 
-export const SOURCE_ICON = { instagram: "instagram", facebook: "facebook", tiktok: "tiktok", whatsapp: "whatsapp", telegram: "message", x: "share", email: "mail", link: "link", other: "globe", counter: "store" };
+export const SOURCE_ICON = { instagram: "instagram", facebook: "facebook", tiktok: "tiktok", youtube: "youtube", whatsapp: "whatsapp", telegram: "message", x: "share", email: "mail", link: "link", other: "globe", counter: "store" };
 
 /**
- * Un enlace por red social (`?ref=CODIGO&src=instagram`…): al compartirlo desde
- * cada red, la venta queda atribuida al vendedor Y a la red que la trajo. Cada
- * fila: compartir (abre la app si tiene cuadro de compartir; si no, copia el
- * texto listo para pegar) + copiar solo el enlace + ventas que llegaron por ahí.
+ * Un enlace por red social (`?ref=CODIGO&src=instagram`… o `/r/CODIGO?src=...`): al
+ * compartirlo desde cada red, la venta queda atribuida al vendedor Y a la red
+ * que la trajo. Cada fila: compartir + copiar solo el enlace + ventas.
  */
-export const SOURCES = ["instagram", "facebook", "tiktok", "whatsapp", "telegram", "x", "email"];
+export const SOURCES = ["tiktok", "instagram", "facebook", "youtube", "whatsapp", "telegram", "x", "email"];
 export function SocialLinks({ seller, text, stat, onCopy, big = false }) {
   const { t } = useLang();
   const links = seller.social_links || {};

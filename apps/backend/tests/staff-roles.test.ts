@@ -185,6 +185,17 @@ describe("isAllowedForRestrictedRole", () => {
     expect(isAllowedForRestrictedRole("POST", "/admin/pos/payment-methods/pospm_cash", ["payments.manage"])).toBe(true);
     expect(isAllowedForRestrictedRole("POST", "/admin/pos/payment-methods", ["costs.manage"])).toBe(false);
   });
+
+  it("lets users with referrals.manage manage promoters while keeping payouts under payments.manage", () => {
+    expect(isAllowedForRestrictedRole("GET", "/admin/referrals", ["referrals.manage"])).toBe(true);
+    expect(isAllowedForRestrictedRole("POST", "/admin/referrals", ["referrals.manage"])).toBe(true);
+    expect(isAllowedForRestrictedRole("PATCH", "/admin/referrals/sel_1", ["referrals.manage"])).toBe(true);
+    expect(isAllowedForRestrictedRole("POST", "/admin/referrals/photo", ["referrals.manage"])).toBe(true);
+    expect(isAllowedForRestrictedRole("GET", "/admin/referrals/sel_1/activity", ["referrals.manage"])).toBe(true);
+    expect(isAllowedForRestrictedRole("GET", "/admin/referrals/sel_1/payouts", ["referrals.manage"])).toBe(false);
+    expect(isAllowedForRestrictedRole("POST", "/admin/referrals/sel_1/payouts", ["referrals.manage"])).toBe(false);
+    expect(isAllowedForRestrictedRole("POST", "/admin/referrals/sel_1/payouts", ["payments.manage"])).toBe(true);
+  });
 });
 
 describe("isAllowedForInactiveUser", () => {

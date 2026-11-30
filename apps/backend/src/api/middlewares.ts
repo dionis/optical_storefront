@@ -14,6 +14,7 @@ import {
   securityHeaders,
 } from "../lib/security";
 import { sellerPublicRateLimit } from "./store/sellers/rate-limit";
+import { promoterSelfEditRateLimit, referralTrackRateLimit } from "./store/referrals/rate-limit";
 import { revokeSessionsAfterPasswordRecovery } from "../lib/session-control";
 import { staffGuard } from "../lib/staff-guard";
 import { opContextMiddleware } from "../lib/operation-log-context";
@@ -206,6 +207,59 @@ function catalogUpload(req: MedusaRequest, res: MedusaResponse, next: MedusaNext
       respondToUploadError(err, res, {
         unsupportedMessage: "Catalogue images must be JPEG, PNG or WEBP.",
         tooLargeMessage: `The image must be under ${Math.round(CATALOG_UPLOAD_MAX_BYTES / (1024 * 1024))} MB.`,
+      })
+    ) {
+      return;
+    }
+    next(err);
+  });
+}
+
+const REFERRAL_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+const PROMOTER_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+
+const referralPhotoMulter = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: REFERRAL_PHOTO_MAX_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (CATALOG_UPLOAD_TYPES.includes(file.mimetype)) cb(null, true);
+    else cb(new UnsupportedUploadError(file.mimetype));
+  },
+});
+
+const promoterPhotoMulter = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: PROMOTER_PHOTO_MAX_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (CATALOG_UPLOAD_TYPES.includes(file.mimetype)) cb(null, true);
+    else cb(new UnsupportedUploadError(file.mimetype));
+  },
+});
+
+/** Three-argument multer wrapper for `/admin/referrals/photo`. */
+function referralPhotoUpload(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void {
+  referralPhotoMulter.single("file")(req as never, res as never, (err: unknown) => {
+    if (!err) return next();
+    if (
+      respondToUploadError(err, res, {
+        unsupportedMessage: "Profile photos must be JPEG, PNG or WEBP.",
+        tooLargeMessage: `The image must be under ${Math.round(REFERRAL_PHOTO_MAX_BYTES / (1024 * 1024))} MB.`,
+      })
+    ) {
+      return;
+    }
+    next(err);
+  });
+}
+
+/** Three-argument multer wrapper for `/store/promoter/photo`. */
+function promoterPhotoUpload(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void {
+  promoterPhotoMulter.single("file")(req as never, res as never, (err: unknown) => {
+    if (!err) return next();
+    if (
+      respondToUploadError(err, res, {
+        unsupportedMessage: "Profile photos must be JPEG, PNG or WEBP.",
+        tooLargeMessage: `The image must be under ${Math.round(PROMOTER_PHOTO_MAX_BYTES / (1024 * 1024))} MB.`,
       })
     ) {
       return;
@@ -481,6 +535,26 @@ export default defineMiddlewares({
       matcher: "/store/seller-dashboard",
       method: ["GET"],
       middlewares: [sellerPublicRateLimit],
+    },
+    {
+      matcher: "/store/referrals/track",
+      method: ["POST"],
+      middlewares: [referralTrackRateLimit],
+    },
+    {
+      matcher: "/store/promoter/profile",
+      method: ["PATCH"],
+      middlewares: [promoterSelfEditRateLimit],
+    },
+    {
+      matcher: "/store/promoter/photo",
+      method: ["POST"],
+      middlewares: [promoterSelfEditRateLimit, promoterPhotoUpload],
+    },
+    {
+      matcher: "/admin/referrals/photo",
+      method: ["POST"],
+      middlewares: [referralPhotoUpload],
     },
     ...ocrSettingsMiddlewares,
     ...frameMediaMiddlewares,

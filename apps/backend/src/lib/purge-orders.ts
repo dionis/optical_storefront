@@ -53,6 +53,8 @@ export const ORDER_DATA_TABLES = [
   "sale_fact",
   // cajas del punto de venta
   "cash_movement", "cash_session",
+  // accesos y pagos de referidos (la ficha del promotor en `seller` se conserva)
+  "referral_visit", "referral_payout",
 ];
 
 export interface PurgeReport {

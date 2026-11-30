@@ -185,7 +185,7 @@ export default function Sellers({ onChanged, go, me, params = null }) {
     const seq = ++loadSeq.current;
     if (demo) { setState("demo"); return; }
     setState("loading");
-    Promise.all([fetchSellers(), fetchSellerStats({ from, to })])
+    Promise.all([fetchSellers({ kind: "counter" }), fetchSellerStats({ from, to, kind: "counter" })])
       .then(([a, b]) => { if (seq !== loadSeq.current) return; setSellers((a.sellers || []).map(onThisOrigin)); setStats(b); setState("ok"); })
       .catch(() => { if (seq === loadSeq.current) setState("error"); });
   };
