@@ -125,6 +125,7 @@ class MeasureRequest(BaseModel):
     )
     imageApiKey: Optional[str] = Field(None, description="Clave del motor de imagen; vacío usa la del proveedor de medida")
     renderProfile: bool = Field(False, description="Añadir una vista de perfil del paciente con la montura")
+    skipMeasurement: bool = Field(False, description="Omitir llamada LLM de medición cuando el cliente ya midió con MediaPipe")
     extraInstructions: Optional[str] = Field(None, description="Notas del óptico añadidas al system prompt")
     frameId: Optional[str] = Field(None, description="Identificador Capri de la montura; activa el protocolo Capri")
 
@@ -182,6 +183,10 @@ _IMAGE_PROXY_ALLOWED_HOSTS = {
     if h.strip()
 }
 _IMAGE_PROXY_MAX_BYTES = 8 * 1024 * 1024
+_IMAGE_PROXY_CACHE: Dict[str, Tuple[float, str]] = {}
+_IMAGE_PROXY_CACHE_LOCK = threading.Lock()
+_IMAGE_PROXY_CACHE_TTL_S = 1800
+_IMAGE_PROXY_CACHE_MAX = 120
 
 
 @app.get("/api/vision-measure/image-proxy")
@@ -199,6 +204,12 @@ def image_proxy(url: str) -> JSONResponse:
     parsed = urlparse(url)
     if parsed.scheme != "https" or (parsed.hostname or "").lower() not in _IMAGE_PROXY_ALLOWED_HOSTS:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Host no permitido."})
+
+    now = time.time()
+    with _IMAGE_PROXY_CACHE_LOCK:
+        cached = _IMAGE_PROXY_CACHE.get(url)
+        if cached and (now - cached[0]) < _IMAGE_PROXY_CACHE_TTL_S:
+            return JSONResponse(status_code=200, content={"ok": True, "dataUrl": cached[1]})
 
     try:
         upstream = requests.get(url, timeout=10)
@@ -222,6 +233,11 @@ def image_proxy(url: str) -> JSONResponse:
         return JSONResponse(status_code=413, content={"ok": False, "error": "Imagen demasiado grande."})
 
     data_url = f"data:{content_type};base64,{base64.b64encode(upstream.content).decode()}"
+    with _IMAGE_PROXY_CACHE_LOCK:
+        if len(_IMAGE_PROXY_CACHE) >= _IMAGE_PROXY_CACHE_MAX:
+            oldest = min(_IMAGE_PROXY_CACHE, key=lambda k: _IMAGE_PROXY_CACHE[k][0])
+            _IMAGE_PROXY_CACHE.pop(oldest, None)
+        _IMAGE_PROXY_CACHE[url] = (time.time(), data_url)
     return JSONResponse(status_code=200, content={"ok": True, "dataUrl": data_url})
 
 
@@ -306,8 +322,10 @@ def _build_measure_payload(
         "frame_id": request.frameId,
     }
 
-    if strategy in ("AB", "BOTH", "COMPARE"):
-        results: List[Dict[str, Any]] = run_comparison(
+    if request.skipMeasurement and request.renderTryOn:
+        results: List[Dict[str, Any]] = []
+    elif strategy in ("AB", "BOTH", "COMPARE"):
+        results = run_comparison(
             **common, strategies=["A", "B"], on_retry=on_retry
         )
     else:
@@ -373,9 +391,17 @@ def _build_measure_payload(
         with ThreadPoolExecutor(max_workers=len(views)) as pool:
             rendered = list(pool.map(_render_view, views))
 
+        print(
+            f"[VISION] [{request_id}] tryOn front: ok={rendered[0].get('ok')} "
+            f"provider={rendered[0].get('provider')} model={rendered[0].get('model')} "
+            f"method={rendered[0].get('method')} fallbackFrom={rendered[0].get('fallbackFrom')}",
+            flush=True,
+        )
         payload["tryOn"] = rendered[0]
         if request.renderProfile:
             payload["tryOnProfile"] = rendered[1]
+        if request.skipMeasurement and not results:
+            payload["ok"] = bool(rendered[0].get("ok"))
 
     return payload
 

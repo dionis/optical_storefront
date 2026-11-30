@@ -56,9 +56,9 @@ IMAGE_CAPABLE = {
 # Preview model ids get retired without notice and there is no operator sitting on the
 # render call to retype one. Falls back once, loudly, rather than losing the picture.
 IMAGE_FALLBACK = {
-    "gemini": "gemini-2.5-flash-image",
+    "gemini": None,
     "openai": "gpt-image-1",
-    "openrouter": "google/gemini-2.5-flash-image",
+    "openrouter": None,
 }
 
 # gpt-image-1 needs to be TOLD to preserve faces; without input_fidelity="high" it
@@ -691,26 +691,63 @@ def _looks_like_missing_model(message: str) -> bool:
     )
 
 
+_GEMINI_ASPECTS = (
+    ("1:1", 1.0),
+    ("2:3", 2 / 3),
+    ("3:2", 3 / 2),
+    ("3:4", 3 / 4),
+    ("4:3", 4 / 3),
+    ("4:5", 4 / 5),
+    ("5:4", 5 / 4),
+    ("9:16", 9 / 16),
+    ("16:9", 16 / 9),
+)
+
+
+def _closest_gemini_aspect(image_b64: str) -> str:
+    """Returns the supported Gemini aspect ratio closest to the input image."""
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(base64.b64decode(image_b64))) as img:
+            w, h = img.size
+        if w <= 0 or h <= 0:
+            return GEMINI_IMAGE_ASPECT
+        ratio = w / float(h)
+        return min(_GEMINI_ASPECTS, key=lambda item: abs(math.log(ratio / item[1])))[0]
+    except Exception:
+        return GEMINI_IMAGE_ASPECT
+
+
 def _render_gemini(spec: ProviderSpec, model: str, key: str, face, glasses, prompt: str):
     frames = glasses if isinstance(glasses, list) else [glasses]
+    parts = [
+        {"text": prompt},
+        {
+            "text": (
+                "IMAGE 1 — THE PERSON (GROUND TRUTH FACE, IDENTITY, EXPRESSION, "
+                "POSE AND BACKGROUND TO PRESERVE UNCHANGED):"
+            )
+        },
+        {"inlineData": {"mimeType": face[0], "data": face[1]}},
+    ]
+    for i, g in enumerate(frames):
+        parts.append({"text": f"IMAGE {i + 2} — EYEWEAR FRAME REFERENCE (VIEW {i + 1} OF {len(frames)}):"})
+        parts.append({"inlineData": {"mimeType": g[0], "data": g[1]}})
+
     payload = {
         "contents": [
             {
                 "role": "user",
-                "parts": [
-                    {"text": prompt},
-                    {"inlineData": {"mimeType": face[0], "data": face[1]}},
-                    *[{"inlineData": {"mimeType": g[0], "data": g[1]}} for g in frames],
-                ],
+                "parts": parts,
             }
         ],
         "generationConfig": {
             "responseModalities": ["IMAGE"],
-            # Portrait at 2K. Left unset, the model answers 1:1 at 1K and the patient's
-            # face arrives cropped and soft — the same shape of loss as OpenAI's
-            # size:"auto". The 2.5 family ignores imageConfig rather than rejecting it.
+            # Match input framing instead of forcing 2:3 onto 16:9 webcam captures.
+            # The 2.5 family ignores imageConfig rather than rejecting it.
             "imageConfig": {
-                "aspectRatio": GEMINI_IMAGE_ASPECT,
+                "aspectRatio": _closest_gemini_aspect(face[1]),
                 "imageSize": GEMINI_IMAGE_SIZE,
             },
         },
@@ -775,20 +812,29 @@ def _render_openai(spec: ProviderSpec, model: str, key: str, face, glasses, prom
 
 
 def _render_openrouter(spec: ProviderSpec, model: str, key: str, face, glasses, prompt: str):
+    frames = glasses if isinstance(glasses, list) else [glasses]
+    content = [
+        {"type": "text", "text": prompt},
+        {
+            "type": "text",
+            "text": (
+                "IMAGE 1 — THE PERSON (GROUND TRUTH FACE, IDENTITY, EXPRESSION, "
+                "POSE AND BACKGROUND TO PRESERVE UNCHANGED):"
+            ),
+        },
+        {"type": "image_url", "image_url": {"url": f"data:{face[0]};base64,{face[1]}"}},
+    ]
+    for i, g in enumerate(frames):
+        content.append({"type": "text", "text": f"IMAGE {i + 2} — EYEWEAR FRAME REFERENCE (VIEW {i + 1} OF {len(frames)}):"})
+        content.append({"type": "image_url", "image_url": {"url": f"data:{g[0]};base64,{g[1]}"}})
+
     payload = {
         "model": model,
         "modalities": ["image", "text"],
         "messages": [
             {
                 "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": f"data:{face[0]};base64,{face[1]}"}},
-                    *[
-                        {"type": "image_url", "image_url": {"url": f"data:{g[0]};base64,{g[1]}"}}
-                        for g in (glasses if isinstance(glasses, list) else [glasses])
-                    ],
-                ],
+                "content": content,
             }
         ],
     }

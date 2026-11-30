@@ -27,9 +27,9 @@ import { GENERATED_VIEWS, handleForSku } from "../data/frameMediaSample.js";
 import { resolveImage } from "../data/imageUrl.js";
 import {
   getMeasureJob, setMeasureJob, clearMeasureJob,
-  saveMeasureResult, getMeasureResult, clearMeasureResult,
+  saveMeasureResult, getMeasureResult, clearAllMeasureResults,
   saveFacePhotos, getFacePhotos, clearFacePhotos,
-  measureSignature, getCachedGeneration, saveCachedGeneration,
+  measureSignature, photoHash, getCachedGeneration, saveCachedGeneration,
   getAttempts, bumpAttempts, attemptsReached, MAX_ATTEMPTS,
 } from "../data/tryOnState.js";
 
@@ -722,21 +722,24 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
   function retake(which) {
     autoDoneRef.current = false;
     setMState("idle"); setMData(null);
-    // Se va a rehacer la toma: la generación guardada ya no aplica.
-    clearMeasureResult(product);
+    // Se va a rehacer la toma: las fotos/generaciones previas ya no aplican.
+    clearFacePhotos();
+    clearAllMeasureResults();
+    if (entryMode === "restored") setEntryMode("camera");
     if (which === "front") { capturedPdRef.current = null; pdSamplesRef.current = []; capturedOvalRef.current = null; setFrontImg(null); setPhase("front"); }
     else { setSideImg(null); setPhase(frontImg ? "side" : "front"); }
   }
-  // "Tomar las fotos de nuevo": descarta las fotos GUARDADAS (globales) y la
-  // generación de este producto, y reinicia toda la captura desde la foto frontal.
-  // Es la única vía para rehacer las fotos una vez que ya están reutilizadas.
+  // "Tomar las fotos de nuevo": descarta las fotos GUARDADAS y todas las
+  // generaciones previas, y reinicia el flujo de entrada.
   function retakeAll() {
     autoDoneRef.current = false;
     clearFacePhotos();
-    clearMeasureResult(product);
+    clearAllMeasureResults();
+    clearMeasureJob(product);
     capturedPdRef.current = null; pdSamplesRef.current = []; capturedOvalRef.current = null;
     setMState("idle"); setMData(null);
     setFrontImg(null); setSideImg(null); setPhase("front");
+    setEntryMode(null);
   }
 
   // ── Medición óptica (IA): al tener las dos fotos se manda SOLO a Gemini ──
@@ -822,40 +825,52 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
   // Aplica el resultado (o el fallo) de un trabajo terminado — compartido entre el
   // arranque en frío (doMeasure) y la reanudación tras un remount (más abajo), para
   // que las dos rutas terminen exactamente igual.
-  function settleMeasurement(promise, signal) {
+  function settleMeasurement(promise, signal, snap = {}) {
+    const sFront = snap.frontImg ?? frontImg;
+    const sSide = snap.sideImg ?? sideImg;
+    const sColor = snap.colorName ?? color?.name ?? "";
     promise
       .then((resp) => {
         clearMeasureJob(product);
         if (signal.aborted) return;
         const picked = applyOurNumbers(pickMeasurement(resp));
-        if (!picked.ok && picked.pd == null && !picked.frontImage) {
+        if (!picked.ok && !picked.frontImage) {
           setMCode(picked.errorCode); setMError(picked.error); setMState("error");
         } else {
           setMData(picked); setMState("result");
           // Persistimos la generación (imágenes + números) para que salir/reabrir el
-          // estudio NO obligue a re-generar: al reabrir se restaura tal cual.
-          try { saveMeasureResult(product, { data: picked, frontImg, sideImg }); } catch { /* cuota: se ignora */ }
+          // estudio en la misma sesión NO obligue a re-generar.
+          try {
+            saveMeasureResult(product, {
+              data: picked,
+              frontImg: sFront,
+              sideImg: sSide,
+              faceHash: photoHash(sFront),
+              colorName: sColor,
+            });
+          } catch { /* cuota: se ignora */ }
           // CACHÉ POR FIRMA (fotos + espejuelo + color): si el cliente vuelve a
           // calcular con exactamente los mismos datos, se devuelve esto sin re-generar.
           try {
-            const sig = measureSignature({ frontImg, sideImg, sku: product?.sku, colorName: color?.name });
+            const sig = measureSignature({ frontImg: sFront, sideImg: sSide, sku: product?.sku, colorName: sColor });
             if (sig) saveCachedGeneration(sig, picked);
           } catch { /* cuota: se ignora */ }
           // Guardar la salida (imagen frontal con espejuelos + medidas) en el
           // backend para verla luego en el panel admin. Best-effort: si falla o
           // no hay almacenamiento configurado, NO afecta al cliente.
           try {
-            if (USE_MEDUSA && (picked.frontImage || frontImg)) {
+            if (USE_MEDUSA && (picked.frontImage || sFront)) {
               const a = product.attributes || {};
               saveTryOnResult({
-                front_image: picked.frontImage || frontImg,
+                front_image: picked.frontImage || sFront,
                 product_id: product.id,
                 product_name: product.name,
                 brand: product.brand,
                 sku: product.sku,
-                color_name: color?.name || null,
+                color_name: sColor || null,
                 for_whom: forWhom,
                 patient_name: forWhom === "other" ? (otherName || null) : null,
+                render_meta: picked.tryOnMeta || null,
                 measurements: {
                   pd: picked.pd ?? null,
                   pd_od: picked.pdRight ?? null,
@@ -900,7 +915,15 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
       if (mAbort.current) mAbort.current.abort();
       setPhase("done");
       setMData(cachedGen); setMState("result");
-      try { saveMeasureResult(product, { data: cachedGen, frontImg, sideImg }); } catch { /* cuota */ }
+      try {
+        saveMeasureResult(product, {
+          data: cachedGen,
+          frontImg,
+          sideImg,
+          faceHash: photoHash(frontImg),
+          colorName: color?.name || "",
+        });
+      } catch { /* cuota */ }
       return;
     }
     // LÍMITE DE PRUEBAS: cada GENERACIÓN nueva (no los aciertos de caché de arriba)
@@ -929,11 +952,9 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
       // servicio vision-measure).
       const gvSet = (GENERATED_VIEWS[handleForSku(product?.sku)] || {})[color?.name] || null;
       const frameUrls = [
-        color?.image,
         gvSet?.front && resolveImage(gvSet.front),
-        gvSet?.left && resolveImage(gvSet.left),
-        gvSet?.right && resolveImage(gvSet.right),
-      ].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i).slice(0, 4);
+        color?.image,
+      ].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i).slice(0, 2);
       const [glassesImages] = await Promise.all([
         Promise.all(frameUrls.map((u) => frameImageDataUrl(u))),
         computeOurMeasurement(frontImg),
@@ -957,8 +978,13 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
       // Guardado ANTES de esperar: si este componente se remonta a mitad de la espera
       // (ver tryOnState.js), el trabajo sigue vivo en el servidor y la instancia nueva
       // puede reconectarse a él en vez de mandar al cliente de vuelta a las fotos.
-      setMeasureJob(product, { jobId, frontImg, sideImg });
-      settleMeasurement(pollMeasurementJob(jobId, { onProgress: onMeasureProgress, signal: ctrl.signal }), ctrl.signal);
+      const snap = { frontImg, sideImg, colorName: color?.name || "" };
+      setMeasureJob(product, { jobId, ...snap });
+      settleMeasurement(
+        pollMeasurementJob(jobId, { onProgress: onMeasureProgress, signal: ctrl.signal }),
+        ctrl.signal,
+        snap
+      );
     } catch (e) {
       if (e?.code === "aborted" || e?.name === "AbortError") return;
       setMCode(e?.code || null); setMError(e?.message || null); setMState("error");
@@ -977,26 +1003,34 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
     jobIdRef.current = pending.jobId;
     if (pending.frontImg) { setFrontImg(pending.frontImg); computeOurMeasurement(pending.frontImg); }
     if (pending.sideImg) setSideImg(pending.sideImg);
+    setEntryMode("restored");
+    finishGender();
     setPhase("done");
     setMState("loading"); setMError(null); setMCode(null); setMProg(0);
     setMProgress(null); setNotifyState("idle"); setNotifyError(null);
     settleMeasurement(
       pollMeasurementJob(pending.jobId, { onProgress: onMeasureProgress, signal: ctrl.signal }),
-      ctrl.signal
+      ctrl.signal,
+      { frontImg: pending.frontImg, sideImg: pending.sideImg, colorName: pending.colorName || "" }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Restaura la ÚLTIMA generación guardada (imágenes + números) al reabrir el estudio.
-  // El cliente cerró la pantalla y volvió: en vez de re-generar (segundos/minutos +
-  // otra petición a Gemini), mostramos el resultado tal cual quedó. Si hay un trabajo
-  // aún en curso, manda la reconexión de arriba y NO restauramos un resultado viejo.
+  // Restaura la ÚLTIMA generación guardada (imágenes + números) al reabrir el estudio
+  // dentro de la misma sesión, validando foto activa y color seleccionado.
   useEffect(() => {
     if (getMeasureJob(product)) return;
-    const saved = getMeasureResult(product);
+    const face = getFacePhotos();
+    const validHashes = face ? [face.frontHash, face.rawFrontHash].filter(Boolean) : undefined;
+    const activeColorName = (product?.colors?.[ci] || product?.colors?.[0])?.name || "";
+    const saved = getMeasureResult(product, { faceHash: validHashes, colorName: activeColorName });
     if (!saved || !saved.data) return;
-    if (saved.frontImg) setFrontImg(saved.frontImg);
-    if (saved.sideImg) setSideImg(saved.sideImg);
+    if (face?.frontImg) setFrontImg(face.frontImg);
+    else if (saved.frontImg) setFrontImg(saved.frontImg);
+    if (face?.sideImg) setSideImg(face.sideImg);
+    else if (saved.sideImg) setSideImg(saved.sideImg);
+    setEntryMode("restored");
+    finishGender();
     setPhase("done");
     setMData(saved.data);
     setMState("result");
@@ -1004,30 +1038,40 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
   }, []);
 
   // REUTILIZAR FOTOS ENTRE MONTURAS: una vez que el cliente tomó su cara (frontal +
-  // lateral), esas fotos quedan guardadas globalmente y sirven para CUALQUIER otra
-  // montura — no hace falta volver a tomarlas. Al abrir el estudio, si no hay trabajo
-  // en curso ni una generación guardada para ESTE producto pero sí hay fotos de cara
-  // guardadas, se restauran y saltamos directo a la revisión (con "Calcular mis
-  // medidas"). El cliente puede rehacerlas con "Tomar las fotos de nuevo".
+  // lateral), esas fotos quedan guardadas en la sesión y sirven para CUALQUIER otra
+  // montura — no hace falta volver a tomarlas.
   useEffect(() => {
     if (getMeasureJob(product)) return;
-    if (getMeasureResult(product)) return;
     const face = getFacePhotos();
     if (!face) return;
+    const validHashes = [face.frontHash, face.rawFrontHash].filter(Boolean);
+    const activeColorName = (product?.colors?.[ci] || product?.colors?.[0])?.name || "";
+    if (getMeasureResult(product, { faceHash: validHashes, colorName: activeColorName })) return;
     setFrontImg(face.frontImg);
     setSideImg(face.sideImg);
+    setEntryMode("restored");
+    finishGender();
     setPhase("done");
     computeOurMeasurement(face.frontImg);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Persiste las dos fotos de cara en cuanto existen, para reutilizarlas con otras
-  // monturas (ver arriba). Se guardan las tomas ORIGINALES del cliente (no la
-  // generación de la IA), reescaladas para caber en localStorage.
+  // Persiste las dos fotos de cara en cuanto existen (captura o subida fresca),
+  // para reutilizarlas con otras monturas en la misma sesión.
   useEffect(() => {
-    if (frontImg && sideImg) saveFacePhotos({ frontImg, sideImg });
+    if (frontImg && sideImg && entryMode !== "restored") saveFacePhotos({ frontImg, sideImg });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frontImg, sideImg]);
+  }, [frontImg, sideImg, entryMode]);
+
+  const prevCiRef = useRef(ci);
+  useEffect(() => {
+    if (prevCiRef.current === ci) return;
+    prevCiRef.current = ci;
+    if (mState === "result") {
+      setMState("idle");
+      setMData(null);
+    }
+  }, [ci, mState]);
 
   // En RESPONSIVE la barra de "Calcular medidas" queda por debajo del pliegue: en
   // cuanto están las dos fotos la traemos a la vista para que el cliente no se pierda
@@ -1227,11 +1271,13 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
   function remeasure() {
     if (mAbort.current) { mAbort.current.abort(); mAbort.current = null; }
     clearMeasureJob(product);
-    clearMeasureResult(product);
+    clearFacePhotos();
+    clearAllMeasureResults();
     jobIdRef.current = null;
     capturedPdRef.current = null; pdSamplesRef.current = []; capturedOvalRef.current = null;
     setMData(null); setMState("idle"); setAddedState("idle");
     setFrontImg(null); setSideImg(null); setPhase("front");
+    setEntryMode(null);
   }
 
   // "Añadir receta": entrega al flujo de compra las medidas de encaje (DIP + altura)
@@ -1949,9 +1995,9 @@ export default function TryOnStudio({ product, colorIdx = 0, onClose, onAddPresc
       </div>
 
       <input ref={frontInput} type="file" accept="image/*" hidden
-             onChange={(e) => onUpload("front", e.target.files && e.target.files[0])} />
+             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; onUpload("front", f); }} />
       <input ref={sideInput} type="file" accept="image/*" hidden
-             onChange={(e) => onUpload("side", e.target.files && e.target.files[0])} />
+             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; onUpload("side", f); }} />
 
       {/* ELECCIÓN DE ENTRADA: emergente DELANTE con el fondo congelado. "Subir mis
           fotos" congela la cámara (no se enciende nunca); "Tomar con cámara" sigue

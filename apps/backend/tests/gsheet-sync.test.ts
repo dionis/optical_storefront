@@ -15,9 +15,11 @@ import {
   privateKeyProblem,
   richTextCell,
   EDITABLE_ORDER_COLUMNS,
+  isQuotaError,
   sheetDateSerial,
   sheetDateTimeSerial,
   sheetMonth,
+  sheetRowsEqual,
   spreadsheetIdFrom,
   STAGE_LABEL,
 } from "../src/lib/gsheet-sync";
@@ -389,5 +391,20 @@ describe("normalizePrivateKey", () => {
     expect(privateKeyProblem("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n")).toMatch(
       /no es una clave PEM/
     );
+  });
+});
+
+describe("backfill diff and quota helpers", () => {
+  it("detects Google Sheets 429 quota errors and ignores unrelated errors", () => {
+    expect(isQuotaError(new Error("read editable rows 429: RESOURCE_EXHAUSTED Quota exceeded"))).toBe(true);
+    expect(isQuotaError("status: RESOURCE_EXHAUSTED")).toBe(true);
+    expect(isQuotaError(new Error("network timeout"))).toBe(false);
+  });
+
+  it("compares unformatted sheet rows accurately including omitted trailing empties", () => {
+    const next = ["#42", "Con receta", "TOTAL 210.00 USD", "Ana", "Nuevo", 46314, 210, "Sí", ""];
+    expect(sheetRowsEqual(["#42", "Con receta", "TOTAL 210.00 USD", "Ana", "Nuevo", 46314, 210, "Sí"], next)).toBe(true);
+    expect(sheetRowsEqual(["#42", "Con receta", "TOTAL 210.00 USD", "Ana ", "En laboratorio", 46314, 210, "Sí"], next)).toBe(false);
+    expect(sheetRowsEqual(["#42", "Con receta", "TOTAL 210.00 USD", "Ana", "Nuevo", 46314, 211, "Sí"], next)).toBe(false);
   });
 });
