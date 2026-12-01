@@ -46,6 +46,13 @@
 /* ───── Tarjeta y desplazamiento ───── */
 .pm-card { background: var(--adm-surface); border: 1px solid var(--adm-line); border-radius: var(--adm-radius-sm); box-shadow: var(--adm-shadow-card); min-width: 0; overflow: hidden; }
 .pm-scroll { overflow: auto; max-height: max(340px, calc(100vh - 250px)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* Escritorio: el alto lo mide useFitHeight.js (--fit-h) = lo que queda de
+   pantalla, para que se desplace la tabla y no la página (antes había dos barras).
+   El valor fijo de arriba queda de respaldo, y es el que sigue en tableta y móvil,
+   donde conviene que la tabla pueda ocupar toda la pantalla al deslizar la página. */
+@media (min-width: 1024px) {
+  .pm-scroll { max-height: var(--fit-h, max(340px, calc(100vh - 250px))); scrollbar-width: thin; }
+}
 
 /* Fixed layout needs an explicit width: the sum of the columns (a long title
    then ellipsizes instead of widening the article column). */
