@@ -158,124 +158,137 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
   const isCustomDays = !ATTR_PRESETS.includes(f.attribution_days);
 
   return (
-    <form className="adm-card" onSubmit={submit}>
+    <form className="adm-card ref-form" onSubmit={submit}>
       <h3><Icon name={isEdit ? "edit" : "plus"} size={16} />{isEdit ? t("adm.ref.editTitle", { name: initial.name }) : t("adm.ref.newTitle")}</h3>
-      <div className="adm-form-grid">
-        <div className="ref-avatar-wrap">
-          {f.photo_url ? (
-            <img src={f.photo_url} alt={f.name || "avatar"} className="ref-avatar-img lg" />
-          ) : (
-            <span className="sel-avatar" style={{ width: 64, height: 64, fontSize: 20 }}>{initials(f.name)}</span>
-          )}
-          <div>
-            <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>{t("adm.ref.photo")}</div>
-            <div className="adm-actions">
-              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhoto} />
-              <button type="button" className="btn-sm" disabled={uploadingPhoto} onClick={() => fileRef.current?.click()}>
-                <Icon name="camera" size={14} />{uploadingPhoto ? t("adm.ref.uploading") : t("adm.ref.uploadPhoto")}
+
+      <div className="ref-avatar-wrap">
+        {f.photo_url ? (
+          <img src={f.photo_url} alt={f.name || "avatar"} className="ref-avatar-img lg" />
+        ) : (
+          <span className="ref-avatar-fallback">{initials(f.name)}</span>
+        )}
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: "var(--adm-ink)" }}>{t("adm.ref.photo")}</div>
+          <div className="adm-actions">
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhoto} />
+            <button type="button" className="btn-sm" disabled={uploadingPhoto} onClick={() => fileRef.current?.click()}>
+              <Icon name="camera" size={14} />{uploadingPhoto ? t("adm.ref.uploading") : t("adm.ref.uploadPhoto")}
+            </button>
+            {f.photo_url && (
+              <button type="button" className="btn-xs warn" onClick={() => set("photo_url", "")}>
+                <Icon name="trash" size={13} />{t("adm.ref.removePhoto")}
               </button>
-              {f.photo_url && (
-                <button type="button" className="btn-xs warn" onClick={() => set("photo_url", "")}>
-                  <Icon name="trash" size={13} />{t("adm.ref.removePhoto")}
-                </button>
-              )}
-            </div>
+            )}
           </div>
         </div>
+      </div>
 
-        <label className="adm-field">
-          {t("adm.ref.fullName")} *
-          <input className="adm-input" required maxLength={LIMITS.name} aria-invalid={shown("name") ? true : undefined} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("adm.sel.namePh")} />
-          <FieldError error={shown("name")} />
-        </label>
-
-        <div className="adm-field">
-          {t("adm.sel.code")}
-          {isEdit ? (
-            <span className="sel-code adm-code-ro" title={t("adm.sel.codeFixed")}>{initial.code}</span>
-          ) : (
-            <input className="adm-input" maxLength={12} value={f.code} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder={t("adm.ref.codePh")} />
-          )}
+      <div className="ref-section">
+        <div className="ref-section-head">
+          <span className="ref-section-title"><Icon name="user" size={15} />{t("adm.ref.secGeneral")}</span>
         </div>
-
-        <label className="adm-field">
-          {t("adm.login.email")}
-          <input className="adm-input" type="email" maxLength={LIMITS.email} aria-invalid={shown("email") ? true : undefined} value={f.email} onChange={(e) => set("email", typedEmail(e.target.value))} />
-          <FieldError error={shown("email")} />
-        </label>
-
-        <label className="adm-field">
-          {t("adm.sel.phone")}
-          <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("phone") ? true : undefined} value={f.phone} onChange={(e) => set("phone", typedPhone(e.target.value))} />
-          <FieldError error={shown("phone")} />
-        </label>
-
-        <label className="adm-field">
-          {t("adm.sel.commission")}
-          <input className="adm-input" type="number" min="0" max="100" step="0.5" value={f.commission_pct} onChange={(e) => set("commission_pct", e.target.value)} />
-        </label>
-
-        <label className="adm-field">
-          {t("adm.ref.attrWindow")}
-          <select
-            className="adm-input"
-            value={isCustomDays ? "custom" : f.attribution_days}
-            onChange={(e) => set("attribution_days", e.target.value === "custom" ? "45" : e.target.value)}
-          >
-            <option value="7">{t("adm.ref.daysCount", { n: 7 })}</option>
-            <option value="15">{t("adm.ref.daysCount", { n: 15 })}</option>
-            <option value="30">{t("adm.ref.daysCount", { n: 30 })}</option>
-            <option value="60">{t("adm.ref.daysCount", { n: 60 })}</option>
-            <option value="90">{t("adm.ref.daysCount", { n: 90 })}</option>
-            <option value="365">{t("adm.ref.daysCount", { n: 365 })}</option>
-            <option value="indefinite">{t("adm.ref.indefinite")}</option>
-            <option value="custom">{t("adm.ref.customDays")}</option>
-          </select>
-        </label>
-
-        {isCustomDays && (
+        <div className="ref-form-grid">
           <label className="adm-field">
-            {t("adm.ref.customDaysInput")}
-            <input className="adm-input" type="number" min="1" max="3650" value={f.attribution_days} onChange={(e) => set("attribution_days", e.target.value)} />
+            {t("adm.ref.fullName")} *
+            <input className="adm-input" required maxLength={LIMITS.name} aria-invalid={shown("name") ? true : undefined} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("adm.sel.namePh")} />
+            <FieldError error={shown("name")} />
           </label>
-        )}
 
-        {origins.length > 1 && (
+          <div className="adm-field">
+            {t("adm.sel.code")}
+            {isEdit ? (
+              <span className="ref-code-ro" title={t("adm.sel.codeFixed")}>{initial.code}</span>
+            ) : (
+              <input className="adm-input" maxLength={12} value={f.code} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder={t("adm.ref.codePh")} />
+            )}
+          </div>
+
           <label className="adm-field">
-            {t("adm.ref.storeOrigin")}
-            <select className="adm-input" value={f.storefront_origin} onChange={(e) => set("storefront_origin", e.target.value)}>
-              <option value="">{t("adm.ref.storeOriginAuto")}</option>
-              {origins.map((o) => <option key={o} value={o}>{o}</option>)}
+            {t("adm.login.email")}
+            <input className="adm-input" type="email" maxLength={LIMITS.email} aria-invalid={shown("email") ? true : undefined} value={f.email} onChange={(e) => set("email", typedEmail(e.target.value))} />
+            <FieldError error={shown("email")} />
+          </label>
+
+          <label className="adm-field">
+            {t("adm.sel.phone")}
+            <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("phone") ? true : undefined} value={f.phone} onChange={(e) => set("phone", typedPhone(e.target.value))} />
+            <FieldError error={shown("phone")} />
+          </label>
+
+          <label className="adm-field">
+            {t("adm.sel.commission")}
+            <input className="adm-input" type="number" min="0" max="100" step="0.5" value={f.commission_pct} onChange={(e) => set("commission_pct", e.target.value)} />
+          </label>
+
+          <label className="adm-field">
+            {t("adm.ref.attrWindow")}
+            <select
+              className="adm-input"
+              value={isCustomDays ? "custom" : f.attribution_days}
+              onChange={(e) => set("attribution_days", e.target.value === "custom" ? "45" : e.target.value)}
+            >
+              <option value="7">{t("adm.ref.daysCount", { n: 7 })}</option>
+              <option value="15">{t("adm.ref.daysCount", { n: 15 })}</option>
+              <option value="30">{t("adm.ref.daysCount", { n: 30 })}</option>
+              <option value="60">{t("adm.ref.daysCount", { n: 60 })}</option>
+              <option value="90">{t("adm.ref.daysCount", { n: 90 })}</option>
+              <option value="365">{t("adm.ref.daysCount", { n: 365 })}</option>
+              <option value="indefinite">{t("adm.ref.indefinite")}</option>
+              <option value="custom">{t("adm.ref.customDays")}</option>
             </select>
           </label>
-        )}
 
-        <label className="adm-field">
-          {t("adm.sel.status")}
-          <select className="adm-input" value={f.active ? "1" : "0"} onChange={(e) => set("active", e.target.value === "1")}>
-            <option value="1">{t("adm.sel.statusActive")}</option>
-            <option value="0">{t("adm.sel.statusInactive")}</option>
-          </select>
-        </label>
+          {isCustomDays && (
+            <label className="adm-field">
+              {t("adm.ref.customDaysInput")}
+              <input className="adm-input" type="number" min="1" max="3650" value={f.attribution_days} onChange={(e) => set("attribution_days", e.target.value)} />
+            </label>
+          )}
 
-        <label className="adm-field">
-          {t("adm.ref.selfEdit")}
-          <select className="adm-input" value={f.allow_self_edit ? "1" : "0"} onChange={(e) => set("allow_self_edit", e.target.value === "1")}>
-            <option value="1">{t("adm.ref.yes")}</option>
-            <option value="0">{t("adm.ref.no")}</option>
-          </select>
-        </label>
+          {origins.length > 1 && (
+            <label className="adm-field">
+              {t("adm.ref.storeOrigin")}
+              <select className="adm-input" value={f.storefront_origin} onChange={(e) => set("storefront_origin", e.target.value)}>
+                <option value="">{t("adm.ref.storeOriginAuto")}</option>
+                {origins.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </label>
+          )}
 
-        <label className="adm-field">TikTok<input className="adm-input" value={f.social.tiktok || ""} onChange={(e) => setS("tiktok", e.target.value)} placeholder="@usuario" /></label>
-        <label className="adm-field">Instagram<input className="adm-input" value={f.social.instagram || ""} onChange={(e) => setS("instagram", e.target.value)} placeholder="@usuario" /></label>
-        <label className="adm-field">Facebook<input className="adm-input" value={f.social.facebook || ""} onChange={(e) => setS("facebook", e.target.value)} placeholder="facebook.com/..." /></label>
-        <label className="adm-field">YouTube<input className="adm-input" value={f.social.youtube || ""} onChange={(e) => setS("youtube", e.target.value)} placeholder="@canal" /></label>
-        <label className="adm-field">
-          WhatsApp
-          <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("whatsapp") ? true : undefined} value={f.social.whatsapp || ""} onChange={(e) => setS("whatsapp", typedPhone(e.target.value))} placeholder="+1 ..." />
-          <FieldError error={shown("whatsapp")} />
-        </label>
-        <label className="adm-field">X<input className="adm-input" value={f.social.x || ""} onChange={(e) => setS("x", e.target.value)} placeholder="@usuario" /></label>
+          <label className="adm-field">
+            {t("adm.sel.status")}
+            <select className="adm-input" value={f.active ? "1" : "0"} onChange={(e) => set("active", e.target.value === "1")}>
+              <option value="1">{t("adm.sel.statusActive")}</option>
+              <option value="0">{t("adm.sel.statusInactive")}</option>
+            </select>
+          </label>
+
+          <label className="adm-field">
+            {t("adm.ref.selfEdit")}
+            <select className="adm-input" value={f.allow_self_edit ? "1" : "0"} onChange={(e) => set("allow_self_edit", e.target.value === "1")}>
+              <option value="1">{t("adm.ref.yes")}</option>
+              <option value="0">{t("adm.ref.no")}</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="ref-section">
+        <div className="ref-section-head">
+          <span className="ref-section-title"><Icon name="share" size={15} />{t("adm.ref.secSocials")}</span>
+        </div>
+        <div className="ref-form-grid">
+          <label className="adm-field">TikTok<input className="adm-input" value={f.social.tiktok || ""} onChange={(e) => setS("tiktok", e.target.value)} placeholder="@usuario" /></label>
+          <label className="adm-field">Instagram<input className="adm-input" value={f.social.instagram || ""} onChange={(e) => setS("instagram", e.target.value)} placeholder="@usuario" /></label>
+          <label className="adm-field">Facebook<input className="adm-input" value={f.social.facebook || ""} onChange={(e) => setS("facebook", e.target.value)} placeholder="facebook.com/..." /></label>
+          <label className="adm-field">YouTube<input className="adm-input" value={f.social.youtube || ""} onChange={(e) => setS("youtube", e.target.value)} placeholder="@canal" /></label>
+          <label className="adm-field">
+            WhatsApp
+            <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("whatsapp") ? true : undefined} value={f.social.whatsapp || ""} onChange={(e) => setS("whatsapp", typedPhone(e.target.value))} placeholder="+1 ..." />
+            <FieldError error={shown("whatsapp")} />
+          </label>
+          <label className="adm-field">X<input className="adm-input" value={f.social.x || ""} onChange={(e) => setS("x", e.target.value)} placeholder="@usuario" /></label>
+        </div>
 
         <div className="ref-social-other">
           <div className="adm-actions" style={{ justifyContent: "space-between" }}>
@@ -290,15 +303,16 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
             </div>
           ))}
         </div>
-
-        <PayoutAccountFields value={f.payout} onChange={(p) => set("payout", p)} readOnly={!canEditPayout} />
-
-        <label className="adm-field" style={{ gridColumn: "1 / -1" }}>
-          {t("adm.sel.notes")}
-          <input className="adm-input" value={f.notes} onChange={(e) => set("notes", e.target.value)} />
-        </label>
       </div>
-      <div className="adm-actions" style={{ marginTop: 12 }}>
+
+      <PayoutAccountFields value={f.payout} onChange={(p) => set("payout", p)} readOnly={!canEditPayout} />
+
+      <label className="adm-field">
+        {t("adm.sel.notes")}
+        <input className="adm-input" value={f.notes} onChange={(e) => set("notes", e.target.value)} />
+      </label>
+
+      <div className="ref-form-foot">
         <button className="btn-sm primary" disabled={busy || uploadingPhoto}><Icon name="save" size={14} />{t("adm.sel.save")}</button>
         <button type="button" className="btn-sm" onClick={onCancel}>{t("adm.ord.cancel")}</button>
       </div>
@@ -311,7 +325,7 @@ function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onO
   const { toast } = useFeedback();
   const text = t("adm.sel.shareText", { name: TENANT.name });
   const copy = async (v, label) => { toast({ tone: (await copyText(v)) ? "success" : "error", title: label }); };
-  const mainLink = p.short_url || p.referral_url;
+  const mainLink = p.referral_url || p.short_url;
 
   return (
     <div className={`sel-card ${p.active ? "" : "off"}`}>
@@ -585,10 +599,10 @@ export default function Referrals({ onChanged, go }) {
               <b>{qrTarget.name} · {qrTarget.code}</b>
               <button type="button" className="btn-xs" onClick={() => setQrTarget(null)}><Icon name="close" size={14} /></button>
             </div>
-            <div className="ref-qr-box" dangerouslySetInnerHTML={{ __html: qrSvgMarkup(qrTarget.short_url || qrTarget.referral_url) }} />
-            <code style={{ fontSize: 12, wordBreak: "break-all" }}>{qrTarget.short_url || qrTarget.referral_url}</code>
+            <div className="ref-qr-box" dangerouslySetInnerHTML={{ __html: qrSvgMarkup(qrTarget.referral_url || qrTarget.short_url) }} />
+            <code style={{ fontSize: 12, wordBreak: "break-all" }}>{qrTarget.referral_url || qrTarget.short_url}</code>
             <div className="adm-actions" style={{ justifyContent: "center", marginTop: 14 }}>
-              <button type="button" className="btn-sm primary" onClick={() => downloadQrSvg(qrTarget.short_url || qrTarget.referral_url, `qr-${qrTarget.code}.svg`)}>
+              <button type="button" className="btn-sm primary" onClick={() => downloadQrSvg(qrTarget.referral_url || qrTarget.short_url, `qr-${qrTarget.code}.svg`)}>
                 <Icon name="download" size={14} />{t("adm.ref.qrDownload")}
               </button>
             </div>

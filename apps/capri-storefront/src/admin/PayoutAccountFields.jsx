@@ -1,4 +1,5 @@
 import { useLang } from "../i18n/LanguageContext.jsx";
+import Icon from "./icons.jsx";
 
 /**
  * Reusable payout destination fields shared by Admin Referrals form and the
@@ -103,7 +104,7 @@ export default function PayoutAccountFields({ value, onChange, readOnly = false 
   if (readOnly) {
     return (
       <div className="ref-payout-ro">
-        <div className="ref-payout-ro-title">{t("adm.ref.payoutTitle")}</div>
+        <div className="ref-payout-ro-title"><Icon name="wallet" size={15} />{t("adm.ref.payoutTitle")}</div>
         <div className="muted" style={{ fontSize: 13 }}>
           {v._masked_summary || t("adm.ref.payoutEmpty")}
         </div>
@@ -115,10 +116,10 @@ export default function PayoutAccountFields({ value, onChange, readOnly = false 
   return (
     <div className="ref-payout-box">
       <div className="ref-payout-head">
-        <b>{t("adm.ref.payoutTitle")}</b>
+        <span className="ref-section-title"><Icon name="wallet" size={15} />{t("adm.ref.payoutTitle")}</span>
         <small className="muted">{t("adm.ref.payoutFutureHint")}</small>
       </div>
-      <div className="adm-form-grid">
+      <div className="ref-form-grid">
         <label className="adm-field">
           {t("adm.ref.payoutMethod")}
           <select className="adm-input" value={v.method} onChange={(e) => set("method", e.target.value)}>

@@ -34,12 +34,13 @@ export async function POST(req: MedusaRequest<TrackBody>, res: MedusaResponse): 
   }
 
   const sessionKey = sanitizeSessionKey(body.session_key);
+  let tracked = false;
   if (sessionKey) {
     try {
       const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",")[0]?.trim();
       const ip = forwarded || req.ip || "0.0.0.0";
       const ua = String(req.headers["user-agent"] ?? "");
-      await recordReferralVisit(req.scope, {
+      const out = await recordReferralVisit(req.scope, {
         sellerId: seller.id,
         sellerCode: seller.code,
         source: body.src ?? null,
@@ -49,13 +50,15 @@ export async function POST(req: MedusaRequest<TrackBody>, res: MedusaResponse): 
         sessionKey,
         visitorHash: hashVisitor(ip, ua),
       });
+      tracked = out.recorded;
     } catch (error) {
-      logger.warn(`[referrals] track visit failed for ${seller.code}: ${(error as Error).message}`);
+      logger.error(`[referrals] track visit failed for ${seller.code}: ${(error as Error).message}`);
     }
   }
 
   res.json({
     ok: true,
+    tracked,
     seller: {
       code: seller.code,
       name: seller.name,

@@ -10,7 +10,7 @@ import {
   type StoredPayoutAccount,
 } from "./payout-account";
 import {
-  deriveSellerCode,
+  derivePromoterCode,
   normalizeSellerCode,
   normalizeSocial,
   parseAttributionDays,
@@ -131,7 +131,7 @@ export async function validatePromoterBody(
       if (taken.has(normalized)) throw new PromoterInputError("code_taken", "Referral code is already in use.", 409);
       out["code"] = normalized;
     } else {
-      out["code"] = deriveSellerCode(out["name"], taken);
+      out["code"] = derivePromoterCode(out["name"], taken);
     }
   }
 

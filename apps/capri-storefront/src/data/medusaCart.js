@@ -5,6 +5,7 @@
 // the /store/carts/:id/configured-line route (the client never sends a total).
 import { medusa } from "./medusa.js";
 import { preparePrescriptionFile } from "../lib/imagePrep.js";
+import { getReferral, getReferralSessionKey, getReferralSource } from "./referral.js";
 
 const CART_KEY = "oer_medusa_cart";
 
@@ -57,8 +58,22 @@ export async function ensureCart() {
       if (cart && !cart.completed_at) return cart;
     } catch { /* fall through to create */ }
   }
+  const refCode = getReferral();
+  const createPayload = {
+    region_id: await regionId(),
+    locale: activeLocale(),
+    ...(refCode
+      ? {
+          metadata: {
+            seller_code: refCode,
+            seller_source: getReferralSource() || "link",
+            referral_session_key: getReferralSessionKey(),
+          },
+        }
+      : {}),
+  };
   const { cart } = await medusa.store.cart.create(
-    { region_id: await regionId(), locale: activeLocale() },
+    createPayload,
     { fields: CART_FIELDS }
   );
   writeId(cart.id);

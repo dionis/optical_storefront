@@ -9,6 +9,7 @@ import {
   SELLER_SOURCES,
   attributeSale,
   customerInitials,
+  derivePromoterCode,
   deriveSellerCode,
   goalProgress,
   groupSellerStats,
@@ -474,12 +475,28 @@ describe("online promoters (kind = 'promoter')", () => {
     });
   });
 
-  it("builds clean /r/CODE short links and /promotor dashboard links for promoters", () => {
+  it("derives compact 4-char promoter codes without confusing 0/O/1/I and avoids taken codes", () => {
+    const code = derivePromoterCode("María González");
+    expect(code).toMatch(/^MG[2-9A-HJ-NP-Z]{2}$/);
+    expect(code).toHaveLength(4);
+    expect(normalizeSellerCode(code)).toBe(code);
+
+    const single = derivePromoterCode("Sofía");
+    expect(single).toMatch(/^SO[2-9A-HJ-NP-Z]{2}$/);
+    expect(single).toHaveLength(4);
+
+    const taken = new Set([code]);
+    const next = derivePromoterCode("María González", taken);
+    expect(next).not.toBe(code);
+    expect(next).toHaveLength(4);
+  });
+
+  it("builds home /?ref=CODE referral links, /r/CODE short links, and /promotor dashboard links", () => {
     const links = sellerLinks({ id: "sel_p1", code: "SOFIA", token_version: 2, kind: "promoter" });
+    expect(links.referral_url).toBe("https://shop.example/?ref=SOFIA");
     expect(links.short_url).toBe("https://shop.example/r/SOFIA");
-    expect(links.referral_url).toBe("https://shop.example/r/SOFIA");
-    expect(links.social_links.youtube).toBe("https://shop.example/r/SOFIA?src=youtube");
-    expect(links.social_links.tiktok).toBe("https://shop.example/r/SOFIA?src=tiktok");
+    expect(links.social_links.youtube).toBe("https://shop.example/?ref=SOFIA&src=youtube");
+    expect(links.social_links.tiktok).toBe("https://shop.example/?ref=SOFIA&src=tiktok");
     expect(links.promoter_dashboard_url.startsWith("https://shop.example/promotor?t=")).toBe(true);
     expect(links.dashboard_url).toBe(links.promoter_dashboard_url);
   });

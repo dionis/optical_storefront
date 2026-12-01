@@ -128,58 +128,71 @@ function SelfEditForm({ seller, token, onSaved }) {
   };
 
   return (
-    <form className="adm-card" style={{ marginTop: 16 }} onSubmit={submit}>
+    <form className="adm-card ref-form" style={{ marginTop: 16 }} onSubmit={submit}>
       <h3><Icon name="edit" size={16} />{t("vd.editTitle")}</h3>
-      <p className="adm-sub" style={{ marginTop: -4 }}>{t("vd.editHint")}</p>
-      <div className="adm-form-grid">
-        <div className="ref-avatar-wrap">
-          {f.photo_url ? (
-            <img src={f.photo_url} alt={f.name || "avatar"} className="ref-avatar-img lg" />
-          ) : (
-            <span className="sel-avatar" style={{ width: 64, height: 64, fontSize: 20 }}>{initials(f.name)}</span>
-          )}
-          <div>
-            <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>{t("adm.ref.photo")}</div>
-            <div className="adm-actions">
-              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhoto} />
-              <button type="button" className="btn-sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                <Icon name="camera" size={14} />{uploading ? t("adm.ref.uploading") : t("adm.ref.uploadPhoto")}
+      <p className="adm-sub" style={{ marginTop: -8, marginBottom: 0 }}>{t("vd.editHint")}</p>
+
+      <div className="ref-avatar-wrap">
+        {f.photo_url ? (
+          <img src={f.photo_url} alt={f.name || "avatar"} className="ref-avatar-img lg" />
+        ) : (
+          <span className="ref-avatar-fallback">{initials(f.name)}</span>
+        )}
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: "var(--adm-ink)" }}>{t("adm.ref.photo")}</div>
+          <div className="adm-actions">
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhoto} />
+            <button type="button" className="btn-sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+              <Icon name="camera" size={14} />{uploading ? t("adm.ref.uploading") : t("adm.ref.uploadPhoto")}
+            </button>
+            {f.photo_url && (
+              <button type="button" className="btn-xs warn" onClick={() => set("photo_url", "")}>
+                <Icon name="trash" size={13} />{t("adm.ref.removePhoto")}
               </button>
-              {f.photo_url && (
-                <button type="button" className="btn-xs warn" onClick={() => set("photo_url", "")}>
-                  <Icon name="trash" size={13} />{t("adm.ref.removePhoto")}
-                </button>
-              )}
-            </div>
+            )}
           </div>
         </div>
+      </div>
 
-        <label className="adm-field">
-          {t("adm.ref.fullName")} *
-          <input className="adm-input" required maxLength={LIMITS.name} aria-invalid={shown("name") ? true : undefined} value={f.name} onChange={(e) => set("name", e.target.value)} />
-          <FieldError error={shown("name")} />
-        </label>
-        <label className="adm-field">
-          {t("adm.login.email")}
-          <input className="adm-input" type="email" maxLength={LIMITS.email} aria-invalid={shown("email") ? true : undefined} value={f.email} onChange={(e) => set("email", typedEmail(e.target.value))} />
-          <FieldError error={shown("email")} />
-        </label>
-        <label className="adm-field">
-          {t("adm.sel.phone")}
-          <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("phone") ? true : undefined} value={f.phone} onChange={(e) => set("phone", typedPhone(e.target.value))} />
-          <FieldError error={shown("phone")} />
-        </label>
+      <div className="ref-section">
+        <div className="ref-section-head">
+          <span className="ref-section-title"><Icon name="user" size={15} />{t("adm.ref.secGeneral")}</span>
+        </div>
+        <div className="ref-form-grid">
+          <label className="adm-field">
+            {t("adm.ref.fullName")} *
+            <input className="adm-input" required maxLength={LIMITS.name} aria-invalid={shown("name") ? true : undefined} value={f.name} onChange={(e) => set("name", e.target.value)} />
+            <FieldError error={shown("name")} />
+          </label>
+          <label className="adm-field">
+            {t("adm.login.email")}
+            <input className="adm-input" type="email" maxLength={LIMITS.email} aria-invalid={shown("email") ? true : undefined} value={f.email} onChange={(e) => set("email", typedEmail(e.target.value))} />
+            <FieldError error={shown("email")} />
+          </label>
+          <label className="adm-field">
+            {t("adm.sel.phone")}
+            <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("phone") ? true : undefined} value={f.phone} onChange={(e) => set("phone", typedPhone(e.target.value))} />
+            <FieldError error={shown("phone")} />
+          </label>
+        </div>
+      </div>
 
-        <label className="adm-field">TikTok<input className="adm-input" value={f.social.tiktok} onChange={(e) => setS("tiktok", e.target.value)} placeholder="@usuario" /></label>
-        <label className="adm-field">Instagram<input className="adm-input" value={f.social.instagram} onChange={(e) => setS("instagram", e.target.value)} placeholder="@usuario" /></label>
-        <label className="adm-field">Facebook<input className="adm-input" value={f.social.facebook} onChange={(e) => setS("facebook", e.target.value)} /></label>
-        <label className="adm-field">YouTube<input className="adm-input" value={f.social.youtube} onChange={(e) => setS("youtube", e.target.value)} placeholder="@canal" /></label>
-        <label className="adm-field">
-          WhatsApp
-          <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("whatsapp") ? true : undefined} value={f.social.whatsapp} onChange={(e) => setS("whatsapp", typedPhone(e.target.value))} placeholder="+1 ..." />
-          <FieldError error={shown("whatsapp")} />
-        </label>
-        <label className="adm-field">X<input className="adm-input" value={f.social.x} onChange={(e) => setS("x", e.target.value)} placeholder="@usuario" /></label>
+      <div className="ref-section">
+        <div className="ref-section-head">
+          <span className="ref-section-title"><Icon name="share" size={15} />{t("adm.ref.secSocials")}</span>
+        </div>
+        <div className="ref-form-grid">
+          <label className="adm-field">TikTok<input className="adm-input" value={f.social.tiktok} onChange={(e) => setS("tiktok", e.target.value)} placeholder="@usuario" /></label>
+          <label className="adm-field">Instagram<input className="adm-input" value={f.social.instagram} onChange={(e) => setS("instagram", e.target.value)} placeholder="@usuario" /></label>
+          <label className="adm-field">Facebook<input className="adm-input" value={f.social.facebook} onChange={(e) => setS("facebook", e.target.value)} /></label>
+          <label className="adm-field">YouTube<input className="adm-input" value={f.social.youtube} onChange={(e) => setS("youtube", e.target.value)} placeholder="@canal" /></label>
+          <label className="adm-field">
+            WhatsApp
+            <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("whatsapp") ? true : undefined} value={f.social.whatsapp} onChange={(e) => setS("whatsapp", typedPhone(e.target.value))} placeholder="+1 ..." />
+            <FieldError error={shown("whatsapp")} />
+          </label>
+          <label className="adm-field">X<input className="adm-input" value={f.social.x} onChange={(e) => setS("x", e.target.value)} placeholder="@usuario" /></label>
+        </div>
 
         <div className="ref-social-other">
           <div className="adm-actions" style={{ justifyContent: "space-between" }}>
@@ -194,10 +207,11 @@ function SelfEditForm({ seller, token, onSaved }) {
             </div>
           ))}
         </div>
-
-        <PayoutAccountFields value={f.payout} onChange={(p) => set("payout", p)} />
       </div>
-      <div className="adm-actions" style={{ marginTop: 12 }}>
+
+      <PayoutAccountFields value={f.payout} onChange={(p) => set("payout", p)} />
+
+      <div className="ref-form-foot">
         <button className="btn-sm primary" disabled={busy || uploading}><Icon name="save" size={14} />{t("adm.sel.save")}</button>
       </div>
     </form>
@@ -233,7 +247,7 @@ export default function SellerDashboard() {
   const text = t("adm.sel.shareText", { name: TENANT.name });
   const copy = async (v, label) => toast({ tone: (await copyText(v)) ? "success" : "error", title: label });
   const stageText = (o) => (o.terminal && o.terminal !== "payment_pending" ? t(TERMINAL_BY_KEY[o.terminal]?.label || o.terminal) : t(STAGE_BY_KEY[o.stage]?.label || o.stage));
-  const mainLink = seller?.short_url || seller?.referral_url || "";
+  const mainLink = seller?.referral_url || seller?.short_url || "";
   const cur = data?.totals?.currency_code || "usd";
 
   return (

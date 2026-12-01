@@ -100,6 +100,46 @@ export function deriveSellerCode(name: unknown, taken: Set<string> = new Set()):
   return (withInitial.slice(0, 8) + crypto.randomBytes(2).toString("hex").toUpperCase()).slice(0, SELLER_CODE_MAX);
 }
 
+const PROMOTER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+/**
+ * Derive a compact 4-character referral code for an online promoter so shared
+ * URLs stay short (e.g. "María González" → "MG7K", "Sofía" → "SO4M").
+ * Expands to 5 characters only if 4-character candidates for that prefix are taken.
+ */
+export function derivePromoterCode(name: unknown, taken: Set<string> = new Set()): string {
+  const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ");
+  const words = fold(String(name ?? "")).split(/\s+/).filter(Boolean);
+  let prefix = "";
+  if (words.length >= 2) {
+    prefix = `${words[0][0] ?? ""}${words[1][0] ?? ""}`;
+  } else if (words.length === 1) {
+    prefix = words[0].slice(0, 2);
+  }
+  while (prefix.length < 2) prefix += "R";
+  prefix = prefix.replace(/[^A-Z0-9]/g, "R").slice(0, 2);
+
+  const isFree = (c: string) => !taken.has(c);
+  const len = PROMOTER_ALPHABET.length;
+  for (let i = 0; i < 64; i++) {
+    const b = crypto.randomBytes(2);
+    const candidate = `${prefix}${PROMOTER_ALPHABET[b[0] % len]}${PROMOTER_ALPHABET[b[1] % len]}`;
+    if (isFree(candidate)) return candidate;
+  }
+  for (let a = 0; a < len; a++) {
+    for (let b = 0; b < len; b++) {
+      const candidate = `${prefix}${PROMOTER_ALPHABET[a]}${PROMOTER_ALPHABET[b]}`;
+      if (isFree(candidate)) return candidate;
+    }
+  }
+  for (let n = 0; n < 500; n++) {
+    const b = crypto.randomBytes(3);
+    const candidate = `${prefix}${PROMOTER_ALPHABET[b[0] % len]}${PROMOTER_ALPHABET[b[1] % len]}${PROMOTER_ALPHABET[b[2] % len]}`;
+    if (isFree(candidate)) return candidate;
+  }
+  return `${prefix}${crypto.randomBytes(2).toString("hex").toUpperCase()}`.slice(0, SELLER_CODE_MAX);
+}
+
 // ── Dashboard link tokens ────────────────────────────────────────────────────
 
 /**
@@ -262,15 +302,10 @@ export function sellerLinks(
   const code = encodeURIComponent(seller.code);
   const token = encodeURIComponent(signSellerToken(seller.id, seller.token_version));
   const short_url = `${origin}/r/${code}`;
-  const query_url = `${origin}/?ref=${code}`;
-  const referral_url = isPromoter ? short_url : query_url;
+  const referral_url = `${origin}/?ref=${code}`;
   const social_links = {} as Record<SellerSource, string>;
   for (const source of SELLER_SOURCES) {
-    if (source === DEFAULT_SELLER_SOURCE) {
-      social_links[source] = referral_url;
-    } else {
-      social_links[source] = isPromoter ? `${short_url}?src=${source}` : `${query_url}&src=${source}`;
-    }
+    social_links[source] = source === DEFAULT_SELLER_SOURCE ? referral_url : `${referral_url}&src=${source}`;
   }
   const promoter_dashboard_url = `${origin}/promotor?t=${token}`;
   const dashboard_url = isPromoter ? promoter_dashboard_url : `${origin}/vendedor?t=${token}`;

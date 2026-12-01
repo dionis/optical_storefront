@@ -20,6 +20,8 @@ function randomSessionKey() {
 
 export function getReferralSessionKey() {
   try {
+    const saved = readRaw()?.session_key;
+    if (saved) return saved;
     let k = sessionStorage.getItem(SESSION_KEY);
     if (!k) {
       k = randomSessionKey();
@@ -70,9 +72,11 @@ export function captureReferral(search, opts = {}) {
     const src = String(rawSrc).trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) || "link";
     const prev = readRaw();
     const same = prev && prev.code === code && prev.src === src;
+    const sessionKey = (same && prev.session_key) || getReferralSessionKey();
     const entry = {
       code,
       src,
+      session_key: sessionKey,
       at: Date.now(),
       expires_at: same ? prev.expires_at : Date.now() + DEFAULT_TTL_MS,
       name: same ? prev.name || null : null,
@@ -81,8 +85,6 @@ export function captureReferral(search, opts = {}) {
     };
     localStorage.setItem(KEY, JSON.stringify(entry));
     notifyUpdated();
-
-    const sessionKey = getReferralSessionKey();
     const dedup = `${code}:${src}:${sessionKey}`;
     if (!trackedInTab.has(dedup)) {
       trackedInTab.add(dedup);

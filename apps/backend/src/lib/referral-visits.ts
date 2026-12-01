@@ -3,6 +3,7 @@ import type { Knex } from "@mikro-orm/knex";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { normalizeSellerSourceLoose } from "./order-board";
+import { tenant } from "./tenant";
 
 /**
  * Referral access / visit tracking (`referral_visit` table).
@@ -111,34 +112,37 @@ export interface RecordVisitInput {
 
 /**
  * Inserts one visit row idempotently per `(seller_code, session_key)`.
- * Uses Knex `ON CONFLICT DO NOTHING` so refreshes never double-count.
+ * Matches the partial unique index `IDX_referral_visit_session (seller_code, session_key) WHERE deleted_at IS NULL`.
  */
 export async function recordReferralVisit(container: MedusaContainer, input: RecordVisitInput): Promise<{ recorded: boolean }> {
   const pg = container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
   const now = input.now ?? new Date();
   const id = `rvis_${crypto.randomBytes(10).toString("hex")}`;
   const source = normalizeSellerSourceLoose(input.source) ?? "link";
-  const rows = await pg("referral_visit")
-    .insert({
+  const result = await pg.raw<{ rows?: Array<{ id: string }> }>(
+    `INSERT INTO referral_visit (
+       id, seller_id, seller_code, source, landing_path, storefront_origin,
+       referrer_host, session_key, visitor_hash, converted_order_id,
+       visited_at, created_at, updated_at, deleted_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL)
+     ON CONFLICT (seller_code, session_key) WHERE deleted_at IS NULL DO NOTHING
+     RETURNING id`,
+    [
       id,
-      seller_id: input.sellerId,
-      seller_code: input.sellerCode.toUpperCase(),
+      input.sellerId,
+      input.sellerCode.toUpperCase(),
       source,
-      landing_path: input.landingPath,
-      storefront_origin: input.storefrontOrigin,
-      referrer_host: input.referrerHost,
-      session_key: input.sessionKey,
-      visitor_hash: input.visitorHash,
-      converted_order_id: null,
-      visited_at: now,
-      created_at: now,
-      updated_at: now,
-      deleted_at: null,
-    })
-    .onConflict(["seller_code", "session_key"])
-    .ignore()
-    .returning("id");
-  return { recorded: Array.isArray(rows) ? rows.length > 0 : Boolean(rows) };
+      input.landingPath,
+      input.storefrontOrigin,
+      input.referrerHost,
+      input.sessionKey,
+      input.visitorHash,
+      now,
+      now,
+      now,
+    ]
+  );
+  return { recorded: (result.rows?.length ?? 0) > 0 };
 }
 
 /** Links a completed web order back to the visit session that brought the buyer (best-effort). */
@@ -158,6 +162,26 @@ export async function markVisitConverted(
     .update({ converted_order_id: orderId, updated_at: new Date() });
 }
 
+function applyLocalVisitDateRange(q: Knex.QueryBuilder, pg: Knex, from?: string | null, to?: string | null): void {
+  const tz = tenant().timezone || "UTC";
+  if (from) {
+    const fromDay = from.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fromDay)) {
+      q.whereRaw("(visited_at AT TIME ZONE ?)::date >= ?", [tz, fromDay]);
+    } else {
+      q.where("visited_at", ">=", from);
+    }
+  }
+  if (to) {
+    const toDay = to.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(toDay)) {
+      q.whereRaw("(visited_at AT TIME ZONE ?)::date <= ?", [tz, toDay]);
+    } else {
+      q.where("visited_at", "<=", to);
+    }
+  }
+}
+
 export async function visitStatsBySeller(
   container: MedusaContainer,
   opts: { from?: string | null; to?: string | null; sellerIds?: string[] }
@@ -165,11 +189,7 @@ export async function visitStatsBySeller(
   const pg = container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
   const q = pg("referral_visit").whereNull("deleted_at");
   if (opts.sellerIds?.length) q.whereIn("seller_id", opts.sellerIds);
-  if (opts.from) q.where("visited_at", ">=", opts.from);
-  if (opts.to) {
-    const end = /^\d{4}-\d{2}-\d{2}$/.test(opts.to) ? `${opts.to}T23:59:59.999Z` : opts.to;
-    q.where("visited_at", "<=", end);
-  }
+  applyLocalVisitDateRange(q, pg, opts.from, opts.to);
 
   const [totals, bySrc] = (await Promise.all([
     q
@@ -219,11 +239,7 @@ export async function listSellerVisits(
 ): Promise<VisitRow[]> {
   const pg = container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
   const q = pg("referral_visit").whereNull("deleted_at").where({ seller_id: sellerId });
-  if (opts.from) q.where("visited_at", ">=", opts.from);
-  if (opts.to) {
-    const end = /^\d{4}-\d{2}-\d{2}$/.test(opts.to) ? `${opts.to}T23:59:59.999Z` : opts.to;
-    q.where("visited_at", "<=", end);
-  }
+  applyLocalVisitDateRange(q, pg, opts.from, opts.to);
   const rows = (await q
     .orderBy("visited_at", "desc")
     .limit(Math.min(200, Math.max(1, opts.limit ?? 100)))

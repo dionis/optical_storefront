@@ -1,5 +1,5 @@
 import { useEffect, lazy, Suspense } from "react";
-import { Routes, Route, useLocation, useParams, Navigate } from "react-router-dom";
+import { Routes, Route, useLocation, useParams, useNavigate } from "react-router-dom";
 import { loadLive, startAutoRevalidate } from "./data/catalogStore.js";
 import { trackAccess } from "./admin/analytics.js";
 import { initSfx } from "./lib/sfx.js";
@@ -44,19 +44,21 @@ const RouteFallback = () => (
 function ReferralRedirect() {
   const { code } = useParams();
   const { search, pathname } = useLocation();
+  const navigate = useNavigate();
   useEffect(() => {
     captureReferral(search, { codeOverride: code, pathname });
-  }, [code, search, pathname]);
-  const rawTo = new URLSearchParams(search).get("to") || "/";
-  const safeTo = rawTo.startsWith("/") && !rawTo.startsWith("//") ? rawTo : "/";
-  return <Navigate to={safeTo} replace />;
+    const rawTo = new URLSearchParams(search).get("to") || "/";
+    const safeTo = rawTo.startsWith("/") && !rawTo.startsWith("//") ? rawTo : "/";
+    navigate(safeTo, { replace: true });
+  }, [code, search, pathname, navigate]);
+  return <Home />;
 }
 
 export default function App() {
   const { pathname, search } = useLocation();
-  // Enlace de referido de un vendedor (`?ref=CODIGO`): se guarda 30 días y
+  // Enlace de referido de un vendedor o promotor (`?ref=CODIGO`): se guarda y
   // viaja con la compra para atribuirle la venta.
-  useEffect(() => { captureReferral(search); }, [search]);
+  useEffect(() => { captureReferral(search, { pathname }); }, [search, pathname]);
   const isAdmin = pathname.startsWith("/admin");
   useEffect(() => { loadLive(); trackAccess(); initSfx(); }, []);
   // El catálogo se revalida solo al volver a la pestaña o al recuperar la red.
@@ -115,6 +117,7 @@ export default function App() {
               <Route path="/my-orders" element={<MyOrders />} />
               <Route path="/vendedor" element={<SellerDashboard />} />
               <Route path="/promotor" element={<SellerDashboard />} />
+              <Route path="*" element={<Home />} />
             </Routes>
             </Suspense>
           </main>
