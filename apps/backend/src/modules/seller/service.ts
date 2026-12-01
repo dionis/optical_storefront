@@ -1,5 +1,5 @@
 import { MedusaService } from "@medusajs/framework/utils";
-import { Seller } from "./models/index";
+import { ReferralPayout, ReferralVisit, Seller } from "./models/index";
 
 /**
  * CRUD only — code derivation, token signing and stats live in
@@ -7,4 +7,6 @@ import { Seller } from "./models/index";
  */
 export default class SellerModuleService extends MedusaService({
   Seller,
+  ReferralVisit,
+  ReferralPayout,
 }) {}

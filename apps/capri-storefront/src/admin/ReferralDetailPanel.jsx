@@ -1,0 +1,247 @@
+import { useEffect, useState } from "react";
+import { useLang } from "../i18n/LanguageContext.jsx";
+import { useFeedback } from "../components/Feedback.jsx";
+import Icon from "./icons.jsx";
+import { money as fmtMoney, shortDate, STAGE_BY_KEY, stageErrorText, TERMINAL_BY_KEY } from "./adminOrders.js";
+import { createReferralPayout, fetchReferralActivity, voidReferralPayout } from "./adminReferrals.js";
+import { PAYOUT_METHOD_OPTIONS } from "./PayoutAccountFields.jsx";
+import { SOURCE_ICON } from "./sellerShared.jsx";
+
+export default function ReferralDetailPanel({ promoter, stat, from, to, canPayout, go, onClose, onPayoutChanged }) {
+  const { t, lang } = useLang();
+  const { toast, confirm } = useFeedback();
+  const [tab, setTab] = useState("visits");
+  const [loading, setLoading] = useState(true);
+  const [activity, setActivity] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [payForm, setPayForm] = useState({
+    amount: "",
+    method: promoter?.payout_account_masked?.method || "bank_transfer",
+    reference: "",
+    period_from: from || "",
+    period_to: to || "",
+    notes: "",
+  });
+
+  const load = () => {
+    if (!promoter?.id) return;
+    setLoading(true);
+    fetchReferralActivity(promoter.id, { from, to, limit: 150 })
+      .then((res) => {
+        setActivity(res);
+        setPayForm((f) => ({
+          ...f,
+          amount: f.amount || (res?.balance?.pending > 0 ? String(res.balance.pending) : ""),
+        }));
+      })
+      .catch(() => setActivity(null))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(load, [promoter?.id, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!promoter) return null;
+
+  const submitPayout = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await createReferralPayout(promoter.id, {
+        amount: Number(payForm.amount),
+        method: payForm.method,
+        reference: payForm.reference,
+        period_from: payForm.period_from,
+        period_to: payForm.period_to,
+        notes: payForm.notes,
+      });
+      toast({ tone: "success", title: t("adm.ref.payoutCreated") });
+      setPayForm((f) => ({ ...f, amount: "", reference: "", notes: "" }));
+      load();
+      onPayoutChanged?.();
+    } catch (err) {
+      toast({ tone: "error", title: stageErrorText(t, err, "adm.err.sel.saveFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVoid = async (p) => {
+    if (!(await confirm({ tone: "danger", title: t("adm.ref.voidTitle"), message: t("adm.ref.voidBody"), confirmLabel: t("adm.ref.voidAction") }))) return;
+    setBusy(true);
+    try {
+      await voidReferralPayout(promoter.id, p.id);
+      toast({ tone: "success", title: t("adm.ref.payoutVoided") });
+      load();
+      onPayoutChanged?.();
+    } catch (err) {
+      toast({ tone: "error", title: stageErrorText(t, err, "adm.err.sel.saveFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stageText = (o) => (o.terminal && o.terminal !== "payment_pending" ? t(TERMINAL_BY_KEY[o.terminal]?.label || o.terminal) : t(STAGE_BY_KEY[o.stage]?.label || o.stage));
+  const bal = activity?.balance || { earned: stat?.commission_all_time ?? 0, paid: stat?.commission_paid ?? 0, pending: stat?.commission_pending ?? 0 };
+
+  return (
+    <div className="ref-modal-backdrop" onClick={onClose}>
+      <div className="ref-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="ref-modal-head">
+          <div className="sel-head">
+            {promoter.photo_url ? (
+              <img className="ref-avatar-img" src={promoter.photo_url} alt={promoter.name} />
+            ) : (
+              <span className="sel-avatar">{String(promoter.name || "?").slice(0, 2).toUpperCase()}</span>
+            )}
+            <div className="sel-name">
+              <b>{promoter.name}</b>
+              <small>{promoter.code} · {promoter.commission_pct}% · {promoter.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: promoter.attribution_days })}</small>
+            </div>
+          </div>
+          <button type="button" className="btn-xs" onClick={onClose} aria-label={t("adm.sp.close")}><Icon name="close" size={14} /></button>
+        </div>
+
+        <div className="cost-kpi-row" style={{ marginBottom: 14 }}>
+          <div className="cost-kpi"><small>{t("adm.ref.kpiVisits")}</small><b>{stat?.visits ?? 0}</b><em>{t("adm.ref.uniqueN", { n: stat?.unique_visitors ?? 0 })}</em></div>
+          <div className="cost-kpi"><small>{t("adm.ref.kpiConv")}</small><b>{stat?.conversion_rate ?? 0}%</b><em>{t("adm.ref.ordersN", { n: stat?.orders ?? 0 })}</em></div>
+          <div className="cost-kpi"><small>{t("adm.ref.earnedAll")}</small><b>{fmtMoney(bal.earned, "usd", lang)}</b></div>
+          <div className="cost-kpi good"><small>{t("adm.ref.paidAll")}</small><b>{fmtMoney(bal.paid, "usd", lang)}</b></div>
+          <div className="cost-kpi warn"><small>{t("adm.ref.pendingAll")}</small><b>{fmtMoney(bal.pending, "usd", lang)}</b></div>
+        </div>
+
+        <div className="ref-tabs">
+          <button type="button" className={tab === "visits" ? "on" : ""} onClick={() => setTab("visits")}>{t("adm.ref.tabVisits")}</button>
+          <button type="button" className={tab === "orders" ? "on" : ""} onClick={() => setTab("orders")}>{t("adm.ref.tabOrders")}</button>
+          <button type="button" className={tab === "payouts" ? "on" : ""} onClick={() => setTab("payouts")}>{t("adm.ref.tabPayouts")}</button>
+        </div>
+
+        {loading ? (
+          <div className="adm-skel-rows"><div className="adm-skel" /><div className="adm-skel" /></div>
+        ) : tab === "visits" ? (
+          <div className="ref-tab-body">
+            {(stat?.visits_by_source || []).length > 0 && (
+              <div className="exec-sources" style={{ marginBottom: 12 }}>
+                {stat.visits_by_source.map((x) => (
+                  <span key={x.source} className="adm-chip neutral">
+                    <Icon name={SOURCE_ICON[x.source] || "link"} size={12} />
+                    {t(`adm.src.${x.source}`) === `adm.src.${x.source}` ? x.source : t(`adm.src.${x.source}`)} · {x.visits} ({x.unique_visitors})
+                  </span>
+                ))}
+              </div>
+            )}
+            {!(activity?.visits || []).length ? (
+              <p className="muted">{t("adm.ref.noVisits")}</p>
+            ) : (
+              <div className="adm-table-wrap">
+                <table className="adm-table responsive">
+                  <thead><tr><th>{t("adm.col.date")}</th><th>{t("adm.ref.colSource")}</th><th>{t("adm.ref.colPath")}</th><th>{t("adm.ref.colReferrer")}</th><th>{t("adm.ref.colConverted")}</th></tr></thead>
+                  <tbody>
+                    {activity.visits.map((v) => (
+                      <tr key={v.id}>
+                        <td data-label={t("adm.col.date")}>{shortDate(v.visited_at, lang)}</td>
+                        <td data-label={t("adm.ref.colSource")}><span className="adm-chip neutral"><Icon name={SOURCE_ICON[v.source] || "link"} size={11} />{v.source}</span></td>
+                        <td data-label={t("adm.ref.colPath")}><code>{v.landing_path || "/"}</code></td>
+                        <td data-label={t("adm.ref.colReferrer")}>{v.referrer_host || "—"}</td>
+                        <td data-label={t("adm.ref.colConverted")}>
+                          {v.converted_order_id ? <span className="adm-chip ok"><Icon name="check" size={11} />{t("adm.ref.yes")}</span> : <span className="muted">—</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : tab === "orders" ? (
+          <div className="ref-tab-body">
+            {!(activity?.orders || []).length ? (
+              <p className="muted">{t("adm.ref.noOrders")}</p>
+            ) : (
+              <div className="adm-table-wrap">
+                <table className="adm-table responsive">
+                  <thead><tr><th>{t("adm.col.order")}</th><th>{t("adm.col.date")}</th><th>{t("adm.ref.colSource")}</th><th className="r">{t("adm.col.total")}</th><th className="r">{t("adm.sel.commissions")}</th><th>{t("adm.ord.colStage")}</th></tr></thead>
+                  <tbody>
+                    {activity.orders.map((o) => (
+                      <tr key={o.id} className={go ? "sp-rowlink" : ""} onClick={() => { if (go) { onClose(); go("orders", { search: String(o.display_id || o.id) }); } }}>
+                        <td data-label={t("adm.col.order")}><b>#{o.display_id || o.id}</b></td>
+                        <td data-label={t("adm.col.date")}>{shortDate(o.created_at, lang)}</td>
+                        <td data-label={t("adm.ref.colSource")}><span className="adm-chip neutral"><Icon name={SOURCE_ICON[o.source] || "link"} size={11} />{o.source}</span></td>
+                        <td data-label={t("adm.col.total")} className="r num">{fmtMoney(o.total, o.currency_code, lang)}</td>
+                        <td data-label={t("adm.sel.commissions")} className="r num"><b>{fmtMoney(o.commission, o.currency_code, lang)}</b></td>
+                        <td data-label={t("adm.ord.colStage")}><span className={`adm-chip ${o.terminal && o.terminal !== "payment_pending" ? "bad" : o.stage === "delivered" ? "ok" : ""}`}>{stageText(o)}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="ref-tab-body">
+            <div className="ref-payout-summary">
+              <b>{t("adm.ref.payoutDest")}:</b>{" "}
+              <span>{promoter.payout_account_masked?.summary || t("adm.ref.payoutEmpty")}</span>
+            </div>
+            {canPayout && (
+              <form className="adm-card" style={{ marginBottom: 14 }} onSubmit={submitPayout}>
+                <h4 style={{ marginTop: 0 }}>{t("adm.ref.newPayout")}</h4>
+                <div className="adm-form-grid">
+                  <label className="adm-field">
+                    {t("adm.ref.payoutAmount")} *
+                    <input className="adm-input" type="number" step="0.01" min="0.01" required value={payForm.amount} onChange={(e) => setPayForm((f) => ({ ...f, amount: e.target.value }))} />
+                  </label>
+                  <label className="adm-field">
+                    {t("adm.ref.payoutMethod")}
+                    <select className="adm-input" value={payForm.method} onChange={(e) => setPayForm((f) => ({ ...f, method: e.target.value }))}>
+                      {PAYOUT_METHOD_OPTIONS.map((m) => (
+                        <option key={m} value={m}>{t(`adm.ref.method.${m}`)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="adm-field">
+                    {t("adm.ref.payoutReference")}
+                    <input className="adm-input" value={payForm.reference} onChange={(e) => setPayForm((f) => ({ ...f, reference: e.target.value }))} placeholder="TX-..." />
+                  </label>
+                  <label className="adm-field">
+                    {t("adm.ref.payoutNotes")}
+                    <input className="adm-input" value={payForm.notes} onChange={(e) => setPayForm((f) => ({ ...f, notes: e.target.value }))} />
+                  </label>
+                </div>
+                <div className="adm-actions" style={{ marginTop: 10 }}>
+                  <button className="btn-sm primary" disabled={busy}><Icon name="check" size={14} />{t("adm.ref.recordPayout")}</button>
+                </div>
+              </form>
+            )}
+            {!(activity?.payouts || []).length ? (
+              <p className="muted">{t("adm.ref.noPayouts")}</p>
+            ) : (
+              <div className="adm-table-wrap">
+                <table className="adm-table responsive">
+                  <thead><tr><th>{t("adm.col.date")}</th><th>{t("adm.ref.payoutMethod")}</th><th>{t("adm.ref.payoutReference")}</th><th className="r">{t("adm.ref.payoutAmount")}</th><th>{t("adm.sel.status")}</th>{canPayout && <th />}</tr></thead>
+                  <tbody>
+                    {activity.payouts.map((p) => (
+                      <tr key={p.id}>
+                        <td data-label={t("adm.col.date")}>{shortDate(p.paid_at || p.created_at, lang)}</td>
+                        <td data-label={t("adm.ref.payoutMethod")}>{t(`adm.ref.method.${p.method}`) === `adm.ref.method.${p.method}` ? p.method : t(`adm.ref.method.${p.method}`)}</td>
+                        <td data-label={t("adm.ref.payoutReference")}>{p.reference || "—"}</td>
+                        <td data-label={t("adm.ref.payoutAmount")} className="r num"><b>{fmtMoney(p.amount, p.currency_code, lang)}</b></td>
+                        <td data-label={t("adm.sel.status")}><span className={`adm-chip ${p.status === "voided" || p.status === "failed" ? "bad" : "ok"}`}>{t(`adm.ref.pstatus.${p.status}`)}</span></td>
+                        {canPayout && (
+                          <td>
+                            {p.status !== "voided" && (
+                              <button type="button" className="btn-xs warn" disabled={busy} onClick={() => handleVoid(p)}>{t("adm.ref.voidAction")}</button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

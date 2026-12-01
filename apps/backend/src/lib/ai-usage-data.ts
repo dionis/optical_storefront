@@ -56,12 +56,12 @@ export async function recordAiUsage(container: MedusaContainer, raw: Record<stri
   try {
     await pgOf(container).raw(
       `INSERT INTO ai_usage_event
-         (id, provider, model, activity, status, input_tokens, output_tokens, cost_usd, priced, rate_note, event_key, ref_id, establishment_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (id, provider, model, activity, status, input_tokens, output_tokens, duration_ms, cost_usd, priced, rate_note, event_key, ref_id, establishment_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (event_key) WHERE event_key IS NOT NULL DO NOTHING`,
       [
         generateEntityId("", "aiu"),
-        e.provider, e.model, e.activity, e.status, e.input_tokens, e.output_tokens,
+        e.provider, e.model, e.activity, e.status, e.input_tokens, e.output_tokens, e.duration_ms,
         e.cost_usd, e.priced, e.rate_note, e.event_key, e.ref_id, e.establishment_id,
       ]
     );
@@ -272,7 +272,9 @@ export async function aiUsageReport(container: MedusaContainer, range: ReportRan
               COUNT(*) FILTER (WHERE status = 'ok' AND priced = 'unpriced') AS unpriced,
               COALESCE(SUM(cost_usd), 0) AS cost,
               COALESCE(SUM(input_tokens), 0) AS input_tokens,
-              COALESCE(SUM(output_tokens), 0) AS output_tokens
+              COALESCE(SUM(output_tokens), 0) AS output_tokens,
+              AVG(duration_ms) FILTER (WHERE status = 'ok' AND duration_ms IS NOT NULL) AS avg_duration_ms,
+              AVG(duration_ms) FILTER (WHERE status = 'ok' AND activity = 'tryon_render' AND duration_ms IS NOT NULL) AS tryon_avg_duration_ms
          FROM ai_usage_event WHERE ${where}`,
       binds
     ),
@@ -280,7 +282,8 @@ export async function aiUsageReport(container: MedusaContainer, range: ReportRan
       `SELECT provider, activity, COUNT(*) FILTER (WHERE status = 'ok') AS calls,
               COUNT(*) FILTER (WHERE status = 'no_credit') AS refused,
               COALESCE(SUM(cost_usd), 0) AS cost,
-              COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens
+              COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens,
+              AVG(duration_ms) FILTER (WHERE status = 'ok' AND duration_ms IS NOT NULL) AS avg_duration_ms
          FROM ai_usage_event WHERE ${where} GROUP BY provider, activity ORDER BY cost DESC`,
       binds
     ),
@@ -296,7 +299,7 @@ export async function aiUsageReport(container: MedusaContainer, range: ReportRan
       [tz, ...binds]
     ),
     pg.raw(
-      `SELECT id, created_at, provider, model, activity, status, input_tokens, output_tokens, cost_usd, priced, ref_id, establishment_id
+      `SELECT id, created_at, provider, model, activity, status, input_tokens, output_tokens, duration_ms, cost_usd, priced, ref_id, establishment_id
          FROM ai_usage_event WHERE ${where} ORDER BY created_at DESC LIMIT 500`,
       binds
     ),
@@ -308,17 +311,25 @@ export async function aiUsageReport(container: MedusaContainer, range: ReportRan
     providers: overview.providers,
     entries: overview.entries,
     alerts: overview.alerts.map((a) => ({ ...a, tripped: overview.providers.some((p) => p.tripped_alerts.includes(a.id)) })),
-    totals: { calls: num(t.calls), refused: num(t.refused), unpriced: num(t.unpriced), cost_usd: num(t.cost), input_tokens: num(t.input_tokens), output_tokens: num(t.output_tokens) },
+    totals: {
+      calls: num(t.calls), refused: num(t.refused), unpriced: num(t.unpriced), cost_usd: num(t.cost),
+      input_tokens: num(t.input_tokens), output_tokens: num(t.output_tokens),
+      avg_duration_ms: t.avg_duration_ms == null ? null : Math.round(num(t.avg_duration_ms)),
+      tryon_avg_duration_ms: t.tryon_avg_duration_ms == null ? null : Math.round(num(t.tryon_avg_duration_ms)),
+    },
     by_activity: (byActivity.rows as Record<string, unknown>[]).map((r) => ({
       provider: String(r.provider), activity: String(r.activity), calls: num(r.calls), refused: num(r.refused), cost_usd: num(r.cost),
       avg_usd: num(r.calls) ? num(r.cost) / num(r.calls) : 0, input_tokens: num(r.input_tokens), output_tokens: num(r.output_tokens),
+      avg_duration_ms: r.avg_duration_ms == null ? null : Math.round(num(r.avg_duration_ms)),
     })),
     by_model: (byModel.rows as Record<string, unknown>[]).map((r) => ({ provider: String(r.provider), model: String(r.model) || null, calls: num(r.calls), cost_usd: num(r.cost), unpriced: num(r.unpriced) })),
     by_day: (byDay.rows as Record<string, unknown>[]).map((r) => ({ day: String(r.day), provider: String(r.provider), cost_usd: num(r.cost), calls: num(r.calls) })),
     events: (events.rows as Record<string, unknown>[]).map((r) => ({
       id: String(r.id), created_at: iso(r.created_at), provider: String(r.provider), model: (r.model as string | null) ?? null,
       activity: String(r.activity), status: String(r.status), input_tokens: r.input_tokens == null ? null : num(r.input_tokens),
-      output_tokens: r.output_tokens == null ? null : num(r.output_tokens), cost_usd: num(r.cost_usd), priced: String(r.priced),
+      output_tokens: r.output_tokens == null ? null : num(r.output_tokens),
+      duration_ms: r.duration_ms == null ? null : num(r.duration_ms),
+      cost_usd: num(r.cost_usd), priced: String(r.priced),
       ref_id: (r.ref_id as string | null) ?? null, establishment_id: (r.establishment_id as string | null) ?? null,
     })),
   };

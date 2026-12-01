@@ -3,12 +3,12 @@
 // devuelve datos o lanza AdminApiError con `reason` (el panel traduce).
 import { adminFetch } from "./adminApi.js";
 
-export const fetchSellers = () => adminFetch("/admin/sellers");
+export const fetchSellers = ({ kind = "" } = {}) => adminFetch("/admin/sellers", kind ? { query: { kind } } : undefined);
 export const createSeller = (body) => adminFetch("/admin/sellers", { method: "POST", body });
 export const updateSeller = (id, body) => adminFetch(`/admin/sellers/${encodeURIComponent(id)}`, { method: "PATCH", body });
 export const deleteSeller = (id) => adminFetch(`/admin/sellers/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const rotateSellerLink = (id) => adminFetch(`/admin/sellers/${encodeURIComponent(id)}/rotate-link`, { method: "POST" });
-export const fetchSellerStats = ({ from = "", to = "" } = {}) => adminFetch("/admin/sellers/stats", { query: { from, to } });
+export const fetchSellerStats = ({ from = "", to = "", kind = "" } = {}) => adminFetch("/admin/sellers/stats", { query: { from, to, ...(kind ? { kind } : {}) } });
 
 /**
  * Los enlaces del vendedor (referido, redes, panel) apuntan a la tienda desde

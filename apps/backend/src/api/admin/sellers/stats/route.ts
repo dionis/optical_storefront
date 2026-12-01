@@ -63,7 +63,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     const userId = req.auth_context?.actor_id;
     const access = userId ? insightAccess(await getStaffScope(req.scope, userId)) : { profit: false };
     const profitLoader = access.profit ? (filter: Parameters<typeof orderEconomics>[1], ids: string[]) => orderEconomics(req.scope, filter, ids) : null;
-    const stats = await sellerStats(req.scope, { from, to, store: query.store || null }, profitLoader);
+    const rawKind = String(query.kind ?? "").trim().toLowerCase();
+    const kind = rawKind === "counter" || rawKind === "promoter" ? rawKind : undefined;
+    const stats = await sellerStats(req.scope, { from, to, store: query.store || null, kind }, profitLoader);
     await attachGoals(req.scope, stats.sellers);
     res.json(stats);
   } catch (error) {

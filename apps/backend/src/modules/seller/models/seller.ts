@@ -49,6 +49,18 @@ export const Seller = model.define("seller", {
   user_id: model.text().nullable(),
   notes: model.text().nullable(),
   token_version: model.number().default(1),
-  /** { instagram?, facebook?, tiktok?, whatsapp? } — handles the seller shares. */
+  /** { instagram?, facebook?, tiktok?, youtube?, whatsapp?, x?, telegram?, other?: [{ label, value }] } */
   social: model.json().nullable(),
+  /** "counter" = physical store/till seller; "promoter" = online-store referral promoter. */
+  kind: model.text().default("counter"),
+  /** Public asset URL or key for promoter avatar. */
+  photo_url: model.text().nullable(),
+  /** Attribution cookie/storage window in days (DB default 30; null = indefinite). */
+  attribution_days: model.number().nullable(),
+  /** Encrypted/structured payout destination ready for manual, Stripe Connect, or PayPal Payouts. */
+  payout_account: model.json().nullable(),
+  /** Optional storefront origin override when multiple online domains share this backend. */
+  storefront_origin: model.text().nullable(),
+  /** Whether the promoter may self-edit profile, social, photo, and payout account from /promotor. */
+  allow_self_edit: model.boolean().default(true),
 });

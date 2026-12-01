@@ -60,6 +60,7 @@ const TAB_IMPORTS = {
   patients: () => import("./Patients.jsx"),
   costs: () => import("./Costs.jsx"),
   sellers: () => import("./Sellers.jsx"),
+  referrals: () => import("./Referrals.jsx"),
   products: () => import("./PricingPanel.jsx"),
 };
 // La pestaña de la URL empieza a bajar ya, mientras se pinta el armazón (sin esperar a que React la pida).
@@ -97,6 +98,7 @@ const PendingBalances = lazy(TAB_IMPORTS.pendingbalances);
 const Patients = lazy(TAB_IMPORTS.patients);
 const Costs = lazy(TAB_IMPORTS.costs);
 const Sellers = lazy(TAB_IMPORTS.sellers);
+const Referrals = lazy(TAB_IMPORTS.referrals);
 const PricingPanel = lazy(TAB_IMPORTS.products);
 /** Lo que cada rol abre a diario: se baja en segundo plano para que el cambio de pestaña sea instantáneo. */
 const PREFETCH = {
@@ -726,6 +728,7 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "orders" && <Orders key={`orders-${nav.n}`} onGoCosts={(id) => go("costs", { sub: "profit", order: id })} sellers={sellers} params={nav.params} me={me} />}
       {tab === "costs" && <Costs key={`costs-${nav.n}`} params={nav.params} sellers={sellers} go={go} onSub={onSub} />}
       {tab === "sellers" && <Sellers onChanged={loadSellers} go={go} me={me} params={nav.params} />}
+      {tab === "referrals" && <Referrals onChanged={loadSellers} go={go} me={me} params={nav.params} />}
       {/* «Productos y precios»: Productos + Precios y costos en una pantalla
           (matriz por marca con costo y, por tienda, precio y descuento). `me`
           hace falta: sin él useStoreFilter no ve las tiendas. */}

@@ -87,13 +87,14 @@ export function clearMeasureJob(product) {
 // Las imágenes son data URLs (base64) y pesan; localStorage ronda los ~5 MB por
 // origen, así que guardamos como mucho MAX_RESULTS entradas (las más recientes) y,
 // si el navegador rechaza por cuota, vamos descartando la más vieja y reintentando.
-// v2: invalida resultados cacheados del motor "gemini" que generaba caras genéricas.
-const RESULTS_LS_KEY = "rubi.tryon.results.v2";
+// v3: aislado por pestaña/sesión en sessionStorage + TTL + firma de rostro/color.
+const RESULTS_SS_KEY = "rubi.tryon.results.v3";
 const MAX_RESULTS = 4;
+const SESSION_TTL_MS = 45 * 60 * 1000;
 
 function readResults() {
   try {
-    const raw = localStorage.getItem(RESULTS_LS_KEY);
+    const raw = sessionStorage.getItem(RESULTS_SS_KEY);
     return raw ? (JSON.parse(raw) || {}) : {};
   } catch { return {}; }
 }
@@ -104,13 +105,13 @@ function writeResults(map) {
   if (entries.length > MAX_RESULTS) entries = entries.slice(0, MAX_RESULTS);
   while (entries.length) {
     try {
-      localStorage.setItem(RESULTS_LS_KEY, JSON.stringify(Object.fromEntries(entries)));
+      sessionStorage.setItem(RESULTS_SS_KEY, JSON.stringify(Object.fromEntries(entries)));
       return true;
     } catch {
       entries.pop(); // descarta la más vieja y reintenta
     }
   }
-  try { localStorage.removeItem(RESULTS_LS_KEY); } catch { /* nada */ }
+  try { sessionStorage.removeItem(RESULTS_SS_KEY); } catch { /* nada */ }
   return false;
 }
 
@@ -155,7 +156,15 @@ export async function saveMeasureResult(product, payload) {
   ]);
   data.frontImage = fImg || data.frontImage || null;
   data.profileImage = pImg || data.profileImage || null;
-  const slim = { ...payload, data, frontImg: capF || null, sideImg: capS || null, savedAt: Date.now() };
+  const slim = {
+    ...payload,
+    data,
+    frontImg: capF || null,
+    sideImg: capS || null,
+    faceHash: payload.faceHash || (payload.frontImg ? quickHash(payload.frontImg) : null),
+    colorName: normalize(payload.colorName || ""),
+    savedAt: Date.now(),
+  };
   // La receta (si viene) carga sus propias imágenes grandes: fuera del guardado
   // (redundantes con data.frontImage/profileImage y solo abultan la cuota).
   if (slim.prescription) {
@@ -166,11 +175,27 @@ export async function saveMeasureResult(product, payload) {
   writeResults(map);
 }
 
-export function getMeasureResult(product) {
+export function getMeasureResult(product, { faceHash, colorName } = {}) {
   const key = productTryOnKey(product);
   if (!key) return null;
   const map = readResults();
-  return map[key] || null;
+  const entry = map[key] || null;
+  if (!entry) return null;
+  if (Date.now() - (entry.savedAt || 0) > SESSION_TTL_MS) {
+    delete map[key];
+    writeResults(map);
+    return null;
+  }
+  if (faceHash && entry.faceHash) {
+    const matches = Array.isArray(faceHash)
+      ? faceHash.includes(entry.faceHash)
+      : entry.faceHash === faceHash;
+    if (!matches) return null;
+  }
+  if (colorName && entry.colorName && entry.colorName !== normalize(colorName)) {
+    return null;
+  }
+  return entry;
 }
 
 export function clearMeasureResult(product) {
@@ -178,6 +203,11 @@ export function clearMeasureResult(product) {
   if (!key) return;
   const map = readResults();
   if (map[key]) { delete map[key]; writeResults(map); }
+}
+
+export function clearAllMeasureResults() {
+  try { sessionStorage.removeItem(RESULTS_SS_KEY); } catch { /* nada */ }
+  try { sessionStorage.removeItem(GEN_SS_KEY); } catch { /* nada */ }
 }
 
 
@@ -189,31 +219,41 @@ export function clearMeasureResult(product) {
 // pida "Tomar las fotos de nuevo". Son data URLs; se reducen antes de guardar para
 // no reventar la cuota de localStorage.
 // v2: invalida fotos cacheadas junto con la generación gemini.
-const FACE_LS_KEY = "rubi.tryon.face.v2";
+const FACE_SS_KEY = "rubi.tryon.face.v3";
 
 export async function saveFacePhotos({ frontImg, sideImg }) {
   try {
     if (!frontImg || !sideImg) return;
     const [f, s] = await Promise.all([
-      downscaleForStore(frontImg, 900, 0.82),
+      downscaleForStore(frontImg, 1536, 0.90),
       downscaleForStore(sideImg, 900, 0.82),
     ]);
-    localStorage.setItem(FACE_LS_KEY, JSON.stringify({
-      frontImg: f || frontImg, sideImg: s || sideImg, savedAt: Date.now(),
+    const storedFront = f || frontImg;
+    sessionStorage.setItem(FACE_SS_KEY, JSON.stringify({
+      frontImg: storedFront,
+      sideImg: s || sideImg,
+      frontHash: quickHash(storedFront),
+      rawFrontHash: quickHash(frontImg),
+      savedAt: Date.now(),
     }));
   } catch { /* cuota u otro: se ignora y seguirá pidiendo las fotos */ }
 }
 
 export function getFacePhotos() {
   try {
-    const raw = localStorage.getItem(FACE_LS_KEY);
+    const raw = sessionStorage.getItem(FACE_SS_KEY);
     const o = raw ? JSON.parse(raw) : null;
-    return o && o.frontImg && o.sideImg ? o : null;
+    if (!o || !o.frontImg || !o.sideImg) return null;
+    if (Date.now() - (o.savedAt || 0) > SESSION_TTL_MS) {
+      sessionStorage.removeItem(FACE_SS_KEY);
+      return null;
+    }
+    return o;
   } catch { return null; }
 }
 
 export function clearFacePhotos() {
-  try { localStorage.removeItem(FACE_LS_KEY); } catch { /* nada */ }
+  try { sessionStorage.removeItem(FACE_SS_KEY); } catch { /* nada */ }
 }
 
 
@@ -226,7 +266,7 @@ export function clearFacePhotos() {
 // La clave es una FIRMA estable derivada de (sku, color, hash de cada foto).
 // Guardamos varias (LRU) para que alternar entre colores tampoco re-genere.
 // v2: invalida generaciones cacheadas del motor "gemini" (cara genérica).
-const GEN_LS_KEY = "rubi.tryon.gen.v2";
+const GEN_SS_KEY = "rubi.tryon.gen.v3";
 const MAX_GEN = 8;
 
 // Hash rápido y estable (djb2) de una cadena larga (la data URL de una foto).
@@ -237,6 +277,10 @@ function quickHash(s) {
   return (h >>> 0).toString(36) + ":" + s.length.toString(36);
 }
 
+export function photoHash(dataUrl) {
+  return dataUrl ? quickHash(dataUrl) : null;
+}
+
 // Firma de una medición: misma firma ⇒ misma generación (no re-generar).
 export function measureSignature({ frontImg, sideImg, sku, colorName } = {}) {
   if (!frontImg || !sideImg) return null;
@@ -245,7 +289,7 @@ export function measureSignature({ frontImg, sideImg, sku, colorName } = {}) {
 
 function readGen() {
   try {
-    const raw = localStorage.getItem(GEN_LS_KEY);
+    const raw = sessionStorage.getItem(GEN_SS_KEY);
     return raw ? (JSON.parse(raw) || {}) : {};
   } catch { return {}; }
 }
@@ -254,10 +298,10 @@ function writeGen(map) {
   let entries = Object.entries(map).sort((a, b) => (b[1]?.savedAt || 0) - (a[1]?.savedAt || 0));
   if (entries.length > MAX_GEN) entries = entries.slice(0, MAX_GEN);
   while (entries.length) {
-    try { localStorage.setItem(GEN_LS_KEY, JSON.stringify(Object.fromEntries(entries))); return true; }
+    try { sessionStorage.setItem(GEN_SS_KEY, JSON.stringify(Object.fromEntries(entries))); return true; }
     catch { entries.pop(); }
   }
-  try { localStorage.removeItem(GEN_LS_KEY); } catch { /* nada */ }
+  try { sessionStorage.removeItem(GEN_SS_KEY); } catch { /* nada */ }
   return false;
 }
 
@@ -267,6 +311,11 @@ export function getCachedGeneration(sig) {
   const map = readGen();
   const hit = map[sig];
   if (!hit || !hit.data) return null;
+  if (Date.now() - (hit.savedAt || 0) > SESSION_TTL_MS) {
+    delete map[sig];
+    writeGen(map);
+    return null;
+  }
   // "Toca" la entrada para que la LRU la considere reciente.
   try { hit.savedAt = Date.now(); map[sig] = hit; writeGen(map); } catch { /* nada */ }
   return hit.data;
@@ -290,14 +339,17 @@ export async function saveCachedGeneration(sig, data) {
 }
 
 export function clearCachedGenerations() {
-  try { localStorage.removeItem(GEN_LS_KEY); } catch { /* nada */ }
+  try { sessionStorage.removeItem(GEN_SS_KEY); } catch { /* nada */ }
 }
 
-// ── Limpieza de cachés v1 (obsoletas, contenían caras genéricas de Gemini) ───
+// ── Limpieza de cachés obsoletas en localStorage (v1 y v2) ───────────────────
 try {
   localStorage.removeItem("rubi.tryon.results.v1");
   localStorage.removeItem("rubi.tryon.gen.v1");
   localStorage.removeItem("rubi.tryon.face.v1");
+  localStorage.removeItem("rubi.tryon.results.v2");
+  localStorage.removeItem("rubi.tryon.gen.v2");
+  localStorage.removeItem("rubi.tryon.face.v2");
 } catch { /* nada */ }
 
 // ── Límite de pruebas por SESIÓN ─────────────────────────────────────────────

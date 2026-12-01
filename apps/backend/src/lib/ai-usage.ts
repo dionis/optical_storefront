@@ -165,6 +165,7 @@ export interface CleanUsage {
   status: "ok" | "no_credit";
   input_tokens: number | null;
   output_tokens: number | null;
+  duration_ms: number | null;
   cost_usd: number;
   priced: "estimated" | "reported" | "unpriced";
   rate_note: string | null;
@@ -187,6 +188,8 @@ export function cleanUsageEvent(raw: Record<string, unknown>): { event: CleanUsa
   const model = short(raw.model, 120);
   const input_tokens = toInt(raw.input_tokens);
   const output_tokens = toInt(raw.output_tokens);
+  const rawDuration = toInt(raw.duration_ms);
+  const duration_ms = rawDuration !== null && rawDuration <= 86_400_000 ? rawDuration : null;
   const given = raw.cost_usd === null || raw.cost_usd === undefined || raw.cost_usd === "" ? null : Number(raw.cost_usd);
   if (given !== null && (!Number.isFinite(given) || given < 0 || given > 1000)) return { reason: "invalid_cost" };
 
@@ -203,6 +206,7 @@ export function cleanUsageEvent(raw: Record<string, unknown>): { event: CleanUsa
       status,
       input_tokens,
       output_tokens,
+      duration_ms,
       ...cost,
       event_key: short(raw.event_key, 200),
       ref_id: short(raw.ref_id, 120),
@@ -411,6 +415,7 @@ export function visionUsageEvents(body: unknown): Array<Record<string, unknown>>
   const payload = (top.status === "done" && top.result && typeof top.result === "object" ? top.result : top) as Record<string, unknown>;
   const requestId = typeof payload.requestId === "string" && payload.requestId ? payload.requestId : null;
   if (!requestId || !Array.isArray(payload.results)) return [];
+  const totalLatencyMs = payload.totalLatencyMs ?? null;
   const out: Array<Record<string, unknown>> = [];
   payload.results.forEach((raw, i) => {
     if (!raw || typeof raw !== "object") return;
@@ -427,6 +432,7 @@ export function visionUsageEvents(body: unknown): Array<Record<string, unknown>>
       status: noCredit ? "no_credit" : "ok",
       input_tokens: cost.inputTokens ?? null,
       output_tokens: cost.outputTokens ?? null,
+      duration_ms: r.latencyMs ?? null,
       // vision-measure's own estimate; absent → priced here from the tokens.
       cost_usd: total !== null && Number.isFinite(total) ? total : null,
       rate_note: total !== null ? `vision-measure pricing.py ${String(cost.ratesCheckedOn ?? "")}`.trim() : null,
@@ -448,6 +454,7 @@ export function visionUsageEvents(body: unknown): Array<Record<string, unknown>>
       activity: "tryon_render",
       status: noCredit ? "no_credit" : "ok",
       output_tokens: isGeminiImage && !noCredit ? GEMINI_IMAGE_OUTPUT_TOKENS : null,
+      duration_ms: view === "front" ? (totalLatencyMs ?? r.latencyMs ?? null) : (r.latencyMs ?? null),
       event_key: `vision:${requestId}:render:${view}`,
       ref_id: requestId,
     });

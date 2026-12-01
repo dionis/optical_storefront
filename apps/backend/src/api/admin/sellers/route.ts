@@ -117,8 +117,10 @@ export async function validateSellerBody(
 
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse): Promise<void> {
   const logger = req.scope.resolve<Logger>(ContainerRegistrationKeys.LOGGER);
+  const rawKind = String((req.query as Record<string, unknown>)["kind"] ?? "").trim().toLowerCase();
+  const kind = rawKind === "counter" || rawKind === "promoter" ? rawKind : undefined;
   try {
-    res.json({ sellers: await Promise.all((await listSellers(req.scope)).map((s) => sellerWithAddress(req.scope, s))) });
+    res.json({ sellers: await Promise.all((await listSellers(req.scope, kind)).map((s) => sellerWithAddress(req.scope, s))) });
   } catch (error) {
     logger.error(`[sellers] list failed: ${(error as Error).message}`);
     res.status(500).json({ type: "error", reason: "list_failed", message: "Could not list sellers." });
