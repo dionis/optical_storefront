@@ -208,9 +208,19 @@
 
 /* ── Impresión: solo la ficha ── */
 @media print {
-  body.sd-open > :not(.sd-root):not(.adm-shell), body.sd-open .adm-shell > :not(.sd-root) { display: none !important; }
+  /* Solo se imprime la ficha: se oculta todo lo que no la contiene. La ficha
+     vive dentro de .adm-shell, y .adm-shell dentro de #root (no cuelga de <body>):
+     sin `:not(#root)` esta regla ocultaba #root entero —la ficha incluida— y el
+     botón de imprimir sacaba la hoja en blanco. */
+  body.sd-open > :not(.sd-root):not(.adm-shell):not(#root),
+  body.sd-open #root > :not(.adm-shell):not(.sd-root),
+  body.sd-open .adm-shell > :not(.sd-root) { display: none !important; }
+  /* El armazón es una rejilla a pantalla completa: en papel, un bloque normal. */
+  body.sd-open, body.sd-open #root, body.sd-open .adm-shell { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
   .sd-root { position: static; display: block; }
   .sd-backdrop, .sd-head-actions, .sd-foot, .sd-collect, .sd-card .pos-docs, .sd-noprint, .sd-stage-actions { display: none !important; }
+  /* La tarjeta «Documentos» solo tiene botones: en papel quedaba un recuadro vacío. */
+  .sd-card:has(.pos-docs) { display: none !important; }
   .sd-panel { width: 100%; height: auto; box-shadow: none; border: 0; background: #fff; color: #111; animation: none; }
   .sd-body { overflow: visible; padding: 0; }
   .sd-head { border-bottom: 2px solid #111; padding: 0 0 8px; }
