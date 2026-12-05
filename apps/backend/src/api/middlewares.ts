@@ -14,6 +14,8 @@ import {
   securityHeaders,
 } from "../lib/security";
 import { sellerPublicRateLimit } from "./store/sellers/rate-limit";
+import { offlineRequestRateLimit } from "./store/offline-requests/rate-limit";
+import { OFFLINE_BODY_LIMIT } from "../lib/offline-request";
 import { promoterSelfEditRateLimit, referralTrackRateLimit } from "./store/referrals/rate-limit";
 import { revokeSessionsAfterPasswordRecovery } from "../lib/session-control";
 import { staffGuard } from "../lib/staff-guard";
@@ -514,6 +516,14 @@ export default defineMiddlewares({
       matcher: "/store/order-support",
       method: ["POST"],
       middlewares: [orderAccessRateLimit],
+    },
+    {
+      // Requests left while the server was unreachable (T14b): an anonymous write
+      // (publishable key only), per-IP limit and a 64 kB body ceiling (≤ 20 items).
+      matcher: "/store/offline-requests",
+      method: ["POST"],
+      bodyParser: { sizeLimit: OFFLINE_BODY_LIMIT },
+      middlewares: [offlineRequestRateLimit],
     },
     {
       // Self-cancellation moves money and sends mail. The session token already

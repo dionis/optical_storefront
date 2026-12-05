@@ -9,9 +9,10 @@ import {
   updateLineItemInCartWorkflow,
 } from "@medusajs/medusa/core-flows";
 import type { Knex } from "@mikro-orm/knex";
-import { computeLensAddonCents, type LensSelection } from "../../../../../lib/lens-quote";
+import { computeLensBreakdown, type LensSelection } from "../../../../../lib/lens-quote";
 import { resolveStoreSettings } from "../../../../../lib/store-settings";
 import { quoteWebLine, webPriceContext, webProductPrice } from "../../../../../lib/web-pricing";
+import { roundWebLensParts, roundWebUsd } from "../../../../../lib/web-rounding";
 import { loadProductMetadata } from "../../../../../lib/frame-specs";
 
 /**
@@ -38,6 +39,11 @@ import { loadProductMetadata } from "../../../../../lib/frame-specs";
  * is moved to the store's price of the model here, since this runs on every
  * cart load and before checkout.
  *
+ * Every price is rounded to .00 / .50 (lib/web-rounding.ts) with or without an
+ * online store; a plain line is the ONLY place the rounded price of a frame sold
+ * alone or of a case reaches the charge (Medusa's add-to-cart prices it at the
+ * master figure), so the storefront must call this before checkout.
+ *
  * Returns the cart plus a `repriced` list so the storefront can tell the customer
  * a price moved. Changing what someone pays without saying so is the one part of
  * this that must not be silent.
@@ -54,6 +60,8 @@ type ConfiguredMeta = {
   tax_rate?: number;
   price_pretax?: number;
   price_store_id?: string | null;
+  /** The line was moved to the web's rounded price (lib/web-rounding.ts) by this route. */
+  price_rounded?: boolean;
   promo?: Record<string, unknown> | null;
 };
 
@@ -150,8 +158,9 @@ export async function POST(
       if (md.kind !== "configured-frame" || !md.lens_config || !item.variant_id) {
         // Plain variant lines: Medusa prices them (refreshCartItemsWorkflow
         // below) at the variant's master price. With an online store, its
-        // price of the model is what the shopper pays.
-        if (web && item.variant_id && md.kind !== "configured-frame") {
+        // price of the model is what the shopper pays — rounded (without an
+        // online store: the master's price, rounded).
+        if (item.variant_id && md.kind !== "configured-frame") {
           const { data: plain } = await query.graph({
             entity: "variant",
             fields: ["id", "product_id", "calculated_price.calculated_amount"],
@@ -160,18 +169,22 @@ export async function POST(
           });
           const pv = plain?.[0] as { product_id?: string | null; calculated_price?: { calculated_amount?: number } } | undefined;
           const master = pv?.calculated_price?.calculated_amount;
-          if (pv?.product_id && typeof master === "number") {
-            const metadata = await loadProductMetadata(pg, [pv.product_id]);
-            const target = webProductPrice(web, { id: pv.product_id, metadata: metadata.get(pv.product_id) ?? null }, master).price;
+          if (typeof master === "number" && (pv?.product_id || !web)) {
+            let target = roundWebUsd(master);
+            if (web && pv?.product_id) {
+              const metadata = await loadProductMetadata(pg, [pv.product_id]);
+              target = webProductPrice(web, { id: pv.product_id, metadata: metadata.get(pv.product_id) ?? null }, master).price;
+            }
             const current = Number(item.unit_price ?? 0);
-            // Untouched while the store charges the master's price and the line
-            // carries it: the line stays a regular Medusa-priced line.
-            if (cents(current) !== cents(target) && (cents(target) !== cents(master) || md.price_store_id)) {
+            // Untouched while the web charges the master's price and the line
+            // carries it: the line stays a regular Medusa-priced line. A line
+            // this route moved before (store or rounding mark) is always re-checked.
+            if (cents(current) !== cents(target) && (cents(target) !== cents(master) || md.price_store_id || md.price_rounded)) {
               await updateLineItemInCartWorkflow(req.scope).run({
                 input: {
                   cart_id,
                   item_id: item.id,
-                  update: { unit_price: target, metadata: { ...md, price_store_id: web.store.id, repriced_at: new Date().toISOString() } as unknown as Record<string, unknown> },
+                  update: { unit_price: target, metadata: { ...md, price_store_id: web?.store.id ?? null, price_rounded: true, repriced_at: new Date().toISOString() } as unknown as Record<string, unknown> },
                 },
               });
               repriced.push({ item_id: item.id, title: item.title ?? null, from: current, to: target });
@@ -215,7 +228,9 @@ export async function POST(
           promo = line.promo as Record<string, unknown> | null;
           pricedBy = web.store.id;
         } else {
-          lensCents = await computeLensAddonCents(pg, md.lens_config);
+          // No online store: the master's frame and lens list, rounded all the same.
+          calculated = roundWebUsd(master);
+          lensCents = roundWebLensParts(await computeLensBreakdown(pg, md.lens_config)).total_cents;
         }
       } catch {
         stale.push({ item_id: item.id, title: item.title ?? null });

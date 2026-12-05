@@ -8,6 +8,7 @@ import {
 } from "../../../../lib/lens-compat";
 import { computeLensBreakdown, type LensSelection } from "../../../../lib/lens-quote";
 import { quoteWebLens, webPriceContext } from "../../../../lib/web-pricing";
+import { roundWebLensParts } from "../../../../lib/web-rounding";
 
 /**
  * POST /store/lens-config/price
@@ -24,6 +25,9 @@ import { quoteWebLens, webPriceContext } from "../../../../lib/web-pricing";
  * matrix codes ("ar-green-plus", "photo-grey") interchangeably. The response echoes
  * what was actually selected in `resolved`, so an ambiguous legacy request is never
  * priced silently.
+ *
+ * The lens parts are rounded to .00 / .50 one by one (lib/web-rounding.ts), with
+ * or without an online store, and the total is their sum.
  */
 
 interface LegacyLensConfig {
@@ -123,7 +127,7 @@ export async function POST(
   try {
     // The online store's lenses when the owner has one (lib/web-pricing.ts); else the master's.
     const web = await webPriceContext(req.scope);
-    breakdown = web ? await quoteWebLens(req.scope, web, selection) : await computeLensBreakdown(pgOf(req), selection);
+    breakdown = web ? await quoteWebLens(req.scope, web, selection) : roundWebLensParts(await computeLensBreakdown(pgOf(req), selection));
   } catch (e) {
     // The only thrown case is an unknown/inactive design code from the matrix body.
     res.status(400).json({ error: (e as Error).message });

@@ -5,10 +5,11 @@ import {
 } from "@medusajs/framework/utils";
 import { addToCartWorkflow } from "@medusajs/medusa/core-flows";
 import type { Knex } from "@mikro-orm/knex";
-import { computeLensAddonCents, type LensSelection } from "../../../../../lib/lens-quote";
+import { computeLensBreakdown, type LensSelection } from "../../../../../lib/lens-quote";
 import { resolveStoreSettings } from "../../../../../lib/store-settings";
 import { uploadTryonImage } from "../../../../../lib/tryon-image";
 import { quoteWebLine, webPriceContext } from "../../../../../lib/web-pricing";
+import { roundWebLensParts, roundWebUsd } from "../../../../../lib/web-rounding";
 
 /**
  * POST /store/carts/:id/configured-line
@@ -22,7 +23,9 @@ import { quoteWebLine, webPriceContext } from "../../../../../lib/web-pricing";
  * With an online store (lib/online-store.ts) the line is priced IN THAT STORE:
  * its price of the frame, its lens list and its promotions (lib/web-pricing.ts)
  * — what its column says in «Productos y precios». Without one, the master
- * list, as always.
+ * list, as always. Either way every price is rounded to .00 / .50 part by part
+ * (frame, lens base, photochromic, AR: lib/web-rounding.ts) BEFORE tax, which is
+ * not rounded — the same figure /lens-config/quote shows.
  *
  * Prices are decimal dollars (Medusa v2), so cents are converted at the boundary.
  */
@@ -93,8 +96,9 @@ export async function POST(
       promo = line.promo as Record<string, unknown> | null;
       pricedBy = web.store.id;
     } else {
-      // Lens add-on — server-side from the 2026 matrix.
-      lensCents = await computeLensAddonCents(pg, body.selection);
+      // No online store: the master's frame and lens list, rounded all the same.
+      frameAmount = roundWebUsd(masterAmount);
+      lensCents = roundWebLensParts(await computeLensBreakdown(pg, body.selection)).total_cents;
     }
   } catch (e) {
     res.status(400).json({ error: (e as Error).message });

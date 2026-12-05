@@ -19,6 +19,13 @@
  * With no online store `webPriceContext` answers null and every caller keeps
  * the master behaviour it had.
  *
+ * ROUNDING (T12, 5-dic-2026): every figure the web shows or charges ends in
+ * .00 / .50 (lib/web-rounding.ts), applied HERE, after the store's rule and its
+ * promotion — each price on its own (the frame, and each lens part), never the
+ * total with tax. The tills never pass through this file, so they keep their
+ * exact cents. With no online store the web still rounds (the rule belongs to
+ * the web, not to a store of the panel): the /store routes round the master figures.
+ *
  * Not applied on purpose (v1): the store's assortment. What the web lists is
  * what is published in its sales channel; hiding models per store there would
  * break the catalogue's pagination and counts.
@@ -44,6 +51,7 @@ import { storeDiscountIndex } from "./price-matrix-data";
 import { brandOf } from "./store-assortment";
 import { storeLinePrice, type PriceRuleLike } from "./store-pricing";
 import { openRules } from "./store-pricing-data";
+import { roundWebCents, roundWebLensParts, roundWebUsd, WEB_ROUND_STEP_CENTS } from "./web-rounding";
 
 const toCents = (v: number) => Math.round(v * 100);
 
@@ -87,8 +95,10 @@ export function webProductPrice(ctx: WebPriceContext, product: WebProductRef, ba
   const brand = brandOf(product.metadata) || null;
   const priced = storeLinePrice(ctx.rules, { establishmentId: ctx.store.id, scope: scopeOf(ctx, product), target: product.id, base, lenses: 0, brand }, now);
   const pct = productDiscountOf(ctx.discounts, ctx.store.id, product.id, brand);
-  const price = applyPct(toCents(priced.total), pct) / 100;
-  return { price, before: priced.total, discount_pct: price < priced.total ? pct : null };
+  // The web rounds what is left AFTER the store's rule and its promotion (lib/web-rounding.ts).
+  const price = roundWebUsd(applyPct(toCents(priced.total), pct) / 100);
+  const before = roundWebUsd(priced.total);
+  return { price, before, discount_pct: price < before ? pct : null };
 }
 
 export interface WebLensParts {
@@ -117,33 +127,57 @@ export function webLinePrice(
   line: { product: WebProductRef; base: number; selection: LensSelection; lens: WebLensParts; category: string | null; finish: Parameters<typeof linePromoPcts>[2]["finish"] },
   now = new Date()
 ): WebLinePrice {
-  const brand = brandOf(line.product.metadata) || null;
+  const d = decomposeLine(ctx, line, now);
+  const rounded = roundWebLensParts(d.parts);
+  // `before_cents` (the line's price before its promotion) is rounded like what it is compared with.
+  const promo = d.sp.promo ? { ...d.sp.promo, before_cents: roundWebCents(toCents(d.sp.before.frame)) + roundWebCents(toCents(d.sp.before.lenses)) } : null;
+  return { frame: roundWebUsd(d.sp.frame), lens_cents: rounded.total_cents, promo };
+}
+
+/**
+ * The ONE decomposition of a line into frame and lens parts, shared by the
+ * wizard (`webLensParts`) and the cart (`webLinePrice`) so they cannot differ:
+ * the store's price and promotion on the whole (`promoStoreLine`), the
+ * photochromic and AR each with their own promotion, and the base cell as the
+ * rest — so the legacy store-wide adjustment that also covers lenses lands on
+ * the base cell and the three parts always add up. Unrounded; both callers
+ * round it with `roundWebLensParts`. Pure.
+ */
+function decomposeLine(
+  ctx: WebPriceContext,
+  input: { product: WebProductRef | null; base: number; selection: LensSelection; lens: WebLensParts; category: string | null; finish: Parameters<typeof linePromoPcts>[2]["finish"] },
+  now: Date
+) {
+  const brand = input.product ? brandOf(input.product.metadata) || null : null;
   const pcts = ctx.discounts.size
-    ? linePromoPcts(ctx.discounts, ctx.store.id, { productId: line.product.id, brandSlug: brand, selection: line.selection, category: line.category, finish: line.finish })
+    ? linePromoPcts(ctx.discounts, ctx.store.id, { productId: input.product?.id ?? null, ...(input.product ? { brandSlug: brand } : {}), selection: input.selection, category: input.category, finish: input.finish })
     : NO_PROMO;
-  const sp = promoStoreLine(ctx.rules, { establishmentId: ctx.store.id, scope: scopeOf(ctx, line.product), target: line.product.id, brand, base: line.base, lens: line.lens }, pcts, now);
-  return { frame: sp.frame, lens_cents: toCents(sp.lenses), promo: sp.promo };
+  const sp = promoStoreLine(
+    ctx.rules,
+    { establishmentId: ctx.store.id, scope: input.product ? scopeOf(ctx, input.product) : "frame", target: input.product?.id ?? "", ...(input.product ? { brand } : {}), base: input.base, lens: input.lens },
+    pcts,
+    now
+  );
+  const total = toCents(sp.lenses);
+  const photo = applyPct(input.lens.photo_cents, pcts.photo_pct);
+  const ar = applyPct(input.lens.ar_cents, pcts.ar_pct);
+  const parts: WebLensParts = { lens_base_cents: Math.max(0, total - photo - ar), photo_cents: photo, ar_cents: ar };
+  return { sp, parts };
 }
 
 /**
  * The lens add-on alone in the online store (the wizard's running total: the
  * browser already holds the frame's price). Each part carries the store's
- * price and its promotion; the legacy store-wide adjustment that also covers
- * lenses lands on the base cell so the three parts always add up. Pure.
+ * price and its promotion, then is rounded on its own (lib/web-rounding.ts), so
+ * the three parts always add up to the total and this total is EXACTLY the
+ * `lens_cents` that `webLinePrice` (the cart) charges for the same selection. Pure.
  */
 export function webLensParts(
   ctx: WebPriceContext,
   input: { selection: LensSelection; lens: WebLensParts; category: string | null; finish: Parameters<typeof linePromoPcts>[2]["finish"] },
   now = new Date()
 ): WebLensParts & { total_cents: number } {
-  const pcts = ctx.discounts.size
-    ? linePromoPcts(ctx.discounts, ctx.store.id, { productId: null, selection: input.selection, category: input.category, finish: input.finish })
-    : NO_PROMO;
-  const sp = promoStoreLine(ctx.rules, { establishmentId: ctx.store.id, scope: "frame", target: "", base: 0, lens: input.lens }, pcts, now);
-  const total = toCents(sp.lenses);
-  const photo = applyPct(input.lens.photo_cents, pcts.photo_pct);
-  const ar = applyPct(input.lens.ar_cents, pcts.ar_pct);
-  return { lens_base_cents: Math.max(0, total - photo - ar), photo_cents: photo, ar_cents: ar, total_cents: total };
+  return roundWebLensParts(decomposeLine(ctx, { ...input, product: null, base: 0 }, now).parts);
 }
 
 const pgOf = (container: MedusaContainer): Knex => container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
@@ -209,9 +243,11 @@ function rescale(cp: CalculatedPrice, keys: readonly string[], from: number, to:
  * working). A variant without a calculated price is left alone — it does not
  * price for the region, and the store's rules must not invent one. Pure.
  *
+ * With `ctx` null (no online store) the master's price is only rounded.
+ *
  * Returns how many variants changed figure.
  */
-export function applyWebPrices(ctx: WebPriceContext, products: CatalogProduct[], metadataById: ReadonlyMap<string, Record<string, unknown>> = new Map(), now = new Date()): number {
+export function applyWebPrices(ctx: WebPriceContext | null, products: CatalogProduct[], metadataById: ReadonlyMap<string, Record<string, unknown>> = new Map(), now = new Date()): number {
   let changed = 0;
   for (const p of products) {
     if (!p?.id || !Array.isArray(p.variants)) continue;
@@ -220,7 +256,8 @@ export function applyWebPrices(ctx: WebPriceContext, products: CatalogProduct[],
       const cp = v?.calculated_price;
       const base = cp?.calculated_amount;
       if (!cp || typeof base !== "number" || !Number.isFinite(base)) continue;
-      const priced = webProductPrice(ctx, ref, base, now);
+      // No online store: the master's figure, rounded all the same (the rule belongs to the web).
+      const priced = ctx ? webProductPrice(ctx, ref, base, now) : { price: roundWebUsd(base), before: roundWebUsd(typeof cp.original_amount === "number" && Number.isFinite(cp.original_amount) ? cp.original_amount : base) };
       const original = typeof cp.original_amount === "number" && Number.isFinite(cp.original_amount) ? cp.original_amount : base;
       if (toCents(priced.price) === toCents(base) && toCents(priced.before) === toCents(original)) continue;
       changed += 1;
@@ -251,10 +288,11 @@ export async function rewriteProductPrices(container: MedusaContainer, body: unk
   const products = productsOfBody(body).filter((p) => p?.id && (p.variants ?? []).some((v) => typeof v?.calculated_price?.calculated_amount === "number"));
   if (!products.length) return 0;
   const ctx = await webPriceContext(container);
-  if (!ctx) return 0;
+  // No online store: the master's prices, rounded (nothing to read, so nothing to wait for when rounding is off).
+  if (!ctx && !(WEB_ROUND_STEP_CENTS > 0)) return 0;
   // The brand (its price and its discount) and the "case" word live in the
   // product's metadata: read it for the products whose body does not carry it.
   const missing = products.filter((p) => p.metadata == null).map((p) => String(p.id));
-  const metadataById = missing.length ? await loadProductMetadata(pgOf(container), missing) : new Map<string, Record<string, unknown>>();
+  const metadataById = missing.length && ctx ? await loadProductMetadata(pgOf(container), missing) : new Map<string, Record<string, unknown>>();
   return applyWebPrices(ctx, products, metadataById);
 }
