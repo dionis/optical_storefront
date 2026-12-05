@@ -118,7 +118,9 @@ function downscaleDataUrl(dataUrl, maxPx = 900, quality = 0.82) {
 
 /**
  * Persist a prescription as a health record (PHI) server-side. Returns its id; the
- * raw Rx values never touch the cart, order metadata, or localStorage.
+ * raw Rx values never touch the cart or order metadata. (El asistente de lentes sí guarda
+ * en localStorage, para poder retomar, los valores escritos y el nombre del paciente —ver
+ * appCache.js—; se borran al confirmarse el pedido o a los 7 días si se abandona.)
  *
  * `ctx.tryon_image` (la imagen del probador) es OPCIONAL y de mejor esfuerzo: si
  * el backend aún no acepta el campo (o el cuerpo es muy grande), reintentamos sin

@@ -35,7 +35,7 @@ export default {
       { id: "receta", title: "Tu receta es un dato de salud", paras: [
         "La receta es un dato de salud: se guarda en **almacenamiento privado**, con enlaces temporales de acceso, y **la usa el equipo del laboratorio** para fabricar tus lentes. Si eliges la lectura automática, la foto pasa por un servicio externo de inteligencia artificial que extrae los valores. No la usamos para publicidad.",
         "Nuestro sistema lee la foto de tu receta y pre-llena los valores. Tú revisas cada uno y lo confirmas antes de pagar; nada se fabrica sin tu confirmación.",
-        "Mientras armas tu pedido, los valores que escribes (no la foto) pueden quedar guardados en tu navegador para que no los pierdas. En un equipo compartido, bórralos al terminar; en [Cookies y almacenamiento](/politicas/cookies) te explicamos cómo.",
+        "Mientras armas tu pedido, los valores que escribes (no la foto) pueden quedar guardados en tu navegador para que no los pierdas. Se borran cuando el pedido queda confirmado, o solos a los 7 días si dejas la compra a medias. En un equipo compartido, si abandonas la compra, bórralos al terminar; en [Cookies y almacenamiento](/politicas/cookies) te explicamos cómo.",
       ], callout: "Si no tienes la distancia interpupilar (DIP) en tu receta, puedes medirla con tu cámara. Esa medición usa tus fotos como se explica en la siguiente sección." },
       { id: "camara", title: "Cámara y fotos del probador", paras: [
         "El probador y la medición te piden permiso para usar tu cámara; también puedes subir tus fotos. La detección de tu rostro ocurre en tu propio navegador.",
@@ -96,7 +96,7 @@ export default {
       { id: "receta", title: "Your prescription is health data", paras: [
         "A prescription is health data: it is stored in **private storage**, behind temporary access links, and **the lab team uses it** to craft your lenses. If you choose automatic reading, the photo goes through an outside artificial-intelligence service that extracts the values. We do not use it for advertising.",
         "Our system reads the photo of your prescription and pre-fills the values. You review each one and confirm it before paying; nothing is crafted without your confirmation.",
-        "While you build your order, the values you type (not the photo) may stay saved in your browser so you do not lose them. On a shared device, clear them when you finish; [Cookies & storage](/politicas/cookies) explains how.",
+        "While you build your order, the values you type (not the photo) may stay saved in your browser so you do not lose them. They are erased once your order is confirmed, or on their own after 7 days if you leave the purchase half-done. On a shared device, if you abandon a purchase, clear them when you finish; [Cookies & storage](/politicas/cookies) explains how.",
       ], callout: "If your prescription does not include your pupillary distance (PD), you can measure it with your camera. That measuring uses your photos as explained in the next section." },
       { id: "camara", title: "Camera and try-on photos", paras: [
         "The try-on and the measuring ask your permission to use your camera; you can also upload your photos. Your face is detected in your own browser.",
