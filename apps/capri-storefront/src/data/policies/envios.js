@@ -29,7 +29,7 @@ export default {
       ] },
       { id: "costo", title: "Cuánto cuesta el envío", paras: [
         "El costo del envío se muestra en el checkout **antes de pagar**, con el desglose de cada mensajería.",
-        "Lo que ves ahí es exactamente lo que se cobra.",
+        "El total final, con envío e impuestos, se confirma antes de pagar.",
       ] },
       { id: "tiempos", title: "Cuánto tarda", paras: [
         "Los lentes con receta se fabrican en nuestro laboratorio en unos **10 días hábiles**. Después sale el envío, y FedEx llega en unos **4 días**.",
@@ -50,7 +50,7 @@ export default {
     ],
     faq: [
       { q: "¿Envían fuera de Estados Unidos?", a: "Por ahora no: enviamos solo dentro de Estados Unidos, siempre con FedEx." },
-      { q: "¿Cuánto cuesta el envío?", a: "Lo ves en el checkout antes de pagar, con el desglose de cada mensajería. Lo que ves ahí es exactamente lo que se cobra." },
+      { q: "¿Cuánto cuesta el envío?", a: "Lo ves en el checkout antes de pagar, con el desglose de cada mensajería. El total final, con envío e impuestos, se confirma antes de pagar." },
       { q: "¿Cuánto tarda en llegar un pedido con receta?", a: "Unos 10 días hábiles de laboratorio y, después, unos 4 días de FedEx. En el checkout ves el plazo de FedEx para tu dirección." },
       { q: "¿Cómo sé en qué etapa va mi pedido?", a: "Desde [Mi cuenta](/cuenta) ves cada etapa: confirmado, en laboratorio, enviado, en camino y entregado. Si lo activas, te avisamos por correo y SMS en cada cambio." },
       { q: "¿Puedo cancelar si mi pedido ya salió?", a: "La cancelación se solicita desde tus pedidos. Si el paquete ya salió, se gestiona como devolución cuando lo recibes. Más detalles en [Garantía y devoluciones](/politicas/garantia-y-devoluciones)." },
@@ -82,7 +82,7 @@ export default {
       ] },
       { id: "costo", title: "What shipping costs", paras: [
         "The shipping cost shows at checkout **before you pay**, itemized per carrier.",
-        "What you see there is exactly what you are charged.",
+        "The final total, with shipping and taxes, is confirmed before you pay.",
       ] },
       { id: "tiempos", title: "How long it takes", paras: [
         "Prescription lenses are crafted in our lab in about **10 business days**. Then the package ships, and FedEx arrives in about **4 days**.",
@@ -103,7 +103,7 @@ export default {
     ],
     faq: [
       { q: "Do you ship outside the United States?", a: "Not for now: we ship only within the United States, always with FedEx." },
-      { q: "How much does shipping cost?", a: "You see it at checkout before you pay, itemized per carrier. What you see there is exactly what you are charged." },
+      { q: "How much does shipping cost?", a: "You see it at checkout before you pay, itemized per carrier. The final total, with shipping and taxes, is confirmed before you pay." },
       { q: "How long does an order with a prescription take to arrive?", a: "About 10 business days in the lab and then about 4 days with FedEx. At checkout you see FedEx's delivery time for your address." },
       { q: "How do I know what stage my order is at?", a: "From [My account](/cuenta) you see every stage: confirmed, in lab, shipped, in transit and delivered. If you opt in, we notify you by email and SMS on every change." },
       { q: "Can I cancel if my order already shipped?", a: "Cancellation is requested from your orders. If the package already left, it is handled as a return when you receive it. More details in [Guarantee & returns](/politicas/garantia-y-devoluciones)." },

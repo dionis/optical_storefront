@@ -30,7 +30,7 @@ export default {
       foot: "Los ajustes normales de varillas y plaquetas los puede hacer cualquier óptica local.",
       claimTitle: "Cómo reclamar",
       claim: [
-        { icon: "usuario", title: "Entra a Mi cuenta", text: "Con tu correo: te llega un enlace seguro, sin contraseñas." },
+        { icon: "usuario", title: "Entra a Mi cuenta", text: "Entra con tu correo." },
         { icon: "recibo", title: "Abre tu pedido", text: "Elige el pedido que tiene el problema." },
         { icon: "chat", title: "Crea un caso de soporte", text: "Cuéntanos qué pasó, con fotos si es posible." },
         { icon: "reloj", title: "Te respondemos", text: "En 24–48 horas hábiles." },
@@ -63,7 +63,7 @@ export default {
         "La pérdida de la montura.",
       ], after: "Los ajustes normales de varillas y plaquetas los puede hacer cualquier óptica local." },
       { id: "reclamar", title: "Cómo reclamar", paras: [
-        "Entra a [Mi cuenta](/cuenta) con tu correo (te llega un enlace seguro, sin contraseñas), abre el pedido y crea un caso de soporte contando qué pasó, con fotos si es posible.",
+        "Entra a [Mi cuenta](/cuenta) con tu correo, abre el pedido y crea un caso de soporte contando qué pasó, con fotos si es posible.",
         "Te respondemos en 24–48 horas hábiles.",
       ] },
       { id: "resolver", title: "Cómo se resuelve", paras: [
@@ -112,7 +112,7 @@ export default {
       foot: "Routine temple and nose-pad adjustments can be done at any local optician.",
       claimTitle: "How to claim",
       claim: [
-        { icon: "usuario", title: "Go to My account", text: "With your email: you get a secure link, no passwords." },
+        { icon: "usuario", title: "Go to My account", text: "Sign in with your email." },
         { icon: "recibo", title: "Open your order", text: "Pick the order that has the problem." },
         { icon: "chat", title: "Create a support case", text: "Tell us what happened, with photos if possible." },
         { icon: "reloj", title: "We reply", text: "Within 24–48 business hours." },
@@ -145,7 +145,7 @@ export default {
         "Losing the frame.",
       ], after: "Routine temple and nose-pad adjustments can be done at any local optician." },
       { id: "reclamar", title: "How to claim", paras: [
-        "Sign in to [My account](/cuenta) with your email (you get a secure link, no passwords), open the order and create a support case telling us what happened, with photos if possible.",
+        "Sign in to [My account](/cuenta) with your email, open the order and create a support case telling us what happened, with photos if possible.",
         "We reply within 24–48 business hours.",
       ] },
       { id: "resolver", title: "How it is resolved", paras: [

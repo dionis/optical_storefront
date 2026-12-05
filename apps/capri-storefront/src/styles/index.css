@@ -522,20 +522,6 @@ button { font-family: inherit; cursor: pointer; }
 .stars-input button { background: none; border: none; color: #d9c34a; font-size: 20px; padding: 0 1px; }
 .stars-input button.on { color: #e8a90b; }
 
-/* ===== shipping estimator (cart) ===== */
-.ship-est { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px; margin: 12px 0; background: var(--cream); }
-.ship-est .se-h { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; margin-bottom: 10px; }
-.ship-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ship-method { border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 12px; text-align: left; display: flex; flex-direction: column; gap: 3px; transition: .15s; }
-.ship-method.on { border-color: var(--blue); box-shadow: 0 0 0 3px #0E5AD022; }
-.ship-method .sm-ico { font-size: 22px; }
-.ship-method .sm-badge { color: #2e7d46; font-weight: 700; font-size: 12px; }
-.ship-detail { margin-top: 10px; font-size: 13px; color: var(--ink-soft); display: flex; flex-direction: column; gap: 5px; }
-.ship-detail a { color: var(--blue); font-weight: 600; }
-.ship-zone { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; font-size: 14px; }
-.ship-sum { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 13.5px; }
-.ship-sum b { color: var(--ink); }
-
 /* ===== tracking timeline (account + mis pedidos) =====
    Los selectores siguen el marcado real de TrackingTimeline.jsx: cada paso es
    `.track-node`, el círculo interior es `.track-circle` y el pie `.track-label`.

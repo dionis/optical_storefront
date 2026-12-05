@@ -34,7 +34,7 @@ export default {
       ] },
       { id: "precios", title: "Precios y pago", paras: [
         "Los precios se muestran en dólares estadounidenses (USD).",
-        "En el checkout ves el desglose —subtotal, envío, impuestos y descuentos, si los hay— antes de pagar. El costo del envío es exactamente lo que se cobra.",
+        "En el checkout ves el desglose —subtotal, envío, impuestos y descuentos, si los hay— antes de pagar. El total final, con envío e impuestos, se confirma antes de pagar.",
         "Tu tarjeta se escribe en el formulario del procesador de pagos.",
       ] },
       { id: "receta", title: "Tu receta y tus lentes", paras: [
@@ -60,7 +60,7 @@ export default {
     faq: [
       { q: "¿Necesito una cuenta para comprar?", a: "No. Puedes comprar como invitado. Para ver tus pedidos, te enviamos un enlace seguro a tu correo." },
       { q: "¿En qué moneda están los precios?", a: "En dólares estadounidenses (USD)." },
-      { q: "¿Dónde veo cuánto pagaré por el envío?", a: "En el checkout, antes de pagar. Lo que ves ahí es exactamente lo que se cobra." },
+      { q: "¿Dónde veo cuánto pagaré por el envío?", a: "En el checkout, antes de pagar. El total final, con envío e impuestos, se confirma antes de pagar." },
       { q: "¿Qué pasa si mi receta tiene más de dos años?", a: "Usa una receta de menos de dos años. Si la tuya es antigua, o notas cambios de visión o dolores de cabeza, visita primero a tu optometrista." },
       { q: "¿Puedo cancelar mi pedido?", a: "La cancelación se solicita desde tus pedidos y aplica según la política de la tienda. Si el paquete ya salió, se gestiona como devolución cuando lo recibes." },
       { q: "¿Envían fuera de Estados Unidos?", a: "Por ahora no: enviamos solo dentro de Estados Unidos, con FedEx." },
@@ -97,7 +97,7 @@ export default {
       ] },
       { id: "precios", title: "Prices and payment", paras: [
         "Prices are shown in U.S. dollars (USD).",
-        "At checkout you see the breakdown —subtotal, shipping, taxes and discounts, if any— before you pay. The shipping cost is exactly what you are charged.",
+        "At checkout you see the breakdown —subtotal, shipping, taxes and discounts, if any— before you pay. The final total, with shipping and taxes, is confirmed before you pay.",
         "Your card is typed into the payment processor's form.",
       ] },
       { id: "receta", title: "Your prescription and your lenses", paras: [
@@ -123,7 +123,7 @@ export default {
     faq: [
       { q: "Do I need an account to buy?", a: "No. You can buy as a guest. To see your orders, we email you a secure link." },
       { q: "What currency are prices in?", a: "U.S. dollars (USD)." },
-      { q: "Where do I see what I will pay for shipping?", a: "At checkout, before you pay. What you see there is exactly what you are charged." },
+      { q: "Where do I see what I will pay for shipping?", a: "At checkout, before you pay. The final total, with shipping and taxes, is confirmed before you pay." },
       { q: "What if my prescription is more than two years old?", a: "Use a prescription under two years old. If yours is old, or you notice vision changes or headaches, see your optometrist first." },
       { q: "Can I cancel my order?", a: "Cancellation is requested from your orders and applies per store policy. If the package already left, it is handled as a return when you receive it." },
       { q: "Do you ship outside the United States?", a: "Not for now: we ship only within the United States, with FedEx." },
