@@ -35,7 +35,14 @@ const BENEFITS = [
 
 const colorOf = (m) => m?.colors?.[0];
 
-export default function PhotoChooser({ groups = [], photoId, onSelect, priceOf, formatPrice, colors = {} }) {
+// Icono «i» del aviso (el mismo trazo que usa el resto del asistente).
+const Icon = () => (
+  <svg className="zlx-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+);
+
+// `blockedText`: T16 — en un bifocal fuera del rango de fábrica NO hay nada que elegir; en lugar de
+// las opciones se muestra este aviso (mismo estilo que el aviso del asistente, zlx-rx-note).
+export default function PhotoChooser({ groups = [], photoId, onSelect, priceOf, formatPrice, colors = {}, blockedText = null }) {
   const { t, lang } = useLang();
   const all = groups.flatMap((g) => g.members);
   const selected = all.find((m) => m.id === photoId) || null;
@@ -65,6 +72,24 @@ export default function PhotoChooser({ groups = [], photoId, onSelect, priceOf, 
     setColor(colorOf(m) || color);
     onSelect(m.id);
   };
+
+  if (blockedText) {
+    return (
+      <div className="px px-blocked">
+        <header className="px-head">
+          <img className="px-head-img" src="/ui/lens/photo-lens-pair.webp" alt="" aria-hidden="true" width="173" height="101" decoding="async" />
+          <div className="px-head-txt">
+            <h3>{t("lens.px.title")}</h3>
+            <p>{t("lens.px.sub")}</p>
+          </div>
+        </header>
+        <div className="zlx-rx-note px-blocked-note" role="status" data-testid="photo-blocked">
+          <Icon />
+          <span>{blockedText}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="px">

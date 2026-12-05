@@ -2,6 +2,7 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";
 import { listCompatLensOptions } from "../../../../lib/lens-compat";
+import { roundWebCents } from "../../../../lib/web-rounding";
 
 /**
  * GET /store/lens-config/options?usage_type=single_vision_distance
@@ -14,6 +15,8 @@ import { listCompatLensOptions } from "../../../../lib/lens-compat";
  * `price_modifier_cents` is the price of the LENS, to be added to the frame price.
  * It is an estimate for display only: the authoritative total comes from
  * POST /store/lens-config/price or /quote, never from this list.
+ *
+ * The figure leaves rounded to .00 / .50 like every web price (lib/web-rounding.ts).
  */
 export async function GET(
   req: MedusaRequest,
@@ -23,5 +26,5 @@ export async function GET(
   const usage_type = req.query["usage_type"] as string | undefined;
 
   const options = await listCompatLensOptions(pg, usage_type);
-  res.json({ options });
+  res.json({ options: options.map((o) => ({ ...o, price_modifier_cents: roundWebCents(o.price_modifier_cents) })) });
 }

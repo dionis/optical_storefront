@@ -7,7 +7,9 @@ import {
   type ResolvedSelection,
 } from "../../../../lib/lens-compat";
 import { computeLensBreakdown, type LensSelection } from "../../../../lib/lens-quote";
+import { assertWebBifocalPhoto, bifocalPhotoRefusal } from "../../../../lib/web-photo-guard";
 import { quoteWebLens, webPriceContext } from "../../../../lib/web-pricing";
+import { roundWebLensParts } from "../../../../lib/web-rounding";
 
 /**
  * POST /store/lens-config/price
@@ -24,6 +26,9 @@ import { quoteWebLens, webPriceContext } from "../../../../lib/web-pricing";
  * matrix codes ("ar-green-plus", "photo-grey") interchangeably. The response echoes
  * what was actually selected in `resolved`, so an ambiguous legacy request is never
  * priced silently.
+ *
+ * The lens parts are rounded to .00 / .50 one by one (lib/web-rounding.ts), with
+ * or without an online store, and the total is their sum.
  */
 
 interface LegacyLensConfig {
@@ -50,6 +55,8 @@ export async function POST(
     lens_config?: LegacyLensConfig;
     /** Accepted as an alias so /price and /quote take the same body. */
     selection?: LegacyLensConfig;
+    /** The wizard's prescription (od_sph, od_cyl, os_sph, os_cyl, add): only read by the bifocal photochromic rule (T16). */
+    rx?: Record<string, unknown> | null;
   };
 
   const config = body.lens_config ?? body.selection;
@@ -119,11 +126,21 @@ export async function POST(
     ar_code: resolved.ar_code,
   };
 
+  // T16: a photochromic on a bifocal is sold on the web only inside the factory range.
+  try {
+    await assertWebBifocalPhoto(pgOf(req), selection, body.rx);
+  } catch (e) {
+    const refusal = bifocalPhotoRefusal(e);
+    if (!refusal) throw e;
+    res.status(400).json(refusal);
+    return;
+  }
+
   let breakdown;
   try {
     // The online store's lenses when the owner has one (lib/web-pricing.ts); else the master's.
     const web = await webPriceContext(req.scope);
-    breakdown = web ? await quoteWebLens(req.scope, web, selection) : await computeLensBreakdown(pgOf(req), selection);
+    breakdown = web ? await quoteWebLens(req.scope, web, selection) : roundWebLensParts(await computeLensBreakdown(pgOf(req), selection));
   } catch (e) {
     // The only thrown case is an unknown/inactive design code from the matrix body.
     res.status(400).json({ error: (e as Error).message });

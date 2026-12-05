@@ -61,7 +61,22 @@ export function CartProvider({ children }) {
   const addVariant = useCallback(async (variantId, quantity = 1) => {
     if (!variantId) throw new Error("no-variant");
     setBusy(true);
-    try { const c = await mcart.addVariant(variantId, quantity); setCart(c); try { trackAddToCart(); } catch {} return c; }
+    try {
+      let c = await mcart.addVariant(variantId, quantity);
+      setCart(c);
+      // A plain line (frame alone, case) enters at the variant's MASTER price; the
+      // web's rounded .00/.50 price only lands when the server re-quotes the cart
+      // (POST /store/carts/:id/revalidate). Do it right now so the panel never shows
+      // the unrounded figure. This call's `repriced` list is DISCARDED on purpose:
+      // the shopper just added the item, so "price updated" would be noise (the
+      // notice still works on the load and checkout revalidations). Never with a
+      // payment in flight, and a failure here keeps the cart the add returned.
+      if (!mcart.getPendingOrder()) {
+        try { const r = await mcart.revalidateCart(); if (r && r.cart) { c = r.cart; setCart(c); } } catch { /* keep c */ }
+      }
+      try { trackAddToCart(); } catch {}
+      return c;
+    }
     finally { setBusy(false); }
   }, []);
 

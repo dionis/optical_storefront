@@ -42,6 +42,8 @@ const SellerDashboard = lazy(withChunkReload(() => import("./pages/SellerDashboa
 import { captureReferral } from "./data/referral.js";
 import ReferralBanner from "./components/ReferralBanner.jsx";
 import { CartProvider } from "./components/CartContext.jsx";
+import { OfflineRequestProvider } from "./components/OfflineRequestContext.jsx";
+import OfflineBanner from "./components/OfflineBanner.jsx";
 import { FeedbackProvider } from "./components/Feedback.jsx";
 import { LanguageProvider } from "./i18n/LanguageContext.jsx";
 import { ReviewSummaryProvider } from "./components/ReviewSummaryContext.jsx";
@@ -115,9 +117,11 @@ export default function App() {
     <LanguageProvider>
       <FeedbackProvider>
         <CartProvider>
+          <OfflineRequestProvider>
           <ReviewSummaryProvider>
           <ScrollToTop />
           <Header />
+          <OfflineBanner />
           <main className="site-main">
             <ReferralBanner />
             <ResumeBanner />
@@ -151,6 +155,7 @@ export default function App() {
           <Footer />
           <BottomNav />
           </ReviewSummaryProvider>
+          </OfflineRequestProvider>
         </CartProvider>
       </FeedbackProvider>
     </LanguageProvider>

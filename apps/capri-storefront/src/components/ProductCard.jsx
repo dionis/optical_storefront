@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useCart } from "./CartContext.jsx";
+import { useOfflineRequest } from "./OfflineRequestContext.jsx";
 import { useFeedback } from "./Feedback.jsx";
 import { TRY_ON_ENABLED } from "../config/features.js";
 import { useReviewSummary } from "./ReviewSummaryContext.jsx";
@@ -41,6 +42,7 @@ export default function ProductCard({ product, priority = false }) {
   const [genreTip, setGenreTip] = useState(false);
   const { t, tv, lang } = useLang();
   const { toggleFav, isFav, addVariant, busy } = useCart();
+  const offReq = useOfflineRequest(); // T14: solicitud sin conexión
   const { toast } = useFeedback();
   const color = product.colors[active];
   const fav = isFav(product.slug);
@@ -83,12 +85,16 @@ export default function ProductCard({ product, priority = false }) {
   const addFrameOnly = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!color?.variantId) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    if (!color?.variantId && !offReq.offline) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
     try {
-      await addVariant(color.variantId);
+      const r = await offReq.buyOrRequest(
+        { kind: "frame", slug: product.slug, title: product.name, sku: product.sku, color: color?.name || "", qty: 1,
+          shown_price: product.price, variant_id: color?.variantId || null, image: color?.image },
+        () => addVariant(color.variantId));
+      if (r === "full") { toast({ tone: "error", message: t("offline.fullToast") }); return; }
       setAdded(true);
       setTimeout(() => setAdded(false), 1400);
-      toast({ tone: "success", message: t("common.addCart") });
+      toast({ tone: "success", message: t(r === "request" ? "offline.addedToast" : "common.addCart") });
     } catch { toast({ tone: "error", message: t("cart.addError") }); }
   };
 
@@ -267,7 +273,7 @@ export default function ProductCard({ product, priority = false }) {
         <button
           type="button"
           className={`card-add-cart ${added ? "done" : "btn-glass"}`}
-          disabled={busy || !color.variantId}
+          disabled={busy || (!color.variantId && !offReq.offline)}
           onClick={addFrameOnly}
         >
           {added ? (

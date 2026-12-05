@@ -9,6 +9,7 @@ import { enrichCases, CASES as SEED_CASES, SEED_CASES as SEED_CASES_RAW } from "
 import { subscribe as onPrices } from "../admin/priceStore.js";
 import { USE_MEDUSA } from "./medusa.js";
 import { loadFromMedusa } from "./medusaCatalog.js";
+import { savePriceSnap, loadPriceSnap, repriceFromSnap } from "../lib/priceSnap.js";
 
 function hash(str){let h=0;const s=String(str);for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))&0xffffffff;return Math.abs(h);}
 const bySlug = (arr) => Object.fromEntries(arr.map((p) => [p.slug, p]));
@@ -36,6 +37,10 @@ let state = {
   caseBySlug: bySlug(INIT_CASES),
   meta: null,
   live: false,
+  // T14: true cuando Medusa NO respondió y lo que se ve es la semilla empaquetada
+  // (sin precios inventados: solo el último precio real guardado, o ninguno). La
+  // tienda lo usa para avisar al cliente y pasar al modo «solicitud» (sin cobro).
+  offline: false,
   // `loading` is true from first paint until the startup live-load (loadLive)
   // settles. Deep-linked pages (/producto/:slug, /recetas/:slug) must wait on it
   // before deciding "not found": under Medusa the real catalog — and thus the
@@ -100,6 +105,16 @@ const BASE = (import.meta.env && import.meta.env.VITE_CATALOG_URL
 let lastLoadedAt = 0;
 let inFlight = null;
 
+// Medusa no respondió: la semilla empaquetada, pero SIN los precios que antes se
+// inventaban (costo Capri × 3 / hash). El precio de cada producto es el último
+// REAL guardado (rl_price_snap_v1, < 30 días) o null (la interfaz enseña «—»).
+function offlineSeed() {
+  const snap = loadPriceSnap();
+  const products = repriceFromSnap(SEED_PRODUCTS, snap && snap.frames);
+  const cases = repriceFromSnap(SEED_CASES, snap && snap.cases);
+  return { products, cases, productBySlug: bySlug(products), caseBySlug: bySlug(cases), offline: true };
+}
+
 // How stale the catalog may get before a revalidation is worth doing. Short
 // enough that a price edit reaches an open tab within the hour, long enough that
 // tab-switching doesn't turn into a request per switch.
@@ -140,32 +155,25 @@ async function doLoad() {
             caseBySlug: bySlug(cases.length ? cases : state.cases),
             meta: { source: "medusa" },
             live: true,
+            offline: false,
           });
+          // T14: último precio real, por si la próxima vez Medusa no responde.
+          savePriceSnap(products, cases);
           // Only a successful swap counts as "fresh". After a failure the age
           // check stays expired, so the next trigger retries instead of waiting
           // out MAX_AGE_MS on data we never actually got.
           lastLoadedAt = Date.now();
         } else if (!state.products.length) {
-          // Medusa returned nothing useful — fall back to seed so the site
-          // is not empty (approximate prices beat a blank catalogue).
-          set({
-            products: SEED_PRODUCTS,
-            cases: SEED_CASES,
-            productBySlug: bySlug(SEED_PRODUCTS),
-            caseBySlug: bySlug(SEED_CASES),
-          });
+          // Medusa returned nothing useful — show the seed so the site is not
+          // empty, WITHOUT invented prices (last real price or "—"; see offlineSeed).
+          set(offlineSeed());
         }
       } catch (e) {
-        // network/SDK error → fall back to seed so the store is not empty.
-        // Seed prices may differ from Medusa but an approximate catalog is
-        // better than a blank page.
+        // network/SDK error → show the seed so the store is not empty, in explicit
+        // offline mode (state.offline): no invented prices, requests instead of
+        // purchases (T14).
         if (!state.products.length) {
-          set({
-            products: SEED_PRODUCTS,
-            cases: SEED_CASES,
-            productBySlug: bySlug(SEED_PRODUCTS),
-            caseBySlug: bySlug(SEED_CASES),
-          });
+          set(offlineSeed());
         }
       }
       return;

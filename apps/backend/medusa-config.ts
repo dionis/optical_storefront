@@ -358,5 +358,9 @@ export default defineConfig({
     {
       resolve: "./src/modules/tenant-profile",
     },
+    // Solicitudes de pedido dejadas sin conexión con el servidor (T14b). No son pedidos ni ventas; el personal las atiende. Nunca se borran.
+    {
+      resolve: "./src/modules/offline-request",
+    },
   ],
 });

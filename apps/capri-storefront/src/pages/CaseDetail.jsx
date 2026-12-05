@@ -6,6 +6,7 @@ import { useCatalog, recommendedCases } from "../data/catalogStore.js";
 import CaseCard from "../components/CaseCard.jsx";
 import Reviews from "../components/Reviews.jsx";
 import { useCart } from "../components/CartContext.jsx";
+import { useOfflineRequest } from "../components/OfflineRequestContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useReviewSummary } from "../components/ReviewSummaryContext.jsx";
@@ -20,6 +21,7 @@ export default function CaseDetail() {
   const [zoom, setZoom] = useState(false);
   const [added, setAdded] = useState(false);
   const { addVariant, toggleFav, isFav, busy } = useCart();
+  const offReq = useOfflineRequest(); // T14: solicitud sin conexión
   const { toast } = useFeedback();
   const { t } = useLang();
   // Before the early return: hook order must not change between renders.
@@ -34,9 +36,14 @@ export default function CaseDetail() {
   const multi = item.colors.length > 1;
 
   const add = async () => {
-    if (!color?.variantId) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    if (!color?.variantId && !offReq.offline) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
     try {
-      await addVariant(color.variantId);
+      const r = await offReq.buyOrRequest(
+        { kind: "case", slug: item.slug, title: item.name, sku: item.sku, color: color?.name || "", qty: 1,
+          shown_price: item.price, variant_id: color?.variantId || null, image: color?.image },
+        () => addVariant(color.variantId));
+      if (r === "full") { toast({ tone: "error", message: t("offline.fullToast") }); return; }
+      if (r === "request") toast({ tone: "success", message: t("offline.addedToast") });
       setAdded(true);
       setTimeout(() => setAdded(false), 1600);
     } catch { toast({ tone: "error", message: t("cart.addError") }); }
@@ -85,6 +92,7 @@ export default function CaseDetail() {
             )}
           </div>
           <div className="pdp-price">{formatMoney(listPrice(item.price))}</div>
+          {offReq.offline && <p className="of-refnote">{t(listPrice(item.price) != null ? "offline.refPriceNote" : "offline.noPriceNote")}</p>}
 
           {multi && (
             <div className="pdp-color-row">

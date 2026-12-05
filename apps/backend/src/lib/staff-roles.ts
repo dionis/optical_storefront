@@ -243,6 +243,10 @@ const RESTRICTED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/admin\/search$/ },
   // Dashboards: every role, each scoped by lib/analytics-route.ts (a seller sees their own).
   { method: "GET", path: /^\/admin\/sales-analytics\/(summary|insights|breakdown|timeseries|sales|export|me)$/ },
+  // Requests left while the server was down (T14b): the routes let in admins, supervisors and managers
+  // (offlineAccessFor, lib/offline-request.ts); only admins get the prescription in the detail.
+  { method: "GET", path: /^\/admin\/offline-requests(\/[^/]+)?$/ },
+  { method: "POST", path: /^\/admin\/offline-requests\/[^/]+\/status$/ },
   // Alert rules: the routes let in admins and supervisors only (lib/alerts-route.ts).
   { method: "GET", path: /^\/admin\/sales-alerts\/(rules|deliveries)$/ },
   { method: "POST", path: /^\/admin\/sales-alerts\/rules(\/[^/]+)?$/ },

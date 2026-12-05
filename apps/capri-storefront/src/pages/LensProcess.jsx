@@ -7,6 +7,7 @@ import Header from "../components/Header.jsx";
 import { TENANT } from "../config/tenant.js";
 import Footer from "../components/Footer.jsx";
 import { useCatalog, matchProduct } from "../data/catalogStore.js";
+import { useOfflineRequest, isNetworkOrServerError } from "../components/OfflineRequestContext.jsx";
 import { loadCache, saveCache } from "../lib/appCache.js";
 // Vistas 3D generadas (4 ángulos) por montura — galería de la ficha. Ver §A.10.
 import { viewsBySku, videosBySku } from "../data/frameMediaSample.js";
@@ -38,6 +39,7 @@ import {
 import GlassesLoader from "../components/GlassesLoader.jsx";
 import MaterialChooser from "../components/MaterialChooser.jsx";
 import PhotoChooser from "../components/PhotoChooser.jsx";
+import { bifocalPhotoAllowed, wizardRxForRule, ruleParams, isBifocalPhotoRefusal } from "../lib/bifocalPhotoRule.js";
 import ArChooser from "../components/ArChooser.jsx";
 import { LensGlyph } from "../components/MaterialArt.jsx";
 // Probador (try-on): mismo componente que en la ficha de producto. Se abre desde el
@@ -452,10 +454,11 @@ export default function LensProcess() {
   const { t, tv, lang } = useLang();
   useFrameMediaVersion();
   const { toast } = useFeedback();
-  const { DESIGNS, MATERIALS, BASE, BASE_MATERIALS, PHOTO, AR, TREAT, live: catalogLive } = useLensCatalog();
+  const { DESIGNS, MATERIALS, BASE, BASE_MATERIALS, PHOTO, AR, TREAT, RULES, live: catalogLive, settled: catalogSettled } = useLensCatalog();
   const NON_PROG_DESIGNS = DESIGNS.filter((d) => d.cat !== "prog");
   const PROG_GAMAS = DESIGNS.filter((d) => d.cat === "prog");
-  const { productBySlug, products, loading } = useCatalog();
+  const { productBySlug, products, loading, offline } = useCatalog();
+  const offReq = useOfflineRequest(); // T14: solicitud sin conexión
   const product = matchProduct(slug, productBySlug, products);
   // Selected frame colour. Seeded from the ?color= link (so clicking a specific
   // swatch on a card lands here), but editable via the thumbnails under the frame.
@@ -585,6 +588,7 @@ export default function LensProcess() {
   const [seekHeight, setSeekHeight] = useState(false);
   const heightRef = useRef(null);
   const [rxNote, setRxNote] = useState(null);     // aviso del auto-cambio de tipo por la adición (ADD)
+  const [photoNote, setPhotoNote] = useState(false); // T16: se quitó el fotocromático (bifocal fuera del rango de fábrica)
   // Ayuda educativa en un GLOBO/popover aparte (NO inline): así la ventana de
   // trabajo no se llena de scroll. Guarda {title, edu, diagKeys} de la opción.
   const [infoPop, setInfoPop] = useState(null);
@@ -681,12 +685,14 @@ export default function LensProcess() {
     medusa.client
       .fetch("/store/lens-config/quote", {
         method: "POST",
-        body: { frame_price_cents: Math.round((product.price || 0) * 100), selection },
+        // T16: la receta viaja solo para que el servidor aplique la regla del fotocromático en bifocal.
+        body: { frame_price_cents: Math.round((product.price || 0) * 100), selection, rx: wizardRxForRule(rx) },
       })
       .then((r) => { if (!cancelled) setServerTotal((r.quote?.total_cents || 0) / 100); })
       .catch(() => { if (!cancelled) setServerTotal(null); });
     return () => { cancelled = true; };
-  }, [designId, matId, photoId, arId, product]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [designId, matId, photoId, arId, product, photoId ? [rx.od_sph, rx.od_cyl, rx.os_sph, rx.os_cyl, rx.add].join("|") : ""]);
 
   // NOTE: all hooks must run before the early return below — under Medusa the
   // product loads asynchronously (undefined on first render), so a conditional
@@ -699,6 +705,18 @@ export default function LensProcess() {
   // Multifocales (bifocal/progresivo) requieren ALTURA de montaje para poder
   // fabricarse; el rango depende del tipo (bifocal 10–20, progresivo 14–30).
   const isMulti = cat === "bifocal" || cat === "prog";
+  // T16 · En BIFOCAL el fotocromático (ninguna familia) solo se ofrece con receta sin cilindro,
+  // esfera +1.00…+3.00 y ADD hasta +3.00 en los dos ojos. Los números salen del servidor
+  // (RULES, de /store/lens-config/matrix); el servidor es quien manda, esto lo refleja.
+  const photoBlocked = !frameOnly && cat === "bifocal" && !bifocalPhotoAllowed(rx, RULES).allowed;
+  const photoRuleText = t("lens.px.bifocalRule", ruleParams(RULES));
+  // Si ya había uno elegido y la receta/el tipo deja de cumplir: se quita y se avisa (sin bloquear).
+  // No antes de que la primera carga del catálogo termine: hasta entonces los números son los de respaldo,
+  // y una selección guardada válida con los del servidor se perdería (mientras, la vista ya la oculta).
+  useEffect(() => {
+    if (photoBlocked && photoId) { if (catalogSettled) { setPhotoId(null); setPhotoNote(true); } }
+    else if (!photoBlocked) setPhotoNote(false);
+  }, [photoBlocked, photoId, catalogSettled]);
   const heightOptions = cat === "bifocal" ? HEIGHT_BIFOCAL : HEIGHT_PROG;
 
   // Auto-cambio de tipo según la ADICIÓN (ADD), siguiendo la práctica optométrica:
@@ -739,7 +757,9 @@ export default function LensProcess() {
   };
 
   const material = matId ? (MATERIALS.find((m) => m.id === matId) || null) : null;
-  const photo = photoId ? PHOTO.find((p) => p.id === photoId) : null;
+  const photo = photoId && !photoBlocked ? PHOTO.find((p) => p.id === photoId) : null;
+  // El fotocromático que de verdad viaja (con la regla T16 ya aplicada).
+  const photoCode = photoBlocked ? null : photoId;
   const ar = arId ? arList.find((a) => a.id === arId) : null;
 
   const maxAbs = Math.max(
@@ -828,6 +848,9 @@ export default function LensProcess() {
     : () => setPop("rx");
 
   const chooseDesign = (id) => {
+    // T16: cambiar a un bifocal que no cumple la regla del fotocromático con uno ya elegido → se quita y se avisa.
+    const nextCat = (DESIGNS.find((d) => d.id === id) || {}).cat;
+    setPhotoNote(Boolean(photoId) && nextCat === "bifocal" && !bifocalPhotoAllowed(rx, RULES).allowed);
     setDesignId(id);
     setMatId(null); setPhotoId(null); setArId(null);
     setRxNote(null); // elección manual → limpia el aviso de auto-cambio
@@ -923,7 +946,31 @@ export default function LensProcess() {
     // The cart is server-side. Without Medusa or without a variant there is no way
     // to add a real, server-priced line — surface it instead of silently pretending.
     if (!USE_MEDUSA) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
-    if (!color?.variantId) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    if (!color?.variantId && !offline) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    // T14 · Sin conexión con Medusa (o si el servidor falla por red/5xx) el final
+    // del asistente NO cobra ni crea receta en el servidor: deja la selección en la
+    // SOLICITUD. Los precios de lentes mostrados son de referencia, así que el
+    // artículo no lleva precio (solo «Solo montura» lleva el de la montura).
+    let rxForRequest = null;
+    const requestInstead = () => {
+      const lensBits = frameOnly ? [] : [design && L(design.label, lang), material && L(material.label, lang), ar && L(ar.label, lang), photo && L(photo.label, lang)].filter(Boolean);
+      const r = offReq.add({
+        kind: frameOnly ? "frame" : "configured",
+        slug: product.slug, title: product.name, sku: product.sku, color: color?.name || "", qty: 1,
+        shown_price: frameOnly ? product.price : null,
+        lens_summary: frameOnly ? t("offline.frameOnly") : lensBits.join(" · "),
+        variant_id: color?.variantId || null,
+        lens_selection: {
+          design_code: frameOnly ? "frame-only" : designId, material_code: matId, photo_code: photoCode, ar_code: arId,
+          prescription: rxForRequest,
+        },
+        image: color?.image,
+      });
+      if (r === "full") { toast({ tone: "error", message: t("offline.fullToast") }); return; }
+      toast({ tone: "success", message: t("offline.addedToast") });
+      setReviewing("idle"); // cierra la revisión: el panel de la solicitud queda a la vista
+      try { window.dispatchEvent(new Event("rl:open-cart")); } catch { /* nada */ }
+    };
     try {
       // Persist the prescription as a health record (PHI) server-side and pass only
       // its id to the cart. Raw Rx values never leave the backend DB.
@@ -962,20 +1009,32 @@ export default function LensProcess() {
           measurement_source: aiKept ? "ai" : null,
           measurement_quality: aiKept ? aiMeasure.quality : null,
         };
-        prescriptionId = await createPrescription(rxPayload, {
+        rxForRequest = rxPayload;
+        if (!offline) prescriptionId = await createPrescription(rxPayload, {
           // Imagen del probador (rostro con espejuelos), si el cliente la generó:
           // el backend la sube a R2, la liga a la orden y la adjunta en los correos.
           tryon_image: tryOnImage,
         });
       }
+      if (offline) { requestInstead(); return; }
       // Server prices the frame+lens; the client never sends a total.
       await addConfiguredFrame(color.variantId, {
         design_code: frameOnly ? "frame-only" : designId,
-        material_code: matId, photo_code: photoId, ar_code: arId,
+        material_code: matId, photo_code: photoCode, ar_code: arId,
       }, prescriptionId, prescriptionId ? null : tryOnImage);
       // "Finalizar compra" goes straight to patient details / delivery / payment.
       navigate("/checkout");
     } catch (e) {
+      // T14: fallo de red/5xx → SOLICITUD explícita (visible y con aviso), nunca un
+      // carrito silencioso. Un 4xx de negocio se muestra como siempre.
+      if (isNetworkOrServerError(e)) { requestInstead(); return; }
+      // T16: el servidor no ofrece ese fotocromático en este bifocal → su mismo mensaje (no uno genérico);
+      // se quita de la selección para poder volver a comprar sin él.
+      if (isBifocalPhotoRefusal(e)) {
+        setPhotoId(null);
+        toast({ tone: "error", title: t("cart.addError"), message: photoRuleText });
+        return;
+      }
       // A failed add MUST be visible — this is the bug that produced "empty cart
       // at checkout": swallowing the error and navigating away as if it worked.
       toast({ tone: "error", title: t("cart.addError"), message: String(e?.message || e) });
@@ -1170,8 +1229,19 @@ export default function LensProcess() {
     </div>
   );
 
+  // T16: aviso NO bloqueante de que se quitó el fotocromático.
+  const photoNoteEl = photoNote ? (
+    <div className="zlx-rx-note" role="status" data-testid="photo-removed">
+      <Ic name="info" />
+      <span>{t("lens.px.removed", ruleParams(RULES))}</span>
+      <button type="button" className="zlx-rx-note-x" aria-label={t("common.close")} onClick={() => setPhotoNote(false)}>×</button>
+    </div>
+  ) : null;
+
   const summaryInner = (
     <>
+      {photoNoteEl}
+      {offline && <p className="of-wizard-note" role="note">{t("offline.wizardNote")}</p>}
       <ul className="zlx-summary-list">
         <li><span>{t("card.frame")}</span><b>{formatMoney(listPrice(product.price))}</b></li>
         <li className="zlx-sum-sub"><span>{t("lens.collection")}</span><b>{product.brand}</b></li>
@@ -1683,6 +1753,7 @@ export default function LensProcess() {
               {rxStage === "pick" && (
                 <div className="zlx-use-sep"><span>{t("lens.q.use")}</span><small>{t("lens.use.subtitle2")}</small></div>
               )}
+              {photoNoteEl}
               {rxNote && (
                 <div className="zlx-rx-note" role="status">
                   <Ic name="info" />
@@ -1877,10 +1948,12 @@ export default function LensProcess() {
           ) : (
             <>
               {/* PASO 2 — Fotocromático (Transitions ocultos por ahora) */}
+              {photoNoteEl}
               <PhotoChooser groups={fotoGroups} photoId={photoId} onSelect={setPhotoId}
-                            priceOf={photoPriceOf} formatPrice={money} colors={PHOTO_COLORS} />
-              {/* Transitions: sólo si el panel los sirve activos para esta tienda (catálogo en vivo). */}
-              {catalogLive && transGroups.length > 0 && (
+                            priceOf={photoPriceOf} formatPrice={money} colors={PHOTO_COLORS}
+                            blockedText={photoBlocked ? photoRuleText : null} />
+              {/* Transitions: sólo si el panel los sirve activos para esta tienda (catálogo en vivo). T16: nada en un bifocal fuera de rango. */}
+              {catalogLive && !photoBlocked && transGroups.length > 0 && (
                 <>
                   <button type="button" className={`zlx-treat-more ${showTrans ? "open" : ""}`}
                           aria-expanded={showTrans} onClick={() => setShowTrans((s) => !s)}>

@@ -18,5 +18,6 @@ import photoChooser from "./photo-chooser.js";
 import arChooser from "./ar-chooser.js";
 import notFound from "./not-found.js";
 import policies from "./policies.js";
+import offline from "./offline.js";
 
-export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, arChooser, notFound, policies];
+export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, arChooser, notFound, policies, offline];

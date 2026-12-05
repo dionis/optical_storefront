@@ -119,8 +119,12 @@ export default function Catalog() {
       if (DISCOUNTS_ENABLED && ofertaParam && !(typeof p.originalPrice === "number" && p.originalPrice > p.price)) return false;
       return true;
     });
-    if (sort === "price-asc") list = [...list].sort((a, b) => a.price - b.price);
-    if (sort === "price-desc") list = [...list].sort((a, b) => b.price - a.price);
+    // Sin precio (modo sin conexión y sin instantánea: price null) → al final en
+    // ambos sentidos; antes null contaba como 0 y encabezaba «menor precio».
+    const hasP = (p) => typeof p.price === "number" && p.price > 0;
+    const byPrice = (dir) => (a, b) => (hasP(a) ? (hasP(b) ? dir * (a.price - b.price) : -1) : (hasP(b) ? 1 : 0));
+    if (sort === "price-asc") list = [...list].sort(byPrice(1));
+    if (sort === "price-desc") list = [...list].sort(byPrice(-1));
     if (sort === "brand") list = [...list].sort((a, b) =>
       (a.brand || "").localeCompare(b.brand || "", undefined, { sensitivity: "base", numeric: true }) ||
       (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base", numeric: true }));

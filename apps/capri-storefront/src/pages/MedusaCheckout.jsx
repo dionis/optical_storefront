@@ -656,7 +656,7 @@ export default function MedusaCheckout() {
                 return (
                   <div>
                     <span>{L("shippingLine")}{ready ? " · FedEx" : ""}</span>
-                    <b>{ready ? money(FEDEX_RATE) : "—"}</b>
+                    <b>{ready ? (FEDEX_RATE === 0 ? L("free") : money(FEDEX_RATE)) : "—"}</b>
                   </div>
                 );
               })()}
@@ -753,7 +753,7 @@ export default function MedusaCheckout() {
                            el.dataset.fb = "1"; el.src = "/ui/icons3d/navy2-truck.png"; el.alt = "";
                          }} />
                     <span className="co-shipline-tx">
-                      <b>FedEx · {money(FEDEX_RATE)}</b>
+                      <b>FedEx · {FEDEX_RATE === 0 ? L("free") : money(FEDEX_RATE)}</b>
                       <small>{t("ship.eta", { min: FEDEX_ETA, max: FEDEX_ETA })}{labDays > 0 ? ` · ${t("ship.labNote", { days: labDays })}` : ""}</small>
                     </span>
                   </div>
