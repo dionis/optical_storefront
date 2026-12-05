@@ -36,6 +36,7 @@ import {
 } from "../components/LensGraphics.jsx";
 import GlassesLoader from "../components/GlassesLoader.jsx";
 import MaterialChooser from "../components/MaterialChooser.jsx";
+import PhotoChooser from "../components/PhotoChooser.jsx";
 import { LensGlyph } from "../components/MaterialArt.jsx";
 // Probador (try-on): mismo componente que en la ficha de producto. Se abre desde el
 // espejuelo de esta página de receta (imagen 1) para que el cliente pueda probárselo
@@ -1887,15 +1888,8 @@ export default function LensProcess() {
           ) : (
             <>
               {/* PASO 2 — Fotocromático (Transitions ocultos por ahora) */}
-              <h4 className="zlx-pop-q">{t("lens.photo")} <span className="lp-opt">{t("lens.optional")}</span></h4>
-              <div className="zlx-choices zlx-treat-list">
-                <button type="button" className={`zlx-choice ${!photoId ? "sel" : ""}`} onClick={() => setPhotoId(null)}>
-                  <span className="zlx-choice-main"><span className="zlx-choice-title">{t("lens.none")}</span></span>
-                  <span className="zlx-choice-price">{t("lens.included")}</span>
-                </button>
-                {/* Fotocromáticos: una familia, con sus bolitas de color */}
-                {fotoGroups.map(renderPhotoFamily)}
-              </div>
+              <PhotoChooser groups={fotoGroups} photoId={photoId} onSelect={setPhotoId}
+                            priceOf={photoPriceOf} formatPrice={money} colors={PHOTO_COLORS} />
               {/* Transitions: se configurarán a futuro (ocultos por ahora con SHOW_TRANSITIONS) */}
               {SHOW_TRANSITIONS && transGroups.length > 0 && (
                 <>
