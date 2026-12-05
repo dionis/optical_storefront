@@ -259,7 +259,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Footer */
 .footer { background: #0e1830; color: #cdd6e6; margin-top: 44px; }
-.footer-cols { max-width: 1280px; margin: 0 auto; padding: 48px 22px; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 30px; }
+.footer-cols { max-width: 1280px; margin: 0 auto; padding: 48px 22px; display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1.1fr; gap: 30px; }
 .footer-brand .footer-logo { height: 34px; background: #fff; border-radius: 10px; padding: 7px 10px; margin-bottom: 14px; }
 .footer h4 { margin: 0 0 14px; color: #fff; }
 .footer p { color: #97a3b8; font-size: 14px; }
@@ -276,6 +276,9 @@ button { font-family: inherit; cursor: pointer; }
   .product-grid { grid-template-columns: repeat(3, 1fr); }
   .brands-grid { grid-template-columns: repeat(4, 1fr); }
   .footer-cols { grid-template-columns: 1fr 1fr; }
+  /* Con la columna de Políticas son cinco bloques: la marca ocupa todo el ancho y
+     las cuatro listas de enlaces quedan en dos filas de dos. */
+  .footer-brand { grid-column: 1 / -1; }
   .hero-text h1 { font-size: 38px; }
   .lens-side { position: static; }
   /* mobile menu kicks in */
@@ -8347,6 +8350,10 @@ a.btn-primary:active, a.btn-outline:active, a.btn:active,
   line-height: inherit; letter-spacing: inherit;
 }
 .footer-link:hover { color: #fff; text-decoration: underline; }
+/* Objetivos táctiles de 44 px en el pie en móvil (ahora hay también los enlaces de Políticas). */
+@media (max-width: 700px) {
+  .footer-cols a, .footer-link { display: flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; width: 100%; }
+}
 .fi-backdrop {
   z-index: 940; /* por encima de paneles (320) y toasts */
   background: rgba(6, 18, 44, .52);
@@ -8369,6 +8376,9 @@ a.btn-primary:active, a.btn-outline:active, a.btn:active,
 .fi-sec h4 { margin: 0 0 4px; font-size: 14px; font-weight: 800; color: #0b2f66; }
 .fi-sec p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-soft); }
 .fi-ok { width: 100%; margin-top: 8px; }
+/* Enlace «Ver la política completa» de las ventanas de envíos y garantía. */
+.fi-full { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 6px; font-size: 14.5px; font-weight: 700; color: #0a47a8; text-decoration: underline; text-underline-offset: 3px; }
+.fi-full:hover { color: #0b2f66; }
 @media (max-width: 640px) {
   .fi-backdrop { padding: 0; align-items: end; }
   .fi-card {

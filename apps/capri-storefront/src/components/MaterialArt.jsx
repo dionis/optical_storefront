@@ -4,6 +4,8 @@
 // one of the set's three tones. The photos of the chooser (lenses, thickness
 // discs, glasses) are files under public/ui/lens/, not drawings.
 import { useId } from "react";
+// Símbolos extra (Centro de políticas), en la misma rejilla y con la misma mano.
+import { EXTRA_SYMBOLS } from "./policy/symbols.jsx";
 
 const uid = (raw) => raw.replace(/[^a-zA-Z0-9]/g, "");
 
@@ -35,6 +37,7 @@ const SYMBOLS = {
   span: <path d="M4 17h28M10 11l-6 6 6 6M26 11l6 6-6 6" />,
   thickness: <path d="M5 17h26M18 4v8m-4-4 4 4 4-4M18 30v-8m-4 4 4-4 4 4" />,
   check: <path d="m9 17.5 6.5 6.5L27 11" strokeWidth="3.2" />,
+  ...EXTRA_SYMBOLS,
 };
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2.05, strokeLinecap: "round", strokeLinejoin: "round" };
 

@@ -43,6 +43,10 @@ const urls = [
   { loc: "/", priority: "1.0", changefreq: "weekly" },
   { loc: "/catalogo", priority: "0.9", changefreq: "daily" },
   { loc: "/estuches", priority: "0.6", changefreq: "weekly" },
+  // Centro de políticas (T04): páginas públicas que SÍ se indexan.
+  { loc: "/politicas", priority: "0.5", changefreq: "monthly" },
+  ...["envios", "garantia-y-devoluciones", "privacidad", "terminos", "cookies", "aviso-de-salud"]
+    .map((s) => ({ loc: `/politicas/${s}`, priority: "0.4", changefreq: "monthly" })),
   ...brands.map((b) => ({ loc: `/marca/${b}`, priority: "0.8", changefreq: "weekly" })),
   ...products.map((p) => ({ loc: `/producto/${slugOf(p.sku)}`, priority: "0.7", changefreq: "weekly" })),
   ...cases.map((c) => ({ loc: `/estuche/${caseSlugOf(c.sku)}`, priority: "0.5", changefreq: "monthly" })),

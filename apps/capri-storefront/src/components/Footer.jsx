@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import FooterInfo from "./FooterInfo.jsx";
+import { POLICY_DOCS, policyPath } from "../data/policies/slugs.js";
 
 export default function Footer() {
   const { t } = useLang();
@@ -33,6 +34,14 @@ export default function Footer() {
           <button type="button" className="footer-link" onClick={() => setInfo("gar")}>{t("footer.arSvc")}</button>
           <button type="button" className="footer-link" onClick={() => setInfo("upload")}>{t("footer.uploadRx")}</button>
           <button type="button" className="footer-link" onClick={() => setInfo("contact")}>{t("footer.contact")}</button>
+        </div>
+        {/* Centro de políticas: un enlace por documento (páginas completas, a diferencia
+            de las ventanas informativas de Ayuda y Servicio, que se quedan). */}
+        <div>
+          <h4>{t("pol.footer.title")}</h4>
+          {POLICY_DOCS.map((d) => (
+            <Link key={d.slug} to={policyPath(d.slug)}>{t(`pol.doc.${d.slug}.short`)}</Link>
+          ))}
         </div>
       </div>
       <div className="footer-bottom">

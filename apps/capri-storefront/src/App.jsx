@@ -29,6 +29,9 @@ const MyOrders = lazy(withChunkReload(() => import("./pages/MyOrders.jsx")));
 // along in the bundle a customer downloads.
 const MediaReview = lazy(withChunkReload(() => import("./pages/MediaReview.jsx")));
 const NotFound = lazy(withChunkReload(() => import("./pages/NotFound.jsx")));
+// Centro de políticas: índice y una página por documento (slug desconocido → NotFound).
+const Policies = lazy(withChunkReload(() => import("./pages/Policies.jsx")));
+const PolicyPage = lazy(withChunkReload(() => import("./pages/PolicyPage.jsx")));
 const MedusaCheckout = lazy(withChunkReload(() => import("./pages/MedusaCheckout.jsx")));
 const SellerDashboard = lazy(withChunkReload(() => import("./pages/SellerDashboard.jsx")));
 import { captureReferral } from "./data/referral.js";
@@ -118,6 +121,8 @@ export default function App() {
               <Route path="/checkout" element={<MedusaCheckout />} />
               <Route path="/cuenta" element={<AccountPage />} />
               <Route path="/my-orders" element={<MyOrders />} />
+              <Route path="/politicas" element={<Policies />} />
+              <Route path="/politicas/:slug" element={<PolicyPage />} />
               <Route path="/vendedor" element={<SellerDashboard />} />
               <Route path="/promotor" element={<SellerDashboard />} />
               <Route path="*" element={<NotFound />} />
