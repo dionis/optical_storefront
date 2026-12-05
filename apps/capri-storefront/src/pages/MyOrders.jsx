@@ -646,6 +646,7 @@ export default function MyOrders() {
               type="email"
               required
               placeholder={L("emailPlaceholder")}
+              aria-label={L("emailPlaceholder")}
               value={email}
               autoComplete="email"
               onChange={(e) => setEmail(e.target.value)}
