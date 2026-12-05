@@ -4,6 +4,8 @@ import { loadLive, startAutoRevalidate } from "./data/catalogStore.js";
 import { trackAccess } from "./admin/analytics.js";
 import { initSfx } from "./lib/sfx.js";
 import { checkBuildVersion } from "./lib/buildVersion.js";
+// Rutas diferidas a prueba de despliegues: un trozo caducado recarga la página (lib/chunkReload.js).
+import { withChunkReload } from "./lib/chunkReload.js";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import Header from "./components/Header.jsx";
 import ResumeBanner from "./components/ResumeBanner.jsx";
@@ -17,18 +19,18 @@ import ProductDetail from "./pages/ProductDetail.jsx";
 import { MEDIA_REVIEW_ENABLED } from "./config/features.js";
 // Rutas secundarias: se cargan BAJO DEMANDA (code-splitting) para no pesar en el
 // bundle inicial del catálogo. El admin (charts + dashboard) es el mayor ahorro.
-const CaseDetail = lazy(() => import("./pages/CaseDetail.jsx"));
-const LensProcess = lazy(() => import("./pages/LensProcess.jsx"));
-const AdminPage = lazy(() => import("./pages/AdminPage.jsx"));
-const AccountPage = lazy(() => import("./pages/AccountPage.jsx"));
-const MyOrders = lazy(() => import("./pages/MyOrders.jsx"));
+const CaseDetail = lazy(withChunkReload(() => import("./pages/CaseDetail.jsx")));
+const LensProcess = lazy(withChunkReload(() => import("./pages/LensProcess.jsx")));
+const AdminPage = lazy(withChunkReload(() => import("./pages/AdminPage.jsx")));
+const AccountPage = lazy(withChunkReload(() => import("./pages/AccountPage.jsx")));
+const MyOrders = lazy(withChunkReload(() => import("./pages/MyOrders.jsx")));
 // Lazy like every other secondary route, and for one extra reason: with the flag
 // off this chunk is never requested, so a dev-only review surface does not ride
 // along in the bundle a customer downloads.
-const MediaReview = lazy(() => import("./pages/MediaReview.jsx"));
-const NotFound = lazy(() => import("./pages/NotFound.jsx"));
-const MedusaCheckout = lazy(() => import("./pages/MedusaCheckout.jsx"));
-const SellerDashboard = lazy(() => import("./pages/SellerDashboard.jsx"));
+const MediaReview = lazy(withChunkReload(() => import("./pages/MediaReview.jsx")));
+const NotFound = lazy(withChunkReload(() => import("./pages/NotFound.jsx")));
+const MedusaCheckout = lazy(withChunkReload(() => import("./pages/MedusaCheckout.jsx")));
+const SellerDashboard = lazy(withChunkReload(() => import("./pages/SellerDashboard.jsx")));
 import { captureReferral } from "./data/referral.js";
 import ReferralBanner from "./components/ReferralBanner.jsx";
 import { CartProvider } from "./components/CartContext.jsx";

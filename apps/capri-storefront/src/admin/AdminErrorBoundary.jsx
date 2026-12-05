@@ -18,10 +18,26 @@
 import { Component } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
+import { isChunkError, reloadForChunk } from "../lib/chunkReload.js";
 
 /** El aviso en sí; separado para poder usar `useLang()` (la clase no puede). */
 function CrashNotice({ error, onRetry }) {
   const { t } = useLang();
+  // Trozo de código caducado por un despliegue (lib/chunkReload.js): no es un fallo
+  // de la pantalla, es que hay versión nueva. Si se llega aquí es que la recarga
+  // automática ya se intentó; se ofrece actualizar a mano, sin detalle técnico.
+  if (isChunkError(error)) {
+    return (
+      <div className="adm-section adm-crash" role="alert">
+        <div className="adm-crash-head">
+          <Icon name="alert" size={18} />
+          <b>{t("adm.crash.update.title")}</b>
+        </div>
+        <p className="adm-sub">{t("adm.crash.update.body")}</p>
+        <button type="button" className="btn-sm primary" onClick={() => window.location.reload()}>{t("adm.crash.update.cta")}</button>
+      </div>
+    );
+  }
   return (
     <div className="adm-section adm-crash" role="alert">
       <div className="adm-crash-head">
@@ -51,6 +67,8 @@ export default class AdminErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    // Trozo caducado: se recarga sola (una vez) y se vuelve a la misma pestaña (?tab=).
+    if (reloadForChunk(error)) return;
     // La consola del navegador es lo único que tenemos para diagnosticar un
     // fallo que solo le pasa al dueño en su pantalla: el stack completo y el
     // árbol de componentes van ahí, no a un servicio externo.
