@@ -68,8 +68,10 @@ const RX_TYPE_ICON = {
 };
 const rxTypeIcon = (d) => (d.group || d.cat === "prog") ? RX_TYPE_ICON.prog : (RX_TYPE_ICON[d.id] || RX_TYPE_ICON.sv);
 const rxTypeDescKey = (d) => d.id === "frame-only" ? "frame" : (d.group || d.cat === "prog") ? "prog" : d.id;
-// Transitions: ocultos por ahora; se podrán configurar a futuro (poner en true).
-const SHOW_TRANSITIONS = false;
+// Transitions: no hay interruptor en el código. Salen cuando el dueño los tiene
+// activos en el panel (Precios y costos → Tratamientos / matriz de precios, por
+// tienda): el backend sólo sirve los fotocromáticos activos para la tienda online.
+// Con la lista empaquetada de respaldo (backend caído) nunca se ofrecen.
 // Blue-light AR variants get the screen icon + blue-light diagram; the rest are
 // general anti-reflective coatings whose headline benefit is night-driving glare.
 const isBlueAr = (id) => id === "ar-blue" || id === "ar-blue-protect" || id === "blue-uv-445";
@@ -448,7 +450,7 @@ export default function LensProcess() {
   const { t, tv, lang } = useLang();
   useFrameMediaVersion();
   const { toast } = useFeedback();
-  const { DESIGNS, MATERIALS, BASE, BASE_MATERIALS, PHOTO, AR, TREAT } = useLensCatalog();
+  const { DESIGNS, MATERIALS, BASE, BASE_MATERIALS, PHOTO, AR, TREAT, live: catalogLive } = useLensCatalog();
   const NON_PROG_DESIGNS = DESIGNS.filter((d) => d.cat !== "prog");
   const PROG_GAMAS = DESIGNS.filter((d) => d.cat === "prog");
   const { productBySlug, products, loading } = useCatalog();
@@ -1890,8 +1892,8 @@ export default function LensProcess() {
               {/* PASO 2 — Fotocromático (Transitions ocultos por ahora) */}
               <PhotoChooser groups={fotoGroups} photoId={photoId} onSelect={setPhotoId}
                             priceOf={photoPriceOf} formatPrice={money} colors={PHOTO_COLORS} />
-              {/* Transitions: se configurarán a futuro (ocultos por ahora con SHOW_TRANSITIONS) */}
-              {SHOW_TRANSITIONS && transGroups.length > 0 && (
+              {/* Transitions: sólo si el panel los sirve activos para esta tienda (catálogo en vivo). */}
+              {catalogLive && transGroups.length > 0 && (
                 <>
                   <button type="button" className={`zlx-treat-more ${showTrans ? "open" : ""}`}
                           aria-expanded={showTrans} onClick={() => setShowTrans((s) => !s)}>
