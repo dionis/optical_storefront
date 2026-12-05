@@ -6,7 +6,7 @@ import type CostingModuleService from "../modules/costing/service";
 import { LENS_CONFIG_MODULE } from "../modules/lens-config/index";
 import type LensConfigModuleService from "../modules/lens-config/service";
 import { ensureFrameCostCache, frameCostCents, type FrameCostLookup } from "./frame-cost";
-import { ensureLensCellCostCache, lensCellCostCents, type LensCostLookup } from "./lens-cost";
+import { ensureLensCellCostCache, lensCellCostCents, treatmentCostCents, type LensCostLookup, type TreatmentCostLookup } from "./lens-cost";
 import { lensFinishLabel, type LensFinish } from "./lens-finish";
 import type { BoardOrder } from "./order-board";
 import { listSellers } from "./sellers";
@@ -593,6 +593,11 @@ function suggestedPrice(m: SheetModel, manual: boolean): number | null {
  * (design, material, finish) cell carries one it REPLACES the `lens_design` +
  * `lens_material` rule lines; the photochromic and AR rules still add on top.
  * Cells without a cost, and a cache that never loaded, leave the rules in charge.
+ *
+ * `treatmentCost` does the same for AR and photochromic: the cost the owner typed in
+ * Precios → Tratamientos (AR option `cost_cents`; photochromic per design category with
+ * the legacy single cost as fallback) comes first, then the `lens_ar` / `lens_photo`
+ * rule, then "sin definir".
  */
 export function computeCostSheet(
   order: CostOrderLike,
@@ -601,7 +606,8 @@ export function computeCostSheet(
   manual?: StoredCostSheet | null,
   targetPct?: number | null,
   frameCost: FrameCostLookup = frameCostCents,
-  lensCost: LensCostLookup = lensCellCostCents
+  lensCost: LensCostLookup = lensCellCostCents,
+  treatmentCost: TreatmentCostLookup = treatmentCostCents
 ): CostSheet {
   const gross = round2(num(order.total));
   // Which store's costs this sale is priced with. Read once: every frame line
@@ -818,6 +824,15 @@ export function computeCostSheet(
         ];
     for (const [kind, code] of lensParts) {
       if (!code || code === "frame-only") continue;
+      if (kind === "lens_ar" || kind === "lens_photo") {
+        const owned = treatmentCost(kind === "lens_ar" ? "ar" : "photo", normalizeMatchKey(kind, code), lens.design_code ?? null);
+        if (owned) {
+          // The owner's own cost of the treatment beats the generic rule (same precedence as the lens cell).
+          const amount = round2(owned.cents / 100);
+          materials.push({ key: `${kind}:${code}`, kind, group: "material", label: owned.label ?? `${KIND_LABEL[kind]} ${code}`, amount, qty, subtotal: round2(amount * qty), source: "supplier", match_key: normalizeMatchKey(kind, code), undefined_cost: false });
+          continue;
+        }
+      }
       const rule = idx.get(`${kind}:${normalizeMatchKey(kind, code)}`);
       if (rule) materials.push(lineFromRule(rule, `${kind}:${code}`, qty));
       else materials.push({ key: `${kind}:${code}`, kind, group: "material", label: `${KIND_LABEL[kind]} ${code}`, amount: 0, qty, subtotal: 0, source: "rule", match_key: normalizeMatchKey(kind, code), undefined_cost: true });

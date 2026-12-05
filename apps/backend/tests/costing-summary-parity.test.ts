@@ -89,6 +89,16 @@ describe("GET /admin/costing/summary costs an order as its own sheet does", () =
     expect((await run()).totals.materials).toBe(20);
   });
 
+  it("adds the owner's treatment cost (AR crystal) to the materials, like the order's own sheet", async () => {
+    setLensCellCostCache([], new Map([["sv", "sv"]]), [{ type: "ar", code: "crystal", label_es: "Crystal", cost_cents: 2500 }]);
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    const withAr = board({ items: [item({ lens: { design_code: "sv", material_code: "poly", photo_code: null, ar_code: "crystal", finish: null } })] });
+    (scanBoardWindow as jest.Mock).mockResolvedValue({ orders: [withAr], raw: [{ metadata: null }], scanned: 1, truncated: false });
+    // frame unknown 0 + sv 8 + poly 6 + crystal 25
+    expect((await run()).totals.materials).toBe(39);
+  });
+
   it("the patient's own frame is not an incomplete cost", async () => {
     (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
     (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());

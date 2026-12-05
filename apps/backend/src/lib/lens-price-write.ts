@@ -92,6 +92,8 @@ export async function writeLensMaster(
       // No category: the same cost everywhere (the old single figure too).
       await svc.updateLensPhotoOptions([{ id: row["id"], cost_cents: amountCents, cost_sv_cents: amountCents, cost_bifocal_cents: amountCents, cost_prog_cents: amountCents }] as never);
     }
+    // Margins read treatment costs through the same process cache.
+    if (field === "cost") clearLensCellCostCache();
     return null;
   }
   if (kind === "ar") {
@@ -101,6 +103,7 @@ export async function writeLensMaster(
     await svc.updateLensArOptions([
       field === "cost" ? { id: row["id"], cost_cents: amountCents } : { id: row["id"], price_cents: amountCents ?? 0 },
     ] as never);
+    if (field === "cost") clearLensCellCostCache();
     return null;
   }
   return "bad_kind";
