@@ -25,6 +25,7 @@ import {
   orderBrands,
   profitTargetFor,
   profitTargetPct,
+  labSurchargesByOrder,
   summarizeCostSheets,
   undefinedCostCount,
   validateCostRules,
@@ -596,16 +597,67 @@ describe("computeCostSheet — store frame off the catalog (T09: the cost typed 
     expect(lineGroup(frameLines(sheet)[0])).toBe("material");
   });
 
-  it("the patient's own frame is unchanged: it carries no cost and reads «sin definir» in the order's sheet (the analytics exempt it)", () => {
-    // An own-frame line has no SKU, brand or typed cost; computeCostSheet cannot tell it from any other unknown frame.
-    const sheet = computeCostSheet({ total: 60, paid: true, items: [{ title: "own", quantity: 1, sku: null, brand_slug: null, lens: { design_code: "sv" } }] }, [rule("lens_design", "sv", 6)]);
+  it("the patient's own frame costs the shop nothing: a DEFINED 0 labelled «Montura del paciente», never «sin definir» (T11)", () => {
+    const rules = [rule("lens_design", "sv", 6)];
+    const sheet = computeCostSheet({ total: 60, paid: true, items: [{ title: "own", quantity: 1, sku: null, brand_slug: null, own_frame: true, lens: { design_code: "sv" } }] }, rules);
     expect(frameLines(sheet)).toHaveLength(1);
-    expect(frameLines(sheet)[0]).toMatchObject({ key: "frame:?", amount: 0, undefined_cost: true });
+    expect(frameLines(sheet)[0]).toMatchObject({ key: "frame:own-frame", kind: "frame_brand", group: "material", label: "Montura del paciente", amount: 0, subtotal: 0, source: "order", match_key: "own-frame", undefined_cost: false });
+    expect(undefinedCostCount(sheet)).toBe(0);
+    // Only the lenses cost; the margin is not inflated by a frame that was never bought.
     expect(sheet.materials_total).toBe(6);
+    expect(condenseLines(sheet.lines).find((c) => c.key === "frame_brand:own-frame")).toMatchObject({ label: "Montura del paciente", amount: 0 });
+  });
+
+  it("a frame with no SKU, brand or cost that is NOT the patient's is still unknown (the flag is what tells them apart)", () => {
+    for (const own_frame of [undefined, false]) {
+      const sheet = computeCostSheet({ total: 60, paid: true, items: [{ title: "x", quantity: 1, sku: null, brand_slug: null, ...(own_frame === undefined ? {} : { own_frame }), lens: { design_code: "sv" } }] }, [rule("lens_design", "sv", 6)]);
+      expect(frameLines(sheet)[0]).toMatchObject({ key: "frame:?", amount: 0, undefined_cost: true });
+      expect(undefinedCostCount(sheet)).toBe(1);
+    }
+  });
+
+  it("a sale with the patient's frame no longer counts as an incomplete sale in the summary, and the pairing frame-line ↔ item holds", () => {
+    const own = computeCostSheet({ total: 60, paid: true, items: [{ title: "own", quantity: 1, sku: null, brand_slug: null, own_frame: true, lens: { design_code: "sv" } }] }, [rule("lens_design", "sv", 6)]);
+    const entry = (id: string) => ({ order: { id, display_id: 1, created_at: "2026-12-04T18:00:00Z", seller_code: null, seller_source: null, customer_name: null, items: [{ brand_slug: null, total: 60 }] as never }, sheet: own });
+    const out = summarizeCostSheets([entry("o1"), entry("o2")], new Map());
+    expect(out.totals.materials).toBe(12);
+    expect(out.by_brand[0]).toMatchObject({ slug: "?", frame_cost: 0 });
+    // The unknown-frame concept never appears: the frame is the «Montura del paciente» concept, at 0.
+    expect(out.by_kind.some((c) => c.key === "frame_brand:?")).toBe(false);
+    expect(out.by_kind.find((c) => c.key === "frame_brand:own-frame")).toMatchObject({ label: "Montura del paciente", amount: 0 });
   });
 
   it("a stored manual sheet still wins over everything", () => {
     const manual = { lines: [{ key: "x", label: "Ajuste", amount: 10, qty: 1 }], updated_at: "2026-12-04T00:00:00Z", updated_by: null };
     expect(computeCostSheet(sale(4250), [], null, manual).materials_total).toBe(10);
+  });
+});
+
+describe("labSurchargesByOrder: one query for a whole window (T11)", () => {
+  const container = (rows: unknown[] | Error) => {
+    const q: Record<string, jest.Mock> = {};
+    q.whereIn = jest.fn(() => q);
+    q.whereNull = jest.fn(() => q);
+    q.groupBy = jest.fn(() => q);
+    q.select = jest.fn(() => q);
+    q.sum = jest.fn(() => (rows instanceof Error ? Promise.reject(rows) : Promise.resolve(rows)));
+    const pg = jest.fn(() => q);
+    return { c: { resolve: () => pg } as never, pg, q };
+  };
+
+  it("gives dollars per order, leaves out the orders with none, and asks once with the distinct ids", async () => {
+    const { c, pg, q } = container([{ order_id: "o1", c: "3000" }, { order_id: "o2", c: "0" }, { order_id: "o3", c: 650 }]);
+    const out = await labSurchargesByOrder(c, ["o1", "o2", "o3", "o1", ""]);
+    expect(out).toEqual(new Map([["o1", 30], ["o3", 6.5]]));
+    expect(pg).toHaveBeenCalledTimes(1);
+    expect(q.whereIn).toHaveBeenCalledWith("order_id", ["o1", "o2", "o3"]);
+    expect(q.whereNull).toHaveBeenCalledWith("deleted_at");
+  });
+
+  it("no ids = no query; a failed read degrades to no surcharge, like the single-order read", async () => {
+    const none = container([]);
+    expect((await labSurchargesByOrder(none.c, [])).size).toBe(0);
+    expect(none.pg).not.toHaveBeenCalled();
+    expect((await labSurchargesByOrder(container(new Error("db down")).c, ["o1"])).size).toBe(0);
   });
 });

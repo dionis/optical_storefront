@@ -5,9 +5,11 @@ import { parseBoardDate } from "../../../../lib/board-dates";
 import {
   computeCostSheet,
   condenseLines,
+  labSurchargesByOrder,
   loadCostingContext,
   orderBrands,
   readStoredSheet,
+  rulesInStore,
   summarizeCostSheets,
   undefinedCostCount,
   type SummaryEntry,
@@ -53,7 +55,11 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     // Same window as the board; the raw rows are kept because the stored
     // override lives in metadata, which the projection does not carry.
     const window = await scanBoardWindow(req.scope, { from: from ?? undefined, to: to ?? undefined });
-    const { rules, sellerByCode } = await loadCostingContext(req.scope);
+    const { rules, sellerByCode, toggles } = await loadCostingContext(req.scope);
+    // The same inputs as the order's own sheet (costSheetForOrder) and the books (ledgerOf): the sale's
+    // store (its frame cost and the rules it switched off) and the lab surcharge of a high power. Without
+    // them the summary's materials were lower than the same orders' sheets (T11).
+    const surcharges = await labSurchargesByOrder(req.scope, window.orders.map((o) => o.id));
 
     const orders: Array<Record<string, unknown>> = [];
     const entries: SummaryEntry[] = [];
@@ -66,8 +72,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
       const stored = readStoredSheet(window.raw[i]?.["metadata"] as Record<string, unknown> | null);
       const sellerRow = o.seller_code ? sellerByCode.get(o.seller_code) ?? null : null;
       const sheet = computeCostSheet(
-        { total: o.total, shipping_total: o.shipping_total, tax_total: o.tax_total, paid: o.paid, items: o.items },
-        rules,
+        { total: o.total, shipping_total: o.shipping_total, tax_total: o.tax_total, paid: o.paid, establishment_id: o.establishment_id ?? null, lab_surcharge: surcharges.get(o.id) ?? 0, items: o.items },
+        rulesInStore(rules, o.establishment_id, toggles),
         sellerRow,
         stored
       );

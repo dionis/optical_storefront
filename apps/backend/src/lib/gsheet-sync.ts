@@ -1697,10 +1697,10 @@ async function loadCostForSheet(
   logger: Logger
 ): Promise<SheetCostInfo | null> {
   try {
-    const { rules, sellerByCode } = await loadCostingContext(container);
+    const { rules, sellerByCode, toggles } = await loadCostingContext(container);
     if (!rules.length) return null;
     const projected = projectBoardOrder(order);
-    const sheet = await costSheetForOrder(container, projected, rules, sellerByCode, order.metadata ?? null);
+    const sheet = await costSheetForOrder(container, projected, rules, sellerByCode, order.metadata ?? null, toggles);
     return { cost_total: sheet.cost_total, margin: sheet.margin, lines: sheet.lines };
   } catch (error) {
     logger.warn(`[gsheet] order ${order.id}: cost sheet unavailable (${(error as Error).message})`);

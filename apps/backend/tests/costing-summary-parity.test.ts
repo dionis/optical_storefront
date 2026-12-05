@@ -1,0 +1,101 @@
+/**
+ * T11 · the cost SUMMARY must cost each order with the same inputs as the
+ * order's own sheet (costSheetForOrder) and the books (ledgerOf): the store that
+ * sold it (its frame cost, the rules it switched off), the lab surcharge of a
+ * high power, the lens finish and the patient's own frame. Before, the summary
+ * passed none of them, so its «materiales» were lower than the sum of the
+ * orders' sheets and than the statement's cost of goods (Nov-2026: 6 124,44
+ * against 6 221,46).
+ */
+import { GET } from "../src/api/admin/costing/summary/route";
+import { loadCostingContext, labSurchargesByOrder, type CostRule } from "../src/lib/costing";
+import { scanBoardWindow } from "../src/lib/order-board";
+import { clearLensCellCostCache, setLensCellCostCache } from "../src/lib/lens-cost";
+
+jest.mock("../src/lib/order-board", () => ({
+  matchesStore: jest.fn(() => true),
+  scanBoardWindow: jest.fn(),
+}));
+jest.mock("../src/lib/costing", () => ({
+  ...jest.requireActual("../src/lib/costing"),
+  loadCostingContext: jest.fn(),
+  labSurchargesByOrder: jest.fn(),
+}));
+
+const rule = (kind: CostRule["kind"], match_key: string, amount: number, over: Partial<CostRule> = {}): CostRule => ({
+  id: `r_${kind}_${match_key}`, kind, match_key, label: `${kind} ${match_key}`, amount, unit: "fixed", active: true, sort_order: 0, ...over,
+});
+
+const item = (over: Record<string, unknown> = {}) => ({ id: "i", title: "x", quantity: 1, sku: null, brand_slug: null, store_frame_cost_cents: null, own_frame: false, lens: { design_code: "sv", material_code: "poly", photo_code: null, ar_code: null, finish: null }, total: 100, ...over });
+const board = (over: Record<string, unknown> = {}) => ({
+  id: "order_1", display_id: 1, created_at: "2026-12-04T20:00:00.000Z", terminal: null, seller_code: null, seller_source: null, customer: { name: "A" },
+  total: 100, shipping_total: 0, tax_total: 0, paid: true, establishment_id: "est_1", channel: "pos", items: [item()], ...over,
+});
+
+function run() {
+  const r: { status: jest.Mock; json: jest.Mock; body?: any } = { status: jest.fn(), json: jest.fn() };
+  r.status.mockImplementation(() => r);
+  r.json.mockImplementation((b: unknown) => { r.body = b; return r; });
+  const scope = { resolve: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }) };
+  return GET({ scope, query: { from: "2026-12-04", to: "2026-12-04" } } as never, r as never).then(() => r.body);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  clearLensCellCostCache();
+});
+afterAll(() => clearLensCellCostCache());
+
+describe("GET /admin/costing/summary costs an order as its own sheet does", () => {
+  const rules = [rule("lens_design", "sv", 8), rule("lens_material", "poly", 6), rule("frame_brand", "flexure", 0, { id: "r_flex" })];
+  const ctx = (toggles: unknown[] = []) => ({ rules, sellerByCode: new Map(), toggles });
+
+  it("adds the lab surcharge of the order's lens job to the materials", async () => {
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map([["order_1", 30]]));
+    (scanBoardWindow as jest.Mock).mockResolvedValue({ orders: [board()], raw: [{ metadata: null }], scanned: 1, truncated: false });
+    const body = await run();
+    expect(labSurchargesByOrder).toHaveBeenCalledWith(expect.anything(), ["order_1"]);
+    // frame unknown 0 + sv 8 + poly 6 + surcharge 30
+    expect(body.totals.materials).toBe(44);
+  });
+
+  it("leaves out a rule the order's store switched off («Se cobra»), and only for that store", async () => {
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx([{ id: "t1", establishment_id: "est_1", ref_kind: "rule", ref_id: "r_lens_material_poly", enabled: false, created_by: null }]));
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    (scanBoardWindow as jest.Mock).mockResolvedValue({
+      orders: [board({ id: "order_1", establishment_id: "est_1" }), board({ id: "order_2", establishment_id: "est_2" })],
+      raw: [{ metadata: null }, { metadata: null }], scanned: 2, truncated: false,
+    });
+    const body = await run();
+    const byId = Object.fromEntries(body.orders.map((o: any) => [o.id, o]));
+    // est_1 switched poly off: 8 only; est_2 pays both: 14.
+    expect(byId.order_1.cost_total).toBe(8);
+    expect(byId.order_2.cost_total).toBe(14);
+  });
+
+  it("prices the lens with the cell of the sold finish, not always the default one", async () => {
+    setLensCellCostCache(
+      [
+        { design_code: "sv", material_code: "poly", finish: "stock", cost_cents: 648 },
+        { design_code: "sv", material_code: "poly", finish: "digital", cost_cents: 2000 },
+      ],
+      new Map([["sv", "sv"]])
+    );
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    const digital = board({ items: [item({ lens: { design_code: "sv", material_code: "poly", photo_code: null, ar_code: null, finish: "digital" } })] });
+    (scanBoardWindow as jest.Mock).mockResolvedValue({ orders: [digital], raw: [{ metadata: null }], scanned: 1, truncated: false });
+    expect((await run()).totals.materials).toBe(20);
+  });
+
+  it("the patient's own frame is not an incomplete cost", async () => {
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    (scanBoardWindow as jest.Mock).mockResolvedValue({ orders: [board({ items: [item({ own_frame: true })] }), board({ id: "order_2", items: [item()] })], raw: [{ metadata: null }, { metadata: null }], scanned: 2, truncated: false });
+    const body = await run();
+    const byId = Object.fromEntries(body.orders.map((o: any) => [o.id, o]));
+    expect(byId.order_1.undefined_costs).toBe(0);
+    expect(byId.order_2.undefined_costs).toBe(1); // a frame with no SKU, brand or cost that is not the patient's stays «sin definir»
+  });
+});

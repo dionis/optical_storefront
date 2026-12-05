@@ -79,6 +79,9 @@ export const KIND_LABEL: Record<CostKind, string> = {
   payment_fixed: "Comisión fija de pago",
 };
 
+/** Label of the frame line of a sale whose frame the patient brought (cost 0, defined). */
+export const OWN_FRAME_LABEL = "Montura del paciente";
+
 /** `order_percent` match_key reserved for the seller's commission — never a rule. */
 export const SELLER_COMMISSION_KEY = "seller_commission";
 
@@ -448,6 +451,12 @@ export interface CostOrderLike {
      * frame). null/absent = unknown: the frame stays "costo sin definir", never 0.
      */
     store_frame_cost_cents?: number | null;
+    /**
+     * The frame is the PATIENT'S own (the sale line is `own-frame`, sale_fact
+     * category `own_frame`): it costs the shop nothing. A defined cost of 0
+     * labelled «Montura del paciente», never «costo sin definir» (T11).
+     */
+    own_frame?: boolean;
     lens?: {
       design_code?: string | null;
       material_code?: string | null;
@@ -697,7 +706,23 @@ export function computeCostSheet(
     const supplierCents = sku ? frameCost(sku, storeId, item.model ?? null) : null;
     const storeFrameCents =
       typeof item.store_frame_cost_cents === "number" && Number.isSafeInteger(item.store_frame_cost_cents) && item.store_frame_cost_cents >= 0 ? item.store_frame_cost_cents : null;
-    if (storeFrameCents !== null) {
+    if (item.own_frame === true) {
+      // The patient brings the frame: it costs the shop nothing, and that is a real,
+      // defined 0 (not «sin definir», which would inflate the missing-cost banner and
+      // read as a pending job). Still exactly one `frame:` line per item (pairing by position).
+      materials.push({
+        key: "frame:own-frame",
+        kind: "frame_brand",
+        group: "material",
+        label: OWN_FRAME_LABEL,
+        amount: 0,
+        qty,
+        subtotal: 0,
+        source: "order",
+        match_key: "own-frame",
+        undefined_cost: false,
+      });
+    } else if (storeFrameCents !== null) {
       // A store frame off the catalog (no SKU, no supplier row): the cost typed at
       // the till is the real one. A typed 0 is a deliberate figure, so it is NOT
       // flagged undefined (unlike a supplier/rule 0, which means "not priced yet").
@@ -1199,7 +1224,9 @@ export async function costSheetForOrder(
   rules: CostRule[],
   sellerByCode: Map<string, { commission_pct: number }>,
   metadata?: Record<string, unknown> | null,
-  toggles: CostToggleRow[] = []
+  toggles: CostToggleRow[] = [],
+  /** The order's lab surcharge in dollars when the caller already loaded it for a whole window (`labSurchargesByOrder`); absent = read it here. */
+  labSurcharge?: number
 ): Promise<CostSheet> {
   const seller = order.seller_code ? sellerByCode.get(order.seller_code) ?? null : null;
   const stored = readStoredSheet(metadata);
@@ -1215,7 +1242,7 @@ export async function costSheetForOrder(
       // The store is what decides WHICH frame cost this sale is priced with.
       establishment_id: order.establishment_id ?? null,
       items: order.items,
-      lab_surcharge: await labSurchargeOf(container, (order as { id?: string }).id ?? null),
+      lab_surcharge: labSurcharge ?? (await labSurchargeOf(container, (order as { id?: string }).id ?? null)),
     },
     live,
     seller,
@@ -1228,11 +1255,33 @@ async function labSurchargeOf(container: MedusaContainer, orderId: string | null
   if (!orderId) return 0;
   try {
     const pg = container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
-    const row = (await pg("sale_fact").where({ order_id: orderId }).sum({ c: "lab_surcharge_cents" }).first()) as { c?: unknown } | undefined;
+    const row = (await pg("sale_fact").where({ order_id: orderId }).whereNull("deleted_at").sum({ c: "lab_surcharge_cents" }).first()) as { c?: unknown } | undefined;
     return (Number(row?.c) || 0) / 100;
   } catch {
     return 0;
   }
+}
+
+/**
+ * The lab surcharge (dollars) of each order of a window, in ONE query
+ * (`labSurchargeOf` for a whole list). Orders without one are absent; a read
+ * that fails gives an empty map, like `labSurchargeOf` gives 0.
+ */
+export async function labSurchargesByOrder(container: MedusaContainer, orderIds: readonly string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const ids = [...new Set(orderIds.filter(Boolean))];
+  if (!ids.length) return out;
+  try {
+    const pg = container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
+    const rows = (await pg("sale_fact").whereIn("order_id", ids).whereNull("deleted_at").groupBy("order_id").select("order_id").sum({ c: "lab_surcharge_cents" })) as Array<{ order_id: string; c?: unknown }>;
+    for (const r of rows) {
+      const cents = Number(r.c) || 0;
+      if (cents) out.set(String(r.order_id), cents / 100);
+    }
+  } catch {
+    /* the sheets degrade to no surcharge, as the single-order read does */
+  }
+  return out;
 }
 
 /** Rules + seller commission map in one call; empty on failure (callers degrade). */

@@ -225,6 +225,7 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
           sku: l.sku,
           brand_slug: l.brand_slug,
           store_frame_cost_cents: l.store_frame_cost_cents ?? null,
+          own_frame: l.category === "own_frame",
           lens: { design_code: l.lens_design, material_code: l.lens_material, photo_code: l.lens_photo, ar_code: l.lens_ar, finish: parseLensFinish(l.lens_finish) },
         }],
       },
@@ -233,8 +234,8 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
       null,
       null
     );
-    // The frame of an own_frame line is the customer's: nothing to define.
-    const lacking = sheet.lines.filter((x) => x.undefined_cost && !(l.category === "own_frame" && x.key.startsWith("frame:")));
+    // The frame of an own_frame line is the customer's: computeCostSheet gives it a defined 0 («Montura del paciente»), so nothing to exempt here.
+    const lacking = sheet.lines.filter((x) => x.undefined_cost);
     const out = { cost: Math.round(sheet.materials_total * 100), missing: lacking.length > 0 };
     memo.set(key, out);
     return out;

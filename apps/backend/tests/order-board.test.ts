@@ -224,6 +224,22 @@ describe("projectBoardOrder — seller, note, history, brand/sku", () => {
     expect(estuche.brand_slug).toBe("cases"); // name → slug fallback
   });
 
+  it("flags the patient's own frame and carries the lens finish, so the cost sheet prices them as the books do (T11)", () => {
+    const raw = order({
+      items: [
+        { id: "item_1", quantity: 1, detail: { quantity: 1, fulfilled_quantity: 0 }, metadata: { kind: "own-frame", lens_config: { design_code: "sv", material_code: "poly", finish: "digital" } } },
+        { id: "item_2", quantity: 1, detail: { quantity: 1, fulfilled_quantity: 0 }, metadata: { kind: "configured-frame", lens_config: { design_code: "sv", material_code: "poly", finish: "bogus" } } },
+        { id: "item_3", quantity: 1, detail: { quantity: 1, fulfilled_quantity: 0 } },
+      ],
+    });
+    const [own, catalog, bare] = projectBoardOrder(raw as never).items;
+    expect(own.own_frame).toBe(true);
+    expect(own.lens.finish).toBe("digital");
+    expect(catalog.own_frame).toBe(false);
+    expect(catalog.lens.finish).toBeNull(); // not a finish: the design's default cell
+    expect(bare.own_frame).toBe(false);
+  });
+
   it("filters by seller code, 'none' for unattributed, and finds the code in free text", () => {
     const rows = [
       projectBoardOrder(order({ id: "o1", metadata: { seller_code: "ANA" } }) as never),

@@ -1,4 +1,5 @@
 import { localParts } from "../../../../lib/alerts";
+import { parseBoardDate } from "../../../../lib/board-dates";
 import { recordAudit } from "../../../../lib/audit";
 import { cleanSoldOn } from "../../../../lib/sale-date";
 import { quoteWithPromotion } from "../../../../lib/pos-promotion";
@@ -50,6 +51,7 @@ import { saleAdminDenied } from "../../../../lib/sale-permissions";
  * VENTAS DEL PUNTO DE VENTA.
  *
  *   GET  /admin/pos/sales?store=&terminal=&number=&customer=&with_balance=1&pending=1&mine=1&from=&to=
+ *        `from` / `to` (YYYY-MM-DD): the store's calendar days, both inclusive.
  *        Ventas dentro del alcance de quien pregunta (matriz de permisos):
  *        dueño y superadmin todas, supervisor y encargado las de sus tiendas.
  *        El vendedor (regla del dueño, lib/pos-route.ts saleAccessFor): las
@@ -89,6 +91,11 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     const ids = q.store ? [(await sellableStore(req, scope, q.store)).id] : await scopeStoreIds(req, scope);
     const seller = ownSalesOnly(scope);
     const mine = q.mine === "1";
+    // `from`/`to` are calendar DAYS of the store, both inclusive, like in every other finance screen
+    // (T11): a bare `to=2026-12-04` used to mean «up to midnight UTC of the 4th» and dropped the whole day.
+    const fromAt = parseBoardDate(q.from, "start");
+    const toAt = parseBoardDate(q.to, "end");
+    if (fromAt === false || toAt === false) throw new PosError("bad_range");
     const pending = q.pending === "1" || q.with_balance === "1";
     const sales =
       ids && !ids.length
@@ -105,8 +112,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
               number: q.number?.trim() || undefined,
               withBalance: pending,
               status: q.status === "voided" || q.status === "completed" ? q.status : undefined,
-              from: q.from || undefined,
-              to: q.to || undefined,
+              from: fromAt ?? undefined,
+              to: toAt ?? undefined,
             },
             Math.min(200, Number(q.limit) || 50),
             // Cliente, montura, lentes y artículos salen de las tablas de

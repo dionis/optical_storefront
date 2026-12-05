@@ -43,7 +43,7 @@ async function respondWithSheet(req: AuthenticatedMedusaRequest, res: MedusaResp
   }
   const metadata = await readOrderMetadata(req, id);
   const ctx = await loadCostingContext(req.scope);
-  const sheet = await costSheetForOrder(req.scope, order, ctx.rules, ctx.sellerByCode, metadata);
+  const sheet = await costSheetForOrder(req.scope, order, ctx.rules, ctx.sellerByCode, metadata, ctx.toggles);
   const stored = readStoredSheet(metadata);
   res.json({
     order_id: order.id,

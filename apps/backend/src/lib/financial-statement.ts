@@ -280,6 +280,8 @@ export interface LedgerFact {
   lab_surcharge_cents?: number;
   /** A store frame off the catalog: what the shop paid for it, cents (T09, lib/store-frame-cost.ts); null/absent = not defined. */
   store_frame_cost_cents?: number | null;
+  /** sale_fact.category: `own_frame` = the patient brought the frame (cost 0, defined — T11). */
+  category?: string | null;
 }
 
 export interface LedgerItem extends CostItemLike {
@@ -405,6 +407,7 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
           sku: l.sku,
           brand_slug: input.brandOf(l.product_id),
           store_frame_cost_cents: l.store_frame_cost_cents ?? null,
+          own_frame: l.category === "own_frame",
           lens: l.lens_design ? { design_code: l.lens_design, material_code: l.lens_material, photo_code: l.lens_photo, ar_code: l.lens_ar, finish: parseLensFinish(l.lens_finish) } : null,
         })),
       };
@@ -806,7 +809,7 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     })
     .where("sold_date_local", ">=", first)
     .where("sold_date_local", "<=", last)
-    .select("order_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents", pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`))) as Array<Record<string, unknown>>;
+    .select("order_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents", "category", pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`))) as Array<Record<string, unknown>>;
   const lines: LedgerFact[] = facts.map((f) => ({
     order_id: String(f.order_id),
     channel: String(f.channel),
@@ -826,6 +829,7 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     sold_date_local: String(f.sold_date_local),
     lab_surcharge_cents: Number(f.lab_surcharge_cents) || 0,
     store_frame_cost_cents: f.store_frame_cost_cents == null ? null : Number(f.store_frame_cost_cents),
+    category: (f.category as string | null) ?? null,
   }));
 
   // Delivery charged on the web's orders (the order's shipping lines of its
