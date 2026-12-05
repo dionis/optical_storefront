@@ -7,8 +7,10 @@ import { listOwnReviews, updateOwnReview, removeOwnReview } from "../components/
 import TrackingTimeline from "../components/TrackingTimeline.jsx";
 import { fetchMyOrders, getSession } from "../data/orderAccess.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
+import { useCatalog } from "../data/catalogStore.js";
+import { formatMoney, listPrice } from "../lib/money.js";
 
-const money = (n) => "$" + (Number(n) || 0).toFixed(2);
+const money = (n) => formatMoney(n);
 
 /**
  * Real orders for the account tabs.
@@ -68,7 +70,10 @@ function Stars({ value, onSelect }) {
 
 function Favorites() {
   const { favorites, toggleFav, addVariant, busy } = useCart();
+  const { productBySlug, caseBySlug } = useCatalog();
   const { t } = useLang();
+  // Precio de hoy del catálogo vivo (el favorito guarda el del día que se marcó).
+  const priceNow = (f) => { const live = productBySlug[f.slug] || caseBySlug[f.slug]; return listPrice(live ? live.price : f.price); };
   const addFav = async (f) => {
     if (!f.variantId) { alert(t("cart.noVariant")); return; }
     try { await addVariant(f.variantId); } catch { alert(t("cart.addError")); }
@@ -81,7 +86,7 @@ function Favorites() {
           <img src={f.image} alt={f.name} onError={(e) => { e.currentTarget.style.opacity = .25; }} />
           <div className="acc-fav-info">
             <Link to={`/producto/${f.slug}`}><b>{f.name}</b></Link>
-            <small>{f.brand} · {money(f.price)}</small>
+            <small>{f.brand} · {money(priceNow(f))}</small>
             <div className="acc-fav-actions">
               <button disabled={busy} onClick={() => addFav(f)}>{t("common.addCart")}</button>
               <button className="link-red" onClick={() => toggleFav(f)}>{t("common.remove")}</button>

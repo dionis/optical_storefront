@@ -9,6 +9,7 @@ import { useCart } from "../components/CartContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useReviewSummary } from "../components/ReviewSummaryContext.jsx";
+import { formatMoney, listPrice } from "../lib/money.js";
 
 export default function CaseDetail() {
   const { slug } = useParams();
@@ -83,7 +84,7 @@ export default function CaseDetail() {
               <span className="muted">{t("rev.none")}</span>
             )}
           </div>
-          <div className="pdp-price">${item.price.toFixed(2)}</div>
+          <div className="pdp-price">{formatMoney(listPrice(item.price))}</div>
 
           {multi && (
             <div className="pdp-color-row">
@@ -99,7 +100,7 @@ export default function CaseDetail() {
 
           <div className="pdp-actions">
             <button className={`btn btn-primary big ${added ? "done" : ""}`} onClick={add}>
-              {added ? "✓ " + t("case.added") : `${t("common.addCart")} · $${item.price.toFixed(2)}`}
+              {added ? "✓ " + t("case.added") : listPrice(item.price) != null ? `${t("common.addCart")} · ${formatMoney(item.price)}` : t("common.addCart")}
             </button>
           </div>
 

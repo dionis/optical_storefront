@@ -73,7 +73,8 @@ export function productJsonLd({ name, brand, description, image, path, price, cu
     description,
     image: image ? [/^https?:/i.test(image) ? image : origin + image] : undefined,
     url: origin + path,
-    offers: {
+    // Sin precio de lista no se publica una oferta (antes salía price "0.00" o "").
+    offers: price == null || price === "" ? undefined : {
       "@type": "Offer",
       url: origin + path,
       priceCurrency: currency,

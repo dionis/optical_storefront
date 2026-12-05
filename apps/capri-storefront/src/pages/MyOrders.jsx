@@ -15,6 +15,7 @@ import TrackingTimeline from "../components/TrackingTimeline.jsx";
 import OrderGlassesDetails from "../components/OrderGlassesDetails.jsx";
 import { resolveImage } from "../data/imageUrl.js";
 import { lensSummary } from "../data/lensLabels.js";
+import { formatMoney } from "../lib/money.js";
 import {
   cancelOrder,
   clearSession,
@@ -371,7 +372,7 @@ function DetailRow({ label, value }) {
 function OrderCard({ order, onChanged }) {
   const { t, lang } = useLang();
   const L = (k) => t(`orders.${k}`);
-  const money = (n) => "$" + Number(n || 0).toFixed(2);
+  const money = (n) => formatMoney(n);
   const [openSupport, setOpenSupport] = useState(false);
   const [sent, setSent] = useState(false);
   const [openDetails, setOpenDetails] = useState(false);

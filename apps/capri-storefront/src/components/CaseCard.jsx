@@ -5,6 +5,7 @@ import { useCart } from "./CartContext.jsx";
 import { useFeedback } from "./Feedback.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { IconHeart } from "./UiIcons.jsx";
+import { formatMoney, listPrice } from "../lib/money.js";
 
 // Tarjeta de ESTUCHE con la MISMA estetica que la card de catalogo (.card), en
 // cualquier tamano de ventana. Un estuche no tiene probador, asi que solo lleva
@@ -77,7 +78,7 @@ export default function CaseCard({ item }) {
             </div>
           ) : <span />}
           <span className="card-price-wrap">
-            <span className="card-price">${item.price.toFixed(2)}</span>
+            <span className="card-price">{formatMoney(listPrice(item.price))}</span>
           </span>
         </div>
 

@@ -7,8 +7,10 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { useUser, login, register, logout } from "./userAuth.js";
 import { resolveImage } from "../data/imageUrl.js";
 import PasswordInput from "./PasswordInput.jsx";
+import { useCatalog } from "../data/catalogStore.js";
+import { formatMoney, listPrice } from "../lib/money.js";
 
-const money = (n) => "$" + (Number(n) || 0).toFixed(2);
+const money = (n) => formatMoney(n);
 
 export function SidePanel({ open, onClose, title, children }) {
   const { t } = useLang();
@@ -30,7 +32,7 @@ export function CartPanel({ open, onClose }) {
   // Server-side Medusa cart: line items, totals and the checkout flow live on the
   // backend. The panel only lists what the cart returns and routes to /checkout
   // (MedusaCheckout) — contact, shipping and payment happen there.
-  const { items, removeItem, total, clearCart, busy, priceChanges, ackPriceChanges } = useCart();
+  const { cart, items, removeItem, clearCart, busy, priceChanges, ackPriceChanges } = useCart();
   const { t } = useLang();
 
   return (
@@ -66,13 +68,13 @@ export function CartPanel({ open, onClose }) {
                     <small>{[i.metadata?.lens_summary, i.quantity > 1 ? `× ${i.quantity}` : null].filter(Boolean).join(" · ")}</small>
                   </div>
                 </Link>
-                <span className="panel-item-price">{money(i.total)}</span>
+                <span className="panel-item-price">{money(i.total ?? i.unit_price)}</span>
                 <button className="panel-x" onClick={() => removeItem(i.id)} disabled={busy} aria-label={t("common.remove")}>×</button>
               </li>
             ))}
           </ul>
 
-          <div className="panel-total"><span>{t("cart.total")}</span><b>{money(total)}</b></div>
+          <div className="panel-total"><span>{t("cart.total")}</span><b>{money(cart?.total)}</b></div>
 
           <Link to="/checkout" className="btn btn-primary big" onClick={onClose}>{t("cart.checkout")}</Link>
           <button className="panel-clear" onClick={clearCart}>{t("cart.clear")}</button>
@@ -150,7 +152,11 @@ export function AuthPanel({ open, onClose }) {
 
 export function FavPanel({ open, onClose }) {
   const { favorites, toggleFav, addVariant, busy } = useCart();
+  const { productBySlug, caseBySlug } = useCatalog();
   const { toast } = useFeedback();
+  // El favorito guarda el precio del día en que se marcó; si el catálogo vivo ya
+  // lo trae, se enseña el de hoy (el que se cobrará al añadirlo al carrito).
+  const priceNow = (f) => { const live = productBySlug[f.slug] || caseBySlug[f.slug]; return listPrice(live ? live.price : f.price); };
   const { t } = useLang();
   const addFav = async (f) => {
     if (!f.variantId) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
@@ -168,7 +174,7 @@ export function FavPanel({ open, onClose }) {
               <img src={f.image} alt={f.name} onError={(e)=>{e.currentTarget.style.opacity=.25;}} />
               <div className="fav-item-info">
                 <Link to={`/producto/${f.slug}`} onClick={onClose}><b>{f.name}</b></Link>
-                <small>{f.brand} · {money(f.price)}</small>
+                <small>{f.brand} · {money(priceNow(f))}</small>
                 <div className="fav-actions">
                   <button disabled={busy} onClick={() => addFav(f)}>{t("common.addCart")}</button>
                   <button className="link-red" onClick={() => toggleFav(f)}>{t("common.remove")}</button>

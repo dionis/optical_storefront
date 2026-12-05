@@ -22,6 +22,7 @@ import { IconMaterial, IconMeasures, IconGender, IconFemale, IconUnisex, IconKid
 import { DISCOUNTS_ENABLED } from "../config/features.js";
 import GlassesLoader from "../components/GlassesLoader.jsx";
 import { useReviewSummary } from "../components/ReviewSummaryContext.jsx";
+import { formatMoney, listPrice } from "../lib/money.js";
 // Vistas 3D generadas (4 ángulos) por montura. Ver docs/frame-media-generation.md §A.10.
 import { GENERATED_VIEWS, handleForSku, videosBySku } from "../data/frameMediaSample.js";
 import { useFrameMediaVersion } from "../data/frameMediaLive.js";
@@ -234,7 +235,7 @@ export default function ProductDetail() {
         description: desc,
         image: img,
         path,
-        price: product.price,
+        price: listPrice(product.price),
       }),
     });
   }, [product, slug, lang]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -574,10 +575,10 @@ export default function ProductDetail() {
               criterio que las tarjetas: tachado SOLO con originalPrice real. */}
           <div className="pdp-price-row">
             {DISCOUNTS_ENABLED && typeof product.originalPrice === "number" && product.originalPrice > product.price && (
-              <span className="pdp-price-old">${product.originalPrice.toFixed(2)}</span>
+              <span className="pdp-price-old">{formatMoney(product.originalPrice)}</span>
             )}
             <span className={`pdp-price ${DISCOUNTS_ENABLED && typeof product.originalPrice === "number" && product.originalPrice > product.price ? "sale" : ""}`}>
-              ${product.price.toFixed(2)}
+              {formatMoney(listPrice(product.price))}
             </span>
             <span className="pdp-price-note">{t("pdp.priceNote")}</span>
           </div>

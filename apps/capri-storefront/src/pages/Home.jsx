@@ -9,6 +9,7 @@ import { useShowcaseOrder } from "../data/useShowcase.js";
 import ProductCard from "../components/ProductCard.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { setSeo } from "../lib/seo.js";
+import { formatMoney, listPrice } from "../lib/money.js";
 import { TENANT } from "../config/tenant.js";
 
 const IMG = "https://caprioptics.com/wp-content/uploads/";
@@ -338,7 +339,7 @@ export default function Home() {
                   <img className="collage-frame" src={frame} alt={prod.name} loading="lazy" />
                   <span className="collage-info">
                     <b>{prod.name}</b>
-                    <em>${Number(prod.price).toFixed(2)}</em>
+                    <em>{formatMoney(listPrice(prod.price))}</em>
                     <span className="collage-buy">{t("home.collage.buy")}</span>
                   </span>
                 </span>
