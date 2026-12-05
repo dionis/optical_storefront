@@ -467,10 +467,6 @@ button { font-family: inherit; cursor: pointer; }
   .rev-avg b { font-size: 28px; }
 }
 
-/* discreet admin link in footer */
-.footer-admin { color: inherit; opacity: .55; text-decoration: none; margin-left: 8px; }
-.footer-admin:hover { opacity: 1; text-decoration: underline; }
-
 /* account / auth button + panel */
 .icon-btn.acct.on { color: var(--blue); }
 .acct-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 12px; font-weight: 800; }

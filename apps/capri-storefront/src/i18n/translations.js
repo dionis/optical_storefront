@@ -2764,7 +2764,6 @@ export const T = {
     "footer.chooseFrame": "Cómo elegir tu montura", "footer.rxGuide": "Guía de recetas", "footer.shipping": "Envíos y devoluciones",
     "footer.arSvc": "Garantía de 30 días", "footer.uploadRx": "Sube tu receta", "footer.contact": "Contacto",
     "footer.rights": "{brand} · Imágenes cortesía de {credit}",
-    "footer.admin": "Panel corporativo",
     // Ventanas emergentes del pie (fi.*): cada enlace explicado en detalle.
     "fi.close": "Cerrar",
     "resume.title": "Retoma donde lo dejaste", "resume.cta": "Continuar",
@@ -5837,7 +5836,6 @@ export const T = {
     "footer.chooseFrame": "How to choose your frame", "footer.rxGuide": "Prescription guide", "footer.shipping": "Shipping & returns",
     "footer.arSvc": "30-day guarantee", "footer.uploadRx": "Upload your prescription", "footer.contact": "Contact",
     "footer.rights": "{brand} · Images courtesy of {credit}",
-    "footer.admin": "Admin panel",
     // Footer pop-ups (fi.*): every link explained in detail.
     "fi.close": "Close",
     "resume.title": "Pick up where you left off", "resume.cta": "Continue",

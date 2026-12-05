@@ -26,6 +26,7 @@ const MyOrders = lazy(() => import("./pages/MyOrders.jsx"));
 // off this chunk is never requested, so a dev-only review surface does not ride
 // along in the bundle a customer downloads.
 const MediaReview = lazy(() => import("./pages/MediaReview.jsx"));
+const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 const MedusaCheckout = lazy(() => import("./pages/MedusaCheckout.jsx"));
 const SellerDashboard = lazy(() => import("./pages/SellerDashboard.jsx"));
 import { captureReferral } from "./data/referral.js";
@@ -117,7 +118,7 @@ export default function App() {
               <Route path="/my-orders" element={<MyOrders />} />
               <Route path="/vendedor" element={<SellerDashboard />} />
               <Route path="/promotor" element={<SellerDashboard />} />
-              <Route path="*" element={<Home />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
           </main>
