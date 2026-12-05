@@ -21,7 +21,7 @@
  */
 
 /** Bounds of the rule, in diopters (the browser receives these same numbers). */
-export const BIFOCAL_PHOTO_RULE = { sph_min: 1, sph_max: 3, add_max: 3 } as const;
+export const BIFOCAL_PHOTO_RULE = { sph_min: 0, sph_max: 3, add_max: 3 } as const;
 
 export type BifocalPhotoReason = "cyl" | "sph" | "add" | "no_rx";
 

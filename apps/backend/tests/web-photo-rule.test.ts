@@ -5,7 +5,7 @@ const nested = (od: Record<string, unknown>, os: Record<string, unknown> = od) =
 
 describe("BIFOCAL_PHOTO_RULE", () => {
   it("carries the owner's numbers", () => {
-    expect(BIFOCAL_PHOTO_RULE).toEqual({ sph_min: 1, sph_max: 3, add_max: 3 });
+    expect(BIFOCAL_PHOTO_RULE).toEqual({ sph_min: 0, sph_max: 3, add_max: 3 });
   });
 });
 
@@ -43,11 +43,11 @@ describe("bifocalPhotoAllowed — outside the factory range", () => {
     expect(bifocalPhotoAllowed({ od: { sph: 2, cyl: 0, add: 2 }, os: { sph: 2, cyl: -0.5, add: 2 } })).toEqual({ allowed: false, reason: "cyl" });
     expect(bifocalPhotoAllowed(nested({ sph: 2, cyl: "+0.25", add: 2 }))).toEqual({ allowed: false, reason: "cyl" });
   });
-  it("sphere -1.00, 0.75 or 3.25 → sph (in either eye)", () => {
+  it("sphere -1.00, -0.25 or 3.25 → sph (in either eye)", () => {
     expect(bifocalPhotoAllowed(nested({ sph: -1, cyl: 0, add: 2 }))).toEqual({ allowed: false, reason: "sph" });
-    expect(bifocalPhotoAllowed(nested({ sph: 0.75, cyl: 0, add: 2 }))).toEqual({ allowed: false, reason: "sph" });
+    expect(bifocalPhotoAllowed(nested({ sph: -0.25, cyl: 0, add: 2 }))).toEqual({ allowed: false, reason: "sph" });
     expect(bifocalPhotoAllowed(nested({ sph: 3.25, cyl: 0, add: 2 }))).toEqual({ allowed: false, reason: "sph" });
-    expect(bifocalPhotoAllowed({ od: { sph: 2, cyl: 0, add: 2 }, os: { sph: 0, cyl: 0, add: 2 } })).toEqual({ allowed: false, reason: "sph" });
+    expect(bifocalPhotoAllowed({ od: { sph: 2, cyl: 0, add: 2 }, os: { sph: -0.5, cyl: 0, add: 2 } })).toEqual({ allowed: false, reason: "sph" });
   });
   it("sphere empty in an eye that has a cylinder or an add → sph", () => {
     expect(bifocalPhotoAllowed(nested({ sph: "", cyl: 0, add: 2 }))).toEqual({ allowed: false, reason: "sph" });
@@ -84,5 +84,12 @@ describe("isBifocalDesign", () => {
     expect(isBifocalDesign(null)).toBe(false);
     expect(isBifocalDesign(undefined)).toBe(false);
     expect(isBifocalDesign({})).toBe(false);
+  });
+});
+
+describe("bifocalPhotoAllowed — sphere 0.00 is inside the range (owner, 5 Dec 2026)", () => {
+  it("plano with an addition, and 0.75, are offered", () => {
+    expect(bifocalPhotoAllowed({ od: { sph: 0, cyl: 0, add: 3 }, os: { sph: 0, cyl: 0, add: 3 } }).allowed).toBe(true);
+    expect(bifocalPhotoAllowed({ od: { sph: 0.75, cyl: 0, add: 2 }, os: { sph: 0, cyl: 0, add: 2 } }).allowed).toBe(true);
   });
 });

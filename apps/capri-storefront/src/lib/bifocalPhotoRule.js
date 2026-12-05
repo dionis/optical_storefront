@@ -16,7 +16,7 @@
 // Se compara en centésimas de dioptría (enteros): ni «+3.00» ni 2.9999999 caen
 // del lado equivocado de un límite.
 
-export const FALLBACK_RULE = { sph_min: 1, sph_max: 3, add_max: 3 };
+export const FALLBACK_RULE = { sph_min: 0, sph_max: 3, add_max: 3 };
 
 /** Los números a usar: los del servidor si son válidos; si no, los de respaldo. */
 export function ruleNumbers(rule) {
@@ -73,10 +73,10 @@ export function bifocalPhotoAllowed(rx, rule) {
   return { allowed: true, reason: null };
 }
 
-/** Parámetros del aviso: «+1.00», «+3.00», «+3.00». */
+/** Parámetros del aviso: «0.00», «+3.00», «+3.00». */
 export function ruleParams(rule) {
   const { sph_min, sph_max, add_max } = ruleNumbers(rule);
-  const f = (v) => `+${Number(v).toFixed(2)}`;
+  const f = (v) => (Number(v) > 0 ? "+" : "") + Number(v).toFixed(2);
   return { sphMin: f(sph_min), sphMax: f(sph_max), addMax: f(add_max) };
 }
 

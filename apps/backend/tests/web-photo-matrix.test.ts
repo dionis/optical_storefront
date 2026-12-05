@@ -10,6 +10,6 @@ import { GET } from "../src/api/store/lens-config/matrix/route";
 it("GET /store/lens-config/matrix carries rules.bifocal_photo for the browser", async () => {
   let body: Record<string, unknown> = {};
   await GET({ scope: { resolve: () => ({}) } } as never, { json: (b: Record<string, unknown>) => { body = b; } } as never);
-  expect(body.rules).toEqual({ bifocal_photo: { sph_min: 1, sph_max: 3, add_max: 3 } });
+  expect(body.rules).toEqual({ bifocal_photo: { sph_min: 0, sph_max: 3, add_max: 3 } });
   expect(body.designs).toEqual([]);
 });
