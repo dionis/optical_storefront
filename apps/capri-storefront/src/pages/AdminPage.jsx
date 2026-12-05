@@ -1,4 +1,7 @@
 // Dónde se usa: /admin — envoltorio del panel corporativo: login (fondo navy de marca), gate de primera contraseña y montaje del dashboard.
+// Texto del panel: va aparte del diccionario de la tienda (i18n/adminDict.js). Debe ser
+// el PRIMER import: algunos módulos del panel leen T al evaluarse.
+import "../i18n/adminDict.js";
 import { TENANT } from "../config/tenant.js";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";

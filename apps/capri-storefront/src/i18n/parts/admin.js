@@ -1,0 +1,58 @@
+// Partes del diccionario que SOLO usan el panel (/admin), el POS y el portal de
+// vendedores. Se separan de parts/index.js para que no viajen en la carga
+// inicial de la tienda; las mezcla i18n/adminDict.js cuando carga el panel.
+// OJO con el orden: es el de la lista original; si dos partes repiten una clave gana la última.
+import posFrame from "./pos-frame.js";
+import posDocs from "./pos-docs.js";
+import adminTheme from "./admin-theme.js";
+import salesBoard from "./sales-board.js";
+import cashReport from "./cash-report.js";
+import statement from "./statement.js";
+import exec from "./exec.js";
+import screens from "./screens.js";
+import saleDetail from "./sale-detail.js";
+import help from "./help.js";
+import fit from "./fit.js";
+import roles from "./roles.js";
+import report from "./report.js";
+import sellers from "./sellers.js";
+import costs from "./costs.js";
+import pricing from "./pricing.js";
+import catalogSync from "./catalog-sync.js";
+import aiUsage from "./ai-usage.js";
+import period from "./period.js";
+import backlog from "./backlog.js";
+import search from "./search.js";
+import catalog from "./catalog.js";
+import team from "./team.js";
+import storeOrders from "./store-orders.js";
+import lensFinish from "./lens-finish.js";
+import posFlow from "./pos-flow.js";
+import posRules from "./pos-rules.js";
+import auth from "./auth.js";
+import pricingAcross from "./pricing-across.js";
+import posOps from "./pos-ops.js";
+import sessions from "./sessions.js";
+import securityExtra from "./security-extra.js";
+import priceMatrix from "./price-matrix.js";
+import posTablet from "./pos-tablet.js";
+import finance from "./finance.js";
+import patients from "./patients.js";
+import tenant from "./tenant.js";
+import saleAdmin from "./sale-admin.js";
+import wearing from "./wearing.js";
+import frameModes from "./frame-modes.js";
+import webChannel from "./web-channel.js";
+import operationLog from "./operation-log.js";
+import storeHoursPromos from "./store-hours-promos.js";
+import posMissing from "./pos-missing.js";
+import pnlBreakdown from "./pnl-breakdown.js";
+import financeReport from "./finance-report.js";
+import saleDate from "./sale-date.js";
+import visualAcuity from "./visual-acuity.js";
+import labSurcharges from "./lab-surcharges.js";
+import repeatPatients from "./repeat-patients.js";
+import clinicalHistory from "./clinical-history.js";
+import webShowcase from "./web-showcase.js";
+
+export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase];

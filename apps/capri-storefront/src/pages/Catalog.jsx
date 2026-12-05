@@ -141,10 +141,28 @@ export default function Catalog() {
   // Render INCREMENTAL de la rejilla: primero 48 tarjetas y, al acercarse al
   // final, 48 más (IntersectionObserver). Con 549 montadas de golpe el primer
   // pintado del catálogo era el tramo más caro de toda la web.
+  //
+  // RENDIMIENTO: la PRIMERA tanda es de 12 (no 48). En móvil (2 columnas) caben
+  // ~4 tarjetas sobre el pliegue; montar 48 de golpe costaba ~0,5 s de hilo
+  // principal (React + estilos/layout de 48 × ~30 nodos) antes de poder pintar.
+  // Las 36 restantes llegan por tandas justo tras el primer pintado (efecto de
+  // abajo) y a partir de las 48 el centinela (rootMargin 900 px) sigue pidiendo
+  // tandas de 48 al acercarse al final, como siempre.
   const PAGE = 48;
-  const [visible, setVisible] = useState(PAGE);
+  const FIRST_PAGE = 12;
+  const [visible, setVisible] = useState(FIRST_PAGE);
   const moreRef = useRef(null);
-  useEffect(() => { setVisible(PAGE); }, [brand, q, selected, sort, ofertaParam]);
+  useEffect(() => { setVisible(FIRST_PAGE); }, [brand, q, selected, sort, ofertaParam]);
+  // Hasta completar las 48 de siempre, se añaden 6 tarjetas por vez, una tanda por
+  // fotograma+tarea, justo tras el primer pintado: la rejilla acaba igual que
+  // antes, pero sin un bloque único de React + estilos + layout (~0,3 s a 4× de
+  // CPU) que contaba entero como TBT y retrasaba el primer pintado.
+  useEffect(() => {
+    if (visible >= PAGE || visible >= results.length) return undefined;
+    let t = 0;
+    const raf = requestAnimationFrame(() => { t = setTimeout(() => setVisible((v) => Math.min(PAGE, v + 6)), 0); });
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [visible, results.length]);
   useEffect(() => {
     const el = moreRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return undefined;
@@ -306,11 +324,15 @@ export default function Catalog() {
         ) : (
           <>
             <div className={`product-grid ${view === "list" ? "list" : ""}`}>
-              {results.slice(0, visible).map((p) => <ProductCard key={p.slug} product={p} />)}
+              {/* La primera foto de la rejilla es el candidato a LCP del catálogo: carga
+                  ya y con prioridad (las demás siguen perezosas). */}
+              {results.slice(0, visible).map((p, i) => <ProductCard key={p.slug} product={p} priority={i === 0} />)}
             </div>
             {/* Centinela de scroll: carga el siguiente tramo al acercarse al
                 final. 549 tarjetas de golpe congelaban el primer render. */}
-            {visible < results.length && <div ref={moreRef} className="grid-more" aria-hidden="true" />}
+            {/* Solo cuando la primera tanda de 48 ya está montada: si no, en escritorio el
+                centinela (a 3 filas) saltaba al instante y se montaban 96 de golpe. */}
+            {visible < results.length && visible >= PAGE && <div ref={moreRef} className="grid-more" aria-hidden="true" />}
           </>
         )}
       </section>

@@ -58,7 +58,8 @@ export default defineConfig(async ({ mode }) => {
           //   deps          resto de node_modules (SDK de Medusa, etc.)
           //   catalog-data  frames-extra + frameMediaSample (~450 KB de datos
           //                 del catálogo que solo cambian al re-scrapear)
-          //   i18n          diccionario completo es/en (~165 KB)
+          //   i18n          diccionario de la TIENDA es/en (~50 KB gzip). El texto del
+          //                 panel/POS quedó fuera (i18n/adminDict.js, carga con el panel)
           // Antes todo eso viajaba dentro de index.js (869 KB): cada deploy
           // obligaba a re-bajarlo entero. Partido, el navegador reutiliza los
           // chunks cacheados (assets/* es immutable) y solo baja el código
@@ -74,6 +75,10 @@ export default defineConfig(async ({ mode }) => {
               // que Rollup los guarde en el chunk perezoso de su importador —
               // metidos en "deps" viajarían en la carga inicial de TODA visita.
               if (/\/node_modules\/(three|@mediapipe)\//.test(p)) return undefined;
+              // qrcode-generator (~55 KB) solo lo importan el panel (adminReferrals,
+              // SaleDocuments): en "deps" lo descargaba toda visita a la tienda.
+              // Sin asignar, Rollup lo deja en el trozo perezoso del panel.
+              if (/\/node_modules\/qrcode-generator\//.test(p)) return undefined;
               return "deps";
             }
             if (/\/src\/data\/(frames-extra|frameMediaSample)\.js/.test(p)) return "catalog-data";
