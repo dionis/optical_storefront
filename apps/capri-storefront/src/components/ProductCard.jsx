@@ -31,7 +31,7 @@ import { DISCOUNTS_ENABLED } from "../config/features.js";
 //    oscuro; rojo solo en oferta).
 //  - Acción principal AZUL "Probármelos" (probador con cámara) y, más discreta,
 //    "Añadir al carrito". Primero invitamos a verse la montura, luego a comprar.
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, priority = false }) {
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
   const tryOnOpenKey = useTryOnOpenKey();
@@ -152,7 +152,10 @@ export default function ProductCard({ product }) {
           <img src={resolveImageSized(color.image, 560) || color.image}
                srcSet={imageSrcSet(color.image)}
                sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 280px"
-               alt={`${product.name} ${color.name}`} loading="lazy" decoding="async"
+               alt={`${product.name} ${color.name}`}
+               // `priority`: solo la primera tarjeta del catálogo (posible LCP). Un
+               // lazy sobre el pliegue retrasaba su descarga hasta tener el layout.
+               loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : undefined} decoding="async"
                onError={(e) => {
                  // Si la derivada falla por lo que sea, se vuelve al original
                  // antes de dar la imagen por perdida.

@@ -99,6 +99,9 @@ export default {
     "adm.crash.body": "Hubo un fallo al pintarla. El resto del panel sigue funcionando: vuelve a intentarlo o cambia de pestaña.",
     "adm.crash.retry": "Volver a intentar",
     "adm.crash.detail": "Detalle técnico",
+    "adm.crash.update.title": "Hay una versión nueva del panel",
+    "adm.crash.update.body": "El panel se actualizó mientras lo tenías abierto. Pulsa «Actualizar» para cargar la versión nueva; vuelves a esta misma pantalla.",
+    "adm.crash.update.cta": "Actualizar",
     "adm.scr.store.created": "Alta",
   },
   en: {
@@ -192,6 +195,9 @@ export default {
     "adm.crash.body": "Something failed while drawing it. The rest of the panel still works: try again or switch tabs.",
     "adm.crash.retry": "Try again",
     "adm.crash.detail": "Technical detail",
+    "adm.crash.update.title": "There is a new version of the panel",
+    "adm.crash.update.body": "The panel was updated while you had it open. Press “Update” to load the new version; you come back to this same screen.",
+    "adm.crash.update.cta": "Update",
     "adm.scr.store.created": "Created",
   },
 };

@@ -450,3 +450,37 @@ describe("a rule a store switched off is not part of its sales' cost", () => {
     expect(withLab - noLab).toBe(100);
   });
 });
+
+describe("store frame off the catalog (T09): the books and the Executive cost it the same", () => {
+  // A store frame sold with no lenses: no product, no SKU, only the cost typed at the till.
+  const storeFact = (cost: number | null | undefined) =>
+    fact({ order_id: "o9", product_id: null, sku: null, lens_design: null, total_cents: 9500, sold_date_local: "2026-10-12", ...(cost === undefined ? {} : { store_frame_cost_cents: cost }) });
+  const cogsOf = (cost: number | null | undefined) => {
+    const oct = ledgerOf(input({ facts: [storeFact(cost)], months: ["2026-10"] }))[0];
+    return statementOf([oct.entities.get("est_1")!]).cogs.total;
+  };
+  const executiveCost = (cost: number | null | undefined) => {
+    const l = { ...storeFact(cost), sale_id: "s_o9", terminal_id: null, title: null, brand: null, brand_slug: null, category: "frame", payment_methods: null, hour: 12 } as InsightLine;
+    const orders = new Map([["o9", { gross: 9500, net: 9500, lines: 1 }]]);
+    const [e] = lineEconomics([l], { rules: RULES, orders, saleFees: new Map(), commissionPct: pctOf });
+    return e;
+  };
+
+  it("the cost typed at the till is the frame's COGS (plus the per-order lab item), in both", () => {
+    expect(cogsOf(4250)).toBe(4250 + 100);
+    expect(executiveCost(4250).cost).toBe(4250 + 100);
+    expect(executiveCost(4250).missing_cost).toBe(false);
+  });
+  it("a typed 0 is a defined zero in both", () => {
+    expect(cogsOf(0)).toBe(100);
+    expect(executiveCost(0).cost).toBe(100);
+    expect(executiveCost(0).missing_cost).toBe(false);
+  });
+  it("without a cost the books count nothing for the frame and the Executive says «sin definir»", () => {
+    for (const v of [undefined, null]) {
+      expect(cogsOf(v)).toBe(100);
+      expect(executiveCost(v).cost).toBe(100);
+      expect(executiveCost(v).missing_cost).toBe(true);
+    }
+  });
+});

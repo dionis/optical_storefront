@@ -13,6 +13,7 @@ import { parseLensFinish } from "./lens-finish";
 import { listSellers } from "./sellers";
 import { profilesByUser } from "./staff-profile-data";
 import { loadCostToggles, loadDefaultCommissionPct, type CostToggleRow } from "./store-cost-toggle";
+import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
 import { allocateShared, monthlyCharge, perSaleCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type TaxCategory } from "./store-costs";
 import { tenant } from "./tenant";
 
@@ -277,6 +278,8 @@ export interface LedgerFact {
   sold_date_local: string;
   /** Lab surcharge of the line for a high power (lib/lab-surcharge.ts), cents; part of the lenses' cost. */
   lab_surcharge_cents?: number;
+  /** A store frame off the catalog: what the shop paid for it, cents (T09, lib/store-frame-cost.ts); null/absent = not defined. */
+  store_frame_cost_cents?: number | null;
 }
 
 export interface LedgerItem extends CostItemLike {
@@ -401,6 +404,7 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
           quantity: l.qty,
           sku: l.sku,
           brand_slug: input.brandOf(l.product_id),
+          store_frame_cost_cents: l.store_frame_cost_cents ?? null,
           lens: l.lens_design ? { design_code: l.lens_design, material_code: l.lens_material, photo_code: l.lens_photo, ar_code: l.lens_ar, finish: parseLensFinish(l.lens_finish) } : null,
         })),
       };
@@ -802,7 +806,7 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     })
     .where("sold_date_local", ">=", first)
     .where("sold_date_local", "<=", last)
-    .select("order_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents")) as Array<Record<string, unknown>>;
+    .select("order_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents", pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`))) as Array<Record<string, unknown>>;
   const lines: LedgerFact[] = facts.map((f) => ({
     order_id: String(f.order_id),
     channel: String(f.channel),
@@ -821,6 +825,7 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     lens_finish: (f.lens_finish as string | null) ?? null,
     sold_date_local: String(f.sold_date_local),
     lab_surcharge_cents: Number(f.lab_surcharge_cents) || 0,
+    store_frame_cost_cents: f.store_frame_cost_cents == null ? null : Number(f.store_frame_cost_cents),
   }));
 
   // Delivery charged on the web's orders (the order's shipping lines of its

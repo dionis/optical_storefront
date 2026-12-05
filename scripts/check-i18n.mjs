@@ -42,6 +42,9 @@ function walk(dir) {
 }
 
 const { T } = await import(pathToFileURL(join(SRC, "i18n", "translations.js")).href);
+// The panel/POS dictionary lives in its own chunk (i18n/adminDict.js) so shoppers do not
+// download it; importing it merges those keys into T, exactly as AdminPage.jsx does.
+await import(pathToFileURL(join(SRC, "i18n", "adminDict.js")).href);
 const locales = Object.keys(T);
 const errors = [];
 

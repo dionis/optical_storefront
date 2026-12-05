@@ -550,6 +550,8 @@ async function loadLines(pg: Knex, f: AnalyticsFilter, tz: string): Promise<{ li
         qty: Number(r.qty),
         total_cents: Number(r.total_cents),
         tax_cents: Number(r.tax_cents),
+        // A store frame off the catalog: its cost (T09), from linesQuery.
+        store_frame_cost_cents: r.store_frame_cost_cents == null ? null : Number(r.store_frame_cost_cents),
         hour: Number(r.hour),
       };
     }),

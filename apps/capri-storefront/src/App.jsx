@@ -4,6 +4,8 @@ import { loadLive, startAutoRevalidate } from "./data/catalogStore.js";
 import { trackAccess } from "./admin/analytics.js";
 import { initSfx } from "./lib/sfx.js";
 import { checkBuildVersion } from "./lib/buildVersion.js";
+// Rutas diferidas a prueba de despliegues: un trozo caducado recarga la página (lib/chunkReload.js).
+import { withChunkReload } from "./lib/chunkReload.js";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import Header from "./components/Header.jsx";
 import ResumeBanner from "./components/ResumeBanner.jsx";
@@ -13,21 +15,30 @@ import TrustStrip from "./components/TrustStrip.jsx";
 // Rutas primarias (primera pintura): se cargan de inmediato.
 import Home from "./pages/Home.jsx";
 import Catalog from "./pages/Catalog.jsx";
-import ProductDetail from "./pages/ProductDetail.jsx";
 import { MEDIA_REVIEW_ENABLED } from "./config/features.js";
 // Rutas secundarias: se cargan BAJO DEMANDA (code-splitting) para no pesar en el
 // bundle inicial del catálogo. El admin (charts + dashboard) es el mayor ahorro.
-const CaseDetail = lazy(() => import("./pages/CaseDetail.jsx"));
-const LensProcess = lazy(() => import("./pages/LensProcess.jsx"));
-const AdminPage = lazy(() => import("./pages/AdminPage.jsx"));
-const AccountPage = lazy(() => import("./pages/AccountPage.jsx"));
-const MyOrders = lazy(() => import("./pages/MyOrders.jsx"));
+// La ficha de producto (ProductDetail + Reseñas + gráficos de lentes, ~90 KB de JS)
+// ya no va en la carga inicial: portada y catálogo no la usan. Para que entrar
+// a una ficha no enseñe el fallback, su trozo se precarga en un momento ocioso
+// justo tras el primer pintado (ver el efecto de App) y el import() es el mismo.
+const loadProductDetail = withChunkReload(() => import("./pages/ProductDetail.jsx"));
+const ProductDetail = lazy(loadProductDetail);
+const CaseDetail = lazy(withChunkReload(() => import("./pages/CaseDetail.jsx")));
+const LensProcess = lazy(withChunkReload(() => import("./pages/LensProcess.jsx")));
+const AdminPage = lazy(withChunkReload(() => import("./pages/AdminPage.jsx")));
+const AccountPage = lazy(withChunkReload(() => import("./pages/AccountPage.jsx")));
+const MyOrders = lazy(withChunkReload(() => import("./pages/MyOrders.jsx")));
 // Lazy like every other secondary route, and for one extra reason: with the flag
 // off this chunk is never requested, so a dev-only review surface does not ride
 // along in the bundle a customer downloads.
-const MediaReview = lazy(() => import("./pages/MediaReview.jsx"));
-const MedusaCheckout = lazy(() => import("./pages/MedusaCheckout.jsx"));
-const SellerDashboard = lazy(() => import("./pages/SellerDashboard.jsx"));
+const MediaReview = lazy(withChunkReload(() => import("./pages/MediaReview.jsx")));
+const NotFound = lazy(withChunkReload(() => import("./pages/NotFound.jsx")));
+// Centro de políticas: índice y una página por documento (slug desconocido → NotFound).
+const Policies = lazy(withChunkReload(() => import("./pages/Policies.jsx")));
+const PolicyPage = lazy(withChunkReload(() => import("./pages/PolicyPage.jsx")));
+const MedusaCheckout = lazy(withChunkReload(() => import("./pages/MedusaCheckout.jsx")));
+const SellerDashboard = lazy(withChunkReload(() => import("./pages/SellerDashboard.jsx")));
 import { captureReferral } from "./data/referral.js";
 import ReferralBanner from "./components/ReferralBanner.jsx";
 import { CartProvider } from "./components/CartContext.jsx";
@@ -61,6 +72,19 @@ export default function App() {
   useEffect(() => { captureReferral(search, { pathname }); }, [search, pathname]);
   const isAdmin = pathname.startsWith("/admin");
   useEffect(() => { loadLive(); trackAccess(); initSfx(); }, []);
+  // Precarga de la ficha de producto cuando el navegador está ocioso (tras el
+  // primer pintado): así no compite con el LCP y el primer clic a una ficha ya
+  // la tiene. Fuera del panel; un fallo de red aquí no importa (se pedirá al entrar).
+  useEffect(() => {
+    if (isAdmin) return undefined;
+    const run = () => { try { Promise.resolve(loadProductDetail()).catch(() => {}); } catch { /* sin red: se pedirá al entrar */ } };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(run, { timeout: 4000 });
+      return () => window.cancelIdleCallback && window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(run, 2500);
+    return () => clearTimeout(id);
+  }, [isAdmin]);
   // El catálogo se revalida solo al volver a la pestaña o al recuperar la red.
   useEffect(() => startAutoRevalidate(), []);
   // …y en cada cambio de ruta se compara la versión del bundle: si hay un deploy
@@ -115,9 +139,11 @@ export default function App() {
               <Route path="/checkout" element={<MedusaCheckout />} />
               <Route path="/cuenta" element={<AccountPage />} />
               <Route path="/my-orders" element={<MyOrders />} />
+              <Route path="/politicas" element={<Policies />} />
+              <Route path="/politicas/:slug" element={<PolicyPage />} />
               <Route path="/vendedor" element={<SellerDashboard />} />
               <Route path="/promotor" element={<SellerDashboard />} />
-              <Route path="*" element={<Home />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
           </main>

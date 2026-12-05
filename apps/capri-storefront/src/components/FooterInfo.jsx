@@ -4,9 +4,12 @@
 // envíos y devoluciones, garantía de 30 días, subir la receta y contacto.
 // Todo el copy va por el diccionario i18n (es/en), claves fi.*.
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
 
 const SECTIONS = ["s1", "s2", "s3", "s4"];
+// Los temas que tienen su página completa en el Centro de políticas.
+const FULL_POLICY = { ship: "/politicas/envios", gar: "/politicas/garantia-y-devoluciones" };
 
 export default function FooterInfo({ topic, onClose }) {
   const { t } = useLang();
@@ -36,6 +39,9 @@ export default function FooterInfo({ topic, onClose }) {
             <p>{t(`fi.${topic}.${s}b`)}</p>
           </section>
         ))}
+        {FULL_POLICY[topic] && (
+          <Link to={FULL_POLICY[topic]} className="fi-full" onClick={onClose}>{t("pol.fi.full")} →</Link>
+        )}
         <button type="button" className="btn btn-primary fi-ok" onClick={onClose}>{t("fi.close")}</button>
       </div>
     </div>

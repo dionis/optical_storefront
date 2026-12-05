@@ -37,6 +37,7 @@ import {
 import GlassesLoader from "../components/GlassesLoader.jsx";
 import MaterialChooser from "../components/MaterialChooser.jsx";
 import PhotoChooser from "../components/PhotoChooser.jsx";
+import ArChooser from "../components/ArChooser.jsx";
 import { LensGlyph } from "../components/MaterialArt.jsx";
 // Probador (try-on): mismo componente que en la ficha de producto. Se abre desde el
 // espejuelo de esta página de receta (imagen 1) para que el cliente pueda probárselo
@@ -1856,32 +1857,9 @@ export default function LensProcess() {
           {treatStep === "ar" ? (
             <>
               {/* PASO 1 — Antirreflejo primero */}
-              <h4 className="zlx-pop-q">{t("lens.ar")} <span className="lp-opt">{t("lens.optional")}</span></h4>
-              <div className="zlx-choices zlx-treat-list">
-                <button type="button" className={`zlx-choice ${!arId ? "sel" : ""}`} onClick={() => setArId(null)}>
-                  <span className="zlx-choice-main"><span className="zlx-choice-title">{t("lens.none")}</span></span>
-                  <span className="zlx-choice-price">{t("lens.included")}</span>
-                </button>
-                {arList.map((a) => {
-                  const AIcon = arIconOf(a.id);
-                  // antirreflejos: cada uno en UNA sola línea con su globito (i)
-                  return (
-                    <div key={a.id} className={`zlx-choice-row ${arId === a.id ? "sel" : ""}`}>
-                      <button type="button" className={`zlx-choice ${arId === a.id ? "sel" : ""}`} onClick={() => setArId(a.id)}>
-                        <span className="zlx-choice-main">
-                          <AIcon className="zlx-choice-ic" active={arId === a.id} />
-                          <span className="zlx-choice-title">{L(a.label, lang)}</span>
-                        </span>
-                        <span className="zlx-choice-price">+ {money(arPriceOf(a))}</span>
-                      </button>
-                      <button type="button" className="zlx-use-info" aria-label={t("lens.help")}
-                              onClick={() => openInfo(L(a.label, lang), arEdu(a.id, lang), arDiagKeys(a.id))}>
-                        <img className="i3d-info" src="/ui/icons3d/ms-navyg-info.png" alt="" aria-hidden="true" onError={(e) => { e.currentTarget.parentElement.classList.add("no-i3d"); e.currentTarget.remove(); }} /><Ic name="info" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
+              <ArChooser list={arList} arId={arId} onSelect={setArId}
+                         priceOf={arPriceOf} formatPrice={money} isBlue={isBlueAr}
+                         onInfo={(a) => openInfo(L(a.label, lang), arEdu(a.id, lang), arDiagKeys(a.id))} />
               {/* Botón para pasar al fotocromático (paso 2) */}
               <button type="button" className="btn btn-primary zlx-pop-done zlx-step-next" data-sfx="select" onClick={() => setTreatStep("photo")}>
                 {t("lens.treat.next")} <Ic name="down" className="zlx-step-chev" />

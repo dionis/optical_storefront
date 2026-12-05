@@ -442,6 +442,12 @@ export interface CostOrderLike {
      */
     model?: string | null;
     brand_slug?: string | null;
+    /**
+     * A store frame off the catalog (T09): what the shop paid for it, in cents,
+     * as typed at the till (lib/store-frame-cost.ts). 0 is a real cost (a gifted
+     * frame). null/absent = unknown: the frame stays "costo sin definir", never 0.
+     */
+    store_frame_cost_cents?: number | null;
     lens?: {
       design_code?: string | null;
       material_code?: string | null;
@@ -689,7 +695,26 @@ export function computeCostSheet(
     // because `summarizeCostSheets` pairs frame lines with items by position
     // and adding a second one would both double the cost and shift that pairing.
     const supplierCents = sku ? frameCost(sku, storeId, item.model ?? null) : null;
-    if (supplierCents !== null) {
+    const storeFrameCents =
+      typeof item.store_frame_cost_cents === "number" && Number.isSafeInteger(item.store_frame_cost_cents) && item.store_frame_cost_cents >= 0 ? item.store_frame_cost_cents : null;
+    if (storeFrameCents !== null) {
+      // A store frame off the catalog (no SKU, no supplier row): the cost typed at
+      // the till is the real one. A typed 0 is a deliberate figure, so it is NOT
+      // flagged undefined (unlike a supplier/rule 0, which means "not priced yet").
+      const amount = round2(storeFrameCents / 100);
+      materials.push({
+        key: "frame:store-frame",
+        kind: "frame_brand",
+        group: "material",
+        label: "Montura de la tienda (fuera de catálogo)",
+        amount,
+        qty,
+        subtotal: round2(amount * qty),
+        source: "order",
+        match_key: "store-frame",
+        undefined_cost: false,
+      });
+    } else if (supplierCents !== null) {
       const amount = round2(supplierCents / 100);
       materials.push({
         key: `frame:${sku}`,

@@ -2,6 +2,9 @@
 // promotor online (o vendedor): enlaces para compartir + QR, accesos y
 // conversión, ventas, comisiones pagadas/pendientes y edición de sus propios
 // datos (nombre, foto, contacto, redes sociales y cuenta de pago).
+// Texto del panel: va aparte del diccionario de la tienda (i18n/adminDict.js). Debe ser
+// el PRIMER import: algunos módulos del panel leen T al evaluarse.
+import "../i18n/adminDict.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";

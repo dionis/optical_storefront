@@ -24,6 +24,7 @@ import {
   type OrderStage,
 } from "./order-status";
 import { absoluteImageUrl } from "./image-url";
+import { storeFrameCostCents } from "./store-frame-cost";
 import { orderStorefrontOrigin } from "./storefront-origin";
 import { storefrontBrandName } from "./tenant";
 
@@ -328,6 +329,9 @@ function projectItem(item: RawItem) {
     // (frame_sku rules, cases).
     sku: itemSku(item),
     brand_slug: itemBrandSlug(item),
+    // A store frame off the catalog: what the shop paid for it, in cents (T09, lib/store-frame-cost.ts); null = «sin definir».
+    // Only the full projection carries it (admins, who see the money): the slim rows have no items.
+    store_frame_cost_cents: storeFrameCostCents(item.metadata),
     product_handle: item.product_handle ?? null,
     // Codes only — the panel already knows how to label these, exactly as the
     // checkout and the tracking page do.

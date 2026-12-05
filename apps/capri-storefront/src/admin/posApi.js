@@ -142,6 +142,13 @@ export const removeWearingPhoto = (id) =>
  */
 export const setStoreFramePhoto = (id, photo) =>
   call(`/admin/pos/sales/${encodeURIComponent(id)}/store-frame-photo`, { method: "POST", body: { photo } }).then(after(["/admin/pos/sales"]));
+/**
+ * Lo que la óptica pagó por la montura de la tienda fuera de catálogo (T09), escrito DESPUÉS de la venta: para las
+ * ventas anteriores al campo y para corregir un error. `cost` en dólares (0 vale). Solo «Gestionar costos»; cambia la
+ * ganancia de la venta, así que refresca lo que la lee.
+ */
+export const setStoreFrameCost = (id, cost) =>
+  call(`/admin/pos/sales/${encodeURIComponent(id)}/store-frame-cost`, { method: "POST", body: { cost } }).then(after(SALE_READS));
 export async function fetchWearingPhoto(id) {
   try {
     return await adminFetchBlob(`/admin/pos/sales/${encodeURIComponent(id)}/wearing-photo`);

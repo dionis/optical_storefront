@@ -14,6 +14,7 @@ import { TENANT } from "../config/tenant.js";
 const IMG = "https://caprioptics.com/wp-content/uploads/";
 
 // Carrusel del hero: usa las fotos del lookbook (subidas por el usuario). `ref` = id en lookbook.js.
+// OJO: la 1.ª diapositiva (ref 2) está precargada en index.html (es el LCP de la portada); si la cambias, cambia también allí.
 // Imágenes NO repetidas con el collage ni las tarjetas de estilo (ver auditoría abajo).
 const HERO_SLIDES = [
   { ref: 2, tk: "hero.s1.title", sk: "hero.s1.sub", badge: "hero.s1.badge", to: "/catalogo?gender=Hombres" },
@@ -93,6 +94,9 @@ function pickFrame(products, brandSlug, i) {
   return products[i % products.length];
 }
 
+// Secciones bajo el hero que se montan por tandas (ver `stage` en Home).
+const LATE_SECTIONS = 8;
+
 const chipHref = (c) => c.to || `/catalogo?${c.param}=${encodeURIComponent(c.value)}`;
 
 function Lens({ type, x }) {
@@ -143,6 +147,24 @@ export default function Home() {
     return () => clearInterval(id);
   }, [nSlides]);
 
+  // RENDIMIENTO: lo que queda bajo el hero (estilos, ánimos, formas, collage,
+  // beneficios, más vendidos, promo y marcas: ~1000 nodos y 12 tarjetas) se monta
+  // DESPUÉS del primer pintado y de una sección por vez (un fotograma y una tarea
+  // entre cada una). Montado de golpe era un único bloque de React + estilos +
+  // layout que dominaba el TBT de la portada y retrasaba el pintado del hero (el
+  // LCP). Sección a sección, ninguna tarea llega a bloquear el hilo principal.
+  // Mientras tanto se reserva alto (más que el pliegue) para que el pie no se
+  // cuele en pantalla y se desplace al llegar el contenido (CLS). Si la portada
+  // se abre con la página ya cargada (navegación interna: `#marcas` busca la
+  // sección a los 400 ms), se monta entera de golpe como siempre.
+  const [stage, setStage] = useState(() => (typeof document === "undefined" || document.readyState === "complete" ? LATE_SECTIONS : 0));
+  useEffect(() => {
+    if (stage >= LATE_SECTIONS) return undefined;
+    let t = 0;
+    const raf = requestAnimationFrame(() => { t = setTimeout(() => setStage((n) => n + 1), 0); });
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [stage]);
+
   // Animación de aparición al hacer scroll
   useEffect(() => {
     const els = document.querySelectorAll(".reveal");
@@ -152,7 +174,7 @@ export default function Home() {
     }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [PRODUCTS.length]);
+  }, [PRODUCTS.length, stage]);
 
   return (
     <div>
@@ -202,6 +224,7 @@ export default function Home() {
         </div>
       </section>
 
+      {stage > 0 && (
       <section className="section style-picker reveal">
         <div className="section-center">
           <h2 className="section-title">{t("home.style.title")}</h2>
@@ -230,7 +253,9 @@ export default function Home() {
           ))}
         </div>
       </section>
+      )}
 
+      {stage > 1 && (
       <section className="section moods-section reveal">
         <div className="split split-70-30">
           <div className="mood-grid">
@@ -257,7 +282,9 @@ export default function Home() {
           </aside>
         </div>
       </section>
+      )}
 
+      {stage > 2 && (
       <section className="section shape-shop reveal">
         <div className="split split-30-70">
           <aside className="split-aside">
@@ -287,7 +314,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+      )}
 
+      {stage > 3 && (
       <section className="section collage-section reveal">
         <div className="section-center">
           <h2 className="section-title">{t("home.collage.title")}</h2>
@@ -318,7 +347,9 @@ export default function Home() {
           })}
         </div>
       </section>
+      )}
 
+      {stage > 4 && (
       <section className="section props reveal">
         {/* Iconos 3D navy de la lámina (probador=cámara, receta=regla,
             garantía=escudo, envío=camión); respaldo: el glifo de siempre. */}
@@ -338,7 +369,9 @@ export default function Home() {
           </div>
         ))}
       </section>
+      )}
 
+      {stage > 5 && (
       <section className="section reveal">
         <div className="section-head">
           <h2 className="section-title">{t("section.bestsellers")}</h2>
@@ -354,7 +387,9 @@ export default function Home() {
               ))}
         </div>
       </section>
+      )}
 
+      {stage > 6 && (
       <section className="promo-band reveal">
         <div className="promo-inner">
           <div className="promo-text">
@@ -372,7 +407,9 @@ export default function Home() {
               fuera; el texto y los CTAs siguen vivos para es/en. */}
         </div>
       </section>
+      )}
 
+      {stage > 7 && (
       <section id="marcas" className="section brands-section reveal">
         <div className="section-center">
           <h2 className="section-title">{t("section.brands")}</h2>
@@ -406,6 +443,8 @@ export default function Home() {
           })()}
         </div>
       </section>
+      )}
+      {stage < LATE_SECTIONS && <div aria-hidden="true" style={{ minHeight: "120vh" }} />}
 
     </div>
   );

@@ -32,7 +32,7 @@ import { useFeedback } from "../components/Feedback.jsx";
 import Icon from "./icons.jsx";
 import { STAGES, STAGE_BY_KEY, money, orderLabel, setOrderStage, stageErrorText } from "./adminOrders.js";
 import { adminFetch } from "./adminApi.js";
-import { DELETE_REASONS, collectPayment, deleteSale, deliverSale, fetchCustomer, fetchSale, fetchSaleDocument, methodName, moveSale, photoDataUrl, posContext, setStoreFramePhoto, updateSale, voidSale } from "./posApi.js";
+import { DELETE_REASONS, collectPayment, deleteSale, deliverSale, fetchCustomer, fetchSale, fetchSaleDocument, methodName, moveSale, photoDataUrl, posContext, setStoreFrameCost, setStoreFramePhoto, updateSale, voidSale } from "./posApi.js";
 import PosCapture from "./PosCapture.jsx";
 import RxForm from "./PosRx.jsx";
 import { EMPTY_RX, fromRx, hasRxErrors, inferType, num, toRx, validateRx } from "./rxRules.js";
@@ -335,6 +335,57 @@ function StoreFramePhotoControl({ saleId, has, onSaved }) {
           <button type="button" className="btn-xs" disabled={busy} onClick={() => setOpen(false)}>{t("adm.wear.cancel")}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Costo de la montura de la tienda fuera de catálogo (T09): lo que la óptica pagó por ella. Solo lo ve quien tiene
+ * «Ver costos» (el servidor no manda el dato a nadie más) y solo lo escribe «Gestionar costos» (`can_edit`). Una venta
+ * anterior al campo no lo tiene: se dice «Costo sin definir», nunca $0.00. `onSaved(centavos)` repinta sin recargar.
+ */
+function StoreFrameCostControl({ saleId, cost, onSaved }) {
+  const { t, lang } = useLang();
+  const { toast } = useFeedback();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [val, setVal] = useState("");
+  const known = cost.cost_cents != null;
+  const s = String(val).trim();
+  const n = Number(s.replace(/[$,\s]/g, ""));
+  const bad = s !== "" && (!Number.isFinite(n) || n < 0 || n > 5000);
+  const save = async () => {
+    if (!s || bad) return;
+    setBusy(true);
+    try {
+      const r = await setStoreFrameCost(saleId, n);
+      onSaved(r.cost_cents);
+      setOpen(false);
+      toast({ tone: "success", title: t("adm.sd.sfCost.saved") });
+    } catch (e) {
+      toast({ tone: "error", title: t(e?.message?.startsWith("adm.") ? e.message : "adm.err.pos.generic") });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sd-sfcost adm-noprint">
+      <span>{t("adm.sd.sfCost.label")}: {known ? <b>{money(cost.cost_cents / 100, "usd", lang)}</b> : <span className="adm-chip warn">{t("adm.sd.sfCost.undefined")}</span>}</span>
+      {cost.can_edit && !open && (
+        <button type="button" className="btn-xs" onClick={() => { setVal(known ? String(cost.cost_cents / 100) : ""); setOpen(true); }}>{t(known ? "adm.sd.sfCost.change" : "adm.sd.sfCost.add")}</button>
+      )}
+      {cost.can_edit && open && (
+        <div className="sd-sfcost-edit">
+          <span className="sd-sfcost-in"><b>$</b>
+            <input inputMode="decimal" maxLength={9} value={val} placeholder="0.00" aria-label={t("adm.sd.sfCost.label")} aria-invalid={bad || undefined} autoFocus
+              onChange={(e) => setVal(e.target.value.replace(/[^\d.]/g, ""))} onKeyDown={(e) => { if (e.key === "Enter") save(); }} enterKeyHint="done" />
+          </span>
+          <button type="button" className="btn-xs primary" disabled={busy || !s || bad} onClick={save}>{t("adm.sd.sfCost.save")}</button>
+          <button type="button" className="btn-xs" disabled={busy} onClick={() => setOpen(false)}>{t("adm.wear.cancel")}</button>
+          {bad && <small className="field-err" role="alert">{t("adm.pos.store.costRange", { max: 5000 })}</small>}
+        </div>
+      )}
+      <small className="sd-muted">{t("adm.sd.sfCost.hint")}</small>
     </div>
   );
 }
@@ -837,6 +888,10 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                         {l.frame?.off_catalog && perms.can_edit && s.status !== "voided" && (
                           <StoreFramePhotoControl saleId={s.id} has={Boolean(l.image_url)}
                             onSaved={(url) => setDoc((d) => (d ? { ...d, lines: d.lines.map((x, j) => (j === i ? { ...x, image_url: url } : x)) } : d))} />
+                        )}
+                        {l.frame?.off_catalog && data?.store_frame_cost && (
+                          <StoreFrameCostControl saleId={s.id} cost={data.store_frame_cost}
+                            onSaved={(cents) => { setData((d) => (d ? { ...d, store_frame_cost: { ...d.store_frame_cost, cost_cents: cents } } : d)); onChanged?.(); }} />
                         )}
                         <div className="sd-line-price">{l.frame_price > 0 || l.lens_price > 0 ? <>{t("adm.pos.sum.frame")} {m(l.frame_price)} · {t("adm.sd.lenses")} {m(l.lens_price)}</> : m(l.unit_price)}</div>
                         {l.prescription_id && rxAllowed && (

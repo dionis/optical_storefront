@@ -1,6 +1,6 @@
 // Dónde se usa: /checkout. Resumen con quitar-línea (×), datos del paciente, envío FedEx/DHL (gratis desde $100, solo EE.UU.), pago Stripe con vuelta atrás garantizada.
 import { useEffect, useRef, useState } from "react";
-import { loadCache, saveCache } from "../lib/appCache.js";
+import { loadCache, saveCache, clearPurchaseData } from "../lib/appCache.js";
 import { Link, useNavigate } from "react-router-dom";
 import { getReferral, getReferralSessionKey, getReferralSource } from "../data/referral.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -84,9 +84,16 @@ export default function MedusaCheckout() {
   // Cómo recibir la confirmación del pedido (el envío real es del backend).
   const [notify, setNotify] = useState(() => loadCache("rl_checkout_notify", { email: true, sms: false }));
   useEffect(() => { saveCache("rl_checkout_form", f); }, [f]);
-  // Punto de retorno global; al completar el pedido se limpia.
+  // Punto de retorno global.
   useEffect(() => { saveCache("rl_resume", { type: "checkout", url: "/checkout", name: null, at: Date.now() }); }, []);
-  useEffect(() => { if (step === "done") { try { localStorage.removeItem("rl_resume"); } catch { /* nada */ } } }, [step]);
+  // Único punto de "pedido completado": las tres rutas de éxito (pago manual,
+  // tarjeta y regreso de 3D Secure) sólo llegan a step === "done" tras recibir
+  // una orden real de completeCart(), con `order` ya en el estado. Aquí se borran
+  // receta, nombre del paciente, formulario y punto de retomar del navegador. La
+  // pantalla de confirmación no lee la caché (usa `order`), y ningún efecto
+  // reescribe estas claves porque f/notify no cambian. Un pago fallido, cancelado
+  // o pendiente nunca llega aquí, así que ahí se sigue pudiendo retomar.
+  useEffect(() => { if (step === "done") clearPurchaseData(); }, [step]);
   useEffect(() => { saveCache("rl_checkout_notify", notify); }, [notify]);
   // ¿La dirección de facturación de la tarjeta es la misma del paciente? Si sí,
   // autorellenamos los datos de facturación de Stripe con los del paciente.

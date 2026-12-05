@@ -34,6 +34,20 @@
       <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap"
             rel="stylesheet" />
     </noscript>
+    <!-- LCP de la portada: la 1.ª foto del hero (HERO_SLIDES[0] en src/pages/Home.jsx →
+         lookbook id 2). Esa <img> solo existe cuando React termina de pintar, así que
+         el navegador no la veía hasta ~3 s después de pedir el HTML (fase «load delay»
+         del LCP). Este precargo la pide ya, en paralelo al JS, y SOLO en «/» para no
+         gastar ~100 KB en el resto de rutas. Si cambia la 1.ª diapositiva, cambia
+         también esta ruta (si no coincide solo se pierde la ventaja, nada se rompe). -->
+    <script>
+      if (location.pathname === "/") {
+        var p = document.createElement("link");
+        p.rel = "preload"; p.as = "image"; p.href = "/lookbook/model-02.jpg";
+        p.setAttribute("fetchpriority", "high");
+        document.head.appendChild(p);
+      }
+    </script>
     <title>%TENANT_TITLE%</title>
     <meta name="description" content="%TENANT_DESCRIPTION%" />
 

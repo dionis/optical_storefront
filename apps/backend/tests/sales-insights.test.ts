@@ -94,6 +94,28 @@ describe("lineEconomics", () => {
   });
 });
 
+describe("lineEconomics — store frame off the catalog (T09)", () => {
+  const storeFrame = (over: Partial<InsightLine> = {}) => line({ category: "frame", sku: null, brand_slug: null, product_id: null, brand: "Vogue", title: "VO5286", lens_design: null, ...over });
+  it("costs the frame with the cost typed at the till; a typed 0 is a defined zero", () => {
+    const [withCost, zero] = lineEconomics([storeFrame({ store_frame_cost_cents: 4250 }), storeFrame({ store_frame_cost_cents: 0, order_id: "o2", sale_id: "s2" })], ctx({ orders: new Map([["o1", { gross: 10800, net: 10000, lines: 1 }], ["o2", { gross: 10800, net: 10000, lines: 1 }]]) }));
+    // Same order shape, so the only difference is the frame: 42.50 against a defined 0.
+    expect(withCost.cost - zero.cost).toBe(4250);
+    expect(zero.cost).toBe(500); // just the 5.00 per-order lab item of the rules
+    expect(withCost.missing_cost).toBe(false);
+    expect(zero.missing_cost).toBe(false);
+  });
+  it("without a cost it is flagged «sin definir» and adds nothing — it is never costed at 0 as if known", () => {
+    const [a, b] = lineEconomics([storeFrame(), storeFrame({ store_frame_cost_cents: null })], ctx());
+    expect(a.missing_cost).toBe(true);
+    expect(b.missing_cost).toBe(true);
+    expect(a.cost).toBe(500);
+  });
+  it("two store frames with different costs do not share a memo entry", () => {
+    const [a, b] = lineEconomics([storeFrame({ store_frame_cost_cents: 1000 }), storeFrame({ store_frame_cost_cents: 2000 })], ctx());
+    expect(b.cost - a.cost).toBe(1000);
+  });
+});
+
 describe("time buckets", () => {
   it("picks a grain that suits the range", () => {
     expect(grainFor("2026-10-27", "2026-10-27")).toBe("hour");

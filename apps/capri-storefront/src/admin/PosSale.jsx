@@ -76,7 +76,7 @@ export function ageFrom(birth, today = new Date()) {
 
 const EMPTY_CUSTOMER = { first_name: "", last_name: "", email: "", phone: "", birth_date: "", address_1: "", city: "", province: "", postal_code: "" };
 const EMPTY_WORN_FRAME = { lens_width: "", bridge: "", temple: "", lens_height: "", total_width: "", condition: "good" };
-const EMPTY_OWN = { brand: "", model: "", color: "", eye_size: "", bridge: "", temple: "", description: "", photo: null, price: "" };
+const EMPTY_OWN = { brand: "", model: "", color: "", eye_size: "", bridge: "", temple: "", description: "", photo: null, price: "", cost: "" };
 /**
  * De dónde sale la montura (decisión del dueño, 9-nov-2026):
  *  - `catalog`: del catálogo (se busca) → se cobra al precio de la lista;
@@ -91,6 +91,12 @@ const FRAME_MODES = [
 /** Mismos límites de precio que el servidor (STORE_FRAME_PRICE en lib/pos.ts). */
 const STORE_PRICE_MAX = 5000;
 const storePriceBad = (v) => { const s = String(v ?? "").trim(); if (!s) return false; const n = Number(s.replace(/[$,\s]/g, "")); return !Number.isFinite(n) || n <= 0 || n > STORE_PRICE_MAX; };
+/**
+ * Costo de la montura de la tienda (T09): lo que la óptica pagó por ella. Obligatorio; el 0 escrito a propósito vale
+ * (regalada o ya amortizada); mismo tope que el precio (STORE_FRAME_COST en lib/pos.ts). Nunca sale en el recibo.
+ */
+const STORE_COST_MAX = STORE_PRICE_MAX;
+const storeCostBad = (v) => { const s = String(v ?? "").trim(); if (!s) return false; const n = Number(s.replace(/[$,\s]/g, "")); return !Number.isFinite(n) || n < 0 || n > STORE_COST_MAX; };
 /** Medidas impresas en la varilla (mm): ancho del lente – puente – largo de la varilla. Mismos límites que el servidor (OWN_FRAME_RANGES). */
 const OWN_SIZE = { eye_size: [30, 75, "52"], bridge: [10, 30, "18"], temple: [100, 165, "140"] };
 const ownSizeBad = (k, v) => { if (String(v ?? "").trim() === "") return false; const n = Number(String(v).replace(",", ".")); return !Number.isFinite(n) || n < OWN_SIZE[k][0] || n > OWN_SIZE[k][1]; };
@@ -552,25 +558,27 @@ export default function PosSale({ me }) {
     name: frameMode === "store" ? !own.brand.trim() && !own.model.trim() : !own.brand.trim() && !own.model.trim() && !own.description.trim(),
     size: Object.keys(OWN_SIZE).some((k) => ownSizeBad(k, own[k])),
     price: frameMode === "store" && (!String(own.price).trim() || storePriceBad(own.price)),
+    cost: frameMode === "store" && (!String(own.cost).trim() || storeCostBad(own.cost)),
   };
   const nameBad = ownTried && ownProblems.name;
   const priceBad = (ownTried && ownProblems.price) || storePriceBad(own.price);
+  const costBad = (ownTried && ownProblems.cost) || storeCostBad(own.cost);
   // La montura escrita a mano: la del paciente (no se cobra) o una de la tienda fuera del catálogo (se cobra).
   const addOwn = () => {
     const store = frameMode === "store";
     const title = ownTitle(own);
     const p = ownProblems;
-    if (p.name || p.size || p.price) {
+    if (p.name || p.size || p.price || p.cost) {
       // En rojo lo que falta, y el foco en el primer campo a corregir.
       setOwnTried(true);
-      toast({ tone: "error", title: t(p.name ? (store ? "adm.err.pos.store_frame_needs_name" : "adm.pos.own.needDescription") : p.price ? "adm.err.pos.bad_store_frame_price" : "adm.err.pos.bad_own_frame") });
+      toast({ tone: "error", title: t(p.name ? (store ? "adm.err.pos.store_frame_needs_name" : "adm.pos.own.needDescription") : p.price ? "adm.err.pos.bad_store_frame_price" : p.cost ? (String(own.cost).trim() ? "adm.err.pos.bad_store_frame_cost" : "adm.pos.store.costMissing") : "adm.err.pos.bad_own_frame") });
       requestAnimationFrame(() => { const el = document.querySelector('.pos-own [aria-invalid="true"]'); el?.scrollIntoView({ block: "center" }); el?.focus(); });
       return false;
     }
     const specs = { brand: own.brand.trim(), model: own.model.trim(), color: own.color.trim(), eye_size: own.eye_size.trim(), bridge: own.bridge.trim(), temple: own.temple.trim() };
     const base = { variant_id: null, title, description: own.description.trim(), own_frame: specs, photo: own.photo };
     setLines([store
-      ? { key: `store-${Date.now()}`, kind: "store_frame", ...base, store_price: Number(String(own.price).replace(/[$,\s]/g, "")), selection: { design_code: "frame-only", material_code: null, photo_code: null, ar_code: null, finish: null } }
+      ? { key: `store-${Date.now()}`, kind: "store_frame", ...base, store_price: Number(String(own.price).replace(/[$,\s]/g, "")), store_cost: Number(String(own.cost).replace(/[$,\s]/g, "")), selection: { design_code: "frame-only", material_code: null, photo_code: null, ar_code: null, finish: null } }
       : { key: `own-${Date.now()}`, kind: "own_frame", ...base, selection: { design_code: "sv", material_code: null, photo_code: null, ar_code: null, finish: "stock" } }]);
     setOwn(EMPTY_OWN);
     setOwnTried(false);
@@ -613,7 +621,7 @@ export default function PosSale({ me }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
-  const apiLines = () => lines.map((l) => ({ kind: l.kind, variant_id: l.variant_id, selection: l.selection, description: l.description || null, photo: l.photo || null, ...(l.kind === "own_frame" ? { own_frame: l.own_frame || null } : {}), ...(l.kind === "store_frame" ? { store_frame: { ...(l.own_frame || {}), price: l.store_price } } : {}) }));
+  const apiLines = () => lines.map((l) => ({ kind: l.kind, variant_id: l.variant_id, selection: l.selection, description: l.description || null, photo: l.photo || null, ...(l.kind === "own_frame" ? { own_frame: l.own_frame || null } : {}), ...(l.kind === "store_frame" ? { store_frame: { ...(l.own_frame || {}), price: l.store_price, cost: l.store_cost } } : {}) }));
   const wornBody = () => (wears && !noRx ? {
     rx: toRx(rxWorn),
     worn_source: worn.source,
@@ -1177,6 +1185,17 @@ export default function PosSale({ me }) {
                             onChange={(e) => setOwn((o) => ({ ...o, price: e.target.value.replace(/[^\d.]/g, "") }))} enterKeyHint="done" />
                         </span>
                         {storePriceBad(own.price) ? <small className="field-err" role="alert">{t("adm.pos.store.priceRange", { max: STORE_PRICE_MAX })}</small> : priceBad ? <small className="field-err" role="alert">{t("adm.pos.store.priceMissing")}</small> : <small className="muted">{t("adm.pos.store.priceHint")}</small>}
+                      </label>
+                    )}
+                    {/* Costo de la montura (T09): lo que pagó la óptica. Obligatorio, el 0 vale; no sale en el recibo. */}
+                    {frameMode === "store" && (
+                      <label className={`pos-store-price pos-store-cost ${costBad ? "err" : ""}`}>
+                        <span>{t("adm.pos.store.cost")}<i className="pos-req"> *</i></span>
+                        <span className="pos-money-in"><b>$</b>
+                          <input inputMode="decimal" maxLength={9} value={own.cost} placeholder="0.00" aria-invalid={costBad || undefined}
+                            onChange={(e) => setOwn((o) => ({ ...o, cost: e.target.value.replace(/[^\d.]/g, "") }))} enterKeyHint="done" />
+                        </span>
+                        {storeCostBad(own.cost) ? <small className="field-err" role="alert">{t("adm.pos.store.costRange", { max: STORE_COST_MAX })}</small> : costBad ? <small className="field-err" role="alert">{t("adm.pos.store.costMissing")}</small> : <small className="muted">{t("adm.pos.store.costHint")}</small>}
                       </label>
                     )}
                     <label>{t("adm.pos.own.notes")}<input maxLength={160} value={own.description} onChange={(e) => setOwn((o) => ({ ...o, description: e.target.value }))} placeholder={t(frameMode === "store" ? "adm.pos.store.notesPh" : "adm.pos.own.placeholder")} autoCapitalize="sentences" enterKeyHint="done" /></label>

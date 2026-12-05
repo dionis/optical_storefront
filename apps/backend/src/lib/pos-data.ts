@@ -758,6 +758,11 @@ export interface QuotedLine {
    */
   list: number;
   frame: number;
+  /**
+   * Store frame off the catalog: what the shop paid for it, in cents (T09).
+   * Never part of the price or the receipts; null = unknown ("sin definir").
+   */
+  frame_cost_cents?: number | null;
   lenses: number;
   /** Sales tax baked into unit_price: only a frame sold without lenses (as on the web). */
   tax_amount: number;
@@ -909,6 +914,7 @@ export async function quoteSale(
       eye_size: line.kind === "frame" ? (Number.isFinite(eye) && eye > 0 ? eye : null) : line.own_frame?.eye_size ?? null,
       list,
       frame: d.frame,
+      frame_cost_cents: line.kind === "store_frame" ? line.frame_cost_cents ?? null : null,
       lenses: d.lenses,
       tax_amount,
       tax_rate,
@@ -1528,7 +1534,8 @@ async function placeOrderAndSale(container: MedusaContainer, input: CreateSaleIn
           frame_handling: l.kind === "own_frame" ? "patient_own_frame" : withRx ? "frame_supplied" : null,
           own_frame: l.kind === "own_frame" ? { description: l.description, photo_key: photoKeys[i], ...(l.own_frame ?? {}) } : null,
           // A store frame off the catalog: what was sold, for the lab, the receipt and the sale.
-          store_frame: l.kind === "store_frame" ? { description: l.description, photo_url: photoKeys[i], price: l.frame, ...(l.own_frame ?? {}) } : null,
+          // `cost_cents` is the shop's cost (T09): internal, read only by the costing and the sale panel, never by the receipts.
+          store_frame: l.kind === "store_frame" ? { description: l.description, photo_url: photoKeys[i], price: l.frame, cost_cents: l.frame_cost_cents ?? null, ...(l.own_frame ?? {}) } : null,
         };
         // Nothing is shipped from the till: without this Medusa would ask for
         // a shipping method before completing the cart.
