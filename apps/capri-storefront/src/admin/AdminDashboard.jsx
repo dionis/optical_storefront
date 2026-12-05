@@ -47,6 +47,7 @@ const TAB_IMPORTS = {
   alerts: () => import("./AlertRules.jsx"),
   aiusage: () => import("./AiUsage.jsx"),
   oplog: () => import("./OperationLog.jsx"),
+  offreq: () => import("./OfflineRequests.jsx"),
   promotions: () => import("./Promotions.jsx"),
   salesboard: () => import("./SalesBoard.jsx"),
   storestatus: () => import("./StoreStatus.jsx"),
@@ -85,6 +86,7 @@ const PosConfig = lazy(TAB_IMPORTS.posconfig);
 const AlertRules = lazy(TAB_IMPORTS.alerts);
 const AiUsage = lazy(TAB_IMPORTS.aiusage);
 const OperationLog = lazy(TAB_IMPORTS.oplog);
+const OfflineRequests = lazy(TAB_IMPORTS.offreq);
 const Promotions = lazy(TAB_IMPORTS.promotions);
 const SalesBoard = lazy(TAB_IMPORTS.salesboard);
 const StoreStatus = lazy(TAB_IMPORTS.storestatus);
@@ -746,6 +748,7 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "alerts" && <AlertRules me={me} />}
       {tab === "aiusage" && <AiUsage />}
       {tab === "oplog" && <OperationLog me={me} />}
+      {tab === "offreq" && <OfflineRequests />}
       {tab === "promotions" && <Promotions />}
       {tab === "salesboard" && <SalesBoard go={go} tabs={tabs} me={me} />}
       {tab === "storestatus" && <StoreStatus key={`storestatus-${nav.n}`} go={go} tabs={tabs} me={me} />}

@@ -5,12 +5,18 @@ import { useState, useEffect } from "react";
 import { useCart } from "./CartContext.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { CartPanel, FavPanel, AuthPanel } from "./StorePanels.jsx";
+import { useOfflineRequest } from "./OfflineRequestContext.jsx";
 import { useUser } from "./userAuth.js";
 import { isMuted, toggleMuted } from "../lib/sfx.js";
 import { IconUser, IconHeart, IconCart, IconSearch } from "./UiIcons.jsx";
 
+const CART_OPENERS = []; // T14: cabeceras montadas que pueden abrir el panel del carrito
+
 export default function Header() {
-  const { count, favCount } = useCart();
+  const { count: serverCount, favCount } = useCart();
+  // T14: sin conexión con Medusa la insignia cuenta los artículos de la SOLICITUD.
+  const off = useOfflineRequest();
+  const count = off.offline ? off.count : serverCount;
   const { t, lang, setLang } = useLang();
   const user = useUser();
   const [q, setQ] = useState("");
@@ -24,6 +30,17 @@ export default function Header() {
     const open = () => setPanel("fav");
     window.addEventListener("rubi:open-fav", open);
     return () => window.removeEventListener("rubi:open-fav", open);
+  }, []);
+
+  // T14: tras añadir a la solicitud (asistente de lentes) se abre el panel del carrito.
+  // Las páginas a pantalla completa (asistente de lentes) montan OTRA cabecera dentro
+  // de su portal: solo la última montada abre el panel, para no dejar uno abierto detrás.
+  useEffect(() => {
+    const open = () => setPanel("cart");
+    const h = () => { if (CART_OPENERS[CART_OPENERS.length - 1] === open) open(); };
+    CART_OPENERS.push(open);
+    window.addEventListener("rl:open-cart", h);
+    return () => { const i = CART_OPENERS.indexOf(open); if (i >= 0) CART_OPENERS.splice(i, 1); window.removeEventListener("rl:open-cart", h); };
   }, []);
 
   const submit = (e) => {

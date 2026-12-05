@@ -9,6 +9,8 @@ import { resolveImage } from "../data/imageUrl.js";
 import PasswordInput from "./PasswordInput.jsx";
 import { useCatalog } from "../data/catalogStore.js";
 import { formatMoney, listPrice } from "../lib/money.js";
+import { useOfflineRequest } from "./OfflineRequestContext.jsx";
+import OfflineRequestPanel from "./OfflineRequestPanel.jsx";
 
 const money = (n) => formatMoney(n);
 
@@ -34,10 +36,24 @@ export function CartPanel({ open, onClose }) {
   // (MedusaCheckout) — contact, shipping and payment happen there.
   const { cart, items, removeItem, clearCart, busy, priceChanges, ackPriceChanges } = useCart();
   const { t } = useLang();
+  // T14: sin conexión con Medusa el panel muestra la SOLICITUD (sin cobro). Con
+  // servidor el carrito de siempre; si quedaron artículos de una solicitud sin
+  // enviar, van debajo con su propio título (no se pierden).
+  const off = useOfflineRequest();
+
+  if (off.offline || off.confirmation) {
+    return (
+      <SidePanel open={open} onClose={onClose} title={t("offline.title")}>
+        <OfflineRequestPanel />
+      </SidePanel>
+    );
+  }
 
   return (
     <SidePanel open={open} onClose={onClose} title={t("cart.title")}>
-      {items.length === 0 ? (
+      {items.length === 0 && off.items.length > 0 ? (
+        <OfflineRequestPanel pending />
+      ) : items.length === 0 ? (
         <p className="panel-empty">{t("cart.empty")}</p>
       ) : (
         <>
@@ -84,6 +100,7 @@ export function CartPanel({ open, onClose }) {
             <span><img src="/ui/icons3d/navy-truck.png" alt="" aria-hidden="true" onError={(e) => e.currentTarget.remove()} /> {t("trust.ship")}</span>
             <span><img src="/ui/icons3d/navy-card.png" alt="" aria-hidden="true" onError={(e) => e.currentTarget.remove()} /> {t("trust.pay")}</span>
           </div>
+          {off.items.length > 0 && <OfflineRequestPanel pending />}
         </>
       )}
     </SidePanel>

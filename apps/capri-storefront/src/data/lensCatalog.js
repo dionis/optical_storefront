@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { medusa, USE_MEDUSA } from "./medusa.js";
 import { DESIGNS, MATERIALS, BASE, FINISHES, PHOTO, AR, TREAT } from "./lensPricing.js";
+import { saveLensSnap } from "../lib/priceSnap.js";
 // The panel's authenticated, cached GET (adminApi.js + adminCache.js). Both
 // modules are self-contained (no UI, no catalog), so the public wizard's chunk
 // only grows by the fetch helper; the admin hook below is the only user here.
@@ -176,7 +177,14 @@ export function loadLensCatalog() {
   }
   pending = medusa.client
     .fetch("/store/lens-config/matrix")
-    .then((r) => adaptLensMatrix(r) || STATIC_CATALOG)
+    .then((r) => {
+      const live = adaptLensMatrix(r);
+      // T14: último precio real de las lentes (rl_lens_snap_v1). Solo se GUARDA;
+      // aún no se usa como respaldo (ver informe T14): el asistente sin conexión
+      // sigue con la tabla empaquetada, marcada «de referencia».
+      if (live) saveLensSnap(r);
+      return live || STATIC_CATALOG;
+    })
     .catch(() => STATIC_CATALOG);
   return pending;
 }

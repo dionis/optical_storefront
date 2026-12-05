@@ -7,6 +7,7 @@ import Header from "../components/Header.jsx";
 import { TENANT } from "../config/tenant.js";
 import Footer from "../components/Footer.jsx";
 import { useCatalog, matchProduct } from "../data/catalogStore.js";
+import { useOfflineRequest, isNetworkOrServerError } from "../components/OfflineRequestContext.jsx";
 import { loadCache, saveCache } from "../lib/appCache.js";
 // Vistas 3D generadas (4 ángulos) por montura — galería de la ficha. Ver §A.10.
 import { viewsBySku, videosBySku } from "../data/frameMediaSample.js";
@@ -455,7 +456,8 @@ export default function LensProcess() {
   const { DESIGNS, MATERIALS, BASE, BASE_MATERIALS, PHOTO, AR, TREAT, live: catalogLive } = useLensCatalog();
   const NON_PROG_DESIGNS = DESIGNS.filter((d) => d.cat !== "prog");
   const PROG_GAMAS = DESIGNS.filter((d) => d.cat === "prog");
-  const { productBySlug, products, loading } = useCatalog();
+  const { productBySlug, products, loading, offline } = useCatalog();
+  const offReq = useOfflineRequest(); // T14: solicitud sin conexión
   const product = matchProduct(slug, productBySlug, products);
   // Selected frame colour. Seeded from the ?color= link (so clicking a specific
   // swatch on a card lands here), but editable via the thumbnails under the frame.
@@ -923,7 +925,31 @@ export default function LensProcess() {
     // The cart is server-side. Without Medusa or without a variant there is no way
     // to add a real, server-priced line — surface it instead of silently pretending.
     if (!USE_MEDUSA) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
-    if (!color?.variantId) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    if (!color?.variantId && !offline) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    // T14 · Sin conexión con Medusa (o si el servidor falla por red/5xx) el final
+    // del asistente NO cobra ni crea receta en el servidor: deja la selección en la
+    // SOLICITUD. Los precios de lentes mostrados son de referencia, así que el
+    // artículo no lleva precio (solo «Solo montura» lleva el de la montura).
+    let rxForRequest = null;
+    const requestInstead = () => {
+      const lensBits = frameOnly ? [] : [design && L(design.label, lang), material && L(material.label, lang), ar && L(ar.label, lang), photo && L(photo.label, lang)].filter(Boolean);
+      const r = offReq.add({
+        kind: frameOnly ? "frame" : "configured",
+        slug: product.slug, title: product.name, sku: product.sku, color: color?.name || "", qty: 1,
+        shown_price: frameOnly ? product.price : null,
+        lens_summary: frameOnly ? t("offline.frameOnly") : lensBits.join(" · "),
+        variant_id: color?.variantId || null,
+        lens_selection: {
+          design_code: frameOnly ? "frame-only" : designId, material_code: matId, photo_code: photoId, ar_code: arId,
+          prescription: rxForRequest,
+        },
+        image: color?.image,
+      });
+      if (r === "full") { toast({ tone: "error", message: t("offline.fullToast") }); return; }
+      toast({ tone: "success", message: t("offline.addedToast") });
+      setReviewing("idle"); // cierra la revisión: el panel de la solicitud queda a la vista
+      try { window.dispatchEvent(new Event("rl:open-cart")); } catch { /* nada */ }
+    };
     try {
       // Persist the prescription as a health record (PHI) server-side and pass only
       // its id to the cart. Raw Rx values never leave the backend DB.
@@ -962,12 +988,14 @@ export default function LensProcess() {
           measurement_source: aiKept ? "ai" : null,
           measurement_quality: aiKept ? aiMeasure.quality : null,
         };
-        prescriptionId = await createPrescription(rxPayload, {
+        rxForRequest = rxPayload;
+        if (!offline) prescriptionId = await createPrescription(rxPayload, {
           // Imagen del probador (rostro con espejuelos), si el cliente la generó:
           // el backend la sube a R2, la liga a la orden y la adjunta en los correos.
           tryon_image: tryOnImage,
         });
       }
+      if (offline) { requestInstead(); return; }
       // Server prices the frame+lens; the client never sends a total.
       await addConfiguredFrame(color.variantId, {
         design_code: frameOnly ? "frame-only" : designId,
@@ -976,6 +1004,9 @@ export default function LensProcess() {
       // "Finalizar compra" goes straight to patient details / delivery / payment.
       navigate("/checkout");
     } catch (e) {
+      // T14: fallo de red/5xx → SOLICITUD explícita (visible y con aviso), nunca un
+      // carrito silencioso. Un 4xx de negocio se muestra como siempre.
+      if (isNetworkOrServerError(e)) { requestInstead(); return; }
       // A failed add MUST be visible — this is the bug that produced "empty cart
       // at checkout": swallowing the error and navigating away as if it worked.
       toast({ tone: "error", title: t("cart.addError"), message: String(e?.message || e) });
@@ -1172,6 +1203,7 @@ export default function LensProcess() {
 
   const summaryInner = (
     <>
+      {offline && <p className="of-wizard-note" role="note">{t("offline.wizardNote")}</p>}
       <ul className="zlx-summary-list">
         <li><span>{t("card.frame")}</span><b>{formatMoney(listPrice(product.price))}</b></li>
         <li className="zlx-sum-sub"><span>{t("lens.collection")}</span><b>{product.brand}</b></li>

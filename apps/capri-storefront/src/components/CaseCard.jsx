@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "./CartContext.jsx";
+import { useOfflineRequest } from "./OfflineRequestContext.jsx";
 import { useFeedback } from "./Feedback.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { IconHeart } from "./UiIcons.jsx";
@@ -12,6 +13,7 @@ import { formatMoney, listPrice } from "../lib/money.js";
 // "Anadir al carrito" (misma accion secundaria de la card de montura).
 export default function CaseCard({ item }) {
   const { addVariant, toggleFav, isFav, busy } = useCart();
+  const offReq = useOfflineRequest(); // T14: solicitud sin conexión
   const { toast } = useFeedback();
   const { t, lang } = useLang();
   const [active, setActive] = useState(0);
@@ -24,12 +26,16 @@ export default function CaseCard({ item }) {
   const add = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!color?.variantId) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    if (!color?.variantId && !offReq.offline) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
     try {
-      await addVariant(color.variantId);
+      const r = await offReq.buyOrRequest(
+        { kind: "case", slug: item.slug, title: item.name, sku: item.sku, color: color?.name || "", qty: 1,
+          shown_price: item.price, variant_id: color?.variantId || null, image: color?.image },
+        () => addVariant(color.variantId));
+      if (r === "full") { toast({ tone: "error", message: t("offline.fullToast") }); return; }
       setAdded(true);
       setTimeout(() => setAdded(false), 1400);
-      toast({ tone: "success", message: t("common.addCart") });
+      toast({ tone: "success", message: t(r === "request" ? "offline.addedToast" : "common.addCart") });
     } catch { toast({ tone: "error", message: t("cart.addError") }); }
   };
 
@@ -85,7 +91,7 @@ export default function CaseCard({ item }) {
         <button
           type="button"
           className={`card-add-cart ${added ? "done" : "btn-glass"}`}
-          disabled={busy || !color.variantId}
+          disabled={busy || (!color.variantId && !offReq.offline)}
           onClick={add}
           aria-label={t("card.addToCart")}
         >

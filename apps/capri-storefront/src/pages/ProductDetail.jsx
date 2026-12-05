@@ -13,6 +13,7 @@ import Reviews from "../components/Reviews.jsx";
 import TryOn from "../components/TryOnSwitch.jsx";
 import { openTryOn } from "../data/tryOnState.js";
 import { useCart } from "../components/CartContext.jsx";
+import { useOfflineRequest } from "../components/OfflineRequestContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { TRY_ON_ENABLED } from "../config/features.js";
@@ -188,6 +189,8 @@ export default function ProductDetail() {
   const [tryOnSlug, setTryOnSlug] = useState(null);
   const tryOn = tryOnSlug === slug;
   const { addVariant, toggleFav, isFav, busy } = useCart();
+  // T14: sin conexión con Medusa (o si añadir falla por red/5xx) la compra pasa a SOLICITUD.
+  const offReq = useOfflineRequest();
   const { toast } = useFeedback();
   const { t, tv, lang } = useLang();
   const navigate = useNavigate();
@@ -199,8 +202,15 @@ export default function ProductDetail() {
 
   // Add the frame at its base price via the server cart (no local total).
   const addFrame = async (variantId) => {
-    if (!variantId) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
-    try { await addVariant(variantId); toast({ tone: "success", message: t("common.addCart") }); }
+    if (!variantId && !offReq.offline) { toast({ tone: "info", message: t("cart.noVariant") }); return; }
+    try {
+      const r = await offReq.buyOrRequest(
+        { kind: "frame", slug: product.slug, title: product.name, sku: product.sku, color: color?.name || "", qty: 1,
+          shown_price: product.price, variant_id: variantId || null, image: color?.image },
+        () => addVariant(variantId));
+      if (r === "full") toast({ tone: "error", message: t("offline.fullToast") });
+      else toast({ tone: "success", message: t(r === "request" ? "offline.addedToast" : "common.addCart") });
+    }
     catch { toast({ tone: "error", message: t("cart.addError") }); }
   };
 
@@ -582,6 +592,7 @@ export default function ProductDetail() {
             </span>
             <span className="pdp-price-note">{t("pdp.priceNote")}</span>
           </div>
+          {offReq.offline && <p className="of-refnote">{t(listPrice(product.price) != null ? "offline.refPriceNote" : "offline.noPriceNote")}</p>}
 
           {/* Acciones: probar con cámara + añadir la montura al carrito (directo,
               como en las tarjetas). El flujo de lentes graduados sigue a un clic. */}
@@ -599,7 +610,7 @@ export default function ProductDetail() {
               </button>
             )}
             <button type="button" className="btn btn-outline big pdp-cta btn-glass"
-                    disabled={!color?.variantId}
+                    disabled={!color?.variantId && !offReq.offline}
                     aria-label={t("card.addToCart")} title={t("card.addToCart")}
                     onClick={() => addFrame(color?.variantId)}>
               <span className="btn-glass-fb">
