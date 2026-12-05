@@ -15,7 +15,8 @@ import password from "./password.js";
 import materialChooser from "./material-chooser.js";
 import referrals from "./referrals.js";
 import photoChooser from "./photo-chooser.js";
+import arChooser from "./ar-chooser.js";
 import notFound from "./not-found.js";
 import policies from "./policies.js";
 
-export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, notFound, policies];
+export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, arChooser, notFound, policies];
