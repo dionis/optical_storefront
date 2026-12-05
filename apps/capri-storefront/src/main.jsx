@@ -9,6 +9,8 @@ import { applyCachedBrand, refreshBrand } from "./config/brandRuntime.js";
 import { MEDUSA_URL, MEDUSA_PUBLISHABLE_KEY } from "./data/medusa.js";
 import "./styles/tokens.css";
 import "./styles/index.css";
+// T06: ajustes responsive/táctiles (4-dic-2026). Va el último para ganar a las reglas de ETAPA.
+import "./styles/responsive-fixes.css";
 
 // Antes de renderizar: si el formato de algún dato guardado cambió en un deploy,
 // las cachés viejas se borran solas aquí. Tiene que correr antes que cualquier

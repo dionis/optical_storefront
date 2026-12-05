@@ -1,0 +1,230 @@
+/* ===================================================================
+   T06 · Barrido responsive y táctil de la tienda (4-dic-2026)
+   -------------------------------------------------------------------
+   Se importa AL FINAL (src/main.jsx), después de index.css, para ganar
+   a las reglas de ETAPA anteriores sin tocar sus archivos.
+
+   Criterios de este archivo:
+   - Objetivos táctiles (pantallas <= 860 px o puntero grueso): 44 x 44 px,
+     o como mínimo 24 x 24 px con separación suficiente. Siempre que se pudo,
+     se AMPLIÓ EL ÁREA PULSABLE (min-height / padding con margen negativo /
+     ::after) sin cambiar lo que se ve.
+   - Cada ajuste dice qué pantalla y qué tamaño lo motivó.
+   =================================================================== */
+
+/* ═══ 1 · Desbordes y textos cortados ═══════════════════════════════ */
+
+/* [Portada, "Define tu estilo" · 320x568] Los azulejos de forma tenían un
+   mínimo de 150 px cada uno (2 x 150 + hueco = 316 px) y la columna derecha se
+   salía 12 px por el borde: el azulejo de la derecha quedaba cortado. */
+@media (max-width: 400px) {
+  .split-30-70 .shape-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+
+/* [Ficha de producto, pestañas · 320x568 y 360x740] "Descripción del producto",
+   "Medidas" y "Opiniones (0)" suman 369 px y la última pestaña salía de la
+   pantalla (70 px a 320). Ahora pasan a una segunda fila en vez de cortarse. */
+@media (max-width: 420px) {
+  .pdp-tabs { flex-wrap: wrap; }
+}
+
+/* [Catálogo / marca / portada, tarjetas · 320-414 px y 768-1920 px] La fila
+   nombre + estrellas + nota + (nº de reseñas) medía más que la tarjeta y la
+   tarjeta (overflow: hidden) cortaba la nota o el "(469)". Estrellas y cifras
+   un punto más compactas: cabe incluso con tres cifras de reseñas. */
+.card .card-rating { gap: 3px; }
+.card .stars { font-size: 12px; letter-spacing: .5px; }
+.card .card-rating-avg { font-size: 11.5px; }
+.card .card-reviews { font-size: 11px; }
+
+/* [Carrito lateral · todos los tamaños] El enlace del producto (miniatura +
+   texto) era un hijo flex sin min-width: con un resumen de lentes largo
+   ("Progresivo Gama Alta · Índice 1.67 · Crystal · Fotocromático Grey") se
+   hacía más ancho que el panel (687 px a 320) y el texto quedaba cortado sin
+   puntos suspensivos. Ahora el enlace se encoge y el resumen puede bajar de línea. */
+.panel-item-link { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.panel-item-link .panel-item-info small { white-space: normal; overflow-wrap: anywhere; }
+
+/* ═══ 2 · Teclado: cajones cerrados fuera del orden de tabulación ═════ */
+
+/* [Todas las pantallas, con teclado] El carrito, favoritos y cuenta (y, en
+   móvil, el menú lateral) estaban solo desplazados fuera de la pantalla: el
+   Tab entraba en sus botones invisibles y el foco "desaparecía" (16 paradas
+   fantasma por página a 1280x720; 8 a 390x844). Cerrados pasan a
+   visibility: hidden (con retardo para no cortar la animación de cierre). */
+.side-panel { visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+.side-panel.open { visibility: visible; transition-delay: 0s; }
+@media (max-width: 860px) {
+  .drawer { visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+  .drawer.open { visibility: visible; transition-delay: 0s; }
+}
+
+/* ═══ 3 · Objetivos táctiles ═══════════════════════════════════════════ */
+
+/* [Barra inferior móvil · todos los anchos <= 860] Los 5 accesos medían 37 px
+   de alto. Ahora 44 px de alto; el relleno de la barra baja de 8 a 4 px para
+   que la barra siga midiendo lo mismo (52 px) y la franja de confianza,
+   anclada a 52 px, no se mueva. */
+@media (max-width: 860px) {
+  .bottomnav { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+  .bottomnav .bn-item { min-height: 44px; justify-content: center; }
+}
+
+/* [Cabecera móvil · 320x568 a 820x1180] Idioma, buscar, cuenta, favoritos y
+   carrito medían 38 x 38 (con 2 px de hueco), el menú 34 x 28 y el logo 36 de alto. */
+@media (max-width: 860px) {
+  .header-actions .icon-btn { width: 44px; height: 44px; }
+  .header-actions { gap: 0; }
+  .header-main .hamburger { min-width: 44px; min-height: 44px; padding: 0; align-items: center; justify-content: center; }
+  .header-main .logo { min-height: 44px; }
+}
+
+/* [Portada, puntos del carrusel · todos los anchos móviles] Barritas de 30 x 5 px:
+   se amplía el área pulsable a 44 px de alto sin cambiar lo que se ve. */
+.hero-dots button { position: relative; }
+.hero-dots button::after { content: ""; position: absolute; left: 0; right: 0; top: -20px; bottom: -20px; }
+
+/* [Pie de página · 701-860 px (tableta)] La regla de 44 px del pie solo llegaba
+   hasta 700 px; a 768 y 820 los enlaces medían 25 px. */
+@media (max-width: 860px) {
+  .footer-cols a, .footer-link { display: flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; width: 100%; }
+}
+
+/* [Tarjetas de producto · catálogo, marca, portada, ficha ("Más de la marca") a
+   320-820 px y en pantallas táctiles] Corazón 25 px y etiqueta de género 24 px
+   (separados 5 px), puntos de color 13-15 px, enlace del nombre 16 px de alto,
+   botones de cristal de 22 px (ETAPA 122 los bajó a 22 a petición del dueño: se
+   respeta el tamaño visible y se amplía solo el área pulsable). */
+@media (max-width: 860px), (pointer: coarse) {
+  .card-actions { gap: 14px; }
+  .card-dots { gap: 11px; }
+  .card-dot { position: relative; }
+  .card-dot::after { content: ""; position: absolute; inset: -6px; }
+  .card-name { position: relative; }
+  .card-name::after { content: ""; position: absolute; inset: -14px -6px; }
+  .card .card-tryon.btn-glass, .card .card-add-cart.btn-glass, .card .card-lensflow { position: relative; }
+  .card .card-tryon.btn-glass::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px; }
+  .card .card-add-cart.btn-glass::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -1px; }
+  .card .card-lensflow::after { content: ""; position: absolute; left: 0; right: 0; top: -2px; bottom: -4px; }
+}
+
+/* [Catálogo, barra de filtros · 320-820 px] Pastillas "Filtros"/"Ordenar" de
+   40 px, botones cuadrícula/lista de 38 px, opciones del menú de orden de 38 px,
+   cabeceras de grupo del panel de filtros de 43 px. */
+@media (max-width: 860px), (pointer: coarse) {
+  .fb-pill { position: relative; }
+  .fb-pill::after { content: ""; position: absolute; left: 0; right: 0; top: -2px; bottom: -2px; }
+  .fb-vbtn { position: relative; }
+  .fb-vbtn::after { content: ""; position: absolute; inset: -3px; }
+  .fb-view { gap: 6px; }
+  .fb-menu button { min-height: 44px; }
+  .fgroup-head { min-height: 44px; }
+}
+
+/* [Ficha de producto · 320-820 px] Pestañas de 40 px, puntos de color de 19-22 px,
+   "← Atrás" de 16 px de alto. */
+@media (max-width: 860px), (pointer: coarse) {
+  .pdp-tab { min-height: 44px; }
+  .pdp-swatch { position: relative; }
+  .pdp-swatch::after { content: ""; position: absolute; inset: -3px; }
+  .breadcrumb .bc-back { padding: 14px 8px; margin: -14px -8px; }
+}
+
+/* [Carrito lateral, pago · 320-820 px] "×" de 32 px, "Vaciar carrito" de 18 px,
+   cierre del panel, enlace de producto de 35 px, "← Seguir comprando" de 16 px. */
+@media (max-width: 860px), (pointer: coarse) {
+  .panel-x, .co-item-x { width: 44px; height: 44px; }
+  .side-close { min-width: 44px; min-height: 44px; }
+  .panel-clear { min-height: 44px; }
+  .panel-item-link { min-height: 44px; }
+  .co-backlink { padding: 14px 8px; margin: -14px -8px; }
+}
+
+/* [Pago, formulario · 320-939 px] Los campos medían 29-31 px (ETAPA de "todo en
+   una vista") y 13,5 px de letra (iOS hace zoom al enfocar por debajo de 16 px). */
+@media (max-width: 939px) {
+  .checkout .co-form .co-fields input, .checkout select { min-height: 44px; font-size: 16px; }
+}
+
+/* ═══ 4 · Asistente de lentes (/recetas/<slug>) ═══════════════════════════ */
+
+/* [Asistente, receta/resumen · 320x568 a 820x1180] Controles de 15-39 px de alto
+   (puntos de color 15, selector de color del marco 20, "← Atrás" 17, "Atrás" 24,
+   ayuda 18, aviso de compra 18-34, botones +/− 19, valores 23, tipo de uso 39,
+   info 34, medida de DP 30, material de montura 34). Se amplía solo el área
+   pulsable con ::after para no mover el diseño de la receta. */
+@media (max-width: 860px), (pointer: coarse) {
+  .zlx-color-dot, .ts2-fr-onsw, .zlx-summary-help, .zlx-use-info, .zlx-stepper-btn,
+  .zlx-stepper-val, .zlx-pdmode-opt, .zlx-use-main, .zlx-float-material,
+  .zlx-buy-hint, .tryon-back, .tryon-x, .zlx-upload-manual { position: relative; }
+  .zlx-color-dot::after, .ts2-fr-onsw::after, .zlx-summary-help::after { content: ""; position: absolute; inset: -12px; }
+  .zlx-use-info::after { content: ""; position: absolute; inset: -5px; }
+  .zlx-stepper-btn::after { content: ""; position: absolute; left: 0; right: 0; top: -13px; bottom: -13px; }
+  .zlx-stepper-val::after { content: ""; position: absolute; left: 0; right: 0; top: -11px; bottom: -11px; }
+  .zlx-pdmode-opt::after, .zlx-float-material::after, .zlx-buy-hint::after { content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+  .zlx-use-main::after, .tryon-back::after, .tryon-x::after, .zlx-upload-manual::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px; }
+  .zlx-head a.back { display: inline-block; padding: 14px 8px; margin: -14px -8px; }
+}
+
+/* [Ventanas del asistente (materiales, antirreflejo, fotocromático) · 320 a 820] Cerrar,
+   volver y ayuda medían 25-36 px; ahora 44 px de área pulsable sin cambiar el icono. */
+@media (max-width: 860px), (pointer: coarse) {
+  .zlx-pop-close, .zlx-pop-back, .zlx-pop-help { position: relative; }
+  .zlx-pop-close::after, .zlx-pop-back::after, .zlx-pop-help::after { content: ""; position: absolute; inset: -8px; }
+}
+
+/* [Teléfono acostado · 844x390] Cabecera + franja de confianza + barra inferior
+   ocupan unos 162 px de 390: la franja deja de ir fija y se desplaza con la página. */
+@media (max-height: 450px) and (orientation: landscape) {
+  .truststrip { position: static !important; margin: 0 12px 8px !important; width: auto !important; }
+  .footer { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+
+/* [Tarjetas · 320x568 y 360x740 (2 columnas de ~134-154 px)] Aun compactas, estrellas
+   + nota + nº de reseñas no caben en una línea: la nota baja a una segunda línea
+   en lugar de cortarse contra el borde de la tarjeta. */
+@media (max-width: 400px) {
+  .card .card-rating { flex-wrap: wrap; row-gap: 0; }
+}
+
+/* [Tarjetas · 1024x768 y 320-414] Con nombres largos (o tarjetas de ~156 px) la fila
+   nombre + valoración medía más que la tarjeta y la nota / "(298)" quedaban cortadas:
+   la valoración baja a su propia línea cuando no cabe a la derecha del nombre. */
+.card .card-row { flex-wrap: wrap; row-gap: 2px; }
+
+/* [Asistente, chips Material / Medidas / Género · 320x568] La etiqueta "Material"
+   (10 px) medía 40 px y el chip solo le dejaba 29: el texto se salía del chip. Relleno,
+   hueco e icono algo más compactos solo en pantallas de 360 px o menos. */
+@media (max-width: 360px) {
+  .zlx-spec { padding: 9px 5px; gap: 4px; }
+  .zlx-spec-ic { width: 22px; height: 22px; border-radius: 7px; }
+  .zlx-spec-ic svg { width: 14px; height: 14px; }
+}
+
+/* [Asistente, receta · 320x568] "−20.00" (14 px, 4 px de relleno) medía 46 px en una
+   columna de 43 y se salía del recuadro del ojo. Un punto menos y sin relleno lateral. */
+@media (max-width: 360px) {
+  .zlx-stepper-val { font-size: 13px; padding-left: 0; padding-right: 0; }
+}
+
+/* [Asistente, chip de material · 1024x768 y otros >= 561 px] "Acetato · Plástica" iba
+   en una sola línea (nowrap) y se salía del chip; ahora puede bajar de línea. */
+.zlx-spec-tx b { white-space: normal; overflow-wrap: anywhere; }
+
+/* [Ficha de producto, datos clave · 320x568 a 414x896, en inglés] "Measurements"
+   (9,5 px) medía 67 px en una columna de 60 y salía de su caja. Icono, hueco y
+   relleno algo menores en pantallas de 440 px o menos. */
+@media (max-width: 440px) {
+  .pdp-fact { gap: 4px; }
+  .pdp-fact + .pdp-fact { padding-left: 4px; }
+  .pdp-fact-ic { width: 16px; height: 16px; }
+  .pdp-fact-k { font-size: 9px; letter-spacing: -.15px; }
+}
+
+/* [Teclado, móvil · 390x844] Al tabular, el navegador dejaba el control enfocado
+   justo bajo la cabecera fija o bajo la franja de confianza + barra inferior
+   (5 a 14 paradas "tapadas" por página). Margen de desplazamiento = alto de las
+   piezas fijas (cabecera ~65 px; franja + barra ~118 px). */
+@media (max-width: 860px) {
+  html { scroll-padding-top: 84px; scroll-padding-bottom: 136px; }
+}

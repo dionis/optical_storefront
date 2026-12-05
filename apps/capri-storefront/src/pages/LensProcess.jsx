@@ -22,6 +22,7 @@ import { subscribe as onPrices, lensBasePrice, lensPhotoPrice, lensARPrice } fro
 // the synthetic "frame only" choice, the swatch hexes and the label picker — stay local.
 import { FRAME_ONLY, PHOTO_COLORS, arGroupFor, L } from "../data/lensPricing.js";
 import { useLensCatalog } from "../data/lensCatalog.js";
+import { formatMoney, formatMoneyCompact, listPrice } from "../lib/money.js";
 import { useCart } from "../components/CartContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -1000,7 +1001,15 @@ export default function LensProcess() {
   // real problem with the prescription.
   const rxWarningText = (w) =>
     t(`rx.warn.${w.code}`, { ...(w.params || {}), eye: w.eye ? t(`rx.eye.${w.eye}`) : "" });
-  const money = (n) => "$" + Number(n || 0).toFixed(0);
+  // Listas de elección (material, AR, fotocromático): entero sin decimales y con
+  // centavos si el precio los tiene — antes toFixed(0) redondeaba $89.50 a "$90".
+  const money = (n) => formatMoneyCompact(n);
+  // Resumen y total: dos decimales, igual que la línea de la montura, para que
+  // las líneas que se ven sumen exactamente el total. Sin precio de montura en
+  // el catálogo NO se muestra un total falso (solo lentes): "—" y el botón sin cifra.
+  const framePriced = listPrice(product.price) != null;
+  const totalText = framePriced ? formatMoney(total) : "—";
+  const totalSuffix = framePriced ? ` · ${totalText}` : "";
   const closeLabel = t("common.close");
 
   // Frame material education: first recognized material name gets a quality blurb.
@@ -1164,14 +1173,14 @@ export default function LensProcess() {
   const summaryInner = (
     <>
       <ul className="zlx-summary-list">
-        <li><span>{t("card.frame")}</span><b>${product.price.toFixed(2)}</b></li>
+        <li><span>{t("card.frame")}</span><b>{formatMoney(listPrice(product.price))}</b></li>
         <li className="zlx-sum-sub"><span>{t("lens.collection")}</span><b>{product.brand}</b></li>
         <li className="zlx-sum-sub"><span>{t("lens.color")}</span><b>{color.name}</b></li>
         {design && <li><span>{t("lens.use")}</span><b>{frameOnly ? t("lens.included") : L(design.label, lang)}</b></li>}
         <li><span>{t("lens.sum.rx")}</span><b>{frameOnly ? t("lens.sum.no") : t("lens.sum.yes")}</b></li>
-        {material && !frameOnly && <li><span>{t("lens.material")}: {L(material.label, lang)}</span><b>{money(basePrice(designId, matId))}</b></li>}
-        {photo && !frameOnly && photoPriceOf(photo) != null && <li><span>{t("lens.transitions")}: {L(photo.label, lang)}</span><b>+ {money(photoPriceOf(photo))}</b></li>}
-        {ar && !frameOnly && <li><span>{t("lens.treatment")}: {L(ar.label, lang)}</span><b>+ {money(arPriceOf(ar))}</b></li>}
+        {material && !frameOnly && <li><span>{t("lens.material")}: {L(material.label, lang)}</span><b>{formatMoney(basePrice(designId, matId))}</b></li>}
+        {photo && !frameOnly && photoPriceOf(photo) != null && <li><span>{t("lens.transitions")}: {L(photo.label, lang)}</span><b>+ {formatMoney(photoPriceOf(photo))}</b></li>}
+        {ar && !frameOnly && <li><span>{t("lens.treatment")}: {L(ar.label, lang)}</span><b>+ {formatMoney(arPriceOf(ar))}</b></li>}
       </ul>
     </>
   );
@@ -1319,7 +1328,7 @@ export default function LensProcess() {
       {generatedImg}
       {summarySteps}
       <button type="button" className="btn btn-primary zlx-buy zlx-buy-left" data-sfx="success" disabled={!canBuy} onClick={startReview}>
-        <Ic name="buy" /> {t("lens.buy")} · ${total.toFixed(2)}
+        <Ic name="buy" /> {t("lens.buy")}{totalSuffix}
       </button>
       {buyHint && (buyHintGo
         ? <button type="button" className={`zlx-buy-hint zlx-buy-hint-go ${heightMissing ? "req" : ""}`} onClick={buyHintGo}>
@@ -1339,7 +1348,7 @@ export default function LensProcess() {
       </div>
       <div className="zlx-summary-navybody">
         {summaryInner}
-        <div className="zlx-summary-total"><span>{t("lens.total")}</span><b>${total.toFixed(2)}</b></div>
+        <div className="zlx-summary-total"><span>{t("lens.total")}</span><b>{totalText}</b></div>
       </div>
     </aside>
   );
@@ -1563,9 +1572,9 @@ export default function LensProcess() {
             )}
           </h3>
           {summaryInner}
-          <div className="zlx-summary-total"><span>{t("lens.total")}</span><b>${total.toFixed(2)}</b></div>
+          <div className="zlx-summary-total"><span>{t("lens.total")}</span><b>{totalText}</b></div>
           <button type="button" className="btn btn-primary zlx-buy" data-sfx="success" disabled={!canBuy} onClick={startReview}>
-            <Ic name="buy" /> {t("lens.buy")} · ${total.toFixed(2)}
+            <Ic name="buy" /> {t("lens.buy")}{totalSuffix}
           </button>
           {buyHint && (buyHintGo
             ? <button type="button" className={`zlx-buy-hint zlx-buy-hint-go ${heightMissing ? "req" : ""}`} onClick={buyHintGo}>
@@ -1977,10 +1986,10 @@ export default function LensProcess() {
                 <p className="zlx-review-sub">{t("lens.review.sub")}</p>
                 <div className="zlx-review-body">
                   {summaryInner}
-                  <div className="zlx-summary-total"><span>{t("lens.total")}</span><b>${total.toFixed(2)}</b></div>
+                  <div className="zlx-summary-total"><span>{t("lens.total")}</span><b>{totalText}</b></div>
                 </div>
                 <button type="button" className="btn btn-primary zlx-review-go" data-sfx="success" onClick={confirmReview}>
-                  <Ic name="buy" /> {t("lens.review.go")} · ${total.toFixed(2)}
+                  <Ic name="buy" /> {t("lens.review.go")}{totalSuffix}
                 </button>
               </>
             )}

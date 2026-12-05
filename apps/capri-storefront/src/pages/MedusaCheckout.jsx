@@ -13,6 +13,7 @@ import {
 import { attachAddressAutocomplete, hasGooglePlaces } from "../data/addressAutocomplete.js";
 import { resolveImage } from "../data/imageUrl.js";
 import { shipping as shippingConfig } from "../admin/priceStore.js";
+import { formatMoney } from "../lib/money.js";
 import { materialById, PHOTO, AR_OPTIONS, L as LBL } from "../data/lensPricing.js";
 import FieldError from "../components/FieldError.jsx";
 import { checkoutProblems, LIMITS, typedEmail, typedPhone, typedZip } from "../data/fieldRules.js";
@@ -45,7 +46,7 @@ export default function MedusaCheckout() {
   const { clearCart, removeItem } = useCart();
   const navigate = useNavigate();
   const L = (k) => t(`checkout.${k}`);
-  const money = (n) => "$" + Number(n || 0).toFixed(2);
+  const money = (n) => formatMoney(n);
   // Error del servidor → texto en el idioma del cliente. El SDK de Medusa lanza el
   // `message` crudo del backend ("An unknown error occurred.", "The store has no
   // shipping option configured."…) y antes salía tal cual, en inglés, en la

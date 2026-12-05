@@ -20,6 +20,7 @@ import { useFrameMediaVersion } from "../data/frameMediaLive.js";
 import { Icon360, IconHeart, IconDiscount, IconGender, IconFemale, IconUnisex, IconKids } from "./UiIcons.jsx";
 import { IconReceta } from "./LensGraphics.jsx";
 import { DISCOUNTS_ENABLED } from "../config/features.js";
+import { formatMoney, listPrice } from "../lib/money.js";
 
 // (El descuento por hash se eliminó: el precio tachado ahora es SIEMPRE el
 // `originalPrice` real del catálogo — mostrar una rebaja inventada contradice
@@ -229,8 +230,8 @@ export default function ProductCard({ product, priority = false }) {
             </span>
           </div>
           <span className="card-price-wrap">
-            {hasSale && <span className="card-price-old">${oldPrice.toFixed(2)}</span>}
-            <span className={`card-price ${hasSale ? "sale" : ""}`}>${product.price.toFixed(2)}</span>
+            {hasSale && <span className="card-price-old">{formatMoney(oldPrice)}</span>}
+            <span className={`card-price ${hasSale ? "sale" : ""}`}>{formatMoney(listPrice(product.price))}</span>
           </span>
         </div>
 

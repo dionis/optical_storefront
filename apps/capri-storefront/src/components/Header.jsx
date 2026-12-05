@@ -78,7 +78,7 @@ export default function Header() {
         <nav className="nav desktop-only">{links}</nav>
 
         <form className="search desktop-only" onSubmit={submit}>
-          <input type="text" placeholder={t("search.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="text" placeholder={t("search.placeholder")} aria-label={t("a11y.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label={t("a11y.clear")}>×</button>}
           <button type="submit" aria-label={t("a11y.search")}><IconSearch className="search-ic" /></button>
         </form>
@@ -123,14 +123,14 @@ export default function Header() {
                   onClick={() => setMenu(true)}>
             <IconSearch className="hdr-ic" />
           </button>
-          <button className={`icon-btn acct ${user ? "on" : ""}`} title={user ? user.email : t("auth.login")}
+          <button className={`icon-btn acct ${user ? "on" : ""}`} title={user ? user.email : t("auth.login")} aria-label={user ? user.email : t("auth.login")}
                   onClick={() => (user ? navigate("/cuenta") : setPanel("account"))}>
             {user ? <span className="acct-badge">{(user.email[0] || "?").toUpperCase()}</span> : <><img className="hdr-img" src="/ui/hdr-user.png" alt="" aria-hidden="true" onError={(e) => { e.currentTarget.parentElement.classList.add("no-img"); e.currentTarget.remove(); }} /><IconUser className="hdr-ic" /></>}
           </button>
-          <button className="icon-btn fav-m" title={t("a11y.fav")} onClick={() => setPanel("fav")}>
+          <button className="icon-btn fav-m" title={t("a11y.fav")} aria-label={t("a11y.fav")} onClick={() => setPanel("fav")}>
             <img className="hdr-img" src="/ui/hdr-heart.png" alt="" aria-hidden="true" onError={(e) => { e.currentTarget.parentElement.classList.add("no-img"); e.currentTarget.remove(); }} /><IconHeart className="hdr-ic" />{favCount > 0 && <span className="badge">{favCount}</span>}
           </button>
-          <button className="icon-btn cart" title={t("a11y.cart")} onClick={() => setPanel("cart")}>
+          <button className="icon-btn cart" title={t("a11y.cart")} aria-label={`${t("a11y.cart")} (${count})`} onClick={() => setPanel("cart")}>
             <img className="hdr-img" src="/ui/hdr-cart.png" alt="" aria-hidden="true" onError={(e) => { e.currentTarget.parentElement.classList.add("no-img"); e.currentTarget.remove(); }} /><IconCart className="hdr-ic" /><span className="badge cart-badge">{count}</span>
           </button>
         </div>
@@ -138,7 +138,7 @@ export default function Header() {
 
       <div className={`drawer ${menu ? "open" : ""}`}>
         <form className="search mobile-search" onSubmit={submit}>
-          <input type="text" placeholder={t("search.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="text" placeholder={t("search.placeholder")} aria-label={t("a11y.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label={t("a11y.clear")}>×</button>}
           <button type="submit" aria-label={t("a11y.search")}><IconSearch className="search-ic" /></button>
         </form>

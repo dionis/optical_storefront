@@ -24,6 +24,7 @@ import {
   type OrderStage,
 } from "./order-status";
 import { absoluteImageUrl } from "./image-url";
+import { parseLensFinish } from "./lens-finish";
 import { storeFrameCostCents } from "./store-frame-cost";
 import { orderStorefrontOrigin } from "./storefront-origin";
 import { storefrontBrandName } from "./tenant";
@@ -332,6 +333,8 @@ function projectItem(item: RawItem) {
     // A store frame off the catalog: what the shop paid for it, in cents (T09, lib/store-frame-cost.ts); null = «sin definir».
     // Only the full projection carries it (admins, who see the money): the slim rows have no items.
     store_frame_cost_cents: storeFrameCostCents(item.metadata),
+    // The patient's own frame (T11): it costs the shop nothing — a defined 0, not «costo sin definir» (lib/costing.ts).
+    own_frame: item.metadata?.["kind"] === "own-frame",
     product_handle: item.product_handle ?? null,
     // Codes only — the panel already knows how to label these, exactly as the
     // checkout and the tracking page do.
@@ -340,6 +343,8 @@ function projectItem(item: RawItem) {
       material_code: (lens["material_code"] as string) ?? null,
       photo_code: (lens["photo_code"] as string) ?? null,
       ar_code: (lens["ar_code"] as string) ?? null,
+      // Stock or surfaced (lib/lens-finish.ts): the cost sheet prices the lab's cell of THAT finish, as the books do (T11).
+      finish: parseLensFinish(lens["finish"]),
     },
     // How much of this line is already out the door — what the "advance" button
     // computes its payload from.
