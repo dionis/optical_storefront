@@ -12,7 +12,7 @@ import { BarChart } from "./charts.jsx";
 import { isDemoLogin } from "./adminAuth.js";
 import {
   ACTIVITIES, ALERT_UNITS, PROVIDERS, STATE_TONE, addCreditEntry, aiErrorKey, dailySeries,
-  deleteAlert, deleteCreditEntry, fetchAiUsage, isoDay, needsAttention, saveAlert, usdFine,
+  deleteAlert, deleteCreditEntry, fetchAiUsage, formatDuration, isoDay, needsAttention, saveAlert, usdFine,
 } from "./aiUsage.js";
 import "./ai-usage.css";
 
@@ -330,6 +330,10 @@ export default function AiUsage() {
           <div className="ai-kpi gold"><b>{usdFine(totals.cost_usd, lang)}</b><small>{t("adm.ai.kpi.cost")}</small></div>
           <div className="ai-kpi"><b>{int(totals.calls, lang)}</b><small>{t("adm.ai.kpi.calls")}</small></div>
           <div className="ai-kpi"><b>{usdFine(totals.calls ? totals.cost_usd / totals.calls : 0, lang)}</b><small>{t("adm.ai.kpi.avg")}</small></div>
+          <div className="ai-kpi">
+            <b>{formatDuration(!filters.activity || filters.activity === "tryon_render" ? totals.tryon_avg_duration_ms : totals.avg_duration_ms)}</b>
+            <small>{t(!filters.activity || filters.activity === "tryon_render" ? "adm.ai.kpi.tryonAvgTime" : "adm.ai.kpi.avgTime")}</small>
+          </div>
           <div className="ai-kpi"><b>{int((totals.input_tokens || 0) + (totals.output_tokens || 0), lang)}</b><small>{t("adm.ai.kpi.tokens")}</small></div>
           <div className={`ai-kpi ${totals.refused ? "bad" : ""}`}><b>{int(totals.refused, lang)}</b><small>{t("adm.ai.kpi.refused")}</small></div>
           <div className={`ai-kpi ${totals.unpriced ? "warn" : ""}`}><b>{int(totals.unpriced, lang)}</b><small>{t("adm.ai.kpi.unpriced")}</small></div>
@@ -345,7 +349,7 @@ export default function AiUsage() {
           <table className="adm-table responsive">
             <thead><tr>
               <th>{t("adm.ai.col.activity")}</th><th>{t("adm.ai.col.provider")}</th><th className="num">{t("adm.ai.col.calls")}</th>
-              <th className="num">{t("adm.ai.col.cost")}</th><th className="num">{t("adm.ai.col.avg")}</th><th className="num">{t("adm.ai.col.tokens")}</th><th className="num">{t("adm.ai.col.refused")}</th>
+              <th className="num">{t("adm.ai.col.cost")}</th><th className="num">{t("adm.ai.col.avg")}</th><th className="num">{t("adm.ai.col.avgTime")}</th><th className="num">{t("adm.ai.col.tokens")}</th><th className="num">{t("adm.ai.col.refused")}</th>
             </tr></thead>
             <tbody>
               {data.by_activity.map((r) => (
@@ -355,6 +359,7 @@ export default function AiUsage() {
                   <td data-label={t("adm.ai.col.calls")} className="num">{int(r.calls, lang)}</td>
                   <td data-label={t("adm.ai.col.cost")} className="num"><b>{usdFine(r.cost_usd, lang)}</b></td>
                   <td data-label={t("adm.ai.col.avg")} className="num">{usdFine(r.avg_usd, lang)}</td>
+                  <td data-label={t("adm.ai.col.avgTime")} className="num">{formatDuration(r.avg_duration_ms)}</td>
                   <td data-label={t("adm.ai.col.tokens")} className="num">{int(r.input_tokens + r.output_tokens, lang)}</td>
                   <td data-label={t("adm.ai.col.refused")} className="num">{r.refused ? <span className="adm-chip bad">{r.refused}</span> : "0"}</td>
                 </tr>
@@ -387,7 +392,7 @@ export default function AiUsage() {
         {calls?.length ? (
           <>
             <table className="adm-table responsive">
-              <thead><tr><th>{t("adm.ai.col.when")}</th><th>{t("adm.ai.col.activity")}</th><th>{t("adm.ai.col.model")}</th><th className="num">{t("adm.ai.col.tokensIo")}</th><th className="num">{t("adm.ai.col.cost")}</th><th>{t("adm.ai.col.status")}</th></tr></thead>
+              <thead><tr><th>{t("adm.ai.col.when")}</th><th>{t("adm.ai.col.activity")}</th><th>{t("adm.ai.col.model")}</th><th className="num">{t("adm.ai.col.tokensIo")}</th><th className="num">{t("adm.ai.col.cost")}</th><th className="num">{t("adm.ai.col.duration")}</th><th>{t("adm.ai.col.status")}</th></tr></thead>
               <tbody>
                 {calls.map((e) => (
                   <tr key={e.id}>
@@ -396,6 +401,7 @@ export default function AiUsage() {
                     <td data-label={t("adm.ai.col.model")}><code>{e.model || t(`adm.ai.provider.${e.provider}`)}</code></td>
                     <td data-label={t("adm.ai.col.tokensIo")} className="num">{e.input_tokens == null && e.output_tokens == null ? "—" : `${int(e.input_tokens, lang)} / ${int(e.output_tokens, lang)}`}</td>
                     <td data-label={t("adm.ai.col.cost")} className="num">{usdFine(e.cost_usd, lang)}</td>
+                    <td data-label={t("adm.ai.col.duration")} className="num">{formatDuration(e.duration_ms)}</td>
                     <td data-label={t("adm.ai.col.status")}>
                       {e.status === "no_credit"
                         ? <span className="adm-chip bad">{t("adm.ai.status.no_credit")}</span>

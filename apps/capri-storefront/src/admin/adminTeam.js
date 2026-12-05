@@ -143,7 +143,7 @@ const profileErr = (e, fallback) => {
 };
 
 /** Privilegios que el dueño concede persona a persona (aprobar descuentos no se delega). */
-export const PRIVILEGES = ["costs.manage", "costs.view", "payments.manage", "sale.void", "catalog.edit"];
+export const PRIVILEGES = ["costs.manage", "costs.view", "payments.manage", "sale.void", "catalog.edit", "referrals.manage"];
 
 export async function fetchProfile(id) {
   return adminFetch(`/admin/team/${encodeURIComponent(id)}/profile`);

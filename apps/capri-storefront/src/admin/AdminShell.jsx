@@ -49,6 +49,8 @@ export const NAV_GROUPS = [
     // Promociones por tienda con fechas (compre 2 lleve 1, examen gratis…): no son los descuentos (docs/PROMOCIONES.md).
     { key: "promotions", icon: "tag" },
     { key: "sellers", icon: "sellers" },
+    // Referidos / Promotores: solo tienda online (enlaces, accesos, ventas web, pagos).
+    { key: "referrals", icon: "megaphone" },
   ] },
   { key: "admin", icon: "security", items: [
     // Perfil de la óptica y «Primeros pasos» (multi-óptica, fase 3).
@@ -119,6 +121,8 @@ export function navGroupsFor(me) {
     ...((me.privileges || []).some((p) => p === "costs.view" || p === "costs.manage") ? [{ key: "storecosts", icon: "costs" }] : []),
     // Estado de cuenta del período: supervisor y encargado, sobre sus tiendas.
     ...(me.role === "supervisor" || me.role === "manager" ? [{ key: "statement", icon: "clipboard" }] : []),
+    // Referidos / Promotores (solo tienda online): delegable vía privilegio `referrals.manage`.
+    ...((me.privileges || []).includes("referrals.manage") ? [{ key: "referrals", icon: "megaphone" }] : []),
   ];
   // El supervisor y el encargado arrancan en «Estado de tienda» (sus tiendas),
   // con el ejecutivo y los pedidos de sus tiendas, y cobran saldos pendientes.

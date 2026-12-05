@@ -25,6 +25,7 @@ export const AiUsageEvent = model.define("ai_usage_event", {
   status: model.text().default("ok"),
   input_tokens: model.number().nullable(),
   output_tokens: model.number().nullable(),
+  duration_ms: model.number().nullable(),
   cost_usd: model.float().default(0),
   /** estimated | reported | unpriced */
   priced: model.text().default("estimated"),

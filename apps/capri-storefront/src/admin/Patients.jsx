@@ -16,6 +16,7 @@ import { money, shortDate } from "./adminOrders.js";
 import { fetchPatient, fetchPatients } from "./posApi.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { DESIGNS, MATERIALS, PHOTO, AR_OPTIONS, L } from "../data/lensPricing.js";
+import useFitHeight from "./useFitHeight.js";
 import "./patients.css";
 
 const SORTS = ["recent", "total", "purchases", "avg"];
@@ -248,6 +249,9 @@ export default function Patients({ me, openSale, params = {} }) {
   const [state, setState] = useState("loading");
   const [sel, setSel] = useState(params.patient || null);
   const seq = useRef(0);
+  // Escritorio: lista y ficha se desplazan cada una por dentro y la página no.
+  const gridRef = useRef(null);
+  useFitHeight(gridRef, { min: 320 });
   // Llegar desde el buscador del panel con otro paciente, ya en esta pestaña.
   useEffect(() => { if (params.patient) setSel(params.patient); }, [params.patient]);
 
@@ -276,7 +280,7 @@ export default function Patients({ me, openSale, params = {} }) {
         <h2>{t("adm.tab.patients")}</h2>
         <p className="muted pt-lead">{t("adm.pt.lead")}</p>
       </div>
-      <div className="pt-grid">
+      <div className="pt-grid" ref={gridRef}>
         <div className="pt-listcol">
           <div className="pt-bar">
             <label className="pt-search">

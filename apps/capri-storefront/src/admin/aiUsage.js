@@ -50,6 +50,19 @@ export function usdFine(v, lang = "es") {
   }).format(n);
 }
 
+/** Duración en minutos y segundos (p. ej. "1 min 15 s", "27 s", "2 min"). */
+export function formatDuration(ms) {
+  if (ms == null || ms === "") return "—";
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n < 0) return "—";
+  const totalSec = Math.round(n / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins === 0) return `${secs} s`;
+  if (secs === 0) return `${mins} min`;
+  return `${mins} min ${secs} s`;
+}
+
 /** Serie diaria de costo (todos los proveedores sumados) para BarChart, con los días vacíos en 0. */
 export function dailySeries(byDay, from, to) {
   const totals = new Map();

@@ -4,6 +4,13 @@
 .pt-grid { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .pt-listcol { display: flex; flex-direction: column; gap: 8px; min-width: 0; position: sticky; top: 8px; max-height: calc(100vh - 120px); }
 .pt-filecol { min-width: 0; }
+/* Escritorio (dos columnas): la página no se desplaza. Cada columna mide lo que
+   queda de pantalla (--fit-h, useFitHeight.js) y se desplaza por dentro. */
+@media (min-width: 1024px) {
+  .pt-listcol { position: static; max-height: var(--fit-h, calc(100vh - 120px)); }
+  .pt-filecol { max-height: var(--fit-h, none); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px; }
+  .pt-list { scrollbar-width: thin; overscroll-behavior: contain; }
+}
 
 .pt-bar { display: flex; gap: 6px; }
 .pt-search { flex: 1; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1px solid var(--adm-line); border-radius: 10px; background: var(--adm-surface); color: var(--adm-muted); }

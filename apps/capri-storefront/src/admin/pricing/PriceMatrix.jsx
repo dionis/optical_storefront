@@ -65,6 +65,7 @@ import {
   patchCell, removeRow, replaceGroup, replaceRow, rowKind, rowTitle, slugify, sourceKey, sourceTone, treatmentCode, usd, withRegistry,
 } from "./matrix/model.js";
 import { matrixWorkbook, workbookToImport } from "./matrix/matrixXlsx.js";
+import useFitHeight from "../useFitHeight.js";
 import "./price-matrix.css";
 
 const OPEN_KEY = (section) => `adm_pm_open_${section}`;
@@ -629,6 +630,9 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
   }, [flash, groups]);
 
   /* ───────────── Render ───────────── */
+  // La tabla ocupa justo lo que queda de pantalla: se desplaza ella, no la página.
+  useFitHeight(tableRef, { min: 220 }, [state, section]);
+
   if (state === "loading") return <div className="adm-src-note loading">{t("adm.pm.loading")}</div>;
   if (state !== "ok" || !data) {
     return (

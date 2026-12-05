@@ -1,0 +1,348 @@
+/* ═══ «Fotocromático» — tienda online (4-dic-2026) ═══════════════════════════
+   Dónde se usa: components/PhotoChooser.jsx, paso 2 de la ventana de
+   tratamientos «zlx-pop-treat» del flujo de receta (pages/LensProcess.jsx).
+   Mismo lenguaje que «Elegir material» (material-chooser.css): ventana azul
+   marino con filo dorado, tarjetas blancas, filas con precio y la elegida en
+   marino con aro dorado. Esta hoja repite lo que necesita con su prefijo px-;
+   no se toca material-chooser.css.
+   - La ventana del paso 1 (antirreflejo) usa la misma clase zlx-pop-treat y no
+     debe cambiar: todo lo que afecta a la ventana va con :has(.px), que solo
+     existe cuando se ve este componente.
+   - Celular y tableta vertical: panel inferior de una columna, y todo cabe sin
+     deslizar (cabecera de la ventana, componente y botón «Listo»).
+   - Pantalla apaisada y baja (portátil, tableta acostada): ventana ancha en dos
+     columnas, escena + beneficios a la izquierda, opciones y colores a la derecha.
+   - La escena (851×234) se ve entera: lleva un icono de casa y un sol dibujados
+     en las esquinas de arriba, así que nunca se recorta por los lados. */
+
+.zlx-pop.zlx-pop-treat:has(.px) {
+  --px-navy: #062a5e;
+  --px-ink: #0d2550;
+  --px-muted: #4d5f7d;
+  --px-sky: #eaf2ff;
+  --px-line: #cddef8;
+  --px-gold-1: #fff3bd;
+  --px-gold-2: #f0bb45;
+  --px-gold-3: #c58a1c;
+  --px-cream: #fff8e2;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  /* Sin translate: con «reducir movimiento» la animación de entrada se anula y un
+     translate(-50%,-50%) dejaría la ventana corrida (mismo motivo que en materiales). */
+  transform: none;
+  background: linear-gradient(180deg, #eef4ff 0%, #f8fbff 34%, #ffffff 100%);
+  border: 1px solid #b9cdf0;
+  color: var(--px-ink);
+}
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head {
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #0d4294 0%, #06295e 100%);
+  border-bottom: 2px solid var(--px-gold-2);
+  box-shadow: 0 6px 16px -10px rgba(4, 22, 56, .7);
+  position: relative; z-index: 2;
+}
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head b { color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .01em; }
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head .zlx-ic { color: var(--px-gold-2); }
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-back,
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-close { color: #fff; }
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-back .zlx-ic { color: #fff; }
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-back:hover,
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-close:hover { color: var(--px-gold-1); }
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-back,
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-close { min-width: 36px; min-height: 36px; align-items: center; justify-content: center; }
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 12px 14px 0;
+  scrollbar-width: thin;
+}
+/* «Listo»: debajo del componente, a todo el ancho, siempre a la vista. */
+.zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-done {
+  flex: 0 0 auto; margin: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  min-height: 48px; border-radius: 13px; font-size: 15px; font-weight: 800;
+}
+
+/* Panel inferior (celular y tableta vertical) */
+@media (max-width: 700px) {
+  .zlx-pop.zlx-pop-treat:has(.px) {
+    position: fixed; left: 0; right: 0; top: auto; bottom: 0;
+    width: 100%; max-width: none;
+    max-height: 96vh; max-height: 96dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+  }
+}
+/* Ventana centrada (tableta y escritorio). Se centra con inset + margin. */
+@media (min-width: 701px) {
+  .zlx-pop.zlx-pop-treat:has(.px) {
+    position: fixed; inset: 0; margin: auto;
+    width: min(680px, calc(100vw - 32px)); max-width: none;
+    height: fit-content; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+    border-radius: 20px;
+    box-shadow: 0 40px 90px -30px rgba(4, 22, 56, .65), 0 0 0 1px rgba(255, 255, 255, .5) inset;
+  }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head { border-radius: 19px 19px 0 0; padding: 16px 20px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head b { font-size: 19px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body { padding: 16px 20px 0; }
+}
+/* El fondo se oscurece un poco: esta ventana pide toda la atención. */
+.zlx-pop-backdrop:has(+ .zlx-pop-treat .px) { background: rgba(5, 20, 50, .46); }
+
+/* ── Composición ── */
+.px { display: flex; flex-direction: column; gap: 11px; }
+.px button { font-family: inherit; }
+.px-side { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+
+/* Cabecera del contenido */
+.px-head { display: flex; align-items: center; gap: 12px; padding: 0 2px; }
+.px-head-img { flex: 0 0 auto; width: 62px; height: auto; display: block; filter: drop-shadow(0 6px 6px rgba(6, 42, 94, .25)); }
+.px-head-txt { min-width: 0; }
+.px-head-txt h3 { margin: 0; font-size: 18px; line-height: 1.15; font-weight: 900; letter-spacing: -.01em; color: var(--px-navy); }
+.px-head-txt p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.32; color: var(--px-muted); }
+
+/* Títulos de sección: barra dorada + mayúsculas, como la comparativa de materiales */
+.px-sec-title {
+  margin: 0; padding: 0 2px 7px; display: flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--px-navy);
+}
+.px-sec-title::before {
+  content: ""; width: 4px; height: 13px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--px-gold-1), var(--px-gold-3));
+}
+
+/* ── Bloque principal: escena + beneficios ── */
+.px-stage {
+  background: #fff; border: 1px solid var(--px-line); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 10px 26px -18px rgba(6, 42, 94, .55);
+}
+.px-scene { position: relative; aspect-ratio: 851 / 234; background: #1c2b44; overflow: hidden; }
+.px-scene-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  object-fit: cover; object-position: 50% 0;
+  opacity: 0; transition: opacity .35s ease;
+}
+.px-scene-img.on { opacity: 1; }
+/* Un hilo dorado separa la escena de los beneficios. */
+.px-scene::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; z-index: 2;
+  background: linear-gradient(90deg, var(--px-gold-3), var(--px-gold-1) 50%, var(--px-gold-3));
+}
+/* Rótulos: uno por mitad, sobre su borde inferior. */
+.px-tag {
+  position: absolute; bottom: 9%; z-index: 1; transform: translateX(-50%);
+  max-width: 47%; padding: 4px 11px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(13, 66, 148, .94), rgba(6, 41, 94, .94));
+  border: 1px solid rgba(240, 187, 69, .9); color: #fff;
+  font-size: 11px; font-weight: 800; line-height: 1.15; text-align: center; text-wrap: balance;
+  box-shadow: 0 5px 10px -5px rgba(0, 10, 40, .8);
+}
+.px-tag-in { left: 25%; }
+.px-tag-sun { left: 75%; }
+.px-ben { padding: 10px 12px 12px; }
+.px-ben-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.px-ben-list li { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.px-ben-list img { flex: 0 0 auto; width: 32px; height: auto; display: block; filter: drop-shadow(0 3px 3px rgba(80, 50, 0, .25)); }
+.px-ben-list span { font-size: 12.5px; font-weight: 800; line-height: 1.2; color: var(--px-ink); }
+
+/* ── Opciones ── */
+.px-list { display: grid; gap: 7px; }
+.px-row {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  width: 100%; min-height: 54px; padding: 8px 14px 8px 10px;
+  background: linear-gradient(180deg, #ffffff, #f3f7ff);
+  border: 1.5px solid var(--px-line); border-radius: 13px; cursor: pointer;
+  color: var(--px-ink); text-align: left;
+  box-shadow: 0 6px 14px -12px rgba(6, 42, 94, .7), 0 1px 0 #fff inset;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .12s ease;
+}
+.px-row:hover:not(:disabled) { border-color: #9dbcf0; }
+/* El realce global de botones (scale 1.045) en filas de ancho completo se sale de la
+   ventana: aquí es un levantado suave. */
+.px .px-row:not(:disabled):hover, .px .px-pill:not(:disabled):hover { scale: 1.008; translate: 0 -1px; filter: none; z-index: auto; }
+.px .px-row:not(:disabled):active, .px .px-pill:not(:disabled):active { scale: .992; translate: 0 0; }
+.px-row:focus-visible, .px-pill:focus-visible { outline: 3px solid rgba(31, 95, 196, .55); outline-offset: 2px; }
+.px-row-radio {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid #9fb6dc; background: #fff;
+}
+.px-row-radio svg { display: block; }
+.px-row.on .px-row-radio { border: none; background: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.px-row-txt { display: grid; gap: 2px; min-width: 0; }
+.px-row-txt b { font-size: 15.5px; font-weight: 800; line-height: 1.15; color: var(--px-navy); }
+.px-row-txt small { font-size: 11.5px; line-height: 1.28; color: var(--px-muted); }
+.px-row-price { font-size: 17px; font-weight: 900; color: var(--px-navy); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.px-row.on {
+  background: linear-gradient(180deg, #0f469b 0%, #072b62 100%);
+  border-color: var(--px-gold-2);
+  box-shadow: 0 12px 22px -14px rgba(6, 42, 94, .95), 0 0 0 1px rgba(255, 240, 190, .55) inset;
+}
+.px-row.on .px-row-txt b, .px-row.on .px-row-price { color: #fff; }
+.px-row.on .px-row-txt small { color: #d7e5ff; }
+.px-row:disabled { cursor: not-allowed; opacity: .55; }
+.px-row:disabled .px-row-price { color: var(--px-muted); }
+
+/* ── Colores disponibles ── */
+.px-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 8px; }
+.px-pill {
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 50px; padding: 6px 14px 6px 8px;
+  background: linear-gradient(180deg, #ffffff, #f3f7ff);
+  border: 1.5px solid var(--px-line); border-radius: 13px; cursor: pointer;
+  color: var(--px-ink); text-align: left;
+  box-shadow: 0 6px 14px -12px rgba(6, 42, 94, .7), 0 1px 0 #fff inset;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.px-pill:hover:not(:disabled) { border-color: #9dbcf0; }
+.px-ball { flex: 0 0 auto; width: 34px; height: 34px; display: block; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(20, 20, 30, .28)); }
+/* Color sin bola dibujada: un círculo liso con su color. */
+.px-ball-dot { border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(6, 42, 94, .25), 0 3px 4px rgba(20, 20, 30, .25); filter: none; }
+.px-pill-txt { display: grid; gap: 1px; min-width: 0; }
+.px-pill-txt b { font-size: 14.5px; font-weight: 800; line-height: 1.15; color: var(--px-navy); }
+.px-pill-txt small { font-size: 10.5px; line-height: 1.22; color: var(--px-muted); }
+/* Elegida: crema con aro dorado (como la columna elegida de la comparativa). */
+.px-pill.on {
+  background: linear-gradient(180deg, #fffaf0, var(--px-cream));
+  border-color: var(--px-gold-2);
+  box-shadow: 0 8px 16px -12px rgba(140, 96, 0, .8), 0 1px 0 #fff inset, 0 0 0 1px rgba(240, 187, 69, .6);
+}
+/* En vista pero sin elegir (tras «Ninguno»): solo un aro azul suave. */
+.px-pill.view:not(.on) { border-color: #7fa3dc; background: #f4f8ff; }
+.px-pill:disabled { cursor: not-allowed; opacity: .6; }
+.px-pill:disabled .px-ball { filter: grayscale(.6) drop-shadow(0 2px 2px rgba(20, 20, 30, .2)); }
+
+/* ═══ Celular (≤ 520 px): una columna, todo en una vista ═════════════════════
+   Alturas con clamp() según el alto de la pantalla: 360×740 y 390×844 caben sin
+   deslizar con holgura. */
+@media (max-width: 520px) {
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head { padding: 10px 14px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head b { font-size: 16px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body { padding: 10px 10px 0; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-done { min-height: 46px; margin-top: clamp(6px, 1.2vh, 12px); font-size: 14.5px; }
+  .px, .px-side { gap: clamp(7px, 1.3vh, 12px); }
+  .px-head { gap: 10px; }
+  .px-head-img { width: clamp(46px, 14vw, 58px); }
+  .px-head-txt h3 { font-size: 16px; }
+  .px-head-txt p { font-size: 11.5px; line-height: 1.28; }
+  .px-sec-title { font-size: 11px; padding-bottom: clamp(4px, .8vh, 7px); }
+  .px-stage { border-radius: 14px; }
+  .px-tag { font-size: 9.5px; padding: 3px 8px; bottom: 8%; }
+  .px-ben { padding: 8px 10px 10px; }
+  .px-ben-list { gap: clamp(6px, 1.1vh, 10px) 8px; }
+  .px-ben-list li { gap: 7px; }
+  .px-ben-list img { width: clamp(26px, 7.4vw, 32px); }
+  .px-ben-list span { font-size: 11.5px; line-height: 1.18; }
+  .px-list { gap: 6px; }
+  .px-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 9px; min-height: 48px; padding: clamp(5px, 1vh, 9px) 12px clamp(5px, 1vh, 9px) 9px; border-radius: 12px; }
+  .px-row-txt b { font-size: 14.5px; }
+  .px-row-txt small { font-size: 11px; }
+  .px-row-price { font-size: 16px; }
+  .px-pills { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 7px; }
+  .px-pill { min-height: 48px; padding: 5px 10px 5px 7px; gap: 8px; border-radius: 12px; }
+  .px-ball { width: 32px; height: 32px; }
+  .px-pill-txt b { font-size: 14px; }
+}
+/* Celular con poca altura (barras del navegador a la vista): un punto más compacto. */
+@media (max-width: 520px) and (max-height: 760px) {
+  .px-head-txt p { display: none; }
+  .px-ben-list img { width: 26px; }
+  .px-row-txt small { font-size: 10.5px; line-height: 1.22; }
+}
+/* Celulares estrechos (≤ 380 px). */
+@media (max-width: 380px) {
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head b { font-size: 14.5px; }
+  .px-head-txt h3 { font-size: 15px; }
+  .px-tag { font-size: 9px; padding: 3px 7px; }
+  .px-ben-list span { font-size: 11px; }
+  .px-row-txt b { font-size: 14px; }
+  .px-row-price { font-size: 15px; }
+}
+
+/* Tableta vertical (521–700 px): el panel inferior respira un poco más. */
+@media (min-width: 521px) and (max-width: 700px) {
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head { padding: 13px 18px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body { padding: 12px 16px 0; }
+}
+
+/* Ventana centrada de una columna cuando la altura va justa. */
+@media (min-width: 701px) and (max-height: 1020px) {
+  .zlx-pop.zlx-pop-treat:has(.px) { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head { padding: 12px 20px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body { padding-top: 12px; }
+  .px, .px-side { gap: 9px; }
+}
+
+/* ═══ Pantalla apaisada y baja: PC, portátil, tableta acostada ═══════════════
+   La ventana se ensancha y se parte en dos columnas: a la izquierda la cabecera
+   del contenido, la escena y los beneficios; a la derecha las opciones y los
+   colores. «Listo» queda debajo, a todo el ancho. Sin deslizar. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 880px) {
+  .zlx-pop.zlx-pop-treat:has(.px) {
+    position: fixed; inset: 0; margin: auto;
+    width: min(940px, calc(100vw - 24px)); max-width: none;
+    height: fit-content; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+    border-radius: 18px;
+    box-shadow: 0 40px 90px -30px rgba(4, 22, 56, .65), 0 0 0 1px rgba(255, 255, 255, .5) inset;
+  }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head { border-radius: 17px 17px 0 0; padding: 12px 18px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head b { font-size: 18px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body { padding: 14px 18px 0; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-done { margin-top: 12px; margin-bottom: 14px; min-height: 46px; }
+
+  .px {
+    display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-areas: "head side" "stage side"; grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px 20px; align-items: start;
+  }
+  .px-head { grid-area: head; }
+  .px-stage { grid-area: stage; }
+  .px-side { grid-area: side; align-self: stretch; justify-content: center; gap: 16px; }
+  .px-head-img { width: 66px; }
+  .px-head-txt h3 { font-size: 19px; }
+  /* Beneficios en una columna: más aire y medallas mayores. */
+  .px-ben-list { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .px-ben-list img { width: 34px; }
+  .px-ben-list span { font-size: 13.5px; }
+  .px-row { min-height: 60px; }
+  .px-row-txt small { font-size: 12px; }
+  .px-pill { min-height: 54px; }
+  .px-ball { width: 36px; height: 36px; }
+}
+/* Ajustada: portátil pequeño, tableta acostada, zoom de Windows. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 640px) {
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head { padding: 8px 16px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head b { font-size: 16px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body { padding: 8px 14px 0; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-done { margin-top: 8px; margin-bottom: 9px; min-height: 42px; }
+  .px { gap: 7px 16px; }
+  .px-side { gap: 10px; }
+  .px-head-img { width: 50px; }
+  .px-head-txt h3 { font-size: 16px; }
+  .px-head-txt p { font-size: 11.5px; }
+  .px-sec-title { padding-bottom: 4px; }
+  .px-ben { padding: 7px 10px 9px; }
+  .px-ben-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; }
+  .px-ben-list img { width: 28px; }
+  .px-ben-list span { font-size: 11.5px; }
+  .px-row { min-height: 50px; padding-top: 5px; padding-bottom: 5px; }
+  .px-pill { min-height: 46px; }
+  .px-ball { width: 32px; height: 32px; }
+}
+/* Mínima: celular acostado. Se queda lo que hace falta para elegir. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 440px) {
+  .zlx-pop.zlx-pop-treat:has(.px) { width: min(940px, calc(100vw - 16px)); max-height: calc(100vh - 8px); max-height: calc(100dvh - 8px); }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-head { padding: 4px 12px; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-body { padding: 6px 10px 0; }
+  .zlx-pop.zlx-pop-treat:has(.px) .zlx-pop-done { margin-top: 5px; margin-bottom: 6px; min-height: 38px; }
+  .px { gap: 5px 12px; }
+  .px-head-txt p, .px-ben, .px-row-txt small { display: none; }
+  .px-head-img { width: 38px; }
+  .px-head-txt h3 { font-size: 14px; }
+  .px-row { min-height: 40px; }
+  .px-pill { min-height: 40px; }
+  .px-ball { width: 28px; height: 28px; }
+  .px-side { gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-row, .px-pill, .px-scene-img { transition: none; }
+}

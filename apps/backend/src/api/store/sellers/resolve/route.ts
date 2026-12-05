@@ -16,5 +16,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     res.status(404).json({ type: "not_found", reason: "unknown_code", message: "Unknown referral code." });
     return;
   }
-  res.json({ code: seller.code, name: seller.name });
+  res.json({
+    code: seller.code,
+    name: seller.name,
+    photo_url: seller.photo_url,
+    attribution_days: seller.attribution_days,
+  });
 }

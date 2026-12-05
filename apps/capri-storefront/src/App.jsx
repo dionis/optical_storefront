@@ -1,5 +1,5 @@
 import { useEffect, lazy, Suspense } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, useParams, useNavigate } from "react-router-dom";
 import { loadLive, startAutoRevalidate } from "./data/catalogStore.js";
 import { trackAccess } from "./admin/analytics.js";
 import { initSfx } from "./lib/sfx.js";
@@ -29,6 +29,7 @@ const MediaReview = lazy(() => import("./pages/MediaReview.jsx"));
 const MedusaCheckout = lazy(() => import("./pages/MedusaCheckout.jsx"));
 const SellerDashboard = lazy(() => import("./pages/SellerDashboard.jsx"));
 import { captureReferral } from "./data/referral.js";
+import ReferralBanner from "./components/ReferralBanner.jsx";
 import { CartProvider } from "./components/CartContext.jsx";
 import { FeedbackProvider } from "./components/Feedback.jsx";
 import { LanguageProvider } from "./i18n/LanguageContext.jsx";
@@ -40,11 +41,24 @@ const RouteFallback = () => (
   <div style={{ minHeight: "50vh" }} aria-busy="true" aria-live="polite" />
 );
 
+function ReferralRedirect() {
+  const { code } = useParams();
+  const { search, pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    captureReferral(search, { codeOverride: code, pathname });
+    const rawTo = new URLSearchParams(search).get("to") || "/";
+    const safeTo = rawTo.startsWith("/") && !rawTo.startsWith("//") ? rawTo : "/";
+    navigate(safeTo, { replace: true });
+  }, [code, search, pathname, navigate]);
+  return <Home />;
+}
+
 export default function App() {
   const { pathname, search } = useLocation();
-  // Enlace de referido de un vendedor (`?ref=CODIGO`): se guarda 30 días y
+  // Enlace de referido de un vendedor o promotor (`?ref=CODIGO`): se guarda y
   // viaja con la compra para atribuirle la venta.
-  useEffect(() => { captureReferral(search); }, [search]);
+  useEffect(() => { captureReferral(search, { pathname }); }, [search, pathname]);
   const isAdmin = pathname.startsWith("/admin");
   useEffect(() => { loadLive(); trackAccess(); initSfx(); }, []);
   // El catálogo se revalida solo al volver a la pestaña o al recuperar la red.
@@ -81,10 +95,12 @@ export default function App() {
           <ScrollToTop />
           <Header />
           <main className="site-main">
+            <ReferralBanner />
             <ResumeBanner />
             <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/r/:code" element={<ReferralRedirect />} />
               <Route path="/catalogo" element={<Catalog />} />
               <Route path="/marca/:slug" element={<Catalog />} />
               <Route path="/producto/:slug" element={<ProductDetail />} />
@@ -100,6 +116,8 @@ export default function App() {
               <Route path="/cuenta" element={<AccountPage />} />
               <Route path="/my-orders" element={<MyOrders />} />
               <Route path="/vendedor" element={<SellerDashboard />} />
+              <Route path="/promotor" element={<SellerDashboard />} />
+              <Route path="*" element={<Home />} />
             </Routes>
             </Suspense>
           </main>

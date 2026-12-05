@@ -23,7 +23,7 @@ import { isValidEmail, isValidPhone } from "./field-rules";
  * discounts is deliberately NOT one: it belongs to the owner and superadmins
  * and is not delegated (owner's decision).
  */
-export const PRIVILEGES = ["costs.manage", "costs.view", "payments.manage", "sale.void", "catalog.edit"] as const;
+export const PRIVILEGES = ["costs.manage", "costs.view", "payments.manage", "sale.void", "catalog.edit", "referrals.manage"] as const;
 export type Privilege = (typeof PRIVILEGES)[number];
 
 export const CONTACT_FIELDS = ["phone_mobile", "phone_whatsapp", "phone_landline", "email_alt", "address"] as const;

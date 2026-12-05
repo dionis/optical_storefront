@@ -3,9 +3,13 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { SELLER_MODULE } from "../modules/seller/index";
 import type SellerModuleService from "../modules/seller/service";
 // Staff links (panel, alerts, seller links) always use the default domain: the panel lives there.
-import { defaultStorefrontOrigin } from "./storefront-origin";
+import { allowedStorefrontOrigin, defaultStorefrontOrigin } from "./storefront-origin";
 import { normalizeSellerCodeLoose, normalizeSellerSourceLoose } from "./order-board";
 import { referralSourcesByOrder, sellerFactOrders, type AnalyticsFilter } from "./sales-analytics";
+import { absoluteImageUrl } from "./image-url";
+import { maskPayoutAccount, type MaskedPayoutAccount } from "./payout-account";
+import { conversionRatePct, visitStatsBySeller, type VisitSourceSummary } from "./referral-visits";
+import { computePayoutBalance, listPayoutsBySellers } from "./referral-payouts";
 
 /**
  * Sellers (vendedores): referral codes, dashboard links and sales stats.
@@ -47,7 +51,7 @@ export function isValidSellerCode(value: unknown): value is string {
  * referral link with no network behind it, and the fallback for orders that
  * carry a seller code but no source.
  */
-export const SELLER_SOURCES = ["instagram", "facebook", "tiktok", "whatsapp", "telegram", "x", "email", "link", "other"] as const;
+export const SELLER_SOURCES = ["instagram", "facebook", "tiktok", "youtube", "whatsapp", "telegram", "x", "email", "link", "other"] as const;
 export type SellerSource = (typeof SELLER_SOURCES)[number];
 export const DEFAULT_SELLER_SOURCE: SellerSource = "link";
 /**
@@ -94,6 +98,46 @@ export function deriveSellerCode(name: unknown, taken: Set<string> = new Set()):
   }
   // Practically unreachable; a random tail keeps the invariant.
   return (withInitial.slice(0, 8) + crypto.randomBytes(2).toString("hex").toUpperCase()).slice(0, SELLER_CODE_MAX);
+}
+
+const PROMOTER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+/**
+ * Derive a compact 4-character referral code for an online promoter so shared
+ * URLs stay short (e.g. "María González" → "MG7K", "Sofía" → "SO4M").
+ * Expands to 5 characters only if 4-character candidates for that prefix are taken.
+ */
+export function derivePromoterCode(name: unknown, taken: Set<string> = new Set()): string {
+  const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ");
+  const words = fold(String(name ?? "")).split(/\s+/).filter(Boolean);
+  let prefix = "";
+  if (words.length >= 2) {
+    prefix = `${words[0][0] ?? ""}${words[1][0] ?? ""}`;
+  } else if (words.length === 1) {
+    prefix = words[0].slice(0, 2);
+  }
+  while (prefix.length < 2) prefix += "R";
+  prefix = prefix.replace(/[^A-Z0-9]/g, "R").slice(0, 2);
+
+  const isFree = (c: string) => !taken.has(c);
+  const len = PROMOTER_ALPHABET.length;
+  for (let i = 0; i < 64; i++) {
+    const b = crypto.randomBytes(2);
+    const candidate = `${prefix}${PROMOTER_ALPHABET[b[0] % len]}${PROMOTER_ALPHABET[b[1] % len]}`;
+    if (isFree(candidate)) return candidate;
+  }
+  for (let a = 0; a < len; a++) {
+    for (let b = 0; b < len; b++) {
+      const candidate = `${prefix}${PROMOTER_ALPHABET[a]}${PROMOTER_ALPHABET[b]}`;
+      if (isFree(candidate)) return candidate;
+    }
+  }
+  for (let n = 0; n < 500; n++) {
+    const b = crypto.randomBytes(3);
+    const candidate = `${prefix}${PROMOTER_ALPHABET[b[0] % len]}${PROMOTER_ALPHABET[b[1] % len]}${PROMOTER_ALPHABET[b[2] % len]}`;
+    if (isFree(candidate)) return candidate;
+  }
+  return `${prefix}${crypto.randomBytes(2).toString("hex").toUpperCase()}`.slice(0, SELLER_CODE_MAX);
 }
 
 // ── Dashboard link tokens ────────────────────────────────────────────────────
@@ -170,28 +214,49 @@ export function verifySellerToken(token: unknown): SellerTokenPayload | null {
 
 // ── Rows and links ───────────────────────────────────────────────────────────
 
+export type SellerKind = "counter" | "promoter";
+
+export interface SocialOtherEntry {
+  label: string;
+  value: string;
+}
+
 export interface SellerSocial {
   instagram?: string | null;
   facebook?: string | null;
   tiktok?: string | null;
+  youtube?: string | null;
   whatsapp?: string | null;
+  x?: string | null;
+  telegram?: string | null;
+  other?: SocialOtherEntry[] | null;
 }
 
 export interface SellerRow {
   id: string;
+  kind: SellerKind;
   name: string;
   email: string | null;
   phone: string | null;
+  photo_url: string | null;
   address: string | null;
   address_separate: boolean;
   code: string;
   commission_pct: number;
+  /** Attribution window in days (null = indefinite). */
+  attribution_days: number | null;
+  /** Masked payout destination summary (never contains plaintext secrets). */
+  payout_account_masked: MaskedPayoutAccount | null;
+  /** Optional storefront domain override for this promoter's links. */
+  storefront_origin: string | null;
+  /** Whether the promoter may self-edit profile/social/payout in /promotor. */
+  allow_self_edit: boolean;
   active: boolean;
-  /** Store the seller works from; always set while active. */
+  /** Store the seller works from; always set while active (counter sellers only). */
   establishment_id: string | null;
-  /** Till (punto de venta) inside that store; always set while active. */
+  /** Till (punto de venta) inside that store; always set while active (counter sellers only). */
   terminal_id: string | null;
-  /** Equipo user who sells at the counter as this seller; null = referral only. */
+  /** Equipo user who sells at the counter as this seller; null = referral/promoter only. */
   user_id: string | null;
   notes: string | null;
   token_version: number;
@@ -203,30 +268,67 @@ export interface SellerRow {
 
 export interface SellerLinks {
   referral_url: string;
+  short_url: string;
   dashboard_url: string;
+  promoter_dashboard_url: string;
   /** One referral link per network, tagged with `src=` so the sale is attributed to it. */
   social_links: Record<SellerSource, string>;
 }
 
 export interface Seller extends SellerRow, SellerLinks {}
 
-export function sellerLinks(seller: Pick<SellerRow, "id" | "code" | "token_version">): SellerLinks {
-  const origin = defaultStorefrontOrigin();
-  const referral_url = `${origin}/?ref=${encodeURIComponent(seller.code)}`;
+/**
+ * Storefront domain used for a promoter's referral links:
+ *   1. explicit `preferred` (`seller.storefront_origin`) if in `storefrontOrigins()`
+ *   2. `REFERRAL_STOREFRONT_URL` if in `storefrontOrigins()`
+ *   3. `defaultStorefrontOrigin()`
+ */
+export function resolveReferralOrigin(preferred?: string | null): string {
+  return (
+    allowedStorefrontOrigin(preferred) ??
+    allowedStorefrontOrigin(process.env.REFERRAL_STOREFRONT_URL) ??
+    defaultStorefrontOrigin()
+  );
+}
+
+export function sellerLinks(
+  seller: Pick<SellerRow, "id" | "code" | "token_version"> & {
+    kind?: SellerKind;
+    storefront_origin?: string | null;
+  }
+): SellerLinks {
+  const isPromoter = seller.kind === "promoter";
+  const origin = isPromoter ? resolveReferralOrigin(seller.storefront_origin) : defaultStorefrontOrigin();
+  const code = encodeURIComponent(seller.code);
+  const token = encodeURIComponent(signSellerToken(seller.id, seller.token_version));
+  const short_url = `${origin}/r/${code}`;
+  const referral_url = `${origin}/?ref=${code}`;
   const social_links = {} as Record<SellerSource, string>;
   for (const source of SELLER_SOURCES) {
     social_links[source] = source === DEFAULT_SELLER_SOURCE ? referral_url : `${referral_url}&src=${source}`;
   }
+  const promoter_dashboard_url = `${origin}/promotor?t=${token}`;
+  const dashboard_url = isPromoter ? promoter_dashboard_url : `${origin}/vendedor?t=${token}`;
   return {
     referral_url,
-    dashboard_url: `${origin}/vendedor?t=${encodeURIComponent(signSellerToken(seller.id, seller.token_version))}`,
+    short_url,
+    dashboard_url,
+    promoter_dashboard_url,
     social_links,
   };
 }
 
-const SOCIAL_KEYS: Array<keyof SellerSocial> = ["instagram", "facebook", "tiktok", "whatsapp"];
+const SOCIAL_KEYS: Array<Exclude<keyof SellerSocial, "other">> = [
+  "instagram",
+  "facebook",
+  "tiktok",
+  "youtube",
+  "whatsapp",
+  "x",
+  "telegram",
+];
 
-/** Keep only the four known handles, trimmed; null when none. */
+/** Keep known social handles plus up to 8 custom `other` networks, trimmed; null when none. */
 export function normalizeSocial(value: unknown): SellerSocial | null {
   if (!value || typeof value !== "object") return null;
   const out: SellerSocial = {};
@@ -239,20 +341,66 @@ export function normalizeSocial(value: unknown): SellerSocial | null {
       any = true;
     }
   }
+  const rawOther = (value as Record<string, unknown>)["other"];
+  if (Array.isArray(rawOther)) {
+    const cleaned: SocialOtherEntry[] = [];
+    for (const item of rawOther.slice(0, 8)) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      const label = typeof rec["label"] === "string" ? rec["label"].trim().slice(0, 60) : "";
+      const val = typeof rec["value"] === "string" ? rec["value"].trim().slice(0, 200) : "";
+      if (label && val) cleaned.push({ label, value: val });
+    }
+    if (cleaned.length) {
+      out.other = cleaned;
+      any = true;
+    }
+  }
   return any ? out : null;
+}
+
+/**
+ * Attribution window in days:
+ *   - undefined → default 30
+ *   - null / "" / "indefinite" / "infinite" → null (indefinite)
+ *   - integer 1..3650 → number
+ *   - anything else → "invalid"
+ */
+export function parseAttributionDays(value: unknown): number | null | "invalid" {
+  if (value === undefined) return 30;
+  if (value === null || value === "" || value === "indefinite" || value === "infinite") return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 3650) return "invalid";
+  return n;
 }
 
 /** Row from the module → API shape (numbers as numbers, links attached). */
 export function projectSeller(row: Record<string, unknown>): Seller {
+  const kind: SellerKind = row["kind"] === "promoter" ? "promoter" : "counter";
+  const rawDays = row["attribution_days"];
+  const attribution_days =
+    rawDays === null || rawDays === undefined
+      ? rawDays === null
+        ? null
+        : 30
+      : Number.isFinite(Number(rawDays))
+        ? Math.max(1, Math.round(Number(rawDays)))
+        : 30;
   const base: SellerRow = {
     id: String(row["id"]),
+    kind,
     name: String(row["name"] ?? ""),
     email: (row["email"] as string | null) ?? null,
     phone: (row["phone"] as string | null) ?? null,
+    photo_url: absoluteImageUrl(row["photo_url"]),
     address: (row["address"] as string | null) ?? null,
     address_separate: row["address_separate"] === true,
     code: String(row["code"] ?? "").toUpperCase(),
     commission_pct: Number(row["commission_pct"] ?? 0) || 0,
+    attribution_days,
+    payout_account_masked: maskPayoutAccount(row["payout_account"]),
+    storefront_origin: (row["storefront_origin"] as string | null) ?? null,
+    allow_self_edit: row["allow_self_edit"] !== false,
     active: row["active"] !== false,
     establishment_id: (row["establishment_id"] as string | null) ?? null,
     terminal_id: (row["terminal_id"] as string | null) ?? null,
@@ -295,10 +443,11 @@ export type SellerPlacementReason =
  * activating a seller without a store is refused the same as clearing it.
  */
 export function sellerPlacementProblem(
-  seller: { active: boolean; establishment_id: string | null; terminal_id: string | null },
+  seller: { kind?: SellerKind; active: boolean; establishment_id: string | null; terminal_id: string | null },
   stores: Array<{ id: string; is_active: boolean }>,
   terminals: Array<{ id: string; establishment_id: string; is_active: boolean }>
 ): SellerPlacementReason | null {
+  if (seller.kind === "promoter") return null;
   const { active, establishment_id, terminal_id } = seller;
   if (terminal_id && !establishment_id) return "store_required";
   const store = establishment_id ? stores.find((s) => s.id === establishment_id) : undefined;
@@ -366,14 +515,22 @@ export function sellerService(container: MedusaContainer): SellerModuleService {
   return container.resolve<SellerModuleService>(SELLER_MODULE);
 }
 
-/** Live sellers, sorted by name. */
-export async function listSellers(container: MedusaContainer): Promise<Seller[]> {
+/** Live sellers, sorted by name (optionally filtered by kind). */
+export async function listSellers(container: MedusaContainer, kind?: SellerKind): Promise<Seller[]> {
   const svc = sellerService(container);
   const rows = (await svc.listSellers({}, { take: 500 })) as unknown as Record<string, unknown>[];
   return rows
     .filter((r) => !r["deleted_at"])
     .map(projectSeller)
+    .filter((s) => !kind || s.kind === kind)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+/** Raw seller row by id (for internal updates needing encrypted payout_account). */
+export async function findRawSellerById(container: MedusaContainer, id: string): Promise<Record<string, unknown> | null> {
+  const svc = sellerService(container);
+  const rows = (await svc.listSellers({ id }, { take: 1 })) as unknown as Record<string, unknown>[];
+  return rows.find((r) => !r["deleted_at"]) ?? null;
 }
 
 /** One live seller by code (uppercase match), or null. */
@@ -708,11 +865,12 @@ export type ProfitLoader = (filter: AnalyticsFilter, orderIds: string[]) => Prom
  */
 export async function sellerStats(
   container: MedusaContainer,
-  range: { from?: string | null; to?: string | null; store?: string | null },
+  range: { from?: string | null; to?: string | null; store?: string | null; kind?: SellerKind },
   profitLoader: ProfitLoader | null = null
 ): Promise<SellerStats> {
   const filter = statsDayFilter(range);
-  const [sellers, facts] = await Promise.all([listSellers(container), sellerFactOrders(container, filter)]);
+  const [allSellers, facts] = await Promise.all([listSellers(container), sellerFactOrders(container, filter)]);
+  const sellers = range.kind ? allSellers.filter((s) => s.kind === range.kind) : allSellers;
   // The network behind a web referral lives on the order, not in sale_fact.
   const sources = await referralSourcesByOrder(
     container,
@@ -747,6 +905,177 @@ export async function sellerStats(
     ...grouped,
     access: { profit: profitLoader !== null },
     truncated: facts.truncated,
+  };
+}
+
+export interface PromoterStatRow extends SellerStatRow {
+  visits: number;
+  unique_visitors: number;
+  conversion_rate: number;
+  visits_by_source: VisitSourceSummary[];
+  commission_all_time: number;
+  commission_paid: number;
+  commission_pending: number;
+}
+
+export interface PromoterStats {
+  from: string | null;
+  to: string | null;
+  promoters: PromoterStatRow[];
+  totals: {
+    active: number;
+    visits: number;
+    unique_visitors: number;
+    orders: number;
+    conversion_rate: number;
+    revenue: number;
+    net_revenue: number;
+    commission: number;
+    commission_paid: number;
+    commission_pending: number;
+  };
+  unattributed: { orders: number; revenue: number };
+  sources: Array<SourceStatRow & { visits: number; unique_visitors: number }>;
+  access: { profit: boolean };
+  truncated: boolean;
+}
+
+/**
+ * Online-store-only stats for referral promoters (`kind === "promoter"` and
+ * `sale_fact.channel === "web"`), enriched with visit/click tracking and
+ * payout balances (all-time earned minus paid).
+ */
+export async function promoterStats(
+  container: MedusaContainer,
+  range: { from?: string | null; to?: string | null },
+  profitLoader: ProfitLoader | null = null
+): Promise<PromoterStats> {
+  const periodFilter = statsDayFilter({ ...range, store: "web" });
+  const allTimeFilter = statsDayFilter({ from: null, to: null, store: "web" });
+  const [promoters, periodFacts, allTimeFacts] = await Promise.all([
+    listSellers(container, "promoter"),
+    sellerFactOrders(container, periodFilter),
+    sellerFactOrders(container, allTimeFilter),
+  ]);
+  const ids = promoters.map((p) => p.id);
+  const [visitMap, payoutMap, sources] = await Promise.all([
+    visitStatsBySeller(container, { from: range.from ?? null, to: range.to ?? null, sellerIds: ids }),
+    listPayoutsBySellers(container, ids),
+    referralSourcesByOrder(
+      container,
+      periodFacts.orders.filter((o) => o.channel === "web" && o.seller_code).map((o) => o.order_id)
+    ),
+  ]);
+
+  const toOrders = (facts: typeof periodFacts.orders, withSources: boolean): StatOrder[] =>
+    facts
+      .filter((o) => o.channel === "web")
+      .map((o) => ({
+        id: o.order_id,
+        seller_code: o.seller_code,
+        seller_id: null,
+        channel: "web",
+        total: o.total,
+        tax_total: o.tax,
+        shipping_total: 0,
+        net_cents_lines: o.net_cents_lines,
+        terminal: null,
+        created_at: o.sold_at,
+        seller_source: withSources ? (sources.get(o.order_id) ?? null) : null,
+        units: o.units,
+      }));
+
+  const periodOrders = toOrders(periodFacts.orders, true);
+  const allTimeOrders = toOrders(allTimeFacts.orders, false);
+
+  let profitByOrder: Map<string, number> | null = null;
+  if (profitLoader) {
+    const byCode = new Map(promoters.map((s) => [s.code, true]));
+    const matchedIds = periodOrders.filter((o) => attributeSale(o, new Map(), byCode)).map((o) => o.id as string);
+    const econ = await profitLoader(periodFilter, matchedIds);
+    profitByOrder = new Map([...econ].map(([id, e]) => [id, e.profit / 100]));
+  }
+
+  const grouped = groupSellerStats(periodOrders, promoters, profitByOrder);
+  const allTimeGrouped = groupSellerStats(allTimeOrders, promoters, null);
+  const allTimeById = new Map(allTimeGrouped.sellers.map((r) => [r.id, r]));
+
+  const visitBySourceAll = new Map<string, { visits: number; unique_visitors: number }>();
+  const rows: PromoterStatRow[] = grouped.sellers.map((s) => {
+    const v = visitMap.get(s.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
+    for (const src of v.visits_by_source) {
+      const prev = visitBySourceAll.get(src.source) ?? { visits: 0, unique_visitors: 0 };
+      prev.visits += src.visits;
+      prev.unique_visitors += src.unique_visitors;
+      visitBySourceAll.set(src.source, prev);
+    }
+    const allEarned = allTimeById.get(s.id)?.commission ?? 0;
+    const bal = computePayoutBalance(allEarned, payoutMap.get(s.id) ?? []);
+    return {
+      ...s,
+      visits: v.visits,
+      unique_visitors: v.unique_visitors,
+      conversion_rate: conversionRatePct(s.orders, v.unique_visitors),
+      visits_by_source: v.visits_by_source,
+      commission_all_time: bal.earned,
+      commission_paid: bal.paid,
+      commission_pending: bal.pending,
+    };
+  });
+
+  const mergedSourceKeys = new Set<string>([...grouped.sources.map((s) => s.source), ...visitBySourceAll.keys()]);
+  const orderSourceMap = new Map(grouped.sources.map((s) => [s.source, s]));
+  const mergedSources = [...mergedSourceKeys]
+    .map((source) => {
+      const o = orderSourceMap.get(source);
+      const v = visitBySourceAll.get(source);
+      return {
+        source,
+        orders: o?.orders ?? 0,
+        revenue: o?.revenue ?? 0,
+        visits: v?.visits ?? 0,
+        unique_visitors: v?.unique_visitors ?? 0,
+      };
+    })
+    .sort((a, b) => b.revenue - a.revenue || b.orders - a.orders || b.visits - a.visits || a.source.localeCompare(b.source));
+
+  const totals = rows.reduce(
+    (acc, r) => ({
+      active: acc.active + (r.active ? 1 : 0),
+      visits: acc.visits + r.visits,
+      unique_visitors: acc.unique_visitors + r.unique_visitors,
+      orders: acc.orders + r.orders,
+      conversion_rate: 0,
+      revenue: round2(acc.revenue + r.revenue),
+      net_revenue: round2(acc.net_revenue + r.net_revenue),
+      commission: round2(acc.commission + r.commission),
+      commission_paid: round2(acc.commission_paid + r.commission_paid),
+      commission_pending: round2(acc.commission_pending + r.commission_pending),
+    }),
+    {
+      active: 0,
+      visits: 0,
+      unique_visitors: 0,
+      orders: 0,
+      conversion_rate: 0,
+      revenue: 0,
+      net_revenue: 0,
+      commission: 0,
+      commission_paid: 0,
+      commission_pending: 0,
+    }
+  );
+  totals.conversion_rate = conversionRatePct(totals.orders, totals.unique_visitors);
+
+  return {
+    from: range.from ?? null,
+    to: range.to ?? null,
+    promoters: rows,
+    totals,
+    unattributed: grouped.unattributed,
+    sources: mergedSources,
+    access: { profit: profitLoader !== null },
+    truncated: periodFacts.truncated || allTimeFacts.truncated,
   };
 }
 

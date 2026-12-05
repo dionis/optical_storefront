@@ -58,9 +58,10 @@ export function absoluteImageUrls(values: ReadonlyArray<unknown>, base: string =
 
 /** Folder of the catalogue uploads (`POST /admin/catalog/uploads`) in the public bucket. */
 export const CATALOG_UPLOAD_PREFIX = "catalog";
+export const PROMOTER_UPLOAD_PREFIX = "promoters";
 
-/** A storage key for an upload: `catalog/<timestamp>-<safe name>`. Pure. */
-export function catalogUploadKey(originalName: string, now = Date.now()): string {
+/** A storage key for an upload: `<prefix>/<timestamp>-<safe name>`. Pure. */
+function uploadKey(prefix: string, originalName: string, now = Date.now()): string {
   const safe =
     String(originalName || "image")
       .normalize("NFD")
@@ -69,5 +70,13 @@ export function catalogUploadKey(originalName: string, now = Date.now()): string
       .replace(/[^a-z0-9.]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(-80) || "image";
-  return `${CATALOG_UPLOAD_PREFIX}/${now}-${safe}`;
+  return `${prefix}/${now}-${safe}`;
+}
+
+export function catalogUploadKey(originalName: string, now = Date.now()): string {
+  return uploadKey(CATALOG_UPLOAD_PREFIX, originalName, now);
+}
+
+export function promoterUploadKey(originalName: string, now = Date.now()): string {
+  return uploadKey(PROMOTER_UPLOAD_PREFIX, originalName, now);
 }

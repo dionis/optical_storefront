@@ -101,5 +101,7 @@ export async function proxyToVisionMeasure(
   res
     .status(upstream.status)
     .setHeader("Content-Type", upstream.headers.get("content-type") || "application/json")
+    .setHeader("Cache-Control", "no-store, private")
+    .setHeader("Pragma", "no-cache")
   res.send(text)
 }

@@ -70,6 +70,14 @@ export const AUDIT_ACTIONS = [
   "store.hours",
   // A sale recorded with an earlier date (lib/sale-date.ts): the day chosen, the real day, the note.
   "sale.backdate",
+  // Online-store referral promoters & payouts.
+  "promoter.create",
+  "promoter.update",
+  "promoter.delete",
+  "promoter.self_update",
+  "promoter.payout_change",
+  "referral.payout_create",
+  "referral.payout_void",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

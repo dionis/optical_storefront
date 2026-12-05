@@ -91,7 +91,7 @@ const TINY_PX =
 // Reduce el peso de las fotos antes de enviarlas (Gemini submuestrea igual): baja a
 // máx. 800 px por el lado mayor y recomprime a JPEG. Menos bytes = menos latencia,
 // lo que mantiene la medición por debajo del límite del gateway (sin 502).
-async function shrink(dataUrl, max = 800, quality = 0.82) {
+async function shrink(dataUrl, max = 800, quality = 0.82, skipBytes = 120000) {
   if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image"))
     return dataUrl || null;
   if (typeof document === "undefined") return dataUrl;
@@ -103,7 +103,9 @@ async function shrink(dataUrl, max = 800, quality = 0.82) {
       im.src = dataUrl;
     });
     const scale = Math.min(1, max / Math.max(img.width, img.height));
-    if (scale >= 1 && dataUrl.length < 120000) return dataUrl; // ya es liviana
+    if (scale >= 1 && dataUrl.length < skipBytes && dataUrl.startsWith("data:image/jpeg")) {
+      return dataUrl; // ya es liviana y JPEG
+    }
     const w = Math.max(1, Math.round(img.width * scale));
     const h = Math.max(1, Math.round(img.height * scale));
     const cv = document.createElement("canvas");
@@ -251,14 +253,24 @@ export async function startMeasurementJob({
       ].filter(Boolean).join(", ")}. Usa estas dimensiones como referencia del marco.`
     : "";
 
+  const faceMax = render ? 1536 : 800;
+  const faceQuality = render ? 0.92 : 0.82;
+  const faceSkip = render ? 650000 : 120000;
+  const frameMax = render ? 1024 : 640;
+  const frameQuality = render ? 0.88 : 0.82;
+  const frameSkip = render ? 350000 : 120000;
+
   const [faceSmall, sideSmall, glassesSmall, glassesListSmall] = await Promise.all([
-    shrink(faceImage),
+    shrink(faceImage, faceMax, faceQuality, faceSkip),
     shrink(sideImage, 800, 0.82),
-    shrink(glassesImage, 640, 0.82),
-    Promise.all((glassesImages || []).filter(Boolean).map((g) => shrink(g, 640, 0.82))),
+    shrink(glassesImage, frameMax, frameQuality, frameSkip),
+    Promise.all((glassesImages || []).filter(Boolean).map((g) => shrink(g, frameMax, frameQuality, frameSkip))),
   ]);
 
   const framesSmall = (glassesListSmall || []).filter(Boolean);
+  if (render && !glassesSmall && framesSmall.length === 0) {
+    throw new Error("No se pudo cargar la foto de la montura seleccionada. Inténtalo de nuevo.");
+  }
   const payload = {
     faceImage: faceSmall,
     glassesImage: glassesSmall || framesSmall[0] || TINY_PX,
@@ -272,6 +284,7 @@ export async function startMeasurementJob({
     strategy: "A",
     lang,
     renderTryOn: render,
+    skipMeasurement: Boolean(render && context?.landmarksNormalized),
     // Perfil deshabilitado: no hay foto lateral del paciente, así que cualquier
     // perfil sería una invención del modelo, no una prueba de nada.
     renderProfile: false,
@@ -326,7 +339,7 @@ export async function startMeasurementJob({
 export async function pollMeasurementJob(jobId, { onProgress = null, signal } = {}) {
   const started = Date.now();
   const MAX_MS = 8 * 60 * 1000; // 8 min de seguridad
-  const STEP_MS = 3000;
+  const STEP_MS = 1200;
   let misses = 0;
   for (;;) {
     if (signal?.aborted) throw Object.assign(new Error("cancelado"), { code: "aborted" });
@@ -342,7 +355,7 @@ export async function pollMeasurementJob(jobId, { onProgress = null, signal } = 
     } catch (e) {
       if (e?.name === "AbortError") throw Object.assign(new Error("cancelado"), { code: "aborted" });
       // Hipo de red al preguntar: reintenta unas cuantas veces antes de rendirse.
-      if (++misses > 20) throw new Error("Se perdió la conexión con el servicio de medición.");
+      if (++misses > 40) throw new Error("Se perdió la conexión con el servicio de medición.");
       continue;
     }
     misses = 0;
@@ -406,9 +419,9 @@ export function pickMeasurement(resp) {
     facial.corridorHeightRightMM ?? facial.corridorHeightLeftMM ??
     capri.progressiveHeightMM ?? null;
   return {
-    ok: Boolean(first?.ok),
-    errorCode: first?.errorCode || null,
-    error: first?.error || null,
+    ok: Boolean(first?.ok || resp?.tryOn?.ok),
+    errorCode: first?.errorCode || resp?.tryOn?.errorCode || null,
+    error: first?.error || resp?.tryOn?.error || null,
     measurements: m,
     pd,
     pdRight: facial.pdRightMM ?? null,
@@ -420,6 +433,14 @@ export function pickMeasurement(resp) {
     suitable: prog.suitable ?? null,
     frontImage: resp?.tryOn?.imageDataUrl || null,
     profileImage: resp?.tryOnProfile?.imageDataUrl || null,
+    tryOnMeta: resp?.tryOn
+      ? {
+          provider: resp.tryOn.provider || null,
+          model: resp.tryOn.model || null,
+          method: resp.tryOn.method || null,
+          fallbackFrom: resp.tryOn.fallbackFrom || null,
+        }
+      : null,
     warnings: m?.warnings || [],
     fitScore: m?.fit?.score ?? null,
   };

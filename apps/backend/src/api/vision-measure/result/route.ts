@@ -99,6 +99,19 @@ export async function POST(
       ? (body.measurements as Record<string, unknown>)
       : {};
 
+  const rawMeta =
+    body.render_meta && typeof body.render_meta === "object"
+      ? (body.render_meta as Record<string, unknown>)
+      : null;
+  const render_meta = rawMeta
+    ? {
+        provider: asStr(rawMeta.provider),
+        model: asStr(rawMeta.model),
+        method: asStr(rawMeta.method),
+        fallback_from: asStr(rawMeta.fallbackFrom ?? rawMeta.fallback_from),
+      }
+    : null;
+
   const manifest = {
     id,
     created_at: new Date().toISOString(),
@@ -109,6 +122,7 @@ export async function POST(
     color_name: asStr(body.color_name),
     for_whom: asStr(body.for_whom),
     patient_name: asStr(body.patient_name),
+    render_meta,
     measurements,
     image_key: imageKey, // presigned on read
     image_url: imageUrl, // external, used as-is on read

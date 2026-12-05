@@ -2229,7 +2229,7 @@ export async function syncOrderToSheet(
   orderId: string,
   event: string,
   tracking?: { number?: string | null; url?: string | null },
-  options: { history?: boolean; note?: string } = {}
+  options: { history?: boolean; note?: string; rethrowQuota?: boolean } = {}
 ): Promise<void> {
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER);
   const cfg = gsheetConfig();
@@ -2280,12 +2280,74 @@ export async function syncOrderToSheet(
   } catch (error) {
     // La hoja jamás tumba un pedido ni un cambio de etapa.
     logger.error(`[gsheet] order ${orderId} (${event}) could not be mirrored: ${(error as Error).message}`);
+    if (options.rethrowQuota && isQuotaError(error)) throw error;
   }
 }
 
 /** Helper para cambios de etapa desde el panel. */
 export function sheetStageEvent(stage: OrderStage): string {
   return `etapa: ${stage}`;
+}
+
+/** Detecta errores de cuota / rate limit (HTTP 429 / RESOURCE_EXHAUSTED) de Google Sheets. */
+export function isQuotaError(error: unknown): boolean {
+  const msg = String((error as Error)?.message ?? error ?? "");
+  return /\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(msg);
+}
+
+/**
+ * Compara una fila leída con `UNFORMATTED_VALUE` frente a la fila generada por `buildRows`.
+ * Sheets omite celdas vacías al final de la fila, así que se compara hasta `next.length`.
+ */
+export function sheetRowsEqual(existing: unknown[] | undefined, next: Cell[]): boolean {
+  for (let i = 0; i < next.length; i++) {
+    const a = existing?.[i] ?? "";
+    const b = next[i] ?? "";
+    if (typeof b === "number") {
+      if (a === "" || !Number.isFinite(Number(a)) || Math.abs(Number(a) - b) >= 1e-6) return false;
+    } else if (String(a).trim() !== String(b).trim()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+interface OrderTableRowSnapshot {
+  rowNumber: number;
+  values: unknown[];
+  status: string;
+  tracking: string;
+}
+
+/** Lee toda la tabla Pedidos en una sola llamada para evitar N+1 lecturas durante el backfill. */
+async function readOrderTableSnapshot(
+  cfg: GsheetConfig,
+  table: OrdersTable
+): Promise<Map<string, OrderTableRowSnapshot>> {
+  const from = columnLetter(table.startCol);
+  const to = columnLetter(table.startCol + ORDER_COLUMNS.length - 1);
+  const range = `${quoteSheet(table.sheetTitle)}!${from}${table.headerRow + 2}:${to}`;
+  const resp = await sheetsFetch(
+    cfg,
+    `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`
+  );
+  if (!resp.ok) throw await failure("read order table", resp);
+  const values = ((await resp.json()) as { values?: unknown[][] }).values ?? [];
+  const keyIdx = ocol("Pedido");
+  const statusIdx = ocol("Estado");
+  const trackingIdx = ocol("Guía (tracking)");
+  const map = new Map<string, OrderTableRowSnapshot>();
+  values.forEach((row, idx) => {
+    const key = String(row?.[keyIdx] ?? "").trim();
+    if (!/^#\d+$/.test(key)) return;
+    map.set(key, {
+      rowNumber: table.headerRow + 2 + idx,
+      values: row ?? [],
+      status: String(row?.[statusIdx] ?? "").trim(),
+      tracking: String(row?.[trackingIdx] ?? "").trim(),
+    });
+  });
+  return map;
 }
 
 /**
@@ -2312,43 +2374,119 @@ export async function backfillOrdersToSheet(container: MedusaContainer): Promise
     // haya guardado nada en el panel desde el último arranque.
     await mirrorCostRulesToSheet(container);
     await mirrorPricesToSheet(container);
-    const col = columnLetter(table.startCol);
-    const resp = await sheetsFetch(cfg, `/values/${encodeURIComponent(`${quoteSheet(table.sheetTitle)}!${col}:${col}`)}`);
-    const values = resp.ok ? (((await resp.json()) as { values?: string[][] }).values ?? []) : [];
-    const present = new Set(values.slice(table.headerRow + 1).map((r) => r?.[0]).filter(Boolean));
+
+    // UNA sola lectura de toda la tabla Pedidos (antes hacía 1 lectura por pedido
+    // y agotaba los 60 req/min de Google Sheets al pasar de ~30 pedidos).
+    const snapshot = await readOrderTableSnapshot(cfg, table);
 
     const query = container.resolve(ContainerRegistrationKeys.QUERY);
     const { data } = await query.graph({ entity: "order", fields: ["id", "display_id", "metadata"], pagination: { take: 500, order: { created_at: "ASC" } } });
     const all = (data ?? []) as Array<Record<string, any>>;
-    const missing = all.filter((o) => !present.has(`#${o.display_id}`));
-    for (const o of missing) await syncOrderToSheet(container, String(o.id), "resincronizado");
-    // Los que ya están se refrescan en la tabla (estado, importes, tracking)
-    // sin añadir filas al historial: así la tabla nunca se queda desfasada.
-    // Una fila que el dueño acaba de editar (difiere del espejo) NO se toca:
-    // el vigilante la aplicará; refrescarla ahora borraría su cambio. Se
-    // relee justo antes de cada fila (el refresco completo tarda más de un
-    // minuto y el dueño puede estar editando mientras tanto).
-    const pendingEdit = async (key: string, mirror: SheetMirror | undefined): Promise<boolean> => {
-      if (!mirror) return false;
+
+    let added = 0;
+    const missing = all.filter((o) => !snapshot.has(`#${o.display_id}`));
+    for (const o of missing) {
       try {
-        const row = (await readEditableRows(cfg, table)).find((r) => r.key === key);
-        return Boolean(row && (row.status !== mirror.status || row.tracking !== (mirror.tracking ?? "")));
-      } catch (error) {
-        logger.warn(`[gsheet] backfill: no se pudieron leer las columnas editables (${(error as Error).message})`);
-        return true; // ante la duda, no pisar
+        await syncOrderToSheet(container, String(o.id), "resincronizado", undefined, { rethrowQuota: true });
+        added++;
+      } catch (err) {
+        if (isQuotaError(err)) {
+          logger.warn("[gsheet] backfill detenido por límite de cuota de Google Sheets (429); continuará en la próxima pasada.");
+          return added;
+        }
       }
-    };
+    }
+
+    // Refresco en lote solo de las filas que realmente cambiaron, comprobando
+    // ediciones pendientes del dueño en memoria (0 lecturas adicionales a Sheets).
+    const from = columnLetter(table.startCol);
+    const to = columnLetter(table.startCol + ORDER_COLUMNS.length - 1);
+    const archivoCol = ocol("Archivo");
+    const adminUrl = `${defaultStorefrontOrigin()}/admin`;
+    const valueUpdates: Array<{ range: string; values: [Cell[]] }> = [];
+    const richRequests: unknown[] = [];
+    const mirrorUpdates: Array<{ order: Record<string, any>; mirror: SheetMirror }> = [];
+    let unchanged = 0;
+
     for (const o of all) {
       const key = `#${o.display_id}`;
-      if (!present.has(key)) continue;
-      if (await pendingEdit(key, (o.metadata ?? {})["gsheet_mirror"] as SheetMirror | undefined)) {
+      const existing = snapshot.get(key);
+      if (!existing) continue;
+      const mirror = (o.metadata ?? {})["gsheet_mirror"] as SheetMirror | undefined;
+      if (mirror && (existing.status !== mirror.status || existing.tracking !== (mirror.tracking ?? ""))) {
         logger.info(`[gsheet] backfill: ${key} tiene una edición pendiente en la hoja; no se refresca.`);
         continue;
       }
-      await syncOrderToSheet(container, String(o.id), "refresco", undefined, { history: false });
+
+      const order = await loadOrderForSheet(container, String(o.id));
+      if (!order) continue;
+      const extras = await loadRowExtras(container, order, logger);
+      const cost = await loadCostForSheet(container, order, logger);
+      const built = buildRows(order, "refresco", { ...extras, adminUrl, cost });
+
+      if (sheetRowsEqual(existing.values, built.orderRow)) {
+        unchanged++;
+        if (!mirror || mirror.status !== built.mirror.status || mirror.tracking !== built.mirror.tracking) {
+          mirrorUpdates.push({ order, mirror: built.mirror });
+        }
+        continue;
+      }
+
+      valueUpdates.push({
+        range: `${quoteSheet(table.sheetTitle)}!${from}${existing.rowNumber}:${to}${existing.rowNumber}`,
+        values: [built.orderRow],
+      });
+      if (built.fileLinks.length) {
+        richRequests.push({
+          updateCells: {
+            range: {
+              sheetId: table.sheetId,
+              startRowIndex: existing.rowNumber - 1,
+              endRowIndex: existing.rowNumber,
+              startColumnIndex: table.startCol + archivoCol,
+              endColumnIndex: table.startCol + archivoCol + 1,
+            },
+            rows: [{ values: [richTextCell(String(built.orderRow[archivoCol] ?? ""), built.fileLinks)] }],
+            fields: "userEnteredValue,textFormatRuns",
+          },
+        });
+      }
+      mirrorUpdates.push({ order, mirror: built.mirror });
     }
-    if (missing.length) logger.info(`[gsheet] backfill: ${missing.length} pedido(s) añadidos a la hoja.`);
-    return missing.length;
+
+    const CHUNK = 50;
+    try {
+      for (let i = 0; i < valueUpdates.length; i += CHUNK) {
+        const resp = await sheetsFetch(cfg, "/values:batchUpdate", {
+          method: "POST",
+          body: JSON.stringify({ valueInputOption: "RAW", data: valueUpdates.slice(i, i + CHUNK) }),
+        });
+        if (!resp.ok) throw await failure("batchUpdate values", resp);
+      }
+      for (let i = 0; i < richRequests.length; i += CHUNK) {
+        await batchUpdate(cfg, richRequests.slice(i, i + CHUNK));
+      }
+    } catch (err) {
+      if (isQuotaError(err)) {
+        logger.warn("[gsheet] backfill detenido por límite de cuota de Google Sheets (429); continuará en la próxima pasada.");
+        return added;
+      }
+      throw err;
+    }
+
+    for (const { order, mirror } of mirrorUpdates) {
+      try {
+        await rememberMirror(container, order, mirror);
+      } catch (error) {
+        logger.warn(`[gsheet] order ${order.id}: mirror not saved (${(error as Error).message})`);
+      }
+    }
+
+    const refreshed = valueUpdates.length;
+    if (added > 0 || refreshed > 0) {
+      logger.info(`[gsheet] backfill: ${added} pedido(s) añadidos, ${refreshed} actualizados (sin cambios: ${unchanged}).`);
+    }
+    return added;
   } catch (error) {
     logger.warn(`[gsheet] backfill no realizado: ${(error as Error).message}`);
     return 0;
