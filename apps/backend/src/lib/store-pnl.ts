@@ -1,8 +1,9 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { bucketSum, loadLedger } from "./financial-statement";
+import { bucketSum, entityWaterfall, loadLedger } from "./financial-statement";
 import { frameCostsLoaded } from "./frame-cost";
 import { lensCellCostsKnown } from "./lens-cost";
 import { costSourcesMissing } from "./sales-insights";
+import type { Waterfall } from "./finance-waterfall";
 import { computePnl, type Pnl } from "./store-costs";
 
 /**
@@ -36,13 +37,15 @@ export interface StorePnl extends Pnl {
   name: string;
   kind: string;
   sales_count: number;
+  /** T18: the single account of the store's month (cost = materials only; fee by sale; reserva and manual costs listed apart). `contribution`/`result`/`payment_fees` above are OBSOLETE. */
+  waterfall: Waterfall;
   settlement: { pct: number; store_share: number; owner_share: number } | null;
 }
 
 export interface MonthPnl {
   month: string;
   stores: StorePnl[];
-  total: Pnl;
+  total: Pnl & { waterfall: Waterfall };
   sellers: Array<{ seller_id: string | null; seller_code: string | null; net_sales: number; pct: number | null; commission: number }>;
   cost_rules_missing: boolean;
   /**
@@ -96,10 +99,12 @@ export async function monthPnl(container: MedusaContainer, month: string, storeI
       name: s.name,
       kind: s.kind,
       sales_count: e?.sales_count ?? 0,
+      waterfall: entityWaterfall(e ? [e] : []),
       settlement: s.kind !== "own" && s.kind !== "online" && pct !== null ? { pct, store_share: c(Math.round((net * pct) / 100)), owner_share: c(net - Math.round((net * pct) / 100)) } : null,
     };
   });
   const sum = (k: keyof Pnl) => stores.reduce((acc, x) => acc + Math.round(Number(x[k]) * 100), 0);
+  const shown = shownStores.map((s) => lm.entities.get(s.id)).filter((e): e is NonNullable<typeof e> => Boolean(e));
   const total = toDollars(
     computePnl({
       net_sales: sum("net_sales"),
@@ -112,11 +117,12 @@ export async function monthPnl(container: MedusaContainer, month: string, storeI
       shared: sum("shared"),
     })
   );
+  const totalWithWaterfall = { ...total, waterfall: entityWaterfall(shown) };
   // "No cost of goods defined yet": the same predicate as the Executive
   // (lib/sales-insights.ts costSourcesMissing) — no material rule with an
   // amount AND no supplier list AND no lens cell cost. `listCostRules` (inside
   // the ledger) warmed both caches, so the two screens answer the same banner.
-  return { month, stores, total, sellers: lm.sellers, item_charges: itemChargesOf(lm.entities, shownStores.map((x) => x.id)), cost_rules_missing: costSourcesMissing(rules, frameCostsLoaded(), lensCellCostsKnown()) };
+  return { month, stores, total: totalWithWaterfall, sellers: lm.sellers, item_charges: itemChargesOf(lm.entities, shownStores.map((x) => x.id)), cost_rules_missing: costSourcesMissing(rules, frameCostsLoaded(), lensCellCostsKnown()) };
 }
 
 function toDollars(p: Pnl): Pnl {

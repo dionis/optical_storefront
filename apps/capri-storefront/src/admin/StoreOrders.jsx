@@ -48,6 +48,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
+import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
 import { adminGet } from "./adminApi.js";
 import { isDemoLogin } from "./adminAuth.js";
@@ -130,7 +131,7 @@ export function salesTotals(rows) {
     if (r.profit != null) {
       t.hasEcon = true;
       t.net += Number(r.net) || 0;
-      t.cost += (Number(r.cost) || 0) + (Number(r.fee) || 0);
+      t.cost += r.waterfall ? Number(r.waterfall.cogs) || 0 : Number(r.cost) || 0;
       t.profit += Number(r.profit) || 0;
       if (r.missing_cost) t.missing += 1;
     }
@@ -286,7 +287,8 @@ export function lateDaysOf(r, board, stage, now = Date.now()) {
 }
 export const isLate = (r, board, stage, now = Date.now()) => lateDaysOf(r, board, stage, now) != null;
 
-const costOf = (r) => (r.cost == null ? null : (Number(r.cost) || 0) + (Number(r.fee) || 0));
+// T18: «Costo» = solo materiales (la comisión del cobro es un gasto variable aparte).
+const costOf = (r) => (r.waterfall ? r.waterfall.cogs : r.cost == null ? null : Number(r.cost) || 0);
 
 /** Nº de la venta como se imprime: el número de caja o «Web» + cola del id. */
 export const saleNumber = (r, t) => r.number || (r.channel === "web" ? `${t("adm.ex.so.web")} ${String(r.order_id || "").slice(-6)}` : r.order_id);
@@ -679,7 +681,7 @@ export function StoreOrdersTable({ data, rows: givenRows, storeLabel, onOpen, co
                   <td data-label={t("adm.rpt.col.lens")} className="so-items muted" title={r.items}>{saleLens(r, { t, lang }) || "—"}</td>
                   <td data-label={t("adm.ex.so.price")} className="r num"><b>{m(r.total)}</b></td>
                   <td data-label={t("adm.ex.so.discount")} className="r num muted">{Number(r.discount) > 0 ? `−${m(r.discount)}` : "—"}</td>
-                  {showEcon && <td data-label={t("adm.ex.so.cost")} className="r num">{costOf(r) == null ? "—" : m(costOf(r))}{r.missing_cost && <span className="adm-chip warn so-warn" title={t("adm.ex.so.missingCost")}><Icon name="alert" size={10} /></span>}</td>}
+                  {showEcon && <td data-label={t("adm.ex.so.cost")} className="r num">{costOf(r) == null ? "—" : (r.order_id || r.id) ? <CostBreakdown orderId={r.order_id || r.id} expected={costOf(r)}>{m(costOf(r))}</CostBreakdown> : m(costOf(r))}{r.missing_cost && <span className="adm-chip warn so-warn" title={t("adm.ex.so.missingCost")}><Icon name="alert" size={10} /></span>}</td>}
                   <td data-label={t("adm.ex.so.commission")} className="r num">{showCommission ? (r.commission == null ? "—" : m(r.commission)) : hidden}</td>
                   {showEcon && <td data-label={t("adm.ex.so.profit")} className="r num">{profit == null ? "—" : <b className={profit < 0 ? "neg" : "pos"}>{m(profit)}</b>}</td>}
                   {showEcon && <td data-label={t("adm.ex.so.margin")} className="r num"><span className={`margin-pct ${r.margin_pct == null ? "" : r.margin_pct >= 30 ? "good" : r.margin_pct >= 15 ? "mid" : "bad"}`}>{pct(r.margin_pct)}</span></td>}

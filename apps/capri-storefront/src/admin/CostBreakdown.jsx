@@ -1,0 +1,160 @@
+// «Desglose del costo» (T18). UN solo componente para todas las pantallas del panel:
+// botón accesible + modal. Dos modos:
+//   · orden  (orderId): GET /admin/costing/orders/:id → líneas exactas (concepto, de
+//     dónde sale, cant.×unitario, importe), subtotal «Costo de lo vendido» y la cascada.
+//   · agregado (from/to/store): GET /admin/costing/summary → composición por tipo
+//     (montura, lente, fotocromático, AR, laboratorio, otros) y cada pedido.
+// Aquí no se calcula nada contable: se presentan las partes que manda el servidor
+// (`waterfall`, `cogs_by_type`) y se avisa si no suman lo que la pantalla muestra.
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useLang } from "../i18n/LanguageContext.jsx";
+import { fetchOrderCost, fetchCostSummary } from "./adminCosting.js";
+import { money } from "./adminOrders.js";
+import "./cost-breakdown.css";
+
+const TYPES = ["frame", "lens", "photo", "ar", "lab", "other"];
+const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
+export function Cascade({ w, m, t }) {
+  if (!w) return null;
+  const v = w.variable || {};
+  const rows = [
+    ["gross", t("adm.cb.gross"), w.gross, ""],
+    w.tax ? ["tax", t("adm.cb.tax"), w.tax, "− "] : null,
+    ["net", t("adm.cb.net"), w.net, "", true],
+    ["cogs", t("adm.cb.cost"), w.cogs, "− "],
+    ["gp", t("adm.cb.grossProfit"), w.gross_profit, "", true, w.gross_profit_pct],
+    v.seller_commission ? ["sc", t("adm.cb.sellerCommission"), v.seller_commission, "− "] : null,
+    v.payment_fee ? ["fee", t("adm.cb.paymentFee"), v.payment_fee, "− "] : null,
+    ...(v.percent_rules || []).filter((x) => x.amount).map((x) => ["pr-" + x.key, x.label, x.amount, "− "]),
+    v.manual ? ["man", t("adm.cb.manual"), v.manual, "− "] : null,
+    v.total ? ["ct", t("adm.cb.contribution"), w.contribution, "", true, w.contribution_pct] : null,
+  ].filter(Boolean);
+  return (
+    <table className="cb-table cb-cascade" data-testid="cb-cascade">
+      <caption>{t("adm.cb.cascade")}</caption>
+      <tbody>
+        {rows.map(([k, label, val, sign, strong, p]) => (
+          <tr key={k} className={strong ? "strong" : ""} data-row={k}>
+            <th scope="row">{label}</th>
+            <td className="num">{sign}{m(val)}{p != null && <small> · {p} %</small>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function OrderBody({ d, m, t, onDefine, expected }) {
+  const lines = (d.lines || []).filter((l) => l.group === "material" || l.group === "manual");
+  const sum = r2(lines.reduce((a, l) => a + (Number(l.subtotal) || 0), 0));
+  const cogs = d.waterfall ? r2(d.waterfall.cogs) : sum;
+  const off = expected != null && Math.abs(r2(expected) - cogs) > 0.005;
+  return (
+    <>
+      <table className="cb-table" data-testid="cb-lines">
+        <thead><tr><th>{t("adm.cb.concept")}</th><th>{t("adm.cb.source")}</th><th className="r">{t("adm.cb.qtyUnit")}</th><th className="r">{t("adm.cb.amount")}</th></tr></thead>
+        <tbody>
+          {lines.map((l) => {
+            const undef = l.basis_code === "undefined" || l.missing;
+            return (
+              <tr key={l.key} className={undef ? "undef" : ""} data-testid="cb-line">
+                <td data-label={t("adm.cb.concept")}>{l.label}</td>
+                <td data-label={t("adm.cb.source")}>{undef ? <span className="cb-amber">{t("adm.cb.undefined")}</span> : (t(`adm.cb.basis.${l.basis_code}`) !== `adm.cb.basis.${l.basis_code}` ? t(`adm.cb.basis.${l.basis_code}`) : l.basis)}{l.basis_ref ? <small> {l.basis_ref}</small> : null}
+                  {undef && onDefine && <button type="button" className="adm-btn-link" onClick={onDefine}>{t("adm.cb.define")}</button>}</td>
+                <td className="r num" data-label={t("adm.cb.qtyUnit")}>{l.qty ?? 1} × {m(l.unit ?? l.amount)}</td>
+                <td className="r num" data-label={t("adm.cb.amount")}>{m(l.subtotal)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot><tr className="strong"><td colSpan={3}>{t("adm.cb.cogsTotal")}</td><td className="r num" data-testid="cb-cogs">{m(cogs)}</td></tr></tfoot>
+      </table>
+      {off && <p className="cb-warn" role="alert">{t("adm.cb.mismatch", { shown: m(expected), real: m(cogs) })}</p>}
+      <Cascade w={d.waterfall} m={m} t={t} />
+    </>
+  );
+}
+
+function AggBody({ d, m, t, onOrder, expected }) {
+  const byType = d.cogs_by_type || {};
+  const total = r2(d.waterfall?.cogs ?? TYPES.reduce((a, k) => a + (Number(byType[k]) || 0), 0));
+  const sumTypes = r2(TYPES.reduce((a, k) => a + (Number(byType[k]) || 0), 0));
+  const off = expected != null && Math.abs(r2(expected) - total) > 0.005;
+  const orders = (d.orders || []).filter((o) => Number(o.cogs) > 0 || o.cogs === 0);
+  return (
+    <>
+      <table className="cb-table" data-testid="cb-types">
+        <thead><tr><th>{t("adm.cb.type")}</th><th className="r">{t("adm.cb.amount")}</th></tr></thead>
+        <tbody>{TYPES.map((k) => <tr key={k}><td>{t(`adm.cb.type.${k}`)}</td><td className="r num">{m(byType[k] || 0)}</td></tr>)}</tbody>
+        <tfoot><tr className="strong"><td>{t("adm.cb.cogsTotal")}</td><td className="r num" data-testid="cb-cogs">{m(total)}</td></tr></tfoot>
+      </table>
+      {Math.abs(sumTypes - total) > 0.005 && <p className="cb-warn" role="alert">{t("adm.cb.typesGap", { v: m(total - sumTypes) })}</p>}
+      {off && <p className="cb-warn" role="alert">{t("adm.cb.mismatch", { shown: m(expected), real: m(total) })}</p>}
+      <Cascade w={d.waterfall} m={m} t={t} />
+      <table className="cb-table" data-testid="cb-orders">
+        <caption>{t("adm.cb.byOrder")}</caption>
+        <thead><tr><th>{t("adm.cb.order")}</th><th className="r">{t("adm.cb.cost")}</th></tr></thead>
+        <tbody>{orders.map((o) => (
+          <tr key={o.id}><td><button type="button" className="adm-btn-link" onClick={() => onOrder(o.id)}>#{o.display_id ?? o.id}</button></td><td className="r num">{m(o.cogs)}</td></tr>
+        ))}</tbody>
+      </table>
+    </>
+  );
+}
+
+export function CostBreakdownModal({ orderId, from, to, store, seller, expected, title, onClose, onDefine }) {
+  const { t, lang } = useLang();
+  const m = (v) => money(Number(v) || 0, "usd", lang);
+  const [sel, setSel] = useState(orderId || null);
+  const [st, setSt] = useState({ s: "loading" });
+  useEffect(() => {
+    let on = true;
+    setSt({ s: "loading" });
+    const p = sel ? fetchOrderCost(sel) : fetchCostSummary({ from, to, store, seller });
+    p.then((d) => on && setSt({ s: "ok", d })).catch(() => on && setSt({ s: "error" }));
+    return () => { on = false; };
+  }, [sel, from, to, store, seller]);
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, [onClose]);
+  const exp = sel === orderId ? expected : null;
+  return createPortal(
+    <div className="cb-wrap">
+      <div className="cb-backdrop" onClick={onClose} />
+      <div className="cb-panel" role="dialog" aria-modal="true" aria-label={title || t("adm.cb.title")} data-testid="cost-breakdown">
+        <header className="cb-head">
+          <div><h3>{title || t("adm.cb.title")}{sel && st.d?.display_id ? ` · #${st.d.display_id}` : ""}</h3><small>{t("adm.cb.sub")}</small></div>
+          <div className="cb-actions">
+            {sel && !orderId && <button type="button" className="adm-btn ghost" onClick={() => setSel(null)}>{t("adm.cb.back")}</button>}
+            <button type="button" className="adm-btn ghost" onClick={() => window.print()}>{t("adm.cb.print")}</button>
+            <button type="button" className="adm-btn ghost" onClick={onClose} aria-label={t("adm.brk.close")}>×</button>
+          </div>
+        </header>
+        <div className="cb-body">
+          {st.s === "loading" && <p>{t("adm.brk.loading")}</p>}
+          {st.s === "error" && <p className="cb-warn">{t("adm.brk.loadFailed")}</p>}
+          {st.s === "ok" && (sel ? <OrderBody d={st.d} m={m} t={t} onDefine={onDefine} expected={exp} /> : <AggBody d={st.d} m={m} t={t} onOrder={setSel} expected={expected} />)}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Botón accesible con el importe del costo; abre el desglose. `children` = cómo se pinta el importe. */
+export default function CostBreakdown({ orderId, from, to, store, seller, expected, title, onDefine, children, className = "" }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={`cb-trigger ${className}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }} aria-haspopup="dialog" title={t("adm.cb.open")} aria-label={`${t("adm.cb.open")}: ${typeof children === "string" ? children : ""}`}>
+        {children}
+      </button>
+      {open && <CostBreakdownModal orderId={orderId} from={from} to={to} store={store} seller={seller} expected={expected} title={title} onDefine={onDefine} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

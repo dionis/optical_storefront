@@ -13,6 +13,7 @@ import Icon from "./icons.jsx";
 import { Card, SubTabs, ExportMenu, InfoTip } from "./ui.jsx";
 import { printElement } from "./exportUtils.js";
 import { AllocationBar } from "./ExecutiveCosts.jsx";
+import CostBreakdown, { Cascade } from "./CostBreakdown.jsx";
 
 const ymd = (d) => new Date(d).toISOString().slice(0, 10);
 const RANGES = ["30d", "90d", "ytd", "all"];
@@ -274,6 +275,8 @@ function Waterfall({ sheet, lines, dirty, cur, lang }) {
   );
   return (
     <div className="wf">
+      {!dirty && sheet.waterfall ? <Cascade w={sheet.waterfall} m={(v) => fmtMoney(v, cur, lang)} t={t} /> : (
+        <>
       {row("gross", "dollar", t("adm.cost.wf.gross"), fmtMoney(gross, cur, lang))}
       {row("minus", "truck", t("adm.cost.wf.deductions"), `− ${fmtMoney(ded, cur, lang)}`, t("adm.cost.wf.deductionsSub"))}
       {row("net", "wallet", t("adm.cost.wf.net"), fmtMoney(net, cur, lang), t("adm.cost.wf.netSub"))}
@@ -281,6 +284,8 @@ function Waterfall({ sheet, lines, dirty, cur, lang }) {
       {row("minus", "percent", t("adm.cost.wf.percent"), `− ${fmtMoney(per, cur, lang)}`, net > 0 ? pct((per / net) * 100) + " " + t("adm.cost.ofNetShort") : undefined)}
       {sel > 0 && row("minus", "sellers", t("adm.cost.wf.seller"), `− ${fmtMoney(sel, cur, lang)}`, net > 0 ? pct((sel / net) * 100) + " " + t("adm.cost.ofNetShort") : undefined)}
       {row(`profit ${gap == null ? "" : gap >= 0 ? "good" : "bad"}`, "trendUp", t("adm.cost.wf.profit"), fmtMoney(profit, cur, lang), net > 0 ? pct((profit / net) * 100) + " " + t("adm.cost.ofNetShort") : undefined)}
+        </>
+      )}
       {target != null && (
         <div className={`alloc-sum ${gap >= 0 ? "good" : "bad"}`}>
           <span>{t("adm.cost.targetLine", { pct: tp })} = {fmtMoney(target, cur, lang)}</span>
@@ -315,6 +320,7 @@ export function OrderCostSheet({ orderId, onClose, onChanged, go }) {
   useEffect(load, [orderId]);
 
   const total = useMemo(() => lines.reduce((a, l) => a + (Number(l.amount) || 0) * (Number(l.qty) || 1), 0), [lines]);
+  const cogsTotal = useMemo(() => lines.filter((l) => (l.group || "manual") === "material" || (l.group || "manual") === "manual").reduce((a, l) => a + (Number(l.amount) || 0) * (Number(l.qty) || 1), 0), [lines]);
   const revenue = Number(sheet?.gross ?? sheet?.revenue) || 0;
   const cur = sheet?.currency_code || "usd";
   const byKind = useMemo(() => lines.map((l, i) => ({ key: `${l.key}-${i}`, label: l.label, amount: (Number(l.amount) || 0) * (Number(l.qty) || 1), kind: l.kind, group: l.group })), [lines]);
@@ -366,7 +372,7 @@ export function OrderCostSheet({ orderId, onClose, onChanged, go }) {
               </div>
             ))}
             <div className="ord-edit-row adm-noprint"><button type="button" className="btn-sm" onClick={addLine}><Icon name="plus" size={14} />{t("adm.cost.addLine")}</button></div>
-            <div className="cost-line total"><span>{t("adm.cost.cost")}</span><span /><span /><span className="r num">{fmtMoney(total, cur, lang)}</span><span /></div>
+            <div className="cost-line total"><span>{t("adm.cb.cogsTotal")}</span><span /><span /><span className="r num">{!dirty && sheet.waterfall ? <CostBreakdown orderId={sheet.order_id} expected={sheet.waterfall.cogs}>{fmtMoney(sheet.waterfall.cogs, cur, lang)}</CostBreakdown> : fmtMoney(cogsTotal, cur, lang)}</span><span /></div>
           </div>
           <div>
             <Waterfall sheet={sheet} lines={lines} dirty={dirty} cur={cur} lang={lang} />
@@ -435,7 +441,7 @@ export function Profitability({ sellers, focusOrder, go }) {
           <div className="cost-kpi-row">
             <button type="button" className="cost-kpi" onClick={() => go?.("orders", { preset: "all" })}><small><Icon name="orders" size={13} />{t("adm.kpi.orders")}</small><b>{tot.orders ?? 0}</b></button>
             <button type="button" className="cost-kpi" onClick={() => go?.("exec", { sub: "sales" })}><small><Icon name="dollar" size={13} />{t("adm.cost.gross")}</small><b>{fmtMoney(tot.gross ?? tot.revenue, cur, lang)}</b><em>{t("adm.cost.netBase")}: {fmtMoney(tot.net_base, cur, lang)}</em></button>
-            <button type="button" className="cost-kpi bad" onClick={() => go?.("costs", { sub: "rules" })}><small><Icon name="receipt" size={13} />{t("adm.cost.cost")}</small><b>{fmtMoney(tot.cost, cur, lang)}</b><em>{t("adm.cost.deductionsSub", { v: fmtMoney(tot.deductions, cur, lang) })}</em></button>
+            <div className="cost-kpi bad"><small><Icon name="receipt" size={13} />{t("adm.cost.cost")}</small><b><CostBreakdown from={rangeFrom(range)} seller={seller} expected={data.waterfall ? data.waterfall.cogs : null}>{fmtMoney(data.waterfall ? data.waterfall.cogs : tot.cost, cur, lang)}</CostBreakdown></b></div>
             <button type="button" className={`cost-kpi ${tot.profit_gap == null ? (marginTone(tot.margin_pct) === "bad" ? "bad" : "good") : tot.profit_gap >= 0 ? "good" : "bad"}`} onClick={() => go?.("exec", { sub: "costs" })}><small><Icon name="trendUp" size={13} />{t("adm.cost.ownerProfit")}</small><b>{fmtMoney(tot.profit ?? tot.margin, cur, lang)}</b><em>{t("adm.cost.ofNet", { pct: pct(tot.profit_pct_net) })}</em></button>
             <button type="button" className={`cost-kpi ${tot.profit_target_pct == null ? "" : tot.profit_gap >= 0 ? "good" : "bad"}`} onClick={() => go?.("costs", { sub: "allocation" })}><small><Icon name="gauge" size={13} />{t("adm.cost.target")}</small><b>{tot.profit_target_pct == null ? "—" : `${pct(tot.profit_target_pct)} · ${fmtMoney(tot.profit_target_amount, cur, lang)}`}</b><em>{tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : t("adm.cost.gap", { v: fmtMoney(tot.profit_gap, cur, lang) })}</em></button>
             <button type="button" className={`cost-kpi ${undefinedOrders ? "bad" : "good"}`} onClick={() => go?.("costs", { sub: "rules" })}><small><Icon name="alert" size={13} />{t("adm.cost.incomplete")}</small><b>{undefinedOrders}</b><em>{t("adm.cost.incompleteHint")}</em></button>
@@ -455,8 +461,8 @@ export function Profitability({ sellers, focusOrder, go }) {
                       <td data-label={t("adm.ord.seller")}>{o.seller_code || "—"}</td>
                       <td data-label={t("adm.cost.gross")} className="r num">{fmtMoney(o.gross ?? o.revenue, cur, lang)}</td>
                       <td data-label={t("adm.cost.netBase")} className="r num muted">{fmtMoney(o.net_base, cur, lang)}</td>
-                      <td data-label={t("adm.cost.cost")} className="r num">{fmtMoney(o.cost_total, cur, lang)}</td>
-                      <td data-label={t("adm.cost.ownerProfit")} className="r num">{fmtMoney(o.margin, cur, lang)}</td>
+                      <td data-label={t("adm.cost.cost")} className="r num">{o.cogs != null ? <CostBreakdown orderId={o.id} expected={o.cogs}>{fmtMoney(o.cogs, cur, lang)}</CostBreakdown> : fmtMoney(o.cost_total, cur, lang)}</td>
+                      <td data-label={t("adm.cost.ownerProfit")} className="r num">{fmtMoney(o.waterfall ? o.waterfall.gross_profit : o.margin, cur, lang)}</td>
                       <td data-label={t("adm.cost.pctNet")} className="r"><span className={`margin-pct ${o.profit_gap == null ? marginTone(o.margin_pct) : o.profit_gap >= 0 ? "good" : "bad"}`}>{pct(o.profit_pct_net)}</span></td>
                       <td data-label={t("adm.cost.suggested")} className="r num">{o.suggested_price == null ? "—" : <span title={t("adm.cost.suggestedHint")}>{fmtMoney(o.suggested_price, cur, lang)} <small className={o.suggested_delta > 0 ? "bad" : "good"}>({o.suggested_delta > 0 ? "+" : ""}{fmtMoney(o.suggested_delta, cur, lang)})</small></span>}</td>
                       <td className="r"><Icon name={open === o.id ? "chevronUp" : "chevronDown"} size={14} /></td>

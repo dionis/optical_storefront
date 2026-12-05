@@ -26,6 +26,7 @@ import { money } from "./adminOrders.js";
 import { adminFetch, ADMIN_API_URL, getSession } from "./adminApi.js";
 import { methodName, posContext } from "./posApi.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
+import CostBreakdown from "./CostBreakdown.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { useSortable } from "./useSortable.js";
@@ -460,7 +461,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
       <Tile label={t("adm.sb.kpi.units")} value={String(cur.units)} d={delta(cur.units, prev.units)} />
       <Tile label={t("adm.board.kpi.avg")} value={m(cur.avg_ticket)} d={delta(cur.avg_ticket, prev.avg_ticket)} />
       {summary && <Tile label={t("adm.board.kpi.discount")} value={m(summary.current.discount)} />}
-      {access?.profit && <Tile label={t("adm.sb.kpi.cost")} value={m(cur.cost)} d={delta(cur.cost, prev.cost)} />}
+      {access?.profit && <Tile label={t("adm.sb.kpi.cost")} value={<CostBreakdown from={from} to={to} store={globalAll ? "" : globalStore} expected={cur.cost}>{m(cur.cost)}</CostBreakdown>} d={delta(cur.cost, prev.cost)} />}
       {access?.commission && <Tile label={isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission")} value={m(cur.commission)} d={delta(cur.commission, prev.commission)} />}
       {access?.profit && <Tile label={t("adm.sb.kpi.profit")} value={m(cur.profit)} d={delta(cur.profit, prev.profit)} neg={cur.profit < 0} />}
       {access?.profit && <Tile label={t("adm.sb.kpi.margin")} value={cur.margin_pct === null ? "—" : `${cur.margin_pct} %`} sub={prev.margin_pct !== null && prev.margin_pct !== undefined ? t("adm.board.vsPrev", { v: `${prev.margin_pct} %` }) : ""} />}

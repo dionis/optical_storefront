@@ -109,7 +109,8 @@ export function mergeSaleDetails(s, d) {
   if (!d) return row;
   return {
     ...row,
-    cost: d.cost == null ? null : (Number(d.cost) || 0) + (Number(d.fee) || 0),
+    // T18: «Costo» = solo materiales; la comisión del cobro ya no se suma.
+    cost: d.waterfall ? d.waterfall.cogs : d.cost == null ? null : Number(d.cost) || 0,
     commission: d.commission ?? null,
     profit: d.profit ?? null,
     margin_pct: d.margin_pct ?? null,

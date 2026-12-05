@@ -1,0 +1,236 @@
+import { isPaymentFeeRule, isProfitTargetRule, normalizeMatchKey, rulesInStore, type CostRule } from "./costing";
+import type { CostToggleRow } from "./store-cost-toggle";
+
+/**
+ * THE ONE ACCOUNT (T18). Every screen that shows sales, cost, commissions,
+ * profit or margin takes its figures from here, so the same sale gives the
+ * same number everywhere. Pure, integer cents until `waterfallDollars`.
+ *
+ *   1  gross               what was charged for items + delivery, tax included
+ *   2  − tax
+ *   3  = net               ingreso neto
+ *   4  − cogs              COSTO: materials only (frame, lens, treatments, lab,
+ *                          packaging, per-order fixed rules, lab surcharge, or the
+ *                          owner's manual material cost of the order)
+ *   5  = gross_profit      ganancia bruta
+ *   6  − variable          seller commission + payment fee + the owner's
+ *                          percentage rules (e.g. «Reserva para devoluciones») +
+ *                          the month's manual variable items (month/store only)
+ *   7  = contribution      margen de contribución
+ *   8  − fixed             month/store only (estado de resultados)
+ *   9  = result
+ *
+ * The formulas below are the ONLY ones: every route calls them.
+ */
+
+export interface PercentRulePart {
+  key: string;
+  label: string;
+  cents: number;
+}
+
+/** The components of one order (or any sum of orders), in cents. */
+export interface WaterfallParts {
+  gross: number;
+  tax: number;
+  cogs: number;
+  seller_commission: number;
+  payment_fee: number;
+  percent_rules: PercentRulePart[];
+  /** Month's manual variable items; 0 where the route cannot know them (`manual_included` false). */
+  manual: number;
+  fixed: number | null;
+}
+
+export const emptyParts = (): WaterfallParts => ({ gross: 0, tax: 0, cogs: 0, seller_commission: 0, payment_fee: 0, percent_rules: [], manual: 0, fixed: null });
+
+/** Sum of parts; percent rules are merged by key. */
+export function addParts(a: WaterfallParts, b: WaterfallParts): WaterfallParts {
+  const rules = new Map<string, PercentRulePart>();
+  for (const r of [...a.percent_rules, ...b.percent_rules]) {
+    const cur = rules.get(r.key);
+    if (cur) cur.cents += r.cents;
+    else rules.set(r.key, { ...r });
+  }
+  return {
+    gross: a.gross + b.gross,
+    tax: a.tax + b.tax,
+    cogs: a.cogs + b.cogs,
+    seller_commission: a.seller_commission + b.seller_commission,
+    payment_fee: a.payment_fee + b.payment_fee,
+    percent_rules: [...rules.values()],
+    manual: a.manual + b.manual,
+    fixed: a.fixed === null && b.fixed === null ? null : (a.fixed ?? 0) + (b.fixed ?? 0),
+  };
+}
+
+export function sumParts(list: readonly WaterfallParts[]): WaterfallParts {
+  return list.reduce(addParts, emptyParts());
+}
+
+// ── The single formulas ──────────────────────────────────────────────────────
+
+/** Seller commission of ONE line: % of the line's net, rounded per line. */
+export const commissionCents = (netCents: number, pct: number | null | undefined): number => (pct ? Math.round((netCents * pct) / 100) : 0);
+
+/** One percentage rule of the owner over the order's NET (line 3), rounded per order. */
+export const percentRuleCents = (netCents: number, pct: number): number => Math.round((Math.max(0, netCents) * pct) / 100);
+
+/** Web gateway fee of an order: % of what the customer paid (delivery included) + the fixed fee. */
+export const gatewayFeeCents = (paidCents: number, pct: number, fixedCents: number): number => Math.round((paidCents * pct) / 100) + fixedCents;
+
+/** The gateway rules (active, chain-wide as the books always read them). */
+export function gatewayOf(rules: readonly CostRule[]): { pct: number; fixed: number } {
+  const active = rules.filter((r) => r.active);
+  return {
+    pct: active.filter(isPaymentFeeRule).reduce((s, r) => s + r.amount, 0),
+    fixed: active.filter((r) => r.kind === "payment_fixed").reduce((s, r) => s + Math.round(r.amount * 100), 0),
+  };
+}
+
+export interface PercentRuleDef {
+  key: string;
+  label: string;
+  pct: number;
+}
+
+/** The owner's percentage rules that count in a store: active, not the gateway fee, not the profit target, not switched off there. */
+export function percentRulesOf(rules: readonly CostRule[], storeId: string | null | undefined, toggles: readonly CostToggleRow[] = []): PercentRuleDef[] {
+  return rulesInStore([...rules], storeId, toggles)
+    .filter((r) => r.active && r.kind === "order_percent" && !isPaymentFeeRule(r) && !isProfitTargetRule(r) && r.amount > 0)
+    .map((r) => ({ key: normalizeMatchKey("order_percent", r.match_key), label: r.label, pct: r.amount }));
+}
+
+/** An order as the facts describe it (sale_fact lines + what is known about its payments). */
+export interface FactOrder {
+  channel: string;
+  lines: Array<{ total_cents: number; tax_cents: number; seller_id: string | null; seller_code: string | null }>;
+  /** Delivery the web customer paid, cents (0 for tills). */
+  shipping_cents: number;
+  /** Till: Σ fee_cents of the sale's payments (fee of each payment on what it collected). Web: ignored. */
+  recorded_fee_cents: number;
+  /** Materials of the order, cents (manual override already applied). */
+  cogs_cents: number;
+}
+
+export interface WaterfallCtx {
+  pctOf: (l: { seller_id: string | null; seller_code: string | null }) => number | null;
+  gateway: { pct: number; fixed: number };
+  percentRules: readonly PercentRuleDef[];
+}
+
+/** The components of ONE order from its facts. The single place where an order is accounted. */
+export function orderParts(o: FactOrder, ctx: WaterfallCtx): WaterfallParts {
+  const web = o.channel === "web";
+  const shipping = web ? Math.max(0, Math.round(o.shipping_cents)) : 0;
+  const goods = o.lines.reduce((s, l) => s + l.total_cents, 0);
+  const tax = o.lines.reduce((s, l) => s + l.tax_cents, 0);
+  const gross = goods + shipping;
+  const net = gross - tax;
+  const commission = o.lines.reduce((s, l) => s + (l.seller_id || l.seller_code ? commissionCents(l.total_cents - l.tax_cents, ctx.pctOf(l)) : 0), 0);
+  return {
+    gross,
+    tax,
+    cogs: Math.round(o.cogs_cents),
+    seller_commission: commission,
+    payment_fee: web ? gatewayFeeCents(gross, ctx.gateway.pct, ctx.gateway.fixed) : Math.round(o.recorded_fee_cents),
+    percent_rules: ctx.percentRules.map((r) => ({ key: r.key, label: r.label, cents: percentRuleCents(net, r.pct) })),
+    manual: 0,
+    fixed: null,
+  };
+}
+
+// ── The cascade ──────────────────────────────────────────────────────────────
+
+export interface Waterfall {
+  gross: number;
+  tax: number;
+  net: number;
+  cogs: number;
+  gross_profit: number;
+  gross_profit_pct: number | null;
+  variable: {
+    seller_commission: number;
+    payment_fee: number;
+    percent_rules: Array<{ key: string; label: string; amount: number }>;
+    manual: number;
+    total: number;
+  };
+  contribution: number;
+  contribution_pct: number | null;
+  fixed: number | null;
+  result: number | null;
+  /** False where the route cannot know the month's manual variable items: the contribution is then BEFORE them. */
+  manual_included: boolean;
+  /** Where the order money came from: sale_fact (the books) or the order itself (no facts yet). */
+  source?: "sale_fact" | "order";
+}
+
+const d = (v: number) => v / 100;
+const pct1 = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
+
+/** The cascade in dollars from the parts (cents). */
+export function waterfallDollars(p: WaterfallParts, opts: { manualIncluded?: boolean; source?: Waterfall["source"] } = {}): Waterfall {
+  const net = p.gross - p.tax;
+  const grossProfit = net - p.cogs;
+  const rules = p.percent_rules.map((r) => ({ key: r.key, label: r.label, amount: d(r.cents) }));
+  const variableTotal = p.seller_commission + p.payment_fee + p.percent_rules.reduce((s, r) => s + r.cents, 0) + p.manual;
+  const contribution = grossProfit - variableTotal;
+  return {
+    gross: d(p.gross),
+    tax: d(p.tax),
+    net: d(net),
+    cogs: d(p.cogs),
+    gross_profit: d(grossProfit),
+    gross_profit_pct: pct1(grossProfit, net),
+    variable: { seller_commission: d(p.seller_commission), payment_fee: d(p.payment_fee), percent_rules: rules, manual: d(p.manual), total: d(variableTotal) },
+    contribution: d(contribution),
+    contribution_pct: pct1(contribution, net),
+    fixed: p.fixed === null ? null : d(p.fixed),
+    result: p.fixed === null ? null : d(contribution - p.fixed),
+    manual_included: opts.manualIncluded ?? false,
+    ...(opts.source ? { source: opts.source } : {}),
+  };
+}
+
+/** What a viewer without profit access may see of a waterfall: the top three lines (and the commission when allowed). */
+export function redactWaterfall(w: Waterfall, access: { profit: boolean; commission: boolean }): Waterfall {
+  if (access.profit) return w;
+  return {
+    ...w,
+    cogs: 0,
+    gross_profit: 0,
+    gross_profit_pct: null,
+    variable: { seller_commission: access.commission ? w.variable.seller_commission : 0, payment_fee: 0, percent_rules: [], manual: 0, total: 0 },
+    contribution: 0,
+    contribution_pct: null,
+    fixed: null,
+    result: null,
+  };
+}
+
+/** Allocates `amount` cents among weights so the parts add up exactly (largest remainder). */
+export function allocate(amount: number, weights: readonly number[]): number[] {
+  const n = weights.length;
+  if (!n) return [];
+  const whole = Math.round(amount);
+  if (whole === 0) return weights.map(() => 0);
+  const sign = whole < 0 ? -1 : 1;
+  const abs = Math.abs(whole);
+  let w = weights.map((x) => (Number.isFinite(x) && x > 0 ? x : 0));
+  let total = w.reduce((s, x) => s + x, 0);
+  if (total === 0) {
+    w = weights.map(() => 1);
+    total = n;
+  }
+  const raw = w.map((x) => (abs * x) / total);
+  const parts = raw.map((v) => Math.floor(v));
+  let left = abs - parts.reduce((s, v) => s + v, 0);
+  const order = raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    parts[i] += 1;
+    left -= 1;
+  }
+  return parts.map((v) => v * sign);
+}

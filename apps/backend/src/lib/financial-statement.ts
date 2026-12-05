@@ -16,6 +16,8 @@ import { loadCostToggles, loadDefaultCommissionPct, type CostToggleRow } from ".
 import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
 import { allocateShared, monthlyCharge, perSaleCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type TaxCategory } from "./store-costs";
 import { tenant } from "./tenant";
+import { addParts, emptyParts, gatewayOf, orderParts, percentRulesOf, waterfallDollars, type Waterfall, type WaterfallParts } from "./finance-waterfall";
+import { loadCostOverrides } from "./finance-waterfall-data";
 
 /**
  * THE LEDGER every money screen of a month reads, and the FINANCIAL STATEMENT
@@ -250,6 +252,13 @@ export interface EntityMonth {
    * (lib/category-report.ts); nothing else needs it. Absent = nothing sold.
    */
   cogs_lines?: Record<string, { label: string; line: keyof Omit<CogsCents, "total">; cents: number }>;
+  /**
+   * T18: the single account of the entity-month (lib/finance-waterfall.ts): cost of goods WITH the owner's manual
+   * material costs, the fee of each sale by ITS formula (the fees recorded with its payments, whatever month they
+   * were paid in), the percentage rules and the seller commission. `payment_fees` above (by payment date) is kept
+   * as it was and is OBSOLETE for the cascade. Manual items / fixed costs are added where it is read (`waterfallOfEntity`).
+   */
+  wf?: WaterfallParts;
 }
 
 export interface LedgerMonth {
@@ -278,6 +287,8 @@ export interface LedgerFact {
   sold_date_local: string;
   /** Lab surcharge of the line for a high power (lib/lab-surcharge.ts), cents; part of the lenses' cost. */
   lab_surcharge_cents?: number;
+  /** The till sale the line belongs to (its recorded payment fees are charged to it). */
+  sale_id?: string | null;
   /** A store frame off the catalog: what the shop paid for it, cents (T09, lib/store-frame-cost.ts); null/absent = not defined. */
   store_frame_cost_cents?: number | null;
   /** sale_fact.category: `own_frame` = the patient brought the frame (cost 0, defined — T11). */
@@ -314,6 +325,10 @@ export interface LedgerInput {
    */
   netByMonthStore?: Map<string, Map<string, number>>;
   tz: string;
+  /** T18: Σ fee_cents of the payments of each till sale, by sale id (whatever month they were paid in). Absent = none. */
+  feeBySale?: ReadonlyMap<string, number>;
+  /** T18: the owner's manual material cost of an order, cents by order id: replaces the computed cost in the cascade. */
+  overrides?: ReadonlyMap<string, number>;
   /** Delivery charged on each web order, in cents, by order id (lib/shipping-rates.ts). Absent = none. */
   shippingByOrder?: ReadonlyMap<string, number>;
   /** Include the online orders as the «web» entity (ignored with `onlineStoreId`). */
@@ -412,10 +427,12 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
         })),
       };
       const sheet = computeCostSheet(order, rulesOf(order.establishment_id ?? null), null, null, null);
+      let orderCogs = 0;
       for (const l of sheet.lines) {
         if (lineGroup(l) !== "material") continue;
         const cents = Math.round(Number(l.subtotal) * 100);
         const cogsLine = cogsLineOf(lineKind(l));
+        orderCogs += cents;
         ent.cogs[cogsLine] += cents;
         ent.cogs.total += cents;
         if (cents) {
@@ -427,6 +444,7 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
       }
       // High-power lab surcharges of the order's lens jobs (lib/lab-surcharge.ts): lenses' cost.
       const surcharge = group.reduce((a, l) => a + (Number(l.lab_surcharge_cents) || 0), 0);
+      orderCogs += surcharge;
       if (surcharge) {
         ent.cogs.lenses += surcharge;
         ent.cogs.total += surcharge;
@@ -447,6 +465,25 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
       if (shipping) ent.shipping_income = (ent.shipping_income ?? 0) + shipping;
       // A web order's fee is the gateway's: % of what the customer paid + fixed.
       if (first.channel === "web") ent.payment_fees += Math.round(((gross + shipping) * gatewayPct) / 100) + gatewayFixed;
+      // T18: the order in the single account's terms.
+      const storeForRules = order.establishment_id ?? null;
+      ent.wf = addParts(
+        ent.wf ?? emptyParts(),
+        orderParts(
+          {
+            channel: first.channel,
+            lines: group.map((l) => ({ total_cents: l.total_cents, tax_cents: l.tax_cents, seller_id: l.seller_id, seller_code: l.seller_code })),
+            shipping_cents: shipping,
+            recorded_fee_cents: first.sale_id ? input.feeBySale?.get(first.sale_id) ?? 0 : 0,
+            cogs_cents: input.overrides?.get(first.order_id) ?? orderCogs,
+          },
+          {
+            pctOf: (l) => input.pctOf({ establishment_id: null, seller_id: l.seller_id, seller_code: l.seller_code, net: 0 }),
+            gateway: { pct: gatewayPct, fixed: gatewayFixed },
+            percentRules: percentRulesOf(rules, storeForRules, input.toggles ?? []),
+          }
+        )
+      );
       for (const l of group) commissionFacts.push({ establishment_id: keyOf(l), seller_id: l.seller_id, seller_code: l.seller_code, net: l.total_cents - l.tax_cents });
     }
 
@@ -496,6 +533,17 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
     out.push({ month, entities, sellers });
   }
   return out;
+}
+
+/**
+ * T18: the single account of one or more entity-months, in dollars: the orders' cascade (lib/finance-waterfall.ts)
+ * plus the month's manual variable items and the fixed costs (shared share included).
+ */
+export function entityWaterfall(parts: readonly EntityMonth[]): Waterfall {
+  const sum = parts.reduce((a, e) => addParts(a, e.wf ?? emptyParts()), emptyParts());
+  const manual = parts.reduce((s, e) => s + bucketSum(e, "variable"), 0);
+  const fixed = parts.reduce((s, e) => s + bucketSum(e, "fixed") + bucketSum(e, "shared"), 0);
+  return waterfallDollars({ ...sum, manual, fixed }, { manualIncluded: true, source: "sale_fact" });
 }
 
 /** Σ of a cost bucket of an entity month. */
@@ -765,7 +813,7 @@ export function shippingCentsByOrder(rows: readonly ShippingRow[]): Map<string, 
   return out;
 }
 
-async function loadShippingByOrder(pg: Knex, orderIds: string[]): Promise<Map<string, number>> {
+export async function loadShippingByOrder(pg: Knex, orderIds: string[]): Promise<Map<string, number>> {
   const rows: ShippingRow[] = [];
   for (let i = 0; i < orderIds.length; i += 1000) {
     const page = (await pg("order_shipping as os")
@@ -809,9 +857,10 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     })
     .where("sold_date_local", ">=", first)
     .where("sold_date_local", "<=", last)
-    .select("order_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents", "category", pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`))) as Array<Record<string, unknown>>;
+    .select("order_id", "sale_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents", "category", pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`))) as Array<Record<string, unknown>>;
   const lines: LedgerFact[] = facts.map((f) => ({
     order_id: String(f.order_id),
+    sale_id: (f.sale_id as string | null) ?? null,
     channel: String(f.channel),
     establishment_id: (f.establishment_id as string | null) ?? null,
     seller_id: (f.seller_id as string | null) ?? null,
@@ -841,6 +890,15 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
   // cuts a payment off; `sumFeesByStore` keeps the local month.
   const winFrom = new Date(Date.parse(`${first}T00:00:00Z`) - 2 * 86400_000);
   const winTo = new Date(Date.parse(`${last}T00:00:00Z`) + 3 * 86400_000);
+  // T18: the fees recorded with every payment of the month's till sales (by SALE, not by the month of the payment),
+  // and the owner's manual material costs of the orders.
+  const saleIds = [...new Set(lines.map((l) => l.sale_id).filter((v): v is string => Boolean(v)))];
+  const feeBySale = new Map<string, number>();
+  for (let i = 0; i < saleIds.length; i += 1000) {
+    const rows = (await pg("pos_sale_payment").whereNull("deleted_at").whereIn("sale_id", saleIds.slice(i, i + 1000)).groupBy("sale_id").select("sale_id", pg.raw("COALESCE(SUM(fee_cents), 0)::bigint AS fee"))) as Array<Record<string, unknown>>;
+    for (const r of rows) feeBySale.set(String(r.sale_id), Number(r.fee) || 0);
+  }
+  const overrides = await loadCostOverrides(container, [...new Set(lines.map((l) => l.order_id))]).catch(() => new Map<string, number>());
   const sellerIds = [...new Set(lines.map((l) => l.seller_id).filter((v): v is string => Boolean(v)))];
   const [rules, meta, pays, items, profiles, sellerRows, defaultPct, toggles] = await Promise.all([
     listCostRules(container),
@@ -903,6 +961,8 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     web,
     onlineStoreId: online,
     shippingByOrder,
+    feeBySale,
+    overrides,
   });
 
   // A deactivated store keeps its history: it stays in the months it still

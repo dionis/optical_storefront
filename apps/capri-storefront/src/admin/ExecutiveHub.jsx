@@ -40,6 +40,7 @@
 // from / to / store / order): la lista abre ya filtrada por ese elemento.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
+import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
 import { adminGet } from "./adminApi.js";
 import { isDemoLogin } from "./adminAuth.js";
@@ -260,12 +261,13 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   const showCommission = access.commission === true;
   const loading = state === "loading" && !ins;
   const cashTot = cash?.totals;
-  const realCost = showProfit ? (Number(tot.cost) || 0) + (Number(tot.fee) || 0) : null;
+  // T18: «Costo» = solo materiales (waterfall.cogs); comisión del cobro y reservas son gastos variables aparte.
+  const realCost = showProfit ? (tot.waterfall ? Number(tot.waterfall.cogs) || 0 : Number(tot.cost) || 0) : null;
 
   // Variaciones contra el período anterior: una por tarjeta, mismo contrato
   // (kpiDelta). `null` mientras no hay cifra anterior → la tarjeta pinta «—».
   const ptot = prevIns?.totals || null;
-  const pCost = ptot && showProfit ? (Number(ptot.cost) || 0) + (Number(ptot.fee) || 0) : null;
+  const pCost = ptot && showProfit ? (ptot.waterfall ? Number(ptot.waterfall.cogs) || 0 : Number(ptot.cost) || 0) : null;
   const pCashTot = prevCash?.totals || null;
   const dOpts = (kind, invert = false) => ({ kind, invert, lang, fmt: (v) => m(v) });
   const deltas = {
@@ -465,7 +467,7 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
           <Kpi label={t("adm.ex.kpi.ticket")} value={m(tot.avg_ticket)} delta={deltas.ticket} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.ticket")} loading={loading} />
           <Kpi label={t("adm.ex.kpi.paid")} value={m(sales.totals.paid)} delta={deltas.paid} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.paid")} help="exec.kpi.collected" loading={sales.state === "loading" && !sales.rows.length} onClick={isAdmin || physical ? () => go("cash") : undefined} />
           <Kpi label={t("adm.ex.kpi.balance")} value={m(sales.totals.balance)} neg={sales.totals.balance > 0} delta={deltas.balance} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.balance")} help="exec.kpi.balance" loading={sales.state === "loading" && !sales.rows.length} onClick={() => go("possales")} />
-          {showProfit && <Kpi label={t("adm.ex.kpi.cost")} value={m(realCost)} flag={missingFlag} delta={deltas.cost} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.cost")} help="exec.kpi.cost" loading={loading} onClick={isAdmin ? () => go("costs", { sub: "rules" }) : undefined} />}
+          {showProfit && <Kpi label={t("adm.ex.kpi.cost")} value={<CostBreakdown from={from} to={to} store={isAll ? "" : storeId} expected={realCost}>{m(realCost)}</CostBreakdown>} flag={missingFlag} delta={deltas.cost} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.cost")} help="exec.kpi.cost" loading={loading} />}
           {showProfit && <Kpi label={t("adm.ex.kpi.profit")} value={m(tot.profit)} neg={Number(tot.profit) < 0} delta={deltas.profit} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.profit")} help="exec.kpi.profit" loading={loading} onClick={isAdmin ? () => go("costs", { sub: "profit" }) : undefined} />}
           {showProfit && <Kpi label={t("adm.ex.kpi.margin")} value={pct(tot.margin_pct)} delta={deltas.margin} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.margin")} help="exec.kpi.margin" loading={loading} />}
           {/* Sin cifra de caja la tarjeta NO se pinta: un «—» o un «$0.00» se lee

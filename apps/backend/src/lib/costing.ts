@@ -1324,3 +1324,57 @@ export async function loadCostingContext(
   }
   return { rules, sellerByCode, toggles };
 }
+
+// ── Where a line's amount comes from (T18: the auditable breakdown) ──────────
+
+export type CostBasisCode = "undefined" | "manual" | "own_frame" | "typed_on_sale" | "supplier_list" | "lens_cell" | "treatments" | "lab_surcharge" | "rule" | "order" | "seller";
+
+/** Readable origin of a line's unit amount, for the breakdown the owner audits. `ref` is the rule's name for «rule». Pure. */
+export function lineBasis(line: Pick<CostLine, "key" | "source" | "label" | "undefined_cost" | "match_key"> & { kind?: CostLineKind }): { code: CostBasisCode; text: string; ref: string | null } {
+  const mk = (code: CostBasisCode, text: string, ref: string | null = null) => ({ code, text, ref });
+  if (line.source === "manual") return mk("manual", "Escrito a mano en la ficha del pedido");
+  if (line.source === "order" && line.key === "frame:own-frame") return mk("own_frame", "Montura del paciente (costo 0)");
+  if (line.source === "order" && line.key === "frame:store-frame") return mk("typed_on_sale", "Escrito en la venta");
+  if (line.source === "order") return mk("order", "Lo que dice el pedido");
+  if (line.source === "seller") return mk("seller", "Comisión del vendedor");
+  if (line.undefined_cost) return mk("undefined", "Sin definir");
+  if (line.key.startsWith("lab_surcharge:")) return mk("lab_surcharge", "Recargo de laboratorio por graduación alta");
+  if (line.source === "supplier") {
+    const kind = lineKind(line);
+    if (kind === "lens_ar" || kind === "lens_photo") return mk("treatments", "Costo en Tratamientos");
+    if (kind === "lens_design") return mk("lens_cell", "Costo de la celda del laboratorio");
+    return mk("supplier_list", "Costo del proveedor (lista Capri)");
+  }
+  return mk("rule", `Regla de costo: ${line.label}`, line.label);
+}
+
+/** Total of the owner's manual cost sheet of an order, in cents (what replaces the computed materials). */
+export function manualCostCents(stored: StoredCostSheet | null): number | null {
+  if (!stored) return null;
+  return Math.round(stored.lines.reduce((s, l) => s + round2(num(l.amount)) * Math.max(0, num(l.qty) || 1), 0) * 100);
+}
+
+export const COST_TYPES = ["frame", "lens", "photo", "ar", "lab", "other"] as const;
+export type CostType = (typeof COST_TYPES)[number];
+
+/** Which family of «costo de lo vendido» a material line belongs to (the aggregate breakdown groups by this). Pure. */
+export function costTypeOf(line: Pick<CostLine, "key" | "source" | "match_key"> & { kind?: CostLineKind }): CostType {
+  const kind = lineKind(line);
+  if (kind === "frame_brand" || kind === "frame_sku") return "frame";
+  if (kind === "lens_design" || kind === "lens_material") return "lens";
+  if (kind === "lens_photo") return "photo";
+  if (kind === "lens_ar") return "ar";
+  if (kind === "lab_surcharge" || (kind === "order_fixed" && line.match_key === "lab")) return "lab";
+  return "other";
+}
+
+/** Material lines of a sheet summed by type, in dollars (zero types left out). */
+export function cogsByType(lines: readonly CostLine[]): Array<{ type: CostType; amount: number }> {
+  const m = new Map<CostType, number>();
+  for (const l of lines) {
+    if (lineGroup(l) !== "material" && lineGroup(l) !== "manual") continue;
+    const t = costTypeOf(l);
+    m.set(t, round2((m.get(t) ?? 0) + l.subtotal));
+  }
+  return COST_TYPES.filter((t) => m.has(t)).map((type) => ({ type, amount: m.get(type) as number }));
+}

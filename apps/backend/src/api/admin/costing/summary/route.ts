@@ -5,6 +5,8 @@ import { parseBoardDate } from "../../../../lib/board-dates";
 import {
   computeCostSheet,
   condenseLines,
+  cogsByType,
+  type CostType,
   labSurchargesByOrder,
   loadCostingContext,
   orderBrands,
@@ -14,6 +16,8 @@ import {
   undefinedCostCount,
   type SummaryEntry,
 } from "../../../../lib/costing";
+import { waterfallEnv, waterfallOfOrder } from "../../../../lib/finance-waterfall-data";
+import { addParts, emptyParts, waterfallDollars, type WaterfallParts } from "../../../../lib/finance-waterfall";
 import { matchesStore, scanBoardWindow } from "../../../../lib/order-board";
 import { tenant } from "../../../../lib/tenant";
 
@@ -61,6 +65,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     // them the summary's materials were lower than the same orders' sheets (T11).
     const surcharges = await labSurchargesByOrder(req.scope, window.orders.map((o) => o.id));
 
+    // T18: the single account. Facts (money, recorded payment fees, delivery) of every order of the window.
+    const wfEnv = await waterfallEnv(req.scope, { rules, toggles, sellerByCode }, window.orders.map((o) => o.id));
+    let windowParts: WaterfallParts = emptyParts();
+    const typeTotals = new Map<CostType, number>();
     const orders: Array<Record<string, unknown>> = [];
     const entries: SummaryEntry[] = [];
 
@@ -77,7 +85,16 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
         sellerRow,
         stored
       );
+      // `cost_total`, `margin`, `net_base`, `profit_*`, `suggested_*` and `breakdown` below are OBSOLETE (they
+      // mix «costo» with gastos variables, and the seller by referral code only): the panel reads `waterfall`.
+      const { waterfall, parts } = waterfallOfOrder(o, sheet, wfEnv);
+      windowParts = addParts(windowParts, parts);
+      const byType = cogsByType(sheet.lines);
+      for (const t of byType) typeTotals.set(t.type, Math.round(((typeTotals.get(t.type) ?? 0) + t.amount) * 100) / 100);
       orders.push({
+        waterfall,
+        cogs: waterfall.cogs,
+        cogs_by_type: byType,
         id: o.id,
         display_id: o.display_id,
         created_at: o.created_at,
@@ -112,6 +129,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
       to,
       orders,
       ...groups,
+      waterfall: waterfallDollars(windowParts, { source: "sale_fact" }),
+      cogs_by_type: [...typeTotals.entries()].map(([type, amount]) => ({ type, amount })),
       truncated: window.truncated,
       rules_defined: rules.length > 0,
     });

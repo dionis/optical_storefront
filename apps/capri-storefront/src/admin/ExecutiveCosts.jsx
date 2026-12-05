@@ -23,6 +23,7 @@ import { rangeFor } from "./analytics.js";
 import { isDemoLogin } from "./adminAuth.js";
 import { money as fmtMoney, shortDate } from "./adminOrders.js";
 import { fetchCostSummary, marginTone } from "./adminCosting.js";
+import CostBreakdown from "./CostBreakdown.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import Accordion from "./Accordion.jsx";
@@ -270,7 +271,7 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
       <div className="adm-kpis adm-exec-kpis exc-kpis">
         <KpiCard label={label("adm.ecost.kpi.paid", "cost.paid")} value={money(tot.gross ?? tot.revenue)} icon={<Icon name="dollar" />} sub={t("adm.cost.ordersN", { n: tot.orders ?? 0 })} hint={t("adm.cost.h.gross")} onClick={() => go("exec", { sub: "sales" })} />
         <KpiCard label={label("adm.ecost.kpi.net", "cost.net")} value={money(tot.net_base)} icon={<Icon name="wallet" />} sub={t("adm.ecost.kpi.deducted", { v: money(tot.deductions) })} hint={t("adm.cost.h.netBase")} onClick={() => go("costs", { sub: "rules" })} />
-        <KpiCard label={label("adm.ecost.kpi.cost", "cost.cost")} value={money(opCost)} icon={<Icon name="receipt" />} sub={t("adm.ecost.kpi.costSub", { m: money(tot.materials), p: money(opCost - (tot.materials || 0)) })} hint={t("adm.cost.h.opCost")} onClick={() => go("costs", { sub: "rules" })} />
+        <KpiCard label={label("adm.ecost.kpi.cost", "cost.cost")} value={<CostBreakdown from={from} to={to} store={store} expected={data?.waterfall ? data.waterfall.cogs : null}>{money(data?.waterfall ? data.waterfall.cogs : opCost)}</CostBreakdown>} icon={<Icon name="receipt" />} sub={t("adm.ecost.kpi.costSub", { m: money(tot.materials), p: money(opCost - (tot.materials || 0)) })} hint={t("adm.cost.h.opCost")} />
         <KpiCard label={label("adm.ecost.kpi.profit", "cost.profit")} value={money(tot.profit ?? tot.margin)} icon={<Icon name="trendUp" />} sub={t("adm.ecost.kpi.ofNet", { pct: pct(tot.profit_pct_net) })} deltaGood={tot.profit_gap == null ? true : tot.profit_gap >= 0} hint={t("adm.cost.h.ownerProfit")} onClick={() => go("costs", { sub: "profit" })} />
         <KpiCard label={label("adm.ecost.kpi.target", "cost.target")} value={tot.profit_target_pct == null ? "—" : `${pct(tot.profit_target_pct)} · ${money(tot.profit_target_amount)}`} icon={<Icon name="gauge" />}
           sub={tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : tot.profit_gap >= 0 ? t("adm.ecost.kpi.targetOk", { v: money(tot.profit_gap) }) : t("adm.ecost.kpi.targetSub", { v: money(-tot.profit_gap) })} hint={t("adm.cost.h.target")} onClick={() => go("costs", { sub: "allocation" })} />

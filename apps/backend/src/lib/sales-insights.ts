@@ -12,6 +12,9 @@ import { lensCellCostsKnown } from "./lens-cost";
 import { parseLensFinish } from "./lens-finish";
 import { applyFilter, previousPeriod, type AnalyticsFilter, type Breakdown, type SaleListRow } from "./sales-analytics";
 import { hasPrivilege } from "./staff-profile";
+import { loadCostOverrides } from "./finance-waterfall-data";
+import { loadShippingByOrder } from "./financial-statement";
+import { commissionCents, gatewayFeeCents, gatewayOf, percentRuleCents, percentRulesOf, addParts, emptyParts, redactWaterfall, waterfallDollars, allocate, type PercentRulePart, type Waterfall, type WaterfallParts } from "./finance-waterfall";
 import { profilesByUser } from "./staff-profile-data";
 import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
 import { tenant } from "./tenant";
@@ -107,9 +110,15 @@ export interface EconomicsContext {
   commissionPct: (line: InsightLine) => number | null;
   /** The stores' «Se cobra» switches: a rule a store switched off is not part of its sales' cost (lib/costing.ts rulesInStore). */
   toggles?: readonly CostToggleRow[];
+  /** T18: delivery the web customers paid, cents by order id (lib/finance-waterfall-data.ts). Absent = none. */
+  shipping?: ReadonlyMap<string, number>;
+  /** T18: the owner's manual material cost of an order, cents by order id (replaces the computed cost). Absent = none. */
+  overrides?: ReadonlyMap<string, number>;
 }
 
 export interface LineEconomics {
+  /** T18: the line in the single account's terms (lib/finance-waterfall.ts). `profit` and friends above are kept as they were. */
+  wf?: WaterfallParts;
   net: number;
   cost: number;
   fee: number;
@@ -206,6 +215,14 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
   const gatewayPct = active.filter(isPaymentFeeRule).reduce((s, r) => s + r.amount, 0);
   const gatewayFixed = active.filter((r) => r.kind === "payment_fixed").reduce((s, r) => s + Math.round(r.amount * 100), 0);
 
+  const gateway = gatewayOf(ctx.rules);
+  const rulesByStore = new Map<string, ReturnType<typeof percentRulesOf>>();
+  const pctRulesOf = (storeId: string | null) => {
+    const k = storeId ?? "";
+    let r = rulesByStore.get(k);
+    if (!r) rulesByStore.set(k, (r = percentRulesOf(ctx.rules, storeId, ctx.toggles ?? [])));
+    return r;
+  };
   const memo = new Map<string, { cost: number; missing: boolean }>();
   const materialCost = (l: InsightLine) => {
     // The store is part of the key: each store may hold its own cost for a
@@ -257,6 +274,10 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
   const feeOf = new Array<number>(lines.length).fill(0);
   const paidOf = new Array<number>(lines.length).fill(0);
   const balanceOf = new Array<number>(lines.length).fill(0);
+  const shipOf = new Array<number>(lines.length).fill(0);
+  const wfFeeOf = new Array<number>(lines.length).fill(0);
+  const wfPctOf = new Array<PercentRulePart[]>(lines.length).fill([]);
+  const wfCogsOverride = new Array<number | null>(lines.length).fill(null);
   for (const [orderId, idx] of byOrder) {
     const first = lines[idx[0]];
     const order = ctx.orders.get(orderId) ?? { gross: first.total_cents, net: nets[idx[0]], lines: idx.length };
@@ -277,7 +298,22 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
     // whose pos_sale row is not loaded falls back the same way the list does.
     const cash = first.sale_id ? ctx.saleCash?.get(first.sale_id) : undefined;
     const presentGross = idx.reduce((s, i) => s + lines[i].total_cents, 0);
+    // T18: the single account. Delivery (web), the fee by ITS formula, the owner's percentage rules over the net
+    // and the manual material cost, each split among the lines so the parts add up to the order exactly.
+    const web = first.channel === "web";
+    const ship = web ? Math.max(0, Math.round(ctx.shipping?.get(orderId) ?? 0)) : 0;
+    const shipParts = allocate(ship * coverage, weights);
+    const wfFeeTotal = web ? gatewayFeeCents(order.gross + ship, gateway.pct, gateway.fixed) : first.sale_id ? ctx.saleFees.get(first.sale_id) ?? 0 : 0;
+    const wfFeeParts = allocate(wfFeeTotal * coverage, weights);
+    const orderNetWf = order.net + ship;
+    const ruleParts = pctRulesOf(first.establishment_id).map((r) => ({ r, parts: allocate(percentRuleCents(orderNetWf, r.pct) * coverage, weights) }));
+    const override = ctx.overrides?.get(orderId);
+    const overrideParts = override === undefined ? null : allocate(override * coverage, weights);
     idx.forEach((i, k) => {
+      shipOf[i] = shipParts[k];
+      wfFeeOf[i] = wfFeeParts[k];
+      wfPctOf[i] = ruleParts.map(({ r, parts }) => ({ key: r.key, label: r.label, cents: parts[k] }));
+      wfCogsOverride[i] = overrideParts ? overrideParts[k] : null;
       fixedOf[i] = fixedParts[k];
       feeOf[i] = feeParts[k];
       paidOf[i] = cash ? cash.paid : presentGross;
@@ -292,7 +328,17 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
     const cost = material.cost + fixedOf[i] + (Number(l.lab_surcharge_cents) || 0);
     const fee = feeOf[i];
     const commission = Math.round((net * (ctx.commissionPct(l) ?? 0)) / 100);
-    return { net, cost, fee, commission, profit: net - cost - fee - commission, paid: paidOf[i], balance: balanceOf[i], missing_cost: material.missing };
+    const wf: WaterfallParts = {
+      gross: l.total_cents + shipOf[i],
+      tax: l.tax_cents,
+      cogs: wfCogsOverride[i] ?? cost,
+      seller_commission: l.seller_id || l.seller_code ? commissionCents(net, ctx.commissionPct(l)) : 0,
+      payment_fee: wfFeeOf[i],
+      percent_rules: wfPctOf[i],
+      manual: 0,
+      fixed: null,
+    };
+    return { wf, net, cost, fee, commission, profit: net - cost - fee - commission, paid: paidOf[i], balance: balanceOf[i], missing_cost: material.missing };
   });
 }
 
@@ -383,9 +429,16 @@ export interface Figures {
   count: number;
   units: number;
   avg_ticket: number;
+  /**
+   * T18 — the single account (lib/finance-waterfall.ts) over the same lines. `cost`, `fee`, `commission` and `profit`
+   * above are kept for compatibility and are OBSOLETE: `profit` is the contribution BEFORE the owner's percentage
+   * rules and the month's manual items; the fee of web orders there excludes delivery; a manual cost sheet is ignored.
+   */
+  waterfall?: Waterfall;
 }
 
 interface Tally {
+  wf: { gross: number; tax: number; cogs: number; commission: number; fee: number; rules: Map<string, PercentRulePart> };
   sales: number;
   net: number;
   tax: number;
@@ -399,7 +452,7 @@ interface Tally {
   orders: Set<string>;
 }
 
-const newTally = (): Tally => ({ sales: 0, net: 0, tax: 0, cost: 0, fee: 0, commission: 0, profit: 0, paid: 0, balance: 0, units: 0, orders: new Set() });
+const newTally = (): Tally => ({ wf: { gross: 0, tax: 0, cogs: 0, commission: 0, fee: 0, rules: new Map() }, sales: 0, net: 0, tax: 0, cost: 0, fee: 0, commission: 0, profit: 0, paid: 0, balance: 0, units: 0, orders: new Set() });
 
 function add(t: Tally, l: InsightLine, e: LineEconomics): void {
   t.sales += l.total_cents;
@@ -410,6 +463,17 @@ function add(t: Tally, l: InsightLine, e: LineEconomics): void {
   t.commission += e.commission;
   t.profit += e.profit;
   t.units += l.qty;
+  const w = e.wf ?? emptyParts();
+  t.wf.gross += w.gross;
+  t.wf.tax += w.tax;
+  t.wf.cogs += w.cogs;
+  t.wf.commission += w.seller_commission;
+  t.wf.fee += w.payment_fee;
+  for (const r of w.percent_rules) {
+    const cur = t.wf.rules.get(r.key);
+    if (cur) cur.cents += r.cents;
+    else t.wf.rules.set(r.key, { ...r });
+  }
   // The cash on the line is the whole sale's, so it joins the tally with the
   // sale and not with each of its lines — the rule `count` already follows.
   if (!t.orders.has(l.order_id)) {
@@ -436,6 +500,10 @@ function figures(t: Tally): Figures {
     count,
     units: t.units,
     avg_ticket: count ? Math.round(t.sales / count) / 100 : 0,
+    waterfall: waterfallDollars(
+      { gross: t.wf.gross, tax: t.wf.tax, cogs: t.wf.cogs, seller_commission: t.wf.commission, payment_fee: t.wf.fee, percent_rules: [...t.wf.rules.values()], manual: 0, fixed: null },
+      { manualIncluded: false, source: "sale_fact" }
+    ),
   };
 }
 
@@ -645,6 +713,7 @@ export function redactInsights(data: Insights, access: InsightAccess): Insights 
     profit: access.profit ? f.profit : 0,
     margin_pct: access.profit ? f.margin_pct : null,
     commission: access.commission ? f.commission : 0,
+    ...(f.waterfall ? { waterfall: redactWaterfall(f.waterfall, access) } : {}),
   });
   const zeros = (v: number[], allowed: boolean) => (allowed ? v : v.map(() => 0));
   const compare = (list: CompareSeries[]) => list.map((c) => ({ ...c, profit: zeros(c.profit, access.profit), commission: zeros(c.commission, access.commission) }));
@@ -674,6 +743,8 @@ export interface SaleEconomics {
   profit: number;
   /** Some line has a frame or lens without a cost rule: the profit reads too high. */
   missing_cost: boolean;
+  /** T18: the sale in the single account's terms. */
+  wf?: WaterfallParts;
 }
 
 /** Adds the lines of each order up. Pure. */
@@ -681,7 +752,8 @@ export function sumEconomicsByOrder(lines: InsightLine[], econ: LineEconomics[])
   const out = new Map<string, SaleEconomics>();
   lines.forEach((l, i) => {
     const e = econ[i];
-    const cur = out.get(l.order_id) ?? { net: 0, cost: 0, fee: 0, commission: 0, profit: 0, missing_cost: false };
+    const cur = out.get(l.order_id) ?? { net: 0, cost: 0, fee: 0, commission: 0, profit: 0, missing_cost: false, wf: emptyParts() };
+    cur.wf = addParts(cur.wf ?? emptyParts(), e.wf ?? emptyParts());
     cur.net += e.net;
     cur.cost += e.cost;
     cur.fee += e.fee;
@@ -704,6 +776,8 @@ export interface SaleListEconomics extends SaleListRow {
   /** Profit over the net, in %. */
   margin_pct: number | null;
   missing_cost: boolean | null;
+  /** T18: the sale's cascade (cost = materials only). Redacted like the rest. `cost`/`fee`/`profit` above are OBSOLETE: `cost` there excludes the fee but `profit` mixes both. */
+  waterfall: Waterfall | null;
 }
 
 /** Puts each sale's money on its row, in dollars, redacted by `access`. Pure. */
@@ -721,6 +795,7 @@ export function attachSaleEconomics(rows: SaleListRow[], econ: Map<string, SaleE
       profit,
       margin_pct: access.profit && e && e.net > 0 ? Math.round((e.profit / e.net) * 1000) / 10 : null,
       missing_cost: access.profit && e ? e.missing_cost : null,
+      waterfall: e ? redactWaterfall(waterfallDollars(e.wf ?? emptyParts(), { source: "sale_fact" }), access) : null,
     };
   });
 }
@@ -812,6 +887,17 @@ async function loadOrderContext(pg: Knex, f: AnalyticsFilter, orderIds?: string[
   };
 }
 
+/** T18: delivery of the web orders and the manual material costs of the orders in `lines` (best effort: a failed read leaves them out). */
+async function waterfallExtras(container: MedusaContainer, lines: InsightLine[]): Promise<{ shipping: Map<string, number>; overrides: Map<string, number> }> {
+  const orderIds = [...new Set(lines.map((l) => l.order_id))];
+  const webIds = [...new Set(lines.filter((l) => l.channel === "web").map((l) => l.order_id))];
+  const [shipping, overrides] = await Promise.all([
+    webIds.length ? loadShippingByOrder(pgOf(container), webIds).catch(() => new Map<string, number>()) : Promise.resolve(new Map<string, number>()),
+    orderIds.length ? loadCostOverrides(container, orderIds).catch(() => new Map<string, number>()) : Promise.resolve(new Map<string, number>()),
+  ]);
+  return { shipping, overrides };
+}
+
 /** One precedence everywhere (lib/commission-pct.ts): their profile, their seller record, then the owner's default. */
 async function commissionResolver(container: MedusaContainer, lines: InsightLine[], costing: Awaited<ReturnType<typeof loadCostingContext>>): Promise<(l: InsightLine) => number | null> {
   const sellerIds = [...new Set(lines.map((l) => l.seller_id).filter((v): v is string => Boolean(v)))];
@@ -831,7 +917,8 @@ export async function orderEconomics(container: MedusaContainer, f: AnalyticsFil
   const pg = pgOf(container);
   const [cur, ctx, costing] = await Promise.all([loadLines(pg, f, tenant().timezone, ids), loadOrderContext(pg, f, ids), loadCostingContext(container)]);
   const commissionPct = await commissionResolver(container, cur.lines, costing);
-  return sumEconomicsByOrder(cur.lines, lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...ctx, commissionPct }));
+  const extras = await waterfallExtras(container, cur.lines);
+  return sumEconomicsByOrder(cur.lines, lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...ctx, ...extras, commissionPct }));
 }
 
 /** `by` is the main dimension; `bys` the others to group by in the same pass (one query, many tables). */
@@ -849,8 +936,9 @@ export async function salesInsights(container: MedusaContainer, f: AnalyticsFilt
     listEstablishments(container),
   ]);
   const commissionPct = await commissionResolver(container, [...cur.lines, ...old.lines], costing);
-  const econ = lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...curOrders, commissionPct });
-  const oldEcon = lineEconomics(old.lines, { rules: costing.rules, toggles: costing.toggles, ...oldOrders, commissionPct });
+  const [curExtras, oldExtras] = await Promise.all([waterfallExtras(container, cur.lines), waterfallExtras(container, old.lines)]);
+  const econ = lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...curOrders, ...curExtras, commissionPct });
+  const oldEcon = lineEconomics(old.lines, { rules: costing.rules, toggles: costing.toggles, ...oldOrders, ...oldExtras, commissionPct });
   const byStore = new Map(stores.map((s) => [s.id, s]));
   return buildInsights({
     from: f.from,

@@ -27,6 +27,7 @@ import DataTable, { tableSpecFrom } from "./DataTable.jsx";
 import { useColumns } from "./useColumns.js";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
+import CostBreakdown from "./CostBreakdown.jsx";
 import PnlBreakdown from "./PnlBreakdown.jsx";
 import CostNameInput from "./CostNameInput.jsx";
 import "./screens.css";
@@ -43,6 +44,8 @@ const EMPTY = { establishment_id: "", kind: "fixed", category: "rent", descripti
 const fileToDataUrl = (file) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = reject; r.readAsDataURL(file); });
 
 /** Filas del resultado, en el orden del papel; `minus` = se resta. */
+/** Último día del mes «YYYY-MM» (para el desglose del costo del mes). */
+const monthEnd = (ym) => { const [y, mo] = String(ym).split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, "0")}`; };
 const ROWS = [["net_sales", false], ["cogs", true], ["payment_fees", true], ["commissions", true], ["variable_manual", true], ["contribution", false], ["fixed", true], ["shared", true], ["result", false]];
 /** Lo que suma «Costos» en la tira de indicadores. */
 const COST_KEYS = ["cogs", "payment_fees", "commissions", "variable_manual", "fixed", "shared"];
@@ -273,7 +276,8 @@ export default function StoreCosts({ me, go = null }) {
 
       {pnl && (
         <div className="adm-card sc-card">
-          <div className="adm-head-row"><h3>{t("adm.costs2.pnlTitle")} · {month}{storeOnly && <small className="muted"> · {t("adm.scr.onlyStore")}</small>}</h3></div>
+          <div className="adm-head-row"><h3>{t("adm.costs2.pnlTitle")} · {month}{storeOnly && <small className="muted"> · {t("adm.scr.onlyStore")}</small>}</h3>
+            <CostBreakdown from={`${month}-01`} to={monthEnd(month)} store={storeOnly || ""} expected={pnl.total?.waterfall ? pnl.total.waterfall.cogs : null} title={`${t("adm.cb.title")} · ${month}`}>{t("adm.cb.open")}</CostBreakdown></div>
           <div className="adm-table-wrap">
             <table className="adm-table responsive pnl sc-pnl">
               <thead><tr><th scope="col">{t("adm.scr.sc.concept")}</th>{pnlStores.map((s) => <th key={s.establishment_id} scope="col" title={s.name}>{s.code}</th>)}{showTotal && <th scope="col">{t("adm.costs2.total")}</th>}</tr></thead>

@@ -3,12 +3,14 @@ import type { Logger } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import {
   costSheetForOrder,
+  lineBasis,
   loadCostingContext,
   readStoredSheet,
   saveStoredSheet,
   type StoredCostSheet,
 } from "../../../../../lib/costing";
 import { fetchBoardOrder } from "../../../../../lib/order-board";
+import { waterfallEnv, waterfallOfOrder } from "../../../../../lib/finance-waterfall-data";
 import { syncOrderToSheet } from "../../../../../lib/gsheet-sync";
 
 /**
@@ -45,6 +47,15 @@ async function respondWithSheet(req: AuthenticatedMedusaRequest, res: MedusaResp
   const ctx = await loadCostingContext(req.scope);
   const sheet = await costSheetForOrder(req.scope, order, ctx.rules, ctx.sellerByCode, metadata, ctx.toggles);
   const stored = readStoredSheet(metadata);
+  // T18: the single account. `cost_total`, `margin`, `net_base` and the percent/commission/deduction lines
+  // below are OBSOLETE (they mix «costo» with gastos variables and use the seller record only): the panel
+  // reads `waterfall`. Their values are kept so nothing breaks. «Costo» = waterfall.cogs = Σ material lines.
+  const env = await waterfallEnv(req.scope, ctx, [id]);
+  const { waterfall } = waterfallOfOrder(order, sheet, env);
+  const lines = sheet.lines.map((l) => {
+    const b = lineBasis(l);
+    return { ...l, unit: l.amount, basis: b.text, basis_code: b.code, basis_ref: b.ref };
+  });
   res.json({
     order_id: order.id,
     display_id: order.display_id,
@@ -52,6 +63,9 @@ async function respondWithSheet(req: AuthenticatedMedusaRequest, res: MedusaResp
     // The sheet is the single source: `computeCostSheet` already carries the
     // target (over the net base) and the cost-based suggested price.
     ...sheet,
+    lines,
+    waterfall,
+    cogs_lines_total: Math.round(sheet.lines.filter((l) => l.group === "material" || l.group === "manual").reduce((a, l) => a + l.subtotal, 0) * 100) / 100,
     updated_at: stored?.updated_at ?? null,
     updated_by: stored?.updated_by ?? null,
     seller_code: order.seller_code,

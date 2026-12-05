@@ -42,6 +42,7 @@ import PosFramePhoto from "./PosFramePhoto.jsx";
 import { WearingPhotoPanel } from "./WearingPhoto.jsx";
 import { StageChip, STAGE_ICON, STAGE_INDEX, nextForward, stageLabel } from "./StageBar.jsx";
 import { DESIGNS, MATERIALS, PHOTO, AR_OPTIONS, L } from "../data/lensPricing.js";
+import CostBreakdown from "./CostBreakdown.jsx";
 import "./sale-detail.css";
 import "./sale-date.css";
 
@@ -598,7 +599,9 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   const rxFor = (line) => (rxDoc?.tickets || []).find((tk) => tk.line?.prescription_id && tk.line.prescription_id === line.prescription_id)?.rx || null;
   const methodLabel = (p) => methodName((ctx?.payment_methods || []).find((x) => x.code === p.method_code), t, lang) || bi(p.method, lang) || p.method_code;
   const econ = economics && (economics.profit != null || economics.cost != null || economics.commission != null) ? economics : null;
-  const costOf = (r) => (r.cost == null ? null : (Number(r.cost) || 0) + (Number(r.fee) || 0));
+  // T18: «Costo» = solo materiales (waterfall.cogs); comisión del cobro, del vendedor y reserva van aparte.
+  const wf = econ?.waterfall || null;
+  const costOf = (r) => (wf ? wf.cogs : r.cost == null ? null : Number(r.cost) || 0);
   const pct = (v) => (v == null || Number.isNaN(Number(v)) ? "—" : `${Math.round(Number(v) * 10) / 10}%`);
 
   // Historial: lo que pasó, en orden, desde las marcas de tiempo y los cobros; lo prometido al final si falta.
@@ -742,10 +745,12 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                   <div className="sd-econ">
                     <p className="sd-hint"><Icon name="lock" size={12} /> {t("adm.sd.econ.title")}</p>
                     <div className="sd-econ-grid">
-                      {costOf(econ) != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.cost")}</small><b>{m(costOf(econ))}</b></div>}
-                      {econ.commission != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.commission")}</small><b>{m(econ.commission)}</b></div>}
-                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.profit")}</small><b className={Number(econ.profit) < 0 ? "neg" : "pos"}>{m(econ.profit)}</b></div>}
-                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.margin")}</small><b>{pct(econ.margin_pct)}</b></div>}
+                      {costOf(econ) != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.cost")}</small><b>{(givenOrderId || data?.sale?.order_id) ? <CostBreakdown orderId={givenOrderId || data?.sale?.order_id} expected={costOf(econ)}>{m(costOf(econ))}</CostBreakdown> : m(costOf(econ))}</b></div>}
+                      {econ.commission != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.commission")}</small><b>{m(wf ? wf.variable.seller_commission : econ.commission)}</b></div>}
+                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.profit")}</small><b className={Number(wf ? wf.gross_profit : econ.profit) < 0 ? "neg" : "pos"}>{m(wf ? wf.gross_profit : econ.profit)}</b></div>}
+                      {wf && wf.variable.total > 0 && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.fee")}</small><b>{m(wf.variable.payment_fee)}</b></div>}
+                      {wf && wf.variable.total > 0 && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.contribution")}</small><b className={Number(wf.contribution) < 0 ? "neg" : "pos"}>{m(wf.contribution)}</b></div>}
+                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.margin")}</small><b>{pct(wf ? wf.gross_profit_pct : econ.margin_pct)}</b></div>}
                     </div>
                     {econ.missing_cost && <p className="sd-hint">{t("adm.sd.econ.missing")}</p>}
                   </div>
@@ -936,10 +941,12 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                   <div className="sd-econ">
                     <p className="sd-hint"><Icon name="lock" size={12} /> {t("adm.sd.econ.title")}</p>
                     <div className="sd-econ-grid">
-                      {costOf(econ) != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.cost")}</small><b>{m(costOf(econ))}</b></div>}
-                      {econ.commission != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.commission")}</small><b>{m(econ.commission)}</b></div>}
-                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.profit")}</small><b className={Number(econ.profit) < 0 ? "neg" : "pos"}>{m(econ.profit)}</b></div>}
-                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.margin")}</small><b>{pct(econ.margin_pct)}</b></div>}
+                      {costOf(econ) != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.cost")}</small><b>{(givenOrderId || data?.sale?.order_id) ? <CostBreakdown orderId={givenOrderId || data?.sale?.order_id} expected={costOf(econ)}>{m(costOf(econ))}</CostBreakdown> : m(costOf(econ))}</b></div>}
+                      {econ.commission != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.commission")}</small><b>{m(wf ? wf.variable.seller_commission : econ.commission)}</b></div>}
+                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.profit")}</small><b className={Number(wf ? wf.gross_profit : econ.profit) < 0 ? "neg" : "pos"}>{m(wf ? wf.gross_profit : econ.profit)}</b></div>}
+                      {wf && wf.variable.total > 0 && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.fee")}</small><b>{m(wf.variable.payment_fee)}</b></div>}
+                      {wf && wf.variable.total > 0 && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.contribution")}</small><b className={Number(wf.contribution) < 0 ? "neg" : "pos"}>{m(wf.contribution)}</b></div>}
+                      {econ.profit != null && <div className="sd-econ-kpi"><small>{t("adm.sd.econ.margin")}</small><b>{pct(wf ? wf.gross_profit_pct : econ.margin_pct)}</b></div>}
                     </div>
                     {econ.missing_cost && <p className="sd-hint">{t("adm.sd.econ.missing")}</p>}
                   </div>
