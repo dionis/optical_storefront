@@ -2,10 +2,10 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { STORE_COST_MODULE } from "../modules/store-cost";
 import type StoreCostModuleService from "../modules/store-cost/service";
 import { localParts } from "./alerts";
-import { listCostRules, profitTargetPct } from "./costing";
+import { FRAME_COST_REF, frameCostCounts, listCostRules, profitTargetPct } from "./costing";
 import { listEstablishments } from "./establishments";
 import { listSellers } from "./sellers";
-import { disabledIds, loadCostToggles, loadDefaultCommissionPct } from "./store-cost-toggle";
+import { disabledIds, isEnabled, loadCostToggles, loadDefaultCommissionPct } from "./store-cost-toggle";
 import { isPerSaleRule, type StoredCostItem } from "./store-costs-import";
 import { normalizedMonthly, taxCategoryOf, type CostItemLike } from "./store-costs";
 import { monthPnl } from "./store-pnl";
@@ -70,6 +70,8 @@ export async function financeRules(container: MedusaContainer, storeId: string |
     items: visible.map((it) => ({
       ...it,
       amount: it.amount_cents / 100,
+      /** «Se cobra» of the item in THIS store (store_cost_toggle, ref_kind cost); true without a store. */
+      enabled: isEnabled(it.id, storeId, toggles, "cost"),
       // The «Mensual» column: what the frequency is worth in an average month;
       // a per-sale item × this month's sales of its store (of the chain when shared).
       monthly: normalizedMonthly(it, it.per_sale ? (it.establishment_id ? salesCount[it.establishment_id] ?? 0 : chainSales) : null) / 100,
@@ -78,10 +80,16 @@ export async function financeRules(container: MedusaContainer, storeId: string |
       // (off, outside its dates, or no sales yet).
       charged: pnl.item_charges[it.id] ?? [],
     })),
-    rules: rules.filter(isPerSaleRule).map((r) => {
-      const id = r.id ?? `${r.kind}:${r.match_key}`;
-      return { ...r, id, enabled: r.active && !off.has(id) && !off.has(`${r.kind}:${r.match_key}`) };
-    }),
+    rules: [
+      // T19: «Costo de la montura» — one more row of the store's list. A synthetic switch (no amount): OFF = in this store the
+      // frame (supplier list, brand rule, store frame off the catalog) is not a cost of the shop. Saved like the other rows
+      // (POST /admin/pricing/costs/toggle, kind "rule", ref_id "frame_cost:all"); absent = on.
+      { id: FRAME_COST_REF, kind: "frame_cost", match_key: "all", label: "Costo de la montura (proveedor, marca o montura de tienda)", amount: 0, unit: "fixed", active: true, sort_order: -1, synthetic: true, enabled: frameCostCounts(storeId, toggles) },
+      ...rules.filter(isPerSaleRule).map((r) => {
+        const id = r.id ?? `${r.kind}:${r.match_key}`;
+        return { ...r, id, enabled: r.active && !off.has(id) && !off.has(`${r.kind}:${r.match_key}`) };
+      }),
+    ],
     commissions: {
       default_pct: defaultPct,
       sellers: sellers.map((s) => ({ id: s.id, code: s.code, name: s.name, pct: Number(s.commission_pct) || 0, active: s.active !== false, establishment_id: s.establishment_id ?? null })),

@@ -3,6 +3,7 @@ import type { Logger } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { parseBoardDate } from "../../../../lib/board-dates";
 import {
+  frameCostCounts,
   computeCostSheet,
   condenseLines,
   cogsByType,
@@ -16,7 +17,7 @@ import {
   undefinedCostCount,
   type SummaryEntry,
 } from "../../../../lib/costing";
-import { waterfallEnv, waterfallOfOrder } from "../../../../lib/finance-waterfall-data";
+import { orderStoreId, storePerSaleOf, waterfallEnv, waterfallOfOrder } from "../../../../lib/finance-waterfall-data";
 import { addParts, emptyParts, waterfallDollars, type WaterfallParts } from "../../../../lib/finance-waterfall";
 import { matchesStore, scanBoardWindow } from "../../../../lib/order-board";
 import { tenant } from "../../../../lib/tenant";
@@ -79,9 +80,14 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
       if (seller && seller !== "none" && o.seller_code !== seller) continue;
       const stored = readStoredSheet(window.raw[i]?.["metadata"] as Record<string, unknown> | null);
       const sellerRow = o.seller_code ? sellerByCode.get(o.seller_code) ?? null : null;
+      // T19: every sale is costed with ITS store's rules and per-sale items, whatever store the screen filters by.
+      const storeId = orderStoreId(o, wfEnv);
       const sheet = computeCostSheet(
-        { total: o.total, shipping_total: o.shipping_total, tax_total: o.tax_total, paid: o.paid, establishment_id: o.establishment_id ?? null, lab_surcharge: surcharges.get(o.id) ?? 0, items: o.items },
-        rulesInStore(rules, o.establishment_id, toggles),
+        {
+          total: o.total, shipping_total: o.shipping_total, tax_total: o.tax_total, paid: o.paid, establishment_id: storeId, frame_cost_off: !frameCostCounts(storeId, toggles), lab_surcharge: surcharges.get(o.id) ?? 0, items: o.items,
+          store_per_sale: storePerSaleOf(o, wfEnv).applied.map((a) => ({ item_id: a.item_id, label: a.label, cents: a.cents })),
+        },
+        rulesInStore(rules, storeId, toggles),
         sellerRow,
         stored
       );

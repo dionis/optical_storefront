@@ -40,9 +40,17 @@ export interface WaterfallParts {
   /** Month's manual variable items; 0 where the route cannot know them (`manual_included` false). */
   manual: number;
   fixed: number | null;
+  /** T19: the part of `cogs` that is the store's «por venta» items (estuche, limpiador…); already INSIDE `cogs`. */
+  per_sale: number;
+  /** T19: sales (orders) that would have carried a per-sale item but did not: the patient's own frame / no frame sold. */
+  exempt_own_frame: number;
+  exempt_no_frame: number;
+  /** T19: frame cost LEFT OUT (cents) and sales it was left out of: the store does not count the frame as a cost. Not inside `cogs`. */
+  frame_skipped: number;
+  frame_skipped_sales: number;
 }
 
-export const emptyParts = (): WaterfallParts => ({ gross: 0, tax: 0, cogs: 0, seller_commission: 0, payment_fee: 0, percent_rules: [], manual: 0, fixed: null });
+export const emptyParts = (): WaterfallParts => ({ gross: 0, tax: 0, cogs: 0, seller_commission: 0, payment_fee: 0, percent_rules: [], manual: 0, fixed: null, per_sale: 0, exempt_own_frame: 0, exempt_no_frame: 0, frame_skipped: 0, frame_skipped_sales: 0 });
 
 /** Sum of parts; percent rules are merged by key. */
 export function addParts(a: WaterfallParts, b: WaterfallParts): WaterfallParts {
@@ -61,6 +69,11 @@ export function addParts(a: WaterfallParts, b: WaterfallParts): WaterfallParts {
     percent_rules: [...rules.values()],
     manual: a.manual + b.manual,
     fixed: a.fixed === null && b.fixed === null ? null : (a.fixed ?? 0) + (b.fixed ?? 0),
+    per_sale: (a.per_sale ?? 0) + (b.per_sale ?? 0),
+    exempt_own_frame: (a.exempt_own_frame ?? 0) + (b.exempt_own_frame ?? 0),
+    exempt_no_frame: (a.exempt_no_frame ?? 0) + (b.exempt_no_frame ?? 0),
+    frame_skipped: (a.frame_skipped ?? 0) + (b.frame_skipped ?? 0),
+    frame_skipped_sales: (a.frame_skipped_sales ?? 0) + (b.frame_skipped_sales ?? 0),
   };
 }
 
@@ -109,8 +122,15 @@ export interface FactOrder {
   shipping_cents: number;
   /** Till: Σ fee_cents of the sale's payments (fee of each payment on what it collected). Web: ignored. */
   recorded_fee_cents: number;
-  /** Materials of the order, cents (manual override already applied). */
+  /** Materials of the order, cents (manual override already applied) INCLUDING `per_sale_cents`. */
   cogs_cents: number;
+  /** T19: the store's per-sale items this sale carries, cents — the part of `cogs_cents` that is them. */
+  per_sale_cents?: number;
+  /** T19: why a per-sale item that would have applied did not (the patient's own frame / no frame sold). */
+  per_sale_skip?: "own_frame" | "no_frame" | null;
+  /** T19: cost of the frame lines left out because the store does not count the frame (cents), and whether the sale had any. */
+  frame_skipped_cents?: number;
+  frame_skipped_sale?: boolean;
 }
 
 export interface WaterfallCtx {
@@ -137,6 +157,11 @@ export function orderParts(o: FactOrder, ctx: WaterfallCtx): WaterfallParts {
     percent_rules: ctx.percentRules.map((r) => ({ key: r.key, label: r.label, cents: percentRuleCents(net, r.pct) })),
     manual: 0,
     fixed: null,
+    per_sale: Math.round(o.per_sale_cents ?? 0),
+    exempt_own_frame: o.per_sale_skip === "own_frame" ? 1 : 0,
+    exempt_no_frame: o.per_sale_skip === "no_frame" ? 1 : 0,
+    frame_skipped: Math.round(o.frame_skipped_cents ?? 0),
+    frame_skipped_sales: o.frame_skipped_sale ? 1 : 0,
   };
 }
 
@@ -147,6 +172,14 @@ export interface Waterfall {
   tax: number;
   net: number;
   cogs: number;
+  /** T19: the part of `cogs` that is the store's «por venta» items (estuche, limpiador…). */
+  per_sale_total: number;
+  /** T19: sales left without a per-sale item because the patient brought the frame / no frame was sold. */
+  per_sale_exempt_own_frame: number;
+  per_sale_exempt_no_frame: number;
+  /** T19: frame cost left out (dollars, NOT in `cogs`) and the sales it was left out of: stores where the frame is not a cost. */
+  frame_cost_skipped: number;
+  frame_cost_skipped_sales: number;
   gross_profit: number;
   gross_profit_pct: number | null;
   variable: {
@@ -181,6 +214,11 @@ export function waterfallDollars(p: WaterfallParts, opts: { manualIncluded?: boo
     tax: d(p.tax),
     net: d(net),
     cogs: d(p.cogs),
+    per_sale_total: d(p.per_sale ?? 0),
+    per_sale_exempt_own_frame: p.exempt_own_frame ?? 0,
+    per_sale_exempt_no_frame: p.exempt_no_frame ?? 0,
+    frame_cost_skipped: d(p.frame_skipped ?? 0),
+    frame_cost_skipped_sales: p.frame_skipped_sales ?? 0,
     gross_profit: d(grossProfit),
     gross_profit_pct: pct1(grossProfit, net),
     variable: { seller_commission: d(p.seller_commission), payment_fee: d(p.payment_fee), percent_rules: rules, manual: d(p.manual), total: d(variableTotal) },
@@ -199,6 +237,11 @@ export function redactWaterfall(w: Waterfall, access: { profit: boolean; commiss
   return {
     ...w,
     cogs: 0,
+    per_sale_total: 0,
+    per_sale_exempt_own_frame: 0,
+    per_sale_exempt_no_frame: 0,
+    frame_cost_skipped: 0,
+    frame_cost_skipped_sales: 0,
     gross_profit: 0,
     gross_profit_pct: null,
     variable: { seller_commission: access.commission ? w.variable.seller_commission : 0, payment_fee: 0, percent_rules: [], manual: 0, total: 0 },

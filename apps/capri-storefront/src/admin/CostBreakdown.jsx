@@ -13,7 +13,7 @@ import { fetchOrderCost, fetchCostSummary } from "./adminCosting.js";
 import { money } from "./adminOrders.js";
 import "./cost-breakdown.css";
 
-const TYPES = ["frame", "lens", "photo", "ar", "lab", "other"];
+const TYPES = ["frame", "lens", "photo", "ar", "lab", "per_sale", "other"];
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
 export function Cascade({ w, m, t }) {
@@ -51,8 +51,10 @@ function OrderBody({ d, m, t, onDefine, expected }) {
   const sum = r2(lines.reduce((a, l) => a + (Number(l.subtotal) || 0), 0));
   const cogs = d.waterfall ? r2(d.waterfall.cogs) : sum;
   const off = expected != null && Math.abs(r2(expected) - cogs) > 0.005;
+  const skipped = d.skipped_for_store || [];
   return (
     <>
+      {d.store && <p className="cb-store" data-testid="cb-store">{t("adm.cb.store")}: <strong>{d.store.code} · {d.store.name}</strong></p>}
       <table className="cb-table" data-testid="cb-lines">
         <thead><tr><th>{t("adm.cb.concept")}</th><th>{t("adm.cb.source")}</th><th className="r">{t("adm.cb.qtyUnit")}</th><th className="r">{t("adm.cb.amount")}</th></tr></thead>
         <tbody>
@@ -73,12 +75,25 @@ function OrderBody({ d, m, t, onDefine, expected }) {
       </table>
       {off && <p className="cb-warn" role="alert">{t("adm.cb.mismatch", { shown: m(expected), real: m(cogs) })}</p>}
       <Cascade w={d.waterfall} m={m} t={t} />
+      {skipped.length > 0 && (
+        <details className="cb-skipped" data-testid="cb-skipped">
+          <summary>{t("adm.cb.skipped", { n: skipped.length })}{d.store ? ` · ${d.store.code}` : ""}</summary>
+          <ul>
+            {skipped.map((x) => {
+              const k = `adm.cb.reason.${x.reason}`;
+              return <li key={x.key}>{x.label}{x.amount ? ` (${m(x.amount)})` : ""} — {t(k) !== k ? t(k) : x.reason_text}</li>;
+            })}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
 
 function AggBody({ d, m, t, onOrder, expected }) {
-  const byType = d.cogs_by_type || {};
+  // The server sends [{type, amount}]; a keyed object is accepted too.
+  const raw = d.cogs_by_type || {};
+  const byType = Array.isArray(raw) ? Object.fromEntries(raw.map((r) => [r.type, r.amount])) : raw;
   const total = r2(d.waterfall?.cogs ?? TYPES.reduce((a, k) => a + (Number(byType[k]) || 0), 0));
   const sumTypes = r2(TYPES.reduce((a, k) => a + (Number(byType[k]) || 0), 0));
   const off = expected != null && Math.abs(r2(expected) - total) > 0.005;

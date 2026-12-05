@@ -23,3 +23,8 @@
   .cb-table:not(.cb-cascade) td[data-label]::before { content: attr(data-label); color: var(--adm-muted, #6b7280); text-align: left; }
 }
 @media print { body > *:not(.cb-wrap) { display: none !important; } .cb-backdrop { display: none; } .cb-panel { box-shadow: none; } }
+
+.cb-store { margin: 0 0 8px; font-size: 13px; }
+.cb-skipped { margin-top: 12px; font-size: 13px; }
+.cb-skipped summary { cursor: pointer; }
+.cb-skipped ul { margin: 6px 0 0; padding-left: 18px; }

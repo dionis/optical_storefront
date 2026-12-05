@@ -62,7 +62,7 @@ export interface PnlBreakdown {
     count: number;
     avg_ticket: number | null;
   };
-  cogs: { frames: number; lenses: number; treatments: number; per_order: number; total: number };
+  cogs: { frames: number; lenses: number; treatments: number; per_order: number; per_sale: number; total: number };
   fees: { total: number; by_method: Array<{ method_code: string; amount: number; count: number }>; web: number };
   commissions: { total: number; sellers: Array<{ seller_code: string | null; net_sales: number; pct: number | null; commission: number }> };
   items: BreakdownItem[];
@@ -90,6 +90,7 @@ export function addEntity(acc: EntityMonth | null, e: EntityMonth): EntityMonth 
       lenses: acc.cogs.lenses + e.cogs.lenses,
       treatments: acc.cogs.treatments + e.cogs.treatments,
       per_order: acc.cogs.per_order + e.cogs.per_order,
+      per_sale: acc.cogs.per_sale + e.cogs.per_sale,
       total: acc.cogs.total + e.cogs.total,
     },
     payment_fees: acc.payment_fees + e.payment_fees,
@@ -118,7 +119,7 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
     const p = computePnl({ net_sales: e.net_sales, shipping_income: e.shipping_income ?? 0, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared") });
     perStore.push({ id: s.id, code: s.code, name: s.name, net_sales: d(e.net_sales), sales_count: e.sales_count, result: d(p.result) });
   }
-  const e: EntityMonth = all ?? { entity: "none", channel: "pos", net_sales: 0, sales_tax: 0, gross_sales: 0, sales_count: 0, cogs: { frames: 0, lenses: 0, treatments: 0, per_order: 0, total: 0 }, payment_fees: 0, commissions: 0, costs: [] };
+  const e: EntityMonth = all ?? { entity: "none", channel: "pos", net_sales: 0, sales_tax: 0, gross_sales: 0, sales_count: 0, cogs: { frames: 0, lenses: 0, treatments: 0, per_order: 0, per_sale: 0, total: 0 }, payment_fees: 0, commissions: 0, costs: [] };
 
   // Payment fees by method: the till's rows of the month (same rule as the ledger,
   // sumFeesByStore). What the ledger has beyond them is the web gateway's fee.
@@ -223,7 +224,7 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
       count: e.sales_count,
       avg_ticket: e.sales_count ? d(Math.round(e.net_sales / e.sales_count)) : null,
     },
-    cogs: { frames: d(e.cogs.frames), lenses: d(e.cogs.lenses), treatments: d(e.cogs.treatments), per_order: d(e.cogs.per_order), total: d(e.cogs.total) },
+    cogs: { frames: d(e.cogs.frames), lenses: d(e.cogs.lenses), treatments: d(e.cogs.treatments), per_order: d(e.cogs.per_order), per_sale: d(e.cogs.per_sale), total: d(e.cogs.total) },
     fees: { total: d(e.payment_fees), by_method: methods, web: d(Math.max(0, e.payment_fees - tillFees)) },
     // `lm.sellers` is already in dollars (commissionsOf divides once): never d() again.
     commissions: { total: d(e.commissions), sellers: lm.sellers.map((s) => ({ seller_code: s.seller_code, net_sales: s.net_sales, pct: s.pct, commission: s.commission })).filter((s) => s.commission || s.net_sales) },

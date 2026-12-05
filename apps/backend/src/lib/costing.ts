@@ -152,7 +152,7 @@ export interface CostRule {
 }
 
 /** What a line is, for the API and the breakdowns (`lineKind`). `tax` is never a rule: it comes from the order. */
-export type CostLineKind = CostKind | "tax" | "seller_commission" | "manual" | "lab_surcharge";
+export type CostLineKind = CostKind | "tax" | "seller_commission" | "manual" | "lab_surcharge" | "per_sale";
 
 /**
  * Which block of the model a line sits in:
@@ -176,7 +176,7 @@ export interface CostLine {
   qty: number;
   subtotal: number;
   /** Where the amount came from: a cost rule, the supplier's price list / the owner's edit of it, the owner's manual sheet, the order itself or the seller. */
-  source: "rule" | "supplier" | "manual" | "order" | "seller";
+  source: "rule" | "supplier" | "manual" | "order" | "seller" | "store_cost";
   rule_id?: string;
   /** The rule's match key (brand slug, SKU, lens code, fixed-cost slug…) — what `conceptKey` groups by. */
   match_key?: string;
@@ -225,6 +225,8 @@ export interface CostSheet {
   suggested_delta: number | null;
   /** True when the lines come from the owner's override, not the rules. */
   manual: boolean;
+  /** T19: the frame lines left out because the sale's store does not count the frame as a cost (absent = none). */
+  frames_skipped?: CostLine[];
 }
 
 /** Stored on `order.metadata.cost_sheet` when the owner overrides. */
@@ -434,6 +436,17 @@ export interface CostOrderLike {
    * (lib/lab-surcharge.ts; from `sale_fact.lab_surcharge_cents`). A material line.
    */
   lab_surcharge?: number | null;
+  /**
+   * T19: the store's «por venta» items this sale carries (lib/store-per-sale.ts `perSaleFor`, already decided for
+   * the sale's store, month and frame): each becomes a material line `store_per_sale:<item id>`. Absent/empty = none.
+   */
+  store_per_sale?: Array<{ item_id: string; label: string; cents: number }> | null;
+  /**
+   * T19: in this sale's store the frame is NOT a cost of the shop (the clinic sends it with the glasses): no frame line
+   * enters the sheet — whatever its source (supplier list, `frame_brand` rule, store frame off the catalog) — and none
+   * counts as «sin definir». The lines left out come back in `CostSheet.frames_skipped`. See `FRAME_COST_REF`.
+   */
+  frame_cost_off?: boolean;
   items: Array<{
     title?: string;
     quantity?: unknown;
@@ -519,6 +532,16 @@ interface SheetModel {
   commission_total: number;
   cost_total: number;
   target_pct: number | null;
+}
+
+/** Material lines of the store's per-sale items a sale carries (T19). */
+function perSaleLines(list: CostOrderLike["store_per_sale"]): CostLine[] {
+  return (list ?? [])
+    .filter((x) => x && x.cents > 0)
+    .map((x) => {
+      const amount = round2(x.cents / 100);
+      return { key: `store_per_sale:${x.item_id}`, kind: "per_sale" as const, group: "material" as const, label: x.label, amount, qty: 1, subtotal: amount, source: "store_cost" as const, match_key: x.item_id, undefined_cost: false };
+    });
 }
 
 function finishSheet(lines: CostLine[], m: SheetModel, manual: boolean): CostSheet {
@@ -623,6 +646,8 @@ export function computeCostSheet(
       const qty = Math.max(0, num(l.qty) || 1);
       return { key: String(l.key ?? ""), kind: "manual", group: "manual", label: String(l.label ?? ""), amount, qty, subtotal: round2(amount * qty), source: "manual" };
     });
+    // T19: what the store hands over with each sale is cost of goods on top of the owner's manual sheet.
+    lines.push(...perSaleLines(order.store_per_sale));
     const cost_total = round2(lines.reduce((a, l) => a + l.subtotal, 0));
     // The stored lines are the whole cost; the net base still comes from the
     // order's own pass-through fields so the target means the same thing.
@@ -838,6 +863,12 @@ export function computeCostSheet(
       else materials.push({ key: `${kind}:${code}`, kind, group: "material", label: `${KIND_LABEL[kind]} ${code}`, amount: 0, qty, subtotal: 0, source: "rule", match_key: normalizeMatchKey(kind, code), undefined_cost: true });
     }
   }
+  // T19: a store where the frame is not the shop's cost (the clinic supplies it) counts none of its frame lines.
+  let frames_skipped: CostLine[] = [];
+  if (order.frame_cost_off) {
+    frames_skipped = materials.filter((l) => l.key.startsWith("frame:"));
+    for (let i = materials.length - 1; i >= 0; i--) if (materials[i].key.startsWith("frame:")) materials.splice(i, 1);
+  }
   for (const r of active.filter((x) => x.kind === "order_fixed")) {
     materials.push(lineFromRule(r, `order_fixed:${r.match_key}`, 1));
   }
@@ -846,6 +877,8 @@ export function computeCostSheet(
     // After the items: `summarizeCostSheets` pairs the frame lines with the items by position.
     materials.push({ key: "lab_surcharge:rx", kind: "lab_surcharge", group: "material", label: "Recargo de laboratorio (graduación alta)", amount: surcharge, qty: 1, subtotal: surcharge, source: "rule", match_key: "lab_surcharge", undefined_cost: false });
   }
+  // T19: the store's per-sale items (case, cleaner, bag): material of THIS sale, after the items (frame lines pair by position).
+  materials.push(...perSaleLines(order.store_per_sale));
   const materials_total = round2(materials.reduce((a, l) => a + l.subtotal, 0));
 
   // ── 3. Distribution of the net base: the owner's percentages, then the seller ──
@@ -879,11 +912,12 @@ export function computeCostSheet(
 
   const lines = [...deductions, ...materials, ...percents, ...sellerLines];
   const cost_total = round2(deductions_total + materials_total + percent_total + commission_total);
-  return finishSheet(
+  const sheet = finishSheet(
     lines,
     { gross, fixed_deductions, fee_fraction, fee_fixed, materials: materials_total, net_fraction, deductions_total, net_base, percent_total, commission_total, cost_total, target_pct },
     false
   );
+  return frames_skipped.length ? { ...sheet, frames_skipped } : sheet;
 }
 
 /** Lines that matched a rule whose amount is still 0. */
@@ -903,6 +937,7 @@ export function lineKind(line: Pick<CostLine, "key" | "source"> & { kind?: CostL
   if (head === "frame") return "frame_brand";
   if (head === "tax") return "tax";
   if (head === "lab_surcharge") return "lab_surcharge";
+  if (head === "store_per_sale") return "per_sale";
   return isCostKind(head) ? head : "manual";
 }
 
@@ -912,6 +947,7 @@ export const LINE_KIND_LABEL: Record<CostLineKind, string> = {
   seller_commission: "Comisión de vendedores",
   manual: "Ajustes manuales",
   lab_surcharge: "Recargo de laboratorio",
+  per_sale: "Por venta (estuche, limpiador…)",
 };
 
 /** Group of a line; lines computed here carry it, older stored lines fall back on the kind. */
@@ -1227,6 +1263,19 @@ export async function saveStoredSheet(
  * view) or no toggles = every rule. The books (lib/financial-statement.ts), the
  * Executive (lib/sales-insights.ts) and the order sheet all filter with this.
  */
+/**
+ * T19: the store-level switch «La montura no es costo en esta tienda». It reuses the «Se cobra» switches (`store_cost_toggle`,
+ * ref_kind `rule`) with a whole-kind key instead of one rule's id: `ref_id = "frame_cost:all"` OFF = the frame is not a cost there.
+ * No migration: the table already stores any ref_id, and the toggle route (`POST /admin/pricing/costs/toggle`) accepts it.
+ */
+export const FRAME_COST_REF = "frame_cost:all";
+export const FRAME_NOT_COST_REASON = "En esta tienda la montura no es costo de la óptica";
+
+/** Whether the frame counts as a cost in a store. No store (master, web without an online store) or no switch = it does. */
+export function frameCostCounts(storeId: string | null | undefined, toggles: readonly CostToggleRow[] = []): boolean {
+  return isEnabled(FRAME_COST_REF, storeId ?? null, toggles as CostToggleRow[]);
+}
+
 export function rulesInStore(rules: CostRule[], storeId: string | null | undefined, toggles: readonly CostToggleRow[] = []): CostRule[] {
   if (!storeId || !toggles.length) return rules;
   return rules.filter((r) => isEnabled(r.id ?? `${r.kind}:${r.match_key}`, storeId, toggles as CostToggleRow[]));
@@ -1241,13 +1290,19 @@ export async function costSheetForOrder(
   metadata?: Record<string, unknown> | null,
   toggles: CostToggleRow[] = [],
   /** The order's lab surcharge in dollars when the caller already loaded it for a whole window (`labSurchargesByOrder`); absent = read it here. */
-  labSurcharge?: number
+  labSurcharge?: number,
+  /**
+   * T19: the store the sale is costed with when it is not `order.establishment_id` (a web order is the online store's
+   * sale in the books) and the store's per-sale items the sale carries (lib/store-per-sale.ts).
+   */
+  opts?: { storeId?: string | null; storePerSale?: CostOrderLike["store_per_sale"] }
 ): Promise<CostSheet> {
   const seller = order.seller_code ? sellerByCode.get(order.seller_code) ?? null : null;
   const stored = readStoredSheet(metadata);
   // A store may switch a cost rule off for itself (pricing panel → Costos).
   // Without toggles every rule counts, which is what the chain-wide views want.
-  const live = rulesInStore(rules, order.establishment_id, toggles);
+  const storeId = opts && opts.storeId !== undefined ? opts.storeId : order.establishment_id ?? null;
+  const live = rulesInStore(rules, storeId, toggles);
   return computeCostSheet(
     {
       total: order.total,
@@ -1255,9 +1310,11 @@ export async function costSheetForOrder(
       tax_total: order.tax_total,
       paid: order.paid,
       // The store is what decides WHICH frame cost this sale is priced with.
-      establishment_id: order.establishment_id ?? null,
+      establishment_id: storeId,
       items: order.items,
       lab_surcharge: labSurcharge ?? (await labSurchargeOf(container, (order as { id?: string }).id ?? null)),
+      store_per_sale: opts?.storePerSale ?? null,
+      frame_cost_off: !frameCostCounts(storeId, toggles),
     },
     live,
     seller,
@@ -1327,11 +1384,12 @@ export async function loadCostingContext(
 
 // ── Where a line's amount comes from (T18: the auditable breakdown) ──────────
 
-export type CostBasisCode = "undefined" | "manual" | "own_frame" | "typed_on_sale" | "supplier_list" | "lens_cell" | "treatments" | "lab_surcharge" | "rule" | "order" | "seller";
+export type CostBasisCode = "undefined" | "manual" | "own_frame" | "typed_on_sale" | "supplier_list" | "lens_cell" | "treatments" | "lab_surcharge" | "rule" | "order" | "seller" | "per_sale";
 
 /** Readable origin of a line's unit amount, for the breakdown the owner audits. `ref` is the rule's name for «rule». Pure. */
 export function lineBasis(line: Pick<CostLine, "key" | "source" | "label" | "undefined_cost" | "match_key"> & { kind?: CostLineKind }): { code: CostBasisCode; text: string; ref: string | null } {
   const mk = (code: CostBasisCode, text: string, ref: string | null = null) => ({ code, text, ref });
+  if (line.source === "store_cost") return mk("per_sale", "Costo por venta de la tienda (Costos de tienda)");
   if (line.source === "manual") return mk("manual", "Escrito a mano en la ficha del pedido");
   if (line.source === "order" && line.key === "frame:own-frame") return mk("own_frame", "Montura del paciente (costo 0)");
   if (line.source === "order" && line.key === "frame:store-frame") return mk("typed_on_sale", "Escrito en la venta");
@@ -1354,7 +1412,7 @@ export function manualCostCents(stored: StoredCostSheet | null): number | null {
   return Math.round(stored.lines.reduce((s, l) => s + round2(num(l.amount)) * Math.max(0, num(l.qty) || 1), 0) * 100);
 }
 
-export const COST_TYPES = ["frame", "lens", "photo", "ar", "lab", "other"] as const;
+export const COST_TYPES = ["frame", "lens", "photo", "ar", "lab", "per_sale", "other"] as const;
 export type CostType = (typeof COST_TYPES)[number];
 
 /** Which family of «costo de lo vendido» a material line belongs to (the aggregate breakdown groups by this). Pure. */
@@ -1365,6 +1423,7 @@ export function costTypeOf(line: Pick<CostLine, "key" | "source" | "match_key"> 
   if (kind === "lens_photo") return "photo";
   if (kind === "lens_ar") return "ar";
   if (kind === "lab_surcharge" || (kind === "order_fixed" && line.match_key === "lab")) return "lab";
+  if (kind === "per_sale") return "per_sale";
   return "other";
 }
 

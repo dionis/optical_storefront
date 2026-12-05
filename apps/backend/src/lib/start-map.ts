@@ -1,5 +1,6 @@
 import { commissionResolverOf } from "./commission-pct";
-import { pickOnlineStore } from "./online-store";
+import { loadPerSaleItems } from "./finance-waterfall-data";
+import { onlineStoreId, pickOnlineStore } from "./online-store";
 import { loadDefaultCommissionPct } from "./store-cost-toggle";
 import type { Logger, MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
@@ -563,10 +564,12 @@ async function loadEconomics(container: MedusaContainer, f: AnalyticsFilter, acc
   const pg = pgOf(container);
   const cur = await loadLines(pg, f, tenant().timezone);
   if (!access.profit && !access.commission) return { ...cur, econ: null };
-  const [orderRows, feeRows, costing] = await Promise.all([
+  const [orderRows, feeRows, costing, perSaleItems, online] = await Promise.all([
     orderTotalsQuery(pg, f) as Promise<Array<Record<string, unknown>>>,
     saleFeesQuery(pg, f) as Promise<Array<Record<string, unknown>>>,
     loadCostingContext(container),
+    loadPerSaleItems(container),
+    onlineStoreId(container).catch(() => null),
   ]);
   const sellerIds = [...new Set(cur.lines.map((l) => l.seller_id).filter((v): v is string => Boolean(v)))];
   // One precedence everywhere (lib/commission-pct.ts): profile, seller record, default.
@@ -575,7 +578,10 @@ async function loadEconomics(container: MedusaContainer, f: AnalyticsFilter, acc
   const econ = lineEconomics(cur.lines, {
     rules: costing.rules,
     toggles: costing.toggles,
-    orders: new Map(orderRows.map((r) => [String(r.order_id), { gross: Number(r.gross), net: Number(r.net), lines: Number(r.lines) }])),
+    orders: new Map(orderRows.map((r) => [String(r.order_id), { gross: Number(r.gross), net: Number(r.net), lines: Number(r.lines), frames: Number(r.frames) || 0, own: Number(r.own) || 0 }])),
+    // T19: the same per-sale items and store as the Executive's account.
+    perSaleItems,
+    onlineStoreId: online,
     saleFees: new Map(feeRows.map((r) => [String(r.sale_id), Number(r.fee)])),
     commissionPct,
   });

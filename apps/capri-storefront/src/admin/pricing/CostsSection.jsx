@@ -435,6 +435,21 @@ function RuleTable({ rules, store, isStore, salesCount, onSaved, onError }) {
         </div>
       )}
       {rules.map((r) => {
+        // T19: «Costo de la montura» — a switch row (no amount): off = in this store the frame is not a cost of the shop.
+        if (r.kind === "frame_cost") {
+          return (
+            <div key={r.id} className={`fin-rrow ${r.enabled === false ? "is-off" : ""} ${busy.has(r.id) ? "is-busy" : ""}`} data-testid="frame-cost-row">
+              <span className="fin-c name"><b>{t("adm.fin.frameCost.name")}</b><small className="muted"> · {t("adm.fin.frameCost.help")}</small></span>
+              <span className="fin-c amount" /><span className="fin-c monthly" /><span className="fin-c flag" />
+              <span className="fin-c flag" data-label={t("adm.fin.rules.inStore")}>
+                {isStore ? (
+                  <Toggle on={r.enabled !== false} label={t("adm.fin.frameCost.name")} disabled={busy.has(r.id)} className="sq" onChange={(v) => run(r.id, () => toggleRuleInStore({ refId: r.id, store, enabled: v }))} />
+                ) : <span className="muted">—</span>}
+              </span>
+              <span className="fin-c acts" />
+            </div>
+          );
+        }
         const val = edits[r.id] ?? String(r.amount);
         const changed = val !== String(r.amount);
         return (
@@ -580,7 +595,7 @@ export default function CostsAccordions({ data, scopeStore, open, onToggle, onSa
           {body(g)}
         </FinAcc>
       ))}
-      <FinAcc id="perSale" icon={ICONS.perSale} title={t("adm.fin.acc.perSale")} help="fin.acc.perSale" count={byGroup.perSale.length + rules.length}
+      <FinAcc id="perSale" icon={ICONS.perSale} title={t("adm.fin.acc.perSale")} help="fin.acc.perSale" count={byGroup.perSale.length + rules.filter((r) => r.kind !== "frame_cost").length}
         total={round2(totalOf(byGroup.perSale) + perSaleRulesTotal)} totalHelp="fin.perSaleCost" split={splitOf(byGroup.perSale, "perSale")}
         open={open.has("perSale")} onToggle={onToggle} actions={addBtn("perSale")}>
         <p className="fin-note"><Icon name="info" size={12} /> {t("adm.fin.perSaleNote", { n: scopeStore ? data.sales_count?.[scopeStore] ?? 0 : chainSales, fees: money(pnlShown("payment_fees"), "usd", lang) })}</p>

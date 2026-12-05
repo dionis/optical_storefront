@@ -58,12 +58,14 @@ export interface MonthPnl {
 }
 
 /** The charges of a ledger month by cost item (cents → dollars). Pure. */
-export function itemChargesOf(entities: ReadonlyMap<string, { costs: ReadonlyArray<{ item_id: string; cents: number }> }>, storeOrder: readonly string[]): MonthPnl["item_charges"] {
+export function itemChargesOf(entities: ReadonlyMap<string, { costs: ReadonlyArray<{ item_id: string; cents: number }>; per_sale_items?: Record<string, number> }>, storeOrder: readonly string[]): MonthPnl["item_charges"] {
   const out: MonthPnl["item_charges"] = {};
   for (const store of storeOrder) {
     const e = entities.get(store);
     if (!e) continue;
-    for (const c of e.costs) {
+    // T19: the per-sale items are charged sale by sale (cost of goods); the sum is what each store paid for them this month.
+    const charges = [...e.costs, ...Object.entries(e.per_sale_items ?? {}).map(([item_id, cents]) => ({ item_id, cents }))];
+    for (const c of charges) {
       if (!c.cents) continue;
       const list = (out[c.item_id] ??= []);
       const same = list.find((x) => x.establishment_id === store);

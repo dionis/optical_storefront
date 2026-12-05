@@ -30,6 +30,7 @@ const PNL = {
   sellers: [{ seller_code: "DAN", net_sales: 4200, pct: 5, commission: 210 }, { seller_code: "ANA", net_sales: 3100, pct: 7, commission: 217 }],
 };
 const RULES = [
+  { id: "frame_cost:all", kind: "frame_cost", match_key: "all", label: "Costo de la montura (proveedor, marca o montura de tienda)", amount: 0, unit: "fixed", active: true, enabled: true, sort_order: -1, synthetic: true },
   { id: "r1", kind: "order_fixed", match_key: "lab", label: "Laboratorio (montaje)", amount: 1, unit: "fixed", active: true, enabled: true, sort_order: 0 },
   { id: "r2", kind: "order_fixed", match_key: "packaging", label: "Empaque", amount: 0.5, unit: "fixed", active: true, enabled: false, sort_order: 0 },
   { id: "r3", kind: "order_percent", match_key: "payment_fee", label: "Comisión del cobro (porcentaje)", amount: 2.9, unit: "percent", active: true, enabled: true, sort_order: 0 },
@@ -67,6 +68,7 @@ window.fetch = async (input, init) => {
   const p = url.pathname.replace("/medusa", "");
   const method = (init?.method || "GET").toUpperCase();
   if (p === "/admin/finance/rules") return json({ month: "2026-11", stores: STORES, sales_count: { est_01: 12, est_02: 18, est_03: 10 }, items: ITEMS, rules: RULES, commissions: { default_pct: DEFAULT, sellers: SELLERS }, taxes: { rate_pct: 7, source: "database" }, profit_target_pct: 30, pnl: PNL });
+  if (p === "/admin/pricing/costs/toggle" && method === "POST") { const b = JSON.parse(init.body); const r = RULES.find((x) => x.id === b.ref_id); if (r) r.enabled = b.enabled === true; window.__toggles = [...(window.__toggles || []), b]; return json({ costs: {} }); }
   if (p === "/admin/finance/statement") return json(statement(url));
   if (p === "/admin/finance/rules/import") return json({ changes: [{ sheet: "costs", op: "update", id: "c1", label: "Renta local Flagler", fields: { amount_cents: [250000, 260000], frequency: ["monthly", "biweekly"] } }, { sheet: "costs", op: "create", id: null, label: "Bolsa", fields: { establishment_id: [null, "est_02"], amount_cents: [null, 75], per_sale: [null, true] } }], errors: [], unchanged: 12, counts: { create: 1, update: 1 }, applied: false });
   if (p === "/admin/pricing/commissions" && method === "GET") return json({ default_pct: DEFAULT });

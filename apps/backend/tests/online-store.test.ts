@@ -130,7 +130,8 @@ describe("ledgerOf — the web's orders are the online store's sales", () => {
   it("the store's own, per-sale and shared costs apply to it like to any store", () => {
     const by = Object.fromEntries(op4.costs.map((c) => [c.item_id, c.cents]));
     expect(by.hosting).toBe(9000);
-    expect(by.box).toBe(400); // 2 web orders × $2
+    expect(by.box).toBeUndefined(); // T19: the per-sale box is cost of goods now…
+    expect(op4.cogs.per_sale).toBe(400); // …2 web orders × $2
     // shared by sales: 24000 of 34000 net
     const shared = [...nov.entities.values()].flatMap((e) => e.costs.filter((c) => c.item_id === "acct"));
     expect(shared.reduce((s, c) => s + c.cents, 0)).toBe(30000);

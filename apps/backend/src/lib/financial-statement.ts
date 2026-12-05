@@ -5,17 +5,18 @@ import { STORE_COST_MODULE } from "../modules/store-cost";
 import type StoreCostModuleService from "../modules/store-cost/service";
 import { localParts } from "./alerts";
 import { commissionResolverOf } from "./commission-pct";
-import { computeCostSheet, conceptKey, isPaymentFeeRule, lineGroup, lineKind, listCostRules, rulesInStore, type CostOrderLike, type CostRule } from "./costing";
+import { computeCostSheet, conceptKey, frameCostCounts, isPaymentFeeRule, lineGroup, lineKind, listCostRules, rulesInStore, type CostOrderLike, type CostRule } from "./costing";
 import { listEstablishments, type EstablishmentRow } from "./establishments";
 import { pickOnlineStore } from "./online-store";
 import { loadProductMetadata } from "./frame-specs";
 import { parseLensFinish } from "./lens-finish";
 import { listSellers } from "./sellers";
 import { profilesByUser } from "./staff-profile-data";
-import { loadCostToggles, loadDefaultCommissionPct, type CostToggleRow } from "./store-cost-toggle";
+import { isEnabled, loadCostToggles, loadDefaultCommissionPct, type CostToggleRow } from "./store-cost-toggle";
 import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
-import { allocateShared, monthlyCharge, perSaleCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type TaxCategory } from "./store-costs";
+import { allocateShared, monthlyCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type TaxCategory } from "./store-costs";
 import { tenant } from "./tenant";
+import { perSaleFor, perSaleVerdict, PER_SALE_KEY_PREFIX } from "./store-per-sale";
 import { addParts, emptyParts, gatewayOf, orderParts, percentRulesOf, waterfallDollars, type Waterfall, type WaterfallParts } from "./finance-waterfall";
 import { loadCostOverrides } from "./finance-waterfall-data";
 
@@ -197,7 +198,12 @@ export interface CogsCents {
   treatments: number;
   /** order_fixed rules: lab mounting, packaging… charged once per sale. */
   per_order: number;
-  /** Σ of the four above: the material cost (Ejecutivo `cost`, store result `cogs`). */
+  /**
+   * T19: the store's «por venta» items (estuche, líquido limpiador, bolsa), charged SALE BY SALE where the sale carries
+   * them (lib/store-per-sale.ts). Cost of goods, no longer a variable expense of the month.
+   */
+  per_sale: number;
+  /** Σ of the five above: the material cost (Ejecutivo `cost`, store result `cogs`). */
   total: number;
 }
 
@@ -259,6 +265,8 @@ export interface EntityMonth {
    * as it was and is OBSOLETE for the cascade. Manual items / fixed costs are added where it is read (`waterfallOfEntity`).
    */
   wf?: WaterfallParts;
+  /** T19: what each per-sale item charged this entity this month (cents by cost item id), for «Reglas y comisiones». */
+  per_sale_items?: Record<string, number>;
 }
 
 export interface LedgerMonth {
@@ -341,7 +349,7 @@ export interface LedgerInput {
   onlineStoreId?: string | null;
 }
 
-const emptyCogs = (): CogsCents => ({ frames: 0, lenses: 0, treatments: 0, per_order: 0, total: 0 });
+const emptyCogs = (): CogsCents => ({ frames: 0, lenses: 0, treatments: 0, per_order: 0, per_sale: 0, total: 0 });
 
 /** Which COGS line a material line of a cost sheet is. */
 function cogsLineOf(kind: string): keyof Omit<CogsCents, "total"> {
@@ -426,7 +434,12 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
           lens: l.lens_design ? { design_code: l.lens_design, material_code: l.lens_material, photo_code: l.lens_photo, ar_code: l.lens_ar, finish: parseLensFinish(l.lens_finish) } : null,
         })),
       };
-      const sheet = computeCostSheet(order, rulesOf(order.establishment_id ?? null), null, null, null);
+      // T19: a store where the frame is not the shop's cost (the clinic supplies it) counts no frame line.
+      const sheet = computeCostSheet({ ...order, frame_cost_off: !frameCostCounts(order.establishment_id ?? null, input.toggles ?? []) }, rulesOf(order.establishment_id ?? null), null, null, null);
+      const frameLeft = (sheet.frames_skipped ?? []).filter((x) => x.key !== "frame:own-frame");
+      // T19: the store's per-sale items this sale carries — its store (the online store's for a web order), its month, and only
+      // when it includes a frame the store sells. Cost of goods of THIS sale, on top of the computed or manual material cost.
+      const ps = perSaleFor(input.items, ent.channel === "pos" ? ent.entity : null, month, perSaleVerdict(group.map((l) => l.category)), input.toggles ?? []);
       let orderCogs = 0;
       for (const l of sheet.lines) {
         if (lineGroup(l) !== "material") continue;
@@ -452,6 +465,17 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
         const row = (lines["lab_surcharge"] ??= { label: "Recargo de laboratorio (graduación alta)", line: "lenses", cents: 0 });
         row.cents += surcharge;
       }
+      if (ps.total) {
+        ent.cogs.per_sale += ps.total;
+        ent.cogs.total += ps.total;
+        const lines = (ent.cogs_lines ??= {});
+        const items = (ent.per_sale_items ??= {});
+        for (const a of ps.applied) {
+          const row = (lines[`${PER_SALE_KEY_PREFIX}${a.item_id}`] ??= { label: a.label, line: "per_sale", cents: 0 });
+          row.cents += a.cents;
+          items[a.item_id] = (items[a.item_id] ?? 0) + a.cents;
+        }
+      }
       const gross = group.reduce((s, l) => s + l.total_cents, 0);
       ent.gross_sales += gross;
       ent.sales_tax += group.reduce((s, l) => s + l.tax_cents, 0);
@@ -475,7 +499,12 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
             lines: group.map((l) => ({ total_cents: l.total_cents, tax_cents: l.tax_cents, seller_id: l.seller_id, seller_code: l.seller_code })),
             shipping_cents: shipping,
             recorded_fee_cents: first.sale_id ? input.feeBySale?.get(first.sale_id) ?? 0 : 0,
-            cogs_cents: input.overrides?.get(first.order_id) ?? orderCogs,
+            // The owner's manual material cost replaces the computed one; the per-sale items are on top of either.
+            cogs_cents: (input.overrides?.get(first.order_id) ?? orderCogs) + ps.total,
+            per_sale_cents: ps.total,
+            per_sale_skip: ps.skip,
+            frame_skipped_cents: Math.round(frameLeft.reduce((a, x) => a + x.subtotal, 0) * 100),
+            frame_skipped_sale: frameLeft.length > 0,
           },
           {
             pctOf: (l) => input.pctOf({ establishment_id: null, seller_id: l.seller_id, seller_code: l.seller_code, net: 0 }),
@@ -504,27 +533,19 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
     const weights = input.netByMonthStore?.get(month) ?? ownNet;
     for (const it of input.items) {
       const tax_category = taxCategoryOf(it);
-      if (it.per_sale) {
-        // «Se cobra en cada venta»: × each store's sales of the month. A shared
-        // per-sale item is charged in every store, on that store's own sales.
-        const targets = it.establishment_id ? [it.establishment_id] : input.storeIds;
-        for (const store of targets) {
-          const e = entities.get(store);
-          if (!e || e.channel !== "pos") continue;
-          const cents = perSaleCharge(it, month, e.sales_count);
-          if (cents) e.costs.push({ item_id: it.id, bucket: "variable", tax_category, per_sale: true, cents });
-        }
-        continue;
-      }
+      // «Se cobra en cada venta» (T19): charged SALE BY SALE above, as cost of goods (never again here as a variable expense).
+      if (it.per_sale) continue;
       const charge = monthlyCharge(it, month);
       if (!charge) continue;
+      // «Se cobra» of the item in the store (ref_kind cost): a store that switched it off does not carry it.
+      const carries = (store: string) => isEnabled(it.id, store, (input.toggles ?? []) as CostToggleRow[], "cost");
       if (it.establishment_id) {
         const e = entities.get(it.establishment_id);
-        if (!e || e.channel !== "pos") continue;
+        if (!e || e.channel !== "pos" || !carries(it.establishment_id)) continue;
         e.costs.push({ item_id: it.id, bucket: it.kind === "fixed" ? "fixed" : "variable", tax_category, per_sale: false, cents: charge });
       } else {
         // Shared among EVERY active store (not only those in view), so a filtered view shows the same share.
-        for (const [store, part] of allocateShared(charge, it.allocation, input.activeStoreIds, weights)) {
+        for (const [store, part] of allocateShared(charge, it.allocation, input.activeStoreIds.filter(carries), weights)) {
           const e = entities.get(store);
           if (e && e.channel === "pos" && part) e.costs.push({ item_id: it.id, bucket: "shared", tax_category, per_sale: false, cents: part });
         }
@@ -628,7 +649,7 @@ export function statementOf(parts: readonly EntityMonth[]): Statement {
   opex.commissions = 0;
   opex.total = 0;
   const cogs = { ...emptyCogs(), items: 0, total_all: 0 };
-  let pos = 0, web = 0, shipping = 0, tax = 0, taxable = 0, gross = 0, count = 0, fixed = 0, variableItems = 0, perSale = 0;
+  let pos = 0, web = 0, shipping = 0, tax = 0, taxable = 0, gross = 0, count = 0, fixed = 0, variableItems = 0;
   for (const e of parts) {
     // What was sold on the web: the «web» entity whole, or the web orders of the online store.
     const onWeb = e.web_net_sales ?? (e.channel === "web" ? e.net_sales : 0);
@@ -639,16 +660,14 @@ export function statementOf(parts: readonly EntityMonth[]): Statement {
     taxable += e.taxable_net_sales ?? 0;
     gross += e.gross_sales;
     count += e.sales_count;
-    for (const k of ["frames", "lenses", "treatments", "per_order", "total"] as const) cogs[k] += e.cogs[k];
+    for (const k of ["frames", "lenses", "treatments", "per_order", "per_sale", "total"] as const) cogs[k] += e.cogs[k] ?? 0;
     opex.card_fees += e.payment_fees;
     opex.commissions += e.commissions;
     for (const c of e.costs) {
       if (c.tax_category === "cost_of_goods") cogs.items += c.cents;
       else opex[c.tax_category] += c.cents;
-      if (c.bucket === "variable") {
-        variableItems += c.cents;
-        if (c.per_sale) perSale += c.cents;
-      } else fixed += c.cents;
+      if (c.bucket === "variable") variableItems += c.cents;
+      else fixed += c.cents;
     }
   }
   cogs.total_all = cogs.total + cogs.items;
@@ -680,7 +699,7 @@ export function statementOf(parts: readonly EntityMonth[]): Statement {
       contribution,
       fixed_total: fixed,
       variable_items: variableItems,
-      per_sale_items: perSale,
+      per_sale_items: cogs.per_sale,
       // The break-even uses the UNROUNDED fraction (docs/CONTABILIDAD.md §0).
       break_even: cm && cm > 0 ? Math.round(fixed / cm) : null,
     },
