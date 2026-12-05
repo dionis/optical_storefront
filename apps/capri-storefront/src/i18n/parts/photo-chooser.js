@@ -22,6 +22,9 @@ export default {
     "lens.px.famDesc": "Se oscurecen con la luz del sol y se aclaran en interiores.",
     "lens.px.colors": "Colores disponibles",
     "lens.px.na": "No disponible para este lente",
+    // T16: fotocromático en bifocal solo en el rango de fábrica (los números vienen del servidor).
+    "lens.px.bifocalRule": "En bifocales, el fotocromático solo está disponible sin cilindro, con esfera de {sphMin} a {sphMax} y adición hasta {addMax}.",
+    "lens.px.removed": "Quitamos el fotocromático de tu selección. En bifocales solo está disponible sin cilindro, con esfera de {sphMin} a {sphMax} y adición hasta {addMax}.",
   },
   en: {
     "lens.px.title": "Lenses that adapt to the light",
@@ -41,5 +44,7 @@ export default {
     "lens.px.famDesc": "They darken in sunlight and clear up indoors.",
     "lens.px.colors": "Available colors",
     "lens.px.na": "Not available for this lens",
+    "lens.px.bifocalRule": "On bifocals, photochromic is only available with no cylinder, a sphere from {sphMin} to {sphMax} and an addition up to {addMax}.",
+    "lens.px.removed": "We removed the photochromic from your selection. On bifocals it is only available with no cylinder, a sphere from {sphMin} to {sphMax} and an addition up to {addMax}.",
   },
 };

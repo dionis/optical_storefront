@@ -10,6 +10,7 @@ import {
 } from "@medusajs/medusa/core-flows";
 import type { Knex } from "@mikro-orm/knex";
 import { computeLensBreakdown, type LensSelection } from "../../../../../lib/lens-quote";
+import { assertWebBifocalPhoto, BifocalPhotoError, loadRxById } from "../../../../../lib/web-photo-guard";
 import { resolveStoreSettings } from "../../../../../lib/store-settings";
 import { quoteWebLine, webPriceContext, webProductPrice } from "../../../../../lib/web-pricing";
 import { roundWebLensParts, roundWebUsd } from "../../../../../lib/web-rounding";
@@ -138,7 +139,9 @@ export async function POST(
   // Lines whose configuration no longer prices — a lens design or material the
   // owner retired since. We leave these exactly as they are: deleting a
   // customer's line, or guessing a price for it, is worse than flagging it.
-  const stale: Array<{ item_id: string; title: string | null }> = [];
+  // `reason` is set only when the line stopped being valid for a known rule
+  // (T16: a photochromic on a bifocal outside the factory range).
+  const stale: Array<{ item_id: string; title: string | null; reason?: string }> = [];
 
   // Todo el repricing va en try/catch: en producción este endpoint corría en
   // paralelo con otros workflows del MISMO carrito (añadir línea, refresh del
@@ -221,6 +224,9 @@ export async function POST(
       let promo: Record<string, unknown> | null = null;
       let pricedBy: string | null = null;
       try {
+        // T16: same rule as the add. A line that no longer meets it is flagged
+        // as `stale` (left as it is, never deleted or repriced in silence).
+        await assertWebBifocalPhoto(pg, md.lens_config, () => loadRxById(pg, md.prescription_id));
         if (web && variant?.product_id) {
           const line = await quoteWebLine(req.scope, web, { productId: variant.product_id, base: master, selection: md.lens_config });
           calculated = line.frame;
@@ -232,8 +238,8 @@ export async function POST(
           calculated = roundWebUsd(master);
           lensCents = roundWebLensParts(await computeLensBreakdown(pg, md.lens_config)).total_cents;
         }
-      } catch {
-        stale.push({ item_id: item.id, title: item.title ?? null });
+      } catch (e) {
+        stale.push({ item_id: item.id, title: item.title ?? null, ...(e instanceof BifocalPhotoError ? { reason: e.reason } : {}) });
         continue;
       }
 

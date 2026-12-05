@@ -37,6 +37,8 @@ const STATIC_BASE_MATERIALS = Object.fromEntries(
 );
 export const STATIC_CATALOG = {
   DESIGNS, MATERIALS, BASE, BASE_MATERIALS: STATIC_BASE_MATERIALS, FINISHES, PHOTO, AR, TREAT,
+  // T16: `rules.bifocal_photo` del servidor ({ sph_min, sph_max, add_max }); sin él, el respaldo de lib/bifocalPhotoRule.js.
+  RULES: null,
 };
 
 /** The finish a design is sold with unless the seller picks the other one (same rule as the backend's lib/lens-finish.ts). */
@@ -162,6 +164,8 @@ export function adaptLensMatrix(payload) {
     })),
     AR: ar,
     TREAT: treat || TREAT,
+    // T16: los números de la regla «fotocromático en bifocal» vienen del servidor, no escritos aquí.
+    RULES: payload?.rules?.bifocal_photo ? payload.rules.bifocal_photo : null,
   };
 }
 
@@ -201,10 +205,13 @@ export function resetLensCatalog() {
  */
 export function useLensCatalog() {
   const [catalog, setCatalog] = useState(STATIC_CATALOG);
+  // `settled`: la primera carga ya terminó (con la lista viva o con la empaquetada). Mientras no, los
+  // números de `RULES` aún son los de respaldo y no se debe quitar nada de la selección por ellos (T16).
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const apply = (c) => { if (!cancelled) setCatalog(c); };
+    const apply = (c) => { if (!cancelled) { setCatalog(c); setSettled(true); } };
     loadLensCatalog().then(apply);
 
     // The wizard is the one screen a shopper leaves open while they hunt for
@@ -224,7 +231,7 @@ export function useLensCatalog() {
     };
   }, []);
 
-  return { ...catalog, live: catalog !== STATIC_CATALOG };
+  return { ...catalog, live: catalog !== STATIC_CATALOG, settled };
 }
 
 // ── The panel's copy (point of sale, statements, sales board) ────────────────

@@ -6,6 +6,7 @@ import {
 import { addToCartWorkflow } from "@medusajs/medusa/core-flows";
 import type { Knex } from "@mikro-orm/knex";
 import { computeLensBreakdown, type LensSelection } from "../../../../../lib/lens-quote";
+import { assertWebBifocalPhoto, bifocalPhotoRefusal, loadRxById } from "../../../../../lib/web-photo-guard";
 import { resolveStoreSettings } from "../../../../../lib/store-settings";
 import { uploadTryonImage } from "../../../../../lib/tryon-image";
 import { quoteWebLine, webPriceContext } from "../../../../../lib/web-pricing";
@@ -80,6 +81,18 @@ export async function POST(
   });
   const variant = variants?.[0] as { product_id?: string | null; calculated_price?: { calculated_amount?: number } } | undefined;
   const masterAmount = Number(variant?.calculated_price?.calculated_amount ?? 0);
+
+  // T16: a photochromic on a bifocal is sold on the web only inside the factory
+  // range. The prescription is the one the line points to (stored server-side),
+  // never a value the browser sends with the line.
+  try {
+    await assertWebBifocalPhoto(pg, body.selection, () => loadRxById(pg, body.prescription_id));
+  } catch (e) {
+    const refusal = bifocalPhotoRefusal(e);
+    if (!refusal) throw e;
+    res.status(400).json(refusal);
+    return;
+  }
 
   // The online store's price of the frame and of the lenses; without an online
   // store, the master's: the variant's price + the master lens matrix.

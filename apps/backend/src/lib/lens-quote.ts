@@ -11,10 +11,13 @@ import { loadStoreLensTogglesPg } from "./store-lens-toggle-data";
  * design's category (no price for it, or the AR belongs to the other group),
  * instead of quoting the option at $0. The POS answers `photo_unavailable` /
  * `ar_unavailable`; the store routes answer 400, as for an unknown design.
+ * `photo_not_offered_bifocal` is thrown ONLY by the store routes
+ * (the store guard, T16): never by `computeLensBreakdown`, so the till
+ * cannot meet it.
  */
 export class LensOptionError extends Error {
   constructor(
-    public readonly reason: "photo_unavailable" | "ar_unavailable",
+    public readonly reason: "photo_unavailable" | "ar_unavailable" | "photo_not_offered_bifocal",
     /** The option code the client sent. */
     public readonly code: string,
     public readonly design_code: string,
