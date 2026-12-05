@@ -562,9 +562,12 @@ async function loadLines(pg: Knex, f: AnalyticsFilter, tz: string): Promise<{ li
 /** The lines of the span with their economics (lib/sales-insights.ts), or without them when the caller may see none. */
 async function loadEconomics(container: MedusaContainer, f: AnalyticsFilter, access: InsightAccess): Promise<{ lines: InsightLine[]; econ: LineEconomics[] | null; truncated: boolean }> {
   const pg = pgOf(container);
-  const cur = await loadLines(pg, f, tenant().timezone);
-  if (!access.profit && !access.commission) return { ...cur, econ: null };
-  const [orderRows, feeRows, costing, perSaleItems, online] = await Promise.all([
+  // T20: the lines and the economics' own reads need only the filter, so they leave together (the lines used to
+  // be awaited first and the other five queries started after them).
+  const linesP = loadLines(pg, f, tenant().timezone);
+  if (!access.profit && !access.commission) return { ...(await linesP), econ: null };
+  const [cur, orderRows, feeRows, costing, perSaleItems, online] = await Promise.all([
+    linesP,
     orderTotalsQuery(pg, f) as Promise<Array<Record<string, unknown>>>,
     saleFeesQuery(pg, f) as Promise<Array<Record<string, unknown>>>,
     loadCostingContext(container),

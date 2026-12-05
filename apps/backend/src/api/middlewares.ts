@@ -19,6 +19,7 @@ import { OFFLINE_BODY_LIMIT } from "../lib/offline-request";
 import { promoterSelfEditRateLimit, referralTrackRateLimit } from "./store/referrals/rate-limit";
 import { revokeSessionsAfterPasswordRecovery } from "../lib/session-control";
 import { staffGuard } from "../lib/staff-guard";
+import { jsonCompression, serverTiming, timed } from "../lib/admin-http-perf";
 import { opContextMiddleware } from "../lib/operation-log-context";
 import { warmTenantProfile } from "../lib/tenant-profile";
 import { captureCartOrigin, storefrontOriginScope } from "../lib/storefront-origin-http";
@@ -349,7 +350,8 @@ export default defineMiddlewares({
       // superadmin pass, other roles only reach their allowlist. See
       // lib/staff-guard.ts.
       matcher: "/admin*",
-      middlewares: [staffGuard],
+      // T20: Server-Timing and gzip/brotli for JSON (lib/admin-http-perf.ts); the guard shows up as its own segment.
+      middlewares: [serverTiming, jsonCompression, timed("guard", staffGuard)],
     },
     {
       // Admin login: Medusa has no throttle of its own. Per IP and per email.

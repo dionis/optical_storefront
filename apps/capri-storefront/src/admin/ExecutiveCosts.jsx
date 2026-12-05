@@ -223,6 +223,7 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
   const demo = isDemoLogin();
   const [data, setData] = useState(null);
   const [state, setState] = useState(demo ? "demo" : "loading");
+  const [retryTick, setRetryTick] = useState(0);
   const H = useChartHeight(0.14, 90, 150);
   const HC = useChartHeight(0.22, 170, 240);
   const cmpRef = useRef(null);
@@ -234,9 +235,12 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
     if (demo) return undefined;
     let on = true;
     setState("loading");
-    fetchCostSummary({ from, to, store }).then((d) => { if (on) { setData(d); setState("ok"); } }).catch(() => { if (on) setState("error"); });
+    fetchCostSummary({ from, to, store })
+      .then((d) => { if (on) { setData(d); setState("ok"); } })
+      // Fallo: se vacía lo anterior (las cifras de otro período/tienda no pasan por las de ahora).
+      .catch(() => { if (on) { setData(null); setState("error"); } });
     return () => { on = false; };
-  }, [from, to, store, demo]);
+  }, [from, to, store, demo, retryTick]);
 
   const tot = data?.totals || {};
   const byDay = data?.by_day || [];
@@ -255,8 +259,10 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
   return (
     <div className="adm-exec exc-root">
       {state === "loading" && !data && <div className="adm-src-note loading">{t("adm.real.loading")}</div>}
-      {state === "error" && <div className="adm-demo-banner">{t("adm.err.cost.loadFailed")}</div>}
+      {state === "error" && <div className="adm-demo-banner" role="alert">{t("adm.err.cost.loadFailed")} <button type="button" className="btn-sm" onClick={() => setRetryTick((n) => n + 1)}>{t("adm.ss.retry")}</button></div>}
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
+      {/* Sin respuesta todavía (o con error) no se pinta ninguna cifra: ni $0.00 ni 0. Con dato de la selección anterior, se atenúa hasta que llegue la nueva. */}
+      <div hidden={!data && !demo ? true : undefined} className={state === "loading" && data ? "adm-revalidating" : undefined} aria-busy={state === "loading" && data ? true : undefined}>
       {data && (
         <div className="adm-exec-alerts">
           {incomplete > 0 ? <button type="button" className="exec-alert warn" onClick={() => go("costs", { sub: "rules" })}><Icon name="alert" size={14} />{t("adm.cost.alertIncomplete", { n: incomplete })}<Icon name="arrowRight" size={13} /></button>
@@ -333,6 +339,7 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
             </div>
           )}
         </Card>
+      </div>
       </div>
     </div>
   );

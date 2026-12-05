@@ -33,14 +33,15 @@ const qs = (o) => {
  * refresca por detrás pasado `ttl`; dos pantallas pidiendo lo mismo = una
  * petición. Las mutaciones de abajo invalidan por prefijo (`after`).
  */
-const cached = (path, ttl, fallback) => cachedGet(path, { ttl, fetcher: () => call(path, undefined, fallback) });
+const cached = (path, ttl, fallback) => cachedGet(path, { ttl, fetcher: () => call(path, { raw: true }, fallback) });
 /** Tras una mutación: olvida esas lecturas y vuelve a pedir las que estén en pantalla. */
 const after = (prefixes) => (r) => { prefixes.forEach((p) => invalidate(p)); return r; };
 /** Lo que cambia al registrar, cobrar, entregar o anular una venta. */
-const SALE_READS = ["/admin/pos/sales", "/admin/sales-analytics", "/admin/pos/cash", "/admin/pos/statement", "/admin/order-board", "/admin/store-costs/pnl", "/admin/start-map", "/admin/pos/customers", "/admin/patients"];
-const CASH_READS = ["/admin/pos/cash", "/admin/start-map"];
+const SALE_READS = ["/admin/pos/sales", "/admin/sales-analytics", "/admin/pos/cash", "/admin/pos/statement", "/admin/order-board", "/admin/store-costs/pnl", "/admin/pos/start-map", "/admin/pos/customers", "/admin/patients"];
+const CASH_READS = ["/admin/pos/cash", "/admin/pos/start-map"];
 const CONTEXT_READS = ["/admin/pos/context", "/admin/pos/terminals", "/admin/pos/payment-methods", "/admin/pos/settings", "/admin/establishments"];
-const TTL = { context: 300_000, list: 60_000, short: 30_000 };
+// T20: datos de referencia 5 min, de trabajo 30 s (y cualquier escritura vacía todo: adminApi.adminFetch).
+const TTL = { context: 300_000, list: 30_000, short: 30_000 };
 
 export const posContext = () => cached("/admin/pos/context", TTL.context);
 export const searchProducts = (store, q) => call(`/admin/pos/products${qs({ store, q })}`);
@@ -55,7 +56,7 @@ export const requestApproval = (body) => call("/admin/pos/discount-approvals", {
 export const fetchApproval = (id) => call(`/admin/pos/discount-approvals/${encodeURIComponent(id)}`);
 export const listApprovals = (status) => cached(`/admin/pos/discount-approvals${qs({ status })}`, TTL.short);
 export const decideApproval = (id, decision, note) =>
-  call(`/admin/pos/discount-approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: { decision, note } }).then(after(["/admin/pos/discount-approvals", "/admin/start-map"]));
+  call(`/admin/pos/discount-approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: { decision, note } }).then(after(["/admin/pos/discount-approvals", "/admin/pos/start-map"]));
 
 export const createSale = (body) => call("/admin/pos/sales", { method: "POST", body }, "adm.err.pos.sale_failed").then(after(SALE_READS));
 export const listSales = (filters) => cached(`/admin/pos/sales${qs(filters)}`, TTL.list);

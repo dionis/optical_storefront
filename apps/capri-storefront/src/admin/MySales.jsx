@@ -30,6 +30,7 @@ function MySalesList({ me, range, storeParam, openSale }) {
   const { t, lang } = useLang();
   const [rows, setRows] = useState(null);
   const [state, setState] = useState("loading");
+  const [retryTick, setRetryTick] = useState(0);
   const bodyRef = useRef(null);
   const m = (v) => money(v, "usd", lang);
   useEffect(() => {
@@ -42,9 +43,9 @@ function MySalesList({ me, range, storeParam, openSale }) {
     if (storeParam) p.set("stores", storeParam);
     adminFetch(`/admin/sales-analytics/sales?${p.toString()}`)
       .then((r) => { if (!alive) return; setRows((r.sales || []).filter((s) => s.sale_id)); setState("ok"); })
-      .catch(() => { if (alive) setState("error"); });
+      .catch(() => { if (alive) { setRows(null); setState("error"); } });
     return () => { alive = false; };
-  }, [range.from, range.to, storeParam, me?.id]);
+  }, [range.from, range.to, storeParam, me?.id, retryTick]);
   const list = rows || [];
   const sum = (k) => Math.round(list.reduce((a, r) => a + (Number(r[k]) || 0), 0) * 100) / 100;
   const hasCommission = list.some((r) => r.commission != null);
@@ -65,7 +66,14 @@ function MySalesList({ me, range, storeParam, openSale }) {
   const csv = { cols: cols.map((c) => [c.header, c.get || c.key]), rows: list };
   // PDF · Excel · CSV desde la barra global del panel.
   useRegisterExport(rows ? menuHandlers({ targetRef: bodyRef, title: `${t("adm.my.list")} · ${range.from} – ${range.to}`, name: "mis-ventas", csv, xlsx }) : null);
-  const summary = [
+  // Sin respuesta (carga inicial o fallo) no hay cifras: «…» / «—», nunca 0 ni $0.00.
+  const noFigures = !rows;
+  const placeholder = state === "error" ? "—" : "…";
+  const summary = noFigures ? [
+    { label: t("adm.my.sales"), value: placeholder, tone: "muted" },
+    { label: t("adm.pb.total"), value: placeholder, tone: "muted" },
+    { label: t("adm.pb.balance"), value: placeholder, tone: "muted" },
+  ] : [
     { label: t("adm.my.sales"), value: list.length },
     { label: t("adm.pb.total"), value: m(sum("total")), strong: true },
     { label: t("adm.pb.balance"), value: m(sum("balance")), tone: sum("balance") > 0 ? "warn" : "good" },
@@ -73,9 +81,9 @@ function MySalesList({ me, range, storeParam, openSale }) {
   ];
   return (
     <Accordion id="my-sales-list" icon="receipt" title={t("adm.my.list")} subtitle={`${t("adm.my.listSub")} · ${range.from} – ${range.to}`} summary={summary} defaultOpen>
-      <div ref={bodyRef}>
+      <div ref={bodyRef} className={state === "loading" && rows ? "adm-revalidating" : undefined} aria-busy={state === "loading" || undefined}>
         {state === "loading" && !rows ? <div className="adm-src-note loading">{t("adm.my.listLoading")}</div>
-          : state === "error" ? <div className="adm-demo-banner">{t("adm.err.pos.generic")}</div>
+          : state === "error" ? <div className="adm-demo-banner" role="alert">{t("adm.err.pos.generic")} <button type="button" className="btn-sm" onClick={() => setRetryTick((n) => n + 1)}>{t("adm.ss.retry")}</button></div>
           : !list.length ? <div className="adm-nodata">{t("adm.my.listEmpty")}</div> : (
           <table className="adm-table responsive pb-table">
             <thead>
@@ -136,12 +144,12 @@ export default function MySales({ go, me, openSale }) {
     setState("loading");
     adminFetch(`/admin/sales-analytics/me${storeParam ? `?store=${encodeURIComponent(storeParam)}` : ""}`)
       .then((r) => { if (seq !== loadSeq.current) return; setD(r); setState("ok"); })
-      .catch(() => { if (seq === loadSeq.current) setState("error"); });
+      .catch(() => { if (seq === loadSeq.current) { setD(null); setState("error"); } });
   };
   useEffect(load, [storeParam]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = (v) => money(v, "usd", lang);
   if (state === "loading" && !d) return <div className="adm-section"><div className="adm-src-note loading">{t("adm.ord.loading")}</div></div>;
-  if (state === "error" || !d) return <div className="adm-section"><div className="adm-demo-banner">{t("adm.err.pos.generic")}</div></div>;
+  if (state === "error" || !d) return <div className="adm-section"><div className="adm-demo-banner" role="alert">{t("adm.err.pos.generic")} <button type="button" className="btn-sm" onClick={load}>{t("adm.ss.retry")}</button></div></div>;
 
   const pct = d.goal ? Math.min(100, Math.round((d.goal.done / (d.goal.amount || 1)) * 100)) : 0;
   const wp = d.workplace;
@@ -153,7 +161,7 @@ export default function MySales({ go, me, openSale }) {
   const seeSales = () => (seller ? document.querySelector('[data-acc="my-sales-list"]')?.scrollIntoView({ behavior: "smooth", block: "start" }) : go?.("possales"));
 
   return (
-    <div className="adm-section pos my-dash">
+    <div className={`adm-section pos my-dash ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined}>
       <div className="adm-head-row">
         <div>
           <h2>{t("adm.tab.mysales")}</h2>

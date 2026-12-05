@@ -251,7 +251,13 @@ export default function PosSales({ me, params }) {
       commission: hasCommission ? sum("commission") : null,
     };
   }, [rows, hasEcon, hasCommission]);
-  const summary = [
+  // Primera carga (sin ventas todavía): «…» en vez de un 0 / $0.00 que parece dato.
+  const firstLoad = (state === "loading" || state === "error") && !sales.length;
+  const ph = state === "error" ? "—" : "…";
+  const summary = firstLoad ? [
+    { label: t("adm.scr.count"), value: ph, tone: "muted" },
+    { label: t("adm.scr.total"), value: ph, tone: "muted" },
+  ] : [
     { label: t("adm.scr.count"), value: sums.n },
     { label: t("adm.scr.total"), value: money(sums.total, "usd", lang), strong: true },
     sums.balance > 0 ? { label: t("adm.scr.balance"), value: money(sums.balance, "usd", lang), tone: "warn" } : null,

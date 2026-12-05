@@ -401,9 +401,15 @@ export function Profitability({ sellers, focusOrder, go }) {
   const [open, setOpen] = useState(focusOrder || "");
   const [q, setQ] = useState("");
   const tableRef = useRef(null);
+  // Solo la última petición pinta: al cambiar de período o vendedor deprisa, la
+  // respuesta lenta de la selección anterior se descarta (no se cuela como la nueva).
+  const loadSeq = useRef(0);
   const load = () => {
+    const seq = ++loadSeq.current;
     setState("loading");
-    fetchCostSummary({ from: rangeFrom(range), seller }).then((d) => { setData(d); setState("ok"); }).catch(() => setState("error"));
+    fetchCostSummary({ from: rangeFrom(range), seller })
+      .then((d) => { if (seq === loadSeq.current) { setData(d); setState("ok"); } })
+      .catch(() => { if (seq === loadSeq.current) { setData(null); setState("error"); } });
   };
   useEffect(load, [range, seller]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -435,9 +441,10 @@ export function Profitability({ sellers, focusOrder, go }) {
         </div>
       </div>
       {state === "loading" && !data && <div className="adm-src-note loading">{t("adm.real.loading")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.cost.loadFailed")}</div>}
+      {state === "error" && <div className="adm-login-err">{t("adm.err.cost.loadFailed")} <button type="button" className="btn-sm" onClick={load}>{t("adm.ss.retry")}</button></div>}
+      {state === "loading" && data && <div className="adm-src-note loading" role="status">{t("adm.real.loading")}</div>}
       {data && (
-        <>
+        <div className={state === "loading" ? "adm-revalidating" : undefined} aria-busy={state === "loading" || undefined}>
           <div className="cost-kpi-row">
             <button type="button" className="cost-kpi" onClick={() => go?.("orders", { preset: "all" })}><small><Icon name="orders" size={13} />{t("adm.kpi.orders")}</small><b>{tot.orders ?? 0}</b></button>
             <button type="button" className="cost-kpi" onClick={() => go?.("exec", { sub: "sales" })}><small><Icon name="dollar" size={13} />{t("adm.cost.gross")}</small><b>{fmtMoney(tot.gross ?? tot.revenue, cur, lang)}</b><em>{t("adm.cost.netBase")}: {fmtMoney(tot.net_base, cur, lang)}</em></button>
@@ -495,7 +502,7 @@ export function Profitability({ sellers, focusOrder, go }) {
               <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, margin: "10px 0 0" }}>{t("adm.cost.howBody")}</p>
             </Card>
           </div>
-        </>
+        </div>
       )}
     </>
   );

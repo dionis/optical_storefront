@@ -51,6 +51,8 @@ import { useFeedback } from "../components/Feedback.jsx";
 import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
 import { adminGet } from "./adminApi.js";
+import { useRefreshBump } from "./adminCache.js";
+import { PAGE_LIMIT, shiftDay, storeOrdersQueries, WORK_TTL } from "./bootQueries.js";
 import { isDemoLogin } from "./adminAuth.js";
 import { STAGES, STAGE_BY_KEY, money as fmtMoney, setOrderStage, stageErrorText } from "./adminOrders.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -75,7 +77,7 @@ const MAX_PAGES = 10;
  * REAL de página se deduce de la primera respuesta, así que pedir 200 nunca
  * rompe nada: solo parte en dos el número de viajes cuando ya esté desplegado.
  */
-const PAGE_LIMIT = 200;
+
 /**
  * Páginas que se piden a la vez cuando la respuesta no trae `total` y hay que
  * descubrir el final a tientas. Antes se pedía una tras otra (hasta 10 viajes
@@ -95,27 +97,14 @@ export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.g
 /** Local Date bounds of a "YYYY-MM-DD" range (what analytics.js / realAnalytics.js take). */
 export const datesOf = ({ from, to }) => ({ from: new Date(`${from}T00:00:00`), to: new Date(`${to}T23:59:59.999`) });
 export const pct = (v) => (v == null || Number.isNaN(Number(v)) ? "—" : `${Math.round(Number(v) * 10) / 10}%`);
-const shiftDay = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return ymd(d); };
 const DAY_MS = 86400_000;
 
 // El período (chips + desde/hasta) ya no vive aquí: es el GLOBAL del panel
 // (periodStore.js → usePeriodFilter, pintado por GlobalFilterBar en AdminShell).
 
 /** Las lecturas de la lista con caché (adminCache.js): volver a la pestaña pinta al instante. */
-const LIST_TTL = 60_000;
-/** Lo que pide la lista para un rango y una tienda (también lo usa AdminShell.prefetchTab). */
-export function storeOrdersQueries({ from, to, storeId }) {
-  // Mismo `limit` que useStoreSales: si no coincidiera, lo que se precarga
-  // quedaría en otra clave de caché y la lista lo pediría otra vez.
-  // `voided: 1`: the list paints voided sales too (grey row, «Anuladas» chip,
-  // status column); without it the server leaves them out and the chip read 0
-  // with four voided sales in the month (QA roles 5-nov-2026).
-  const q = { from, to, page: 0, limit: PAGE_LIMIT, voided: 1 };
-  if (storeId && storeId !== "all") q.stores = storeId;
-  const b = { from: shiftDay(from, -1), to: shiftDay(to, 1), view: "stages", limit: 300 };
-  if (storeId && storeId !== "all") b.store = storeId;
-  return [{ path: "/admin/sales-analytics/sales", query: q }, { path: "/admin/order-board", query: b }];
-}
+const LIST_TTL = WORK_TTL;
+export { storeOrdersQueries };
 
 /** Suma de la lista: la fila en negrita del final y las pastillas del acordeón. */
 export function salesTotals(rows) {
@@ -156,15 +145,18 @@ export function salesTotals(rows) {
 export function useStoreSales({ from, to, storeId }, enabled = true) {
   const [data, setData] = useState({ rows: [], access: null, state: "idle", truncated: false });
   const [tick, setTick] = useState(0);
+  const [rev, bumpRev, isSilent] = useRefreshBump();
   const demo = isDemoLogin();
   useEffect(() => {
     if (!enabled || demo || !from || !to || from > to) { setData((d) => ({ ...d, state: demo ? "demo" : "idle" })); return undefined; }
     let on = true;
-    setData((d) => ({ ...d, state: "loading" }));
+    // Repetición por «se refrescó por detrás»: se cambian las filas sin pasar por «cargando».
+    const silent = isSilent(rev);
+    if (!silent) setData((d) => ({ ...d, state: "loading" }));
     const getPage = (page) => {
       const q = { from, to, page, limit: PAGE_LIMIT, voided: 1 };
       if (storeId && storeId !== "all") q.stores = storeId;
-      return adminGet("/admin/sales-analytics/sales", { query: q, ttl: LIST_TTL, force: tick > 0 });
+      return adminGet("/admin/sales-analytics/sales", { query: q, ttl: LIST_TTL, force: tick > 0 && !silent, onFresh: () => on && bumpRev() });
     };
     (async () => {
       const first = await getPage(0);
@@ -213,7 +205,7 @@ export function useStoreSales({ from, to, storeId }, enabled = true) {
       if (on) setData({ rows: pages.flat(), access, state: "ok", truncated });
     })().catch(() => { if (on) setData({ rows: [], access: null, state: "error", truncated: false }); });
     return () => { on = false; };
-  }, [from, to, storeId, enabled, demo, tick]);
+  }, [from, to, storeId, enabled, demo, tick, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = useMemo(() => salesTotals(data.rows), [data.rows]);
   const reload = useCallback(() => setTick((n) => n + 1), []);
   return { ...data, totals, reload };
@@ -230,14 +222,16 @@ export function useStoreSales({ from, to, storeId }, enabled = true) {
 export function useOrderStages({ from, to, storeId }, enabled = true) {
   const [st, setSt] = useState({ byOrder: new Map(), state: "idle", truncated: false, scanLimit: 300 });
   const [tick, setTick] = useState(0);
+  const [rev, bumpRev, isSilent] = useRefreshBump();
   const demo = isDemoLogin();
   useEffect(() => {
     if (!enabled || demo || !from || !to || from > to) { setSt((s) => ({ ...s, state: demo ? "demo" : "idle" })); return undefined; }
     let on = true;
-    setSt((s) => ({ ...s, state: "loading" }));
+    const silent = isSilent(rev);
+    if (!silent) setSt((s) => ({ ...s, state: "loading" }));
     const q = { from: shiftDay(from, -1), to: shiftDay(to, 1), view: "stages", limit: 300 };
     if (storeId && storeId !== "all") q.store = storeId;
-    adminGet("/admin/order-board", { query: q, ttl: LIST_TTL, force: tick > 0 })
+    adminGet("/admin/order-board", { query: q, ttl: LIST_TTL, force: tick > 0 && !silent, onFresh: () => on && bumpRev() })
       .then((r) => {
         if (!on) return;
         const byOrder = new Map((r.orders || []).map((o) => [o.id, o]));
@@ -245,7 +239,7 @@ export function useOrderStages({ from, to, storeId }, enabled = true) {
       })
       .catch(() => { if (on) setSt({ byOrder: new Map(), state: "error", truncated: false, scanLimit: 300 }); });
     return () => { on = false; };
-  }, [from, to, storeId, enabled, demo, tick]);
+  }, [from, to, storeId, enabled, demo, tick, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = useCallback((order) => {
     if (!order?.id) return;
     setSt((s) => { const byOrder = new Map(s.byOrder); byOrder.set(order.id, { ...(byOrder.get(order.id) || {}), ...order }); return { ...s, byOrder }; });
@@ -618,7 +612,7 @@ export function StoreOrdersTable({ data, rows: givenRows, storeLabel, onOpen, co
   if (state === "demo") return <div className="adm-demo-banner">{t("adm.ex.demo")}</div>;
   if (!allRows.length) return <div className="adm-nodata">{t("adm.ex.so.empty")}</div>;
   return (
-    <div className={`adm-table-wrap so-wrap ${compact ? "compact" : ""}`}>
+    <div className={`adm-table-wrap so-wrap ${compact ? "compact" : ""} ${state === "loading" ? "adm-revalidating" : ""}`} aria-busy={state === "loading" || undefined}>
       {truncated && <div className="adm-demo-banner">{t("adm.ex.truncated")}</div>}
       {givenRows && givenRows.length !== allRows.length && <p className="so-showing muted">{t("adm.ex.flt.showing", { n: givenRows.length, total: allRows.length })}</p>}
       {!rows.length ? <div className="adm-nodata">{t("adm.ex.flt.noMatch")}</div> : (

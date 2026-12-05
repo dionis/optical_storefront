@@ -42,6 +42,7 @@ import { tenant } from "../../../../lib/tenant";
  * list and the totals: they cost nothing and earned nothing worth reporting.
  * `seller` filters by code ("none" = unattributed); `store` keeps one
  * establishment's till sales or, with "web", the online store.
+ * `lines=1` adds each order's `breakdown` (concept list); without it the list is lighter (T20).
  */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse): Promise<void> {
   const logger = req.scope.resolve<Logger>(ContainerRegistrationKeys.LOGGER);
@@ -55,6 +56,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
   const sellerRaw = String(query.seller ?? "").trim();
   const seller = sellerRaw.toLowerCase() === "none" ? "none" : sellerRaw.toUpperCase();
   const store = String(query.store ?? "").trim();
+  // `lines=1` brings back the per-order `breakdown`; by default the list goes without it (T20).
+  const withLines = ["1", "true"].includes(String(query.lines ?? "").trim().toLowerCase());
 
   try {
     // Same window as the board; the raw rows are kept because the stored
@@ -123,7 +126,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
         suggested_delta: sheet.suggested_delta,
         manual: sheet.manual,
         undefined_costs: undefinedCostCount(sheet),
-        breakdown: condenseLines(sheet.lines),
+        // T20: the per-order concept list was ~75 % of the payload (238 KB for a month) and the panel never
+        // reads it from the list (the order's own sheet, /admin/costing/orders/:id, is asked when one is opened).
+        // It only goes out with `?lines=1`.
+        ...(withLines ? { breakdown: condenseLines(sheet.lines) } : {}),
       });
       entries.push({ order: { ...o, customer_name: o.customer.name }, sheet });
     }

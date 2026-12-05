@@ -145,7 +145,7 @@ export default function OfflineRequests() {
         {[["", all], ...OFFREQ_STATUSES.map((s) => [s, Number(counts[s]) || 0])].map(([s, n]) => (
           <button key={s || "all"} type="button" role="tab" aria-selected={status === s} className={`orq-tab ${status === s ? "on" : ""}`} onClick={() => pick(s)}>
             {t(s ? `adm.offreq.status.${s}` : "adm.offreq.status.all")}
-            <em className={`orq-n ${s === "new" && n ? "hot" : ""}`}>{state === "demo" ? 0 : n}</em>
+            <em className={`orq-n ${s === "new" && n ? "hot" : ""}`}>{state === "demo" ? 0 : (state === "loading" || state === "error") && !data.requests.length && !data.count ? (state === "error" ? "—" : "…") : n}</em>
           </button>
         ))}
       </div>

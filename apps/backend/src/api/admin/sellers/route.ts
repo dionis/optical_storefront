@@ -3,7 +3,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import type { Logger } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { listEstablishments } from "../../../lib/establishments";
-import { sellerWithAddress } from "../../../lib/seller-address";
+import { sellersWithAddress } from "../../../lib/seller-address";
 import { takenCodes } from "../../../lib/staff-code";
 import { listTerminals } from "../../../lib/pos-data";
 import { isValidEmail, isValidName, isValidPhone } from "../../../lib/field-rules";
@@ -120,7 +120,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
   const rawKind = String((req.query as Record<string, unknown>)["kind"] ?? "").trim().toLowerCase();
   const kind = rawKind === "counter" || rawKind === "promoter" ? rawKind : undefined;
   try {
-    res.json({ sellers: await Promise.all((await listSellers(req.scope, kind)).map((s) => sellerWithAddress(req.scope, s))) });
+    res.json({ sellers: await sellersWithAddress(req.scope, await listSellers(req.scope, kind)) });
   } catch (error) {
     logger.error(`[sellers] list failed: ${(error as Error).message}`);
     res.status(500).json({ type: "error", reason: "list_failed", message: "Could not list sellers." });

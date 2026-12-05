@@ -64,7 +64,7 @@ export default function FinanceReport({ me }) {
     setState("loading");
     fetchCategoryReport({ from, to, store: sf.storeId || "all", group })
       .then((d) => { if (n === seq.current) { setDoc(d); setState("ok"); } })
-      .catch((e) => { if (n === seq.current) setState(e.message || "adm.err.fin.load_failed"); });
+      .catch((e) => { if (n === seq.current) { setDoc(null); setState(e.message || "adm.err.fin.load_failed"); } });
   }, [from, to, sf.storeId, group]);
   useEffect(load, [load]);
 

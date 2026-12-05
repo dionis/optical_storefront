@@ -32,12 +32,12 @@ const board = (over: Record<string, unknown> = {}) => ({
   total: 100, shipping_total: 0, tax_total: 0, paid: true, establishment_id: "est_1", channel: "pos", items: [item()], ...over,
 });
 
-function run() {
+function run(extraQuery: Record<string, string> = {}) {
   const r: { status: jest.Mock; json: jest.Mock; body?: any } = { status: jest.fn(), json: jest.fn() };
   r.status.mockImplementation(() => r);
   r.json.mockImplementation((b: unknown) => { r.body = b; return r; });
   const scope = { resolve: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }) };
-  return GET({ scope, query: { from: "2026-12-04", to: "2026-12-04" } } as never, r as never).then(() => r.body);
+  return GET({ scope, query: { from: "2026-12-04", to: "2026-12-04", ...extraQuery } } as never, r as never).then(() => r.body);
 }
 
 beforeEach(() => {
@@ -107,5 +107,36 @@ describe("GET /admin/costing/summary costs an order as its own sheet does", () =
     const byId = Object.fromEntries(body.orders.map((o: any) => [o.id, o]));
     expect(byId.order_1.undefined_costs).toBe(0);
     expect(byId.order_2.undefined_costs).toBe(1); // a frame with no SKU, brand or cost that is not the patient's stays «sin definir»
+  });
+});
+
+// T20: the per-order concept list (`breakdown`) was most of the payload and the panel never reads it from the list.
+describe("GET /admin/costing/summary ?lines", () => {
+  beforeEach(() => {
+    (loadCostingContext as jest.Mock).mockResolvedValue({ rules: [rule("lens_design", "sv", 8), rule("lens_material", "poly", 6)], sellerByCode: new Map(), toggles: [] });
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    (scanBoardWindow as jest.Mock).mockResolvedValue({ orders: [board()], raw: [{ metadata: null }], scanned: 1, truncated: false });
+  });
+
+  it("leaves the per-order breakdown out by default and with lines=0", async () => {
+    for (const q of [{}, { lines: "0" }, { lines: "" }, { lines: "no" }] as Array<Record<string, string>>) {
+      const body = await run(q);
+      expect(body.orders).toHaveLength(1);
+      expect(body.orders[0]).not.toHaveProperty("breakdown");
+    }
+  });
+
+  it("brings it back with lines=1 (or true), and every number is the same either way", async () => {
+    const light = await run();
+    const full = await run({ lines: "1" });
+    const alsoFull = await run({ lines: "true" });
+    expect(Array.isArray(full.orders[0].breakdown)).toBe(true);
+    expect(full.orders[0].breakdown.length).toBeGreaterThan(0);
+    expect(alsoFull.orders[0].breakdown).toEqual(full.orders[0].breakdown);
+    const { breakdown: _drop, ...rest } = full.orders[0];
+    expect(rest).toEqual(light.orders[0]);
+    expect(full.totals).toEqual(light.totals);
+    expect(full.waterfall).toEqual(light.waterfall);
+    expect(full.by_kind).toEqual(light.by_kind);
   });
 });

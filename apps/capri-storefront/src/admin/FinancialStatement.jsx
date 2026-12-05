@@ -114,7 +114,7 @@ export default function FinancialStatement({ initialStore = null, onClose }) {
     setState("loading");
     fetchStatement({ from: `${range[0]}-01`, to: `${range[1]}-01`, store: "all", group })
       .then((d) => { if (!off) { setDoc(d); setState("ok"); } })
-      .catch((e) => { if (!off) { setState(e.message || "adm.err.fin.load_failed"); } });
+      .catch((e) => { if (!off) { setDoc(null); setState(e.message || "adm.err.fin.load_failed"); } });
     return () => { off = true; };
   }, [range, group]);
   useEffect(load, [load]);

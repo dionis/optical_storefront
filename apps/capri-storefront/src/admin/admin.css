@@ -790,6 +790,9 @@ img.adm-team-avatar { object-fit: cover; background: var(--adm-bg); }
 /* ── Esqueletos de carga ─────────────────────────────────────────────────── */
 .adm-skel { position: relative; overflow: hidden; background: var(--adm-line-2); border-radius: 8px; min-height: 14px; }
 .adm-skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); animation: admShimmer 1.5s infinite; }
+/* T20: mientras se relee (cambio de período o de tienda) se ve lo anterior atenuado, no una pantalla vacía. */
+.adm-revalidating { opacity: .55; transition: opacity .18s ease; }
+@media (prefers-reduced-motion: reduce) { .adm-revalidating { transition: none; } }
 .adm-skel-rows { display: flex; flex-direction: column; gap: 10px; padding: 6px 0; }
 .adm-skel-rows .adm-skel { height: 38px; border-radius: 10px; }
 

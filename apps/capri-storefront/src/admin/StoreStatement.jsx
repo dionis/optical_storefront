@@ -319,7 +319,7 @@ export default function StoreStatement({ me }) {
       {scopeNote === "fallback" && <div className="adm-demo-banner adm-noprint">{t("adm.scr.st.fallback", { store: scopeLabel })}</div>}
 
       {state === "loading" && !data && <div className="adm-src-note loading">{t("adm.stmt.loading")}</div>}
-      {state === "error" && <div className="adm-login-err">{t(error)}</div>}
+      {state === "error" && <div className="adm-login-err" role="alert">{t(error)} <button type="button" className="btn-sm" onClick={() => setReload((n) => n + 1)}>{t("adm.ss.retry")}</button></div>}
 
       {data && (
         <div className="stmt-doc" ref={ref} style={state === "loading" ? { opacity: 0.6 } : undefined}>

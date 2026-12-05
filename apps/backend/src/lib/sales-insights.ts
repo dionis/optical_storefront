@@ -975,8 +975,8 @@ export async function orderEconomics(container: MedusaContainer, f: AnalyticsFil
   if (!ids.length) return new Map();
   const pg = pgOf(container);
   const [cur, ctx, costing, perSaleItems, online] = await Promise.all([loadLines(pg, f, tenant().timezone, ids), loadOrderContext(pg, f, ids), loadCostingContext(container), loadPerSaleItems(container), loadOnlineStoreId(container).catch(() => null)]);
-  const commissionPct = await commissionResolver(container, cur.lines, costing);
-  const extras = await waterfallExtras(container, cur.lines);
+  // T20: both read from the lines and not from each other: together, not one after the other.
+  const [commissionPct, extras] = await Promise.all([commissionResolver(container, cur.lines, costing), waterfallExtras(container, cur.lines)]);
   return sumEconomicsByOrder(cur.lines, lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...ctx, ...extras, commissionPct, perSaleItems, onlineStoreId: online }));
 }
 
@@ -996,8 +996,12 @@ export async function salesInsights(container: MedusaContainer, f: AnalyticsFilt
     loadPerSaleItems(container),
   ]);
   const online = pickOnlineStore(stores)?.id ?? null;
-  const commissionPct = await commissionResolver(container, [...cur.lines, ...old.lines], costing);
-  const [curExtras, oldExtras] = await Promise.all([waterfallExtras(container, cur.lines), waterfallExtras(container, old.lines)]);
+  // T20: the commission precedence and the two periods' extras only need the lines: one round of reads, not two.
+  const [commissionPct, curExtras, oldExtras] = await Promise.all([
+    commissionResolver(container, [...cur.lines, ...old.lines], costing),
+    waterfallExtras(container, cur.lines),
+    waterfallExtras(container, old.lines),
+  ]);
   const econ = lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...curOrders, ...curExtras, commissionPct, perSaleItems, onlineStoreId: online });
   const oldEcon = lineEconomics(old.lines, { rules: costing.rules, toggles: costing.toggles, ...oldOrders, ...oldExtras, commissionPct, perSaleItems, onlineStoreId: online });
   const byStore = new Map(stores.map((s) => [s.id, s]));

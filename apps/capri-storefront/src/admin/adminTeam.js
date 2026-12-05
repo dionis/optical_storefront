@@ -11,8 +11,10 @@ export async function fetchTeam() {
   return adminFetch("/admin/team");
 }
 
-export async function fetchMe() {
-  return adminFetch("/admin/team/me");
+// Quién soy: se guarda 5 min (adminApi.READ_TTL) para que recargar o volver al
+// panel no espere otro viaje; `fresh` lo relee (tras un 403 «inactive»).
+export async function fetchMe({ fresh = false } = {}) {
+  return adminFetch("/admin/team/me", fresh ? { cache: false } : undefined);
 }
 
 // Roles que se pueden asignar desde el panel, de más a menos permisos. "owner"

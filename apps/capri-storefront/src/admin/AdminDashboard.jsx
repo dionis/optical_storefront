@@ -109,13 +109,18 @@ const PREFETCH = {
   staff: [TAB_IMPORTS.pos, TAB_IMPORTS.possales, TAB_IMPORTS.cash, TAB_IMPORTS.pendingbalances, TAB_IMPORTS.storestatus],
   admin: [TAB_IMPORTS.exec, TAB_IMPORTS.pos, TAB_IMPORTS.possales, TAB_IMPORTS.cash],
 };
-function prefetchTabs(me) {
-  const list = !me || me.is_admin !== false ? PREFETCH.admin : me.role === "seller" ? PREFETCH.seller : PREFETCH.staff;
+function prefetchTabs(me, tabs = [], current = "") {
+  const list = [...(!me || me.is_admin !== false ? PREFETCH.admin : me.role === "seller" ? PREFETCH.seller : PREFETCH.staff)];
+  // Las vecinas de la pestaña abierta en el menú (±2): la siguiente que se toca casi siempre es una de ellas.
+  const at = tabs.indexOf(current);
+  if (at >= 0) for (const d of [1, -1, 2, -2]) { const imp = TAB_IMPORTS[tabs[at + d]]; if (imp && !list.includes(imp)) list.push(imp); }
   const idle = typeof window !== "undefined" && window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1500);
   // De una en una: en una tableta lenta, bajar y compilar todo a la vez competiría con lo que se está pintando.
   const next = (i) => { if (i < list.length) idle(() => list[i]().catch(() => {}).finally(() => next(i + 1))); };
   next(0);
 }
+/** Al pasar el puntero (o tocar) una pestaña del menú: su trozo baja ya, antes del clic. */
+const prefetchTab = (key) => { const imp = TAB_IMPORTS[key]; if (imp) imp().catch(() => {}); };
 /** Mientras baja el trozo de una pestaña: reserva alto (sin saltos) y dice que está cargando. */
 const TabFallback = () => <div className="adm-section adm-tab-loading" aria-busy="true"><div className="adm-src-note loading" /></div>;
 
@@ -646,7 +651,6 @@ function navFromUrl(tabs) {
 
 export default function AdminDashboard({ user, onLogout, me = null }) {
   // Tras el primer pintado, las pestañas de trabajo del rol bajan en segundo plano.
-  useEffect(() => { prefetchTabs(me); }, [me?.role, me?.is_admin]); // eslint-disable-line react-hooks/exhaustive-deps
   const { t } = useLang();
   const groups = navGroupsFor(me);
   const tabs = tabsOf(groups);
@@ -718,11 +722,13 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
   };
   // El rol llega después del primer pintado: una pestaña que ya no le toca cae en la primera suya.
   const tab = tabs.includes(nav.tab) ? nav.tab : tabs.includes("exec") ? "exec" : tabs[0];
+  // Tras el primer pintado, las pestañas de trabajo del rol y las vecinas de la abierta bajan en segundo plano.
+  useEffect(() => { prefetchTabs(me, tabs, tab); }, [me?.role, me?.is_admin, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const onFind = (v) => { setFind(v); if (v && tab !== "costs") go("costs", { sub: "prices" }); };
   const onSub = (sub) => setNav((n) => ({ ...n, params: { ...n.params, sub } }));
 
   return (
-    <AdminShell tab={tab} onTab={(k) => go(k)} user={user} onLogout={onLogout} goTo={go} find={restricted ? null : find} onFind={onFind} groups={groups} me={me} badges={Object.keys(badges).length ? badges : undefined}>
+    <AdminShell tab={tab} onTab={(k) => go(k)} onPrefetch={prefetchTab} user={user} onLogout={onLogout} goTo={go} find={restricted ? null : find} onFind={onFind} groups={groups} me={me} badges={Object.keys(badges).length ? badges : undefined}>
       {showBriefing && <WelcomeBriefing me={me} go={go} onDone={() => setShowBriefing(false)} />}
       <Suspense fallback={<TabFallback />}>
       {tab === "exec" && (

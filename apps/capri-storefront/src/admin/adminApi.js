@@ -129,6 +129,8 @@ export function clearSession() {
   } catch {
     /* noop */
   }
+  // Token gastado o sesión cerrada: lo leído con él no debe verse desde la siguiente.
+  clearCache();
   announce("cleared");
 }
 
@@ -240,10 +242,11 @@ export async function adminUpload(path, formData) {
       payload,
     });
   }
+  invalidate("");
   return payload;
 }
 
-export async function adminFetch(path, options = {}) {
+async function adminFetchRaw(path, options = {}) {
   const session = getSession();
   if (!session) throw new AdminApiError("adm.err.sessionExpired", { status: 401 });
   try {
@@ -252,6 +255,62 @@ export async function adminFetch(path, options = {}) {
     if (error.status === 401) clearSession();
     throw error;
   }
+}
+
+/* ─────────────────────────────  read policy (T20)  ───────────────────────────── */
+
+const MIN = 60_000;
+/**
+ * Qué GET guarda `adminFetch` por sí solo y cuánto tiempo vale lo guardado
+ * (ruta EXACTA, sin consulta). Son datos de REFERENCIA: casi nunca cambian y las
+ * pantallas los piden una y otra vez (la tienda activa, quién soy, el contexto
+ * del punto de venta). Pasado el TTL se vuelve a pedir y se espera. Cualquier
+ * escritura (adminFetch con POST/PUT/PATCH/DELETE) vacía TODO lo guardado.
+ *
+ * NO están aquí, a propósito (ante la duda no se cachea): caja y cierres
+ * (/admin/pos/cash-sessions…), cobros y ventas sueltas (/admin/pos/sales/:id),
+ * pedidos sueltos, interruptores y reglas editables (finanzas, precios,
+ * costos, comisiones, impuestos, promociones, alertas, seguridad, equipo),
+ * auditoría y registro, y todo lo que lleva fecha o búsqueda. Las listas de
+ * TRABAJO (ventas, pedidos, insights, caja del Ejecutivo) las leen con
+ * `adminGet` / `useCached` / posApi, que saltan la caché al pulsar «actualizar».
+ */
+export const READ_TTL = new Map([
+  ["/admin/team/me", 5 * MIN],
+  ["/admin/tenant/setup", 5 * MIN],
+  ["/admin/establishments", 5 * MIN],
+  ["/admin/sellers", 5 * MIN],
+  ["/admin/costing/rules", 5 * MIN],
+  ["/admin/pos/context", 5 * MIN],
+  ["/admin/ai-usage/status", 5 * MIN],
+  ["/admin/catalog/brands", 5 * MIN],
+]);
+const ttlOf = (path) => READ_TTL.get(String(path).split("?")[0]) || 0;
+/** POST que solo calcula (no escribe nada): no vacía la caché. */
+const READ_ONLY_POST = /^\/admin\/pos\/quote(\?|$)/;
+
+/**
+ * Llamada autenticada contra `/admin/*` (misma firma de siempre).
+ *  · GET de la tabla READ_TTL: caché + una sola petición por URL a la vez.
+ *    `{ cache: false }` salta la caché (botones «actualizar») y guarda lo nuevo.
+ *    `{ raw: true }` la ignora del todo (es lo que usan los `fetcher` de la propia
+ *    caché; sin esto la caché se esperaría a sí misma).
+ *  · Cualquier otro GET: directo, como antes.
+ *  · POST/PUT/PATCH/DELETE: tras terminar (bien o mal) se vacía la caché
+ *    entera; una escritura a medias no puede dejar datos viejos a la vista.
+ */
+export function adminFetch(path, options = {}) {
+  const method = String(options.method || "GET").toUpperCase();
+  if (method === "GET") {
+    const ttl = options.raw || options.body !== undefined ? 0 : ttlOf(path);
+    if (!ttl) return adminFetchRaw(path, options);
+    return cachedGet(queryKey(path, options.query), { ttl, force: options.cache === false, fetcher: (key) => adminFetchRaw(key) });
+  }
+  const settle = () => { if (!READ_ONLY_POST.test(path)) invalidate(""); };
+  return adminFetchRaw(path, options).then(
+    (r) => { settle(); return r; },
+    (e) => { settle(); throw e; }
+  );
 }
 
 /* ─────────────────────────────  cached reads  ───────────────────────────── */
@@ -270,17 +329,21 @@ export function queryKey(path, query) {
   return `${path}${path.includes("?") ? "&" : "?"}${qs}`;
 }
 
-// The cache only knows how to call us back: one authenticated GET per key.
-configureCache({ fetcher: (key) => adminFetch(key) });
+// The cache only knows how to call us back: one authenticated GET per key
+// (the raw call: going through adminFetch would ask the cache about itself).
+// `scope` = who is signed in; an entry written for someone else never shows.
+configureCache({ fetcher: (key) => adminFetchRaw(key), scope: () => getSession()?.user || "" });
 
 /**
- * Cached GET (adminCache.js): what was read before is returned at once and
- * refreshed in the background when older than `ttl`; identical concurrent
+ * Cached GET (adminCache.js): what was read before is returned at once while
+ * younger than `ttl`; older, it is returned at once ONLY when the caller passes
+ * `onFresh(data)` (called when the background refresh lands, so the screen can
+ * repaint) and otherwise the network is awaited. Identical concurrent
  * reads become one request. Mutations keep using `adminFetch` and call
  * `invalidate(prefix)` afterwards. `force` skips the cache.
  */
-export function adminGet(path, { query, ttl, force } = {}) {
-  return cachedGet(queryKey(path, query), { ttl, force });
+export function adminGet(path, { query, ttl, force, onFresh } = {}) {
+  return cachedGet(queryKey(path, query), { ttl, force, onFresh });
 }
 export { invalidate as invalidateCache };
 

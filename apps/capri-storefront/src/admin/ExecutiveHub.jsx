@@ -43,6 +43,8 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
 import { adminGet } from "./adminApi.js";
+import { useRefreshBump } from "./adminCache.js";
+import { execQueries, WORK_TTL } from "./bootQueries.js";
 import { isDemoLogin } from "./adminAuth.js";
 import { money as fmtMoney } from "./adminOrders.js";
 import { useCatalog } from "../data/catalogStore.js";
@@ -73,23 +75,15 @@ export const EXEC_TABS = ["stages", "trends", "costs", "sales", "overview", "det
 const SUB_ACC = { stages: "ex-stages", sales: "ex-stages", detail: "ex-stages", orders: "ex-stages", trends: "ex-trends", overview: "ex-trends", costs: "ex-costs" };
 const CARD_KINDS = new Set(["card", "debit", "credit"]);
 
+/** Mientras el dato no ha llegado, las pastillas del acordeón dicen «…», nunca un cero. */
+const hold = (pills, waiting) => (waiting ? pills.filter(Boolean).map((p) => ({ label: p.label, value: "…" })) : pills);
+
 const int = (n, lang) => (Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
 const cents = (c) => (Number(c) || 0) / 100;
 
 /** Las dos lecturas de la tira (insights y caja) con caché: al volver a la pestaña se pintan al instante. */
-const INSIGHTS_TTL = 60_000;
-/** Lo que pide el Ejecutivo para un rango y una tienda (también lo usa AdminShell.prefetchTab). */
-export function execQueries({ from, to, storeId, isAll, isWeb }) {
-  const q = { from, to, by: "seller" };
-  if (!isAll) q.stores = storeId;
-  const out = [{ path: "/admin/sales-analytics/insights", query: q }];
-  if (!isWeb) {
-    const cq = { from, to };
-    if (!isAll) cq.establishment_id = storeId;
-    out.push({ path: "/admin/pos/cash-report", query: cq });
-  }
-  return out;
-}
+const INSIGHTS_TTL = WORK_TTL;
+export { execQueries };
 
 /**
  * Tarjeta de la tira. `delta` es el objeto de kpiDelta() (null = sin período
@@ -104,12 +98,12 @@ function Kpi({ label, value, delta, vs, prevHint, flag, hint, help, onClick, neg
   const body = (
     <>
       <small>{label}{flag && <em className="ex-kpi-flag" title={flag.title}><Icon name="alert" size={10} />{flag.text}</em>}</small>
-      <b className={neg ? "neg" : ""}>{loading ? "0" : value}</b>
+      <b className={neg ? "neg" : ""}>{loading ? "…" : value}</b>
       {vs !== undefined && (
         <i className={`ex-delta ${tone}`} title={prevHint || undefined}>
           {delta && !delta.zero && <span className="ex-delta-arrow" aria-hidden="true">{delta.value > 0 ? "▲" : "▼"}</span>}
-          <span className="ex-delta-txt">{delta ? delta.text : "—"}</span>
-          <span className="ex-delta-vs">{vs}</span>
+          <span className="ex-delta-txt">{loading ? "" : delta ? delta.text : "—"}</span>
+          {!loading && <span className="ex-delta-vs">{vs}</span>}
         </i>
       )}
     </>
@@ -172,6 +166,9 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   const [ins, setIns] = useState(null);
   const [cash, setCash] = useState(null);
   const [tick, setTick] = useState(0);
+  // Sube cuando una lectura que se pintó con dato pasado de TTL termina de
+  // refrescarse por detrás: el efecto se repite y lee ya lo nuevo de la caché.
+  const [rev, bumpRev, isSilent] = useRefreshBump();
   // El período equivalente anterior (periodStore.previousRangeOf): sus cifras
   // llegan en paralelo con las actuales y alimentan la variación de TODAS las
   // tarjetas. Todo sale de DOS lecturas (insights y caja): antes, cobrado y por
@@ -205,20 +202,20 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   useEffect(() => {
     if (demo) return undefined;
     let on = true;
-    setState("loading");
-    setPrevIns(null);
-    setPrevCash(null);
-    const force = tick > 0;
+    // Repetición por «se refrescó por detrás»: sin atenuar ni vaciar nada, solo se cambian las cifras.
+    const silent = isSilent(rev);
+    if (!silent) { setState("loading"); setPrevIns(null); setPrevCash(null); }
+    const force = tick > 0 && !silent;
+    // Las mismas URL que pide el arranque (bootQueries.js): lo precargado se encuentra hecho.
+    const readsOf = (r) => execQueries({ from: r.from, to: r.to, storeId, isAll: sf.isAll, isWeb: sf.isWeb });
     const insightsOf = (r) => {
-      const q = { from: r.from, to: r.to, by: "seller" };
-      if (!sf.isAll) q.stores = storeId;
-      return adminGet("/admin/sales-analytics/insights", { query: q, ttl: INSIGHTS_TTL, force });
+      const i = readsOf(r)[0];
+      return adminGet(i.path, { query: i.query, ttl: INSIGHTS_TTL, force, onFresh: () => on && bumpRev() });
     };
     const cashOf = (r) => {
-      if (sf.isWeb) return Promise.resolve(null);
-      const cq = { from: r.from, to: r.to };
-      if (physical) cq.establishment_id = storeId;
-      return adminGet("/admin/pos/cash-report", { query: cq, ttl: INSIGHTS_TTL, force }).catch(() => null);
+      const c = readsOf(r)[1];
+      if (!c) return Promise.resolve(null);
+      return adminGet(c.path, { query: c.query, ttl: INSIGHTS_TTL, force, onFresh: () => on && bumpRev() }).catch(() => null);
     };
     const prev = prevRange || null;
     Promise.all([
@@ -251,7 +248,7 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
       })
       .catch(() => { if (on) setState("error"); });
     return () => { on = false; };
-  }, [from, to, prevRange, storeId, sf.isAll, sf.isWeb, physical, demo, tick]);
+  }, [from, to, prevRange, storeId, sf.isAll, sf.isWeb, physical, demo, tick, rev]);
   // Tras cobrar, entregar, anular o avanzar desde la lista o la ficha: las cifras se releen.
   const refresh = () => setTick((n) => n + 1);
 
@@ -259,7 +256,10 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   const access = ins?.access || sales.access || {};
   const showProfit = access.profit === true;
   const showCommission = access.commission === true;
-  const loading = state === "loading" && !ins;
+  const loading = (state === "loading" || state === "idle") && !ins;
+  // T20: nada se pinta como cero mientras el dato no ha llegado; si la lectura falla, mensaje con «Reintentar».
+  const failed = state === "error" && !ins;
+  const salesWait = (sales.state === "loading" || sales.state === "idle") && !sales.rows.length;
   const cashTot = cash?.totals;
   // T18: «Costo» = solo materiales (waterfall.cogs); comisión del cobro y reservas son gastos variables aparte.
   const realCost = showProfit ? (tot.waterfall ? Number(tot.waterfall.cogs) || 0 : Number(tot.cost) || 0) : null;
@@ -457,7 +457,12 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
           es el estado de hoy. */}
       <BacklogStrip me={me} go={go} />
 
-      <div ref={bodyRef}>
+      {failed && (
+        <div className="adm-demo-banner ex-fail" role="alert">
+          {t("adm.ex.loadFailed")} <button type="button" className="btn" onClick={refresh}>{t("adm.ss.retry")}</button>
+        </div>
+      )}
+      <div ref={bodyRef} hidden={failed || undefined} className={state === "loading" && ins ? "adm-revalidating" : undefined} aria-busy={state === "loading" && ins ? true : undefined}>
         {demo && <div className="adm-demo-banner">{t("adm.ex.demo")}</div>}
 
         <div className="ex-kpis">
@@ -465,8 +470,8 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
           <Kpi label={t("adm.ex.kpi.count")} value={int(tot.count, lang)} delta={deltas.count} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.count")} loading={loading} onClick={() => go("possales")} />
           <Kpi label={t("adm.ex.kpi.units")} value={int(tot.units, lang)} delta={deltas.units} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.units")} loading={loading} />
           <Kpi label={t("adm.ex.kpi.ticket")} value={m(tot.avg_ticket)} delta={deltas.ticket} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.ticket")} loading={loading} />
-          <Kpi label={t("adm.ex.kpi.paid")} value={m(sales.totals.paid)} delta={deltas.paid} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.paid")} help="exec.kpi.collected" loading={sales.state === "loading" && !sales.rows.length} onClick={isAdmin || physical ? () => go("cash") : undefined} />
-          <Kpi label={t("adm.ex.kpi.balance")} value={m(sales.totals.balance)} neg={sales.totals.balance > 0} delta={deltas.balance} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.balance")} help="exec.kpi.balance" loading={sales.state === "loading" && !sales.rows.length} onClick={() => go("possales")} />
+          <Kpi label={t("adm.ex.kpi.paid")} value={sales.state === "error" && !sales.rows.length ? "—" : m(sales.totals.paid)} delta={deltas.paid} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.paid")} help="exec.kpi.collected" loading={salesWait} onClick={isAdmin || physical ? () => go("cash") : undefined} />
+          <Kpi label={t("adm.ex.kpi.balance")} value={sales.state === "error" && !sales.rows.length ? "—" : m(sales.totals.balance)} neg={sales.totals.balance > 0} delta={deltas.balance} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.balance")} help="exec.kpi.balance" loading={salesWait} onClick={() => go("possales")} />
           {showProfit && <Kpi label={t("adm.ex.kpi.cost")} value={<CostBreakdown from={from} to={to} store={sf.isAll ? "" : storeId} expected={realCost}>{m(realCost)}</CostBreakdown>} flag={missingFlag} delta={deltas.cost} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.cost")} help="exec.kpi.cost" loading={loading} />}
           {showProfit && <Kpi label={t("adm.ex.kpi.profit")} value={m(tot.profit)} neg={Number(tot.profit) < 0} delta={deltas.profit} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.profit")} help="exec.kpi.profit" loading={loading} onClick={isAdmin ? () => go("costs", { sub: "profit" }) : undefined} />}
           {showProfit && <Kpi label={t("adm.ex.kpi.margin")} value={pct(tot.margin_pct)} delta={deltas.margin} vs={vs} prevHint={prevHint} hint={t("adm.ex.kpi.h.margin")} help="exec.kpi.margin" loading={loading} />}
@@ -480,13 +485,13 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
         <AccordionGroup>
           <Accordion id="ex-stages" icon="receipt" title={t("adm.ex.acc.stages")} subtitle={t("adm.ex.acc.stagesSub")} badge={sales.totals.count || null} right={<HelpTip topic={showProfit ? "exec.orders" : "exec.ordersPlain"} />}
             open={openOf("ex-stages")} onToggle={toggled("stages")}
-            summary={[
+            summary={hold([
               { label: t("adm.ex.pill.sales"), value: m(sales.totals.total), strong: true },
               { label: t("adm.ex.pill.pending"), value: int(ops.pending, lang), tone: ops.stuck ? "bad" : ops.pending ? "warn" : "muted", hint: ops.stuck ? t("adm.ex.stg.stuck", { n: ops.stuck }) : undefined },
               { label: t("adm.ex.pill.inDelivery"), value: int(ops.inDelivery, lang) },
               { label: t("adm.ex.pill.delivered"), value: int(ops.delivered, lang), tone: "good" },
               sales.totals.balance > 0 ? { label: t("adm.ex.pill.balance"), value: m(sales.totals.balance), tone: "bad" } : null,
-            ]}>
+            ], salesWait)}>
             <OrdersStagesView data={sales} stages={stages} storeLabel={sf.isAll ? storeLabel : null} params={listParams} me={me} compact onChanged={refresh} />
           </Accordion>
 
@@ -558,11 +563,11 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
           {isAdmin && (
             <Accordion id="ex-sellers" icon="sellers" title={t("adm.ex.acc.sellers")} subtitle={t("adm.ex.acc.sellersSub")} badge={sellerRows.rows.length || null}
               right={<span className="ex-bar-item"><ExportMenu report={sellersReport} name={t("adm.sp.rpt.sellersName")} title={t("adm.ex.acc.sellers")} /><HelpTip topic="exec.sellers.quota" /></span>}
-              summary={[
+              summary={hold([
                 topSeller ? { label: t("adm.ex.pill.top"), value: `${topSeller.name} · ${m(topSeller.sales)}`, strong: true } : null,
                 showCommission && sellerTot.hasCommission ? { label: t("adm.ex.pill.commission"), value: m(sellerTot.commission) } : null,
                 showProfit && sellerTot.hasProfit ? { label: t("adm.ex.pill.profit"), value: m(sellerTot.profit), tone: sellerTot.profit < 0 ? "bad" : "good" } : null,
-              ]}>
+              ], loading)}>
               {!sellerRows.rows.length ? <div className="adm-nodata">{t("adm.ex.sellers.empty")}</div> : (
                 <div className="adm-table-wrap">
                   <table className="adm-table dense responsive">
@@ -603,21 +608,21 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
 
           {isAdmin && showProfit && (
             <Accordion id="ex-costs" icon="costs" title={t("adm.ex.acc.costs")} subtitle={t("adm.ex.acc.costsSub")} open={openOf("ex-costs")} onToggle={toggled("costs")}
-              summary={[
+              summary={hold([
                 { label: t("adm.ex.pill.cost"), value: m(realCost), strong: true },
                 { label: t("adm.ex.pill.profit"), value: m(tot.profit), tone: Number(tot.profit) < 0 ? "bad" : "good" },
                 { label: t("adm.ex.pill.margin"), value: pct(tot.margin_pct) },
-              ]}>
+              ], loading)}>
               <ExecutiveCosts range={dates} store={sf.isAll ? "" : storeId} go={go} onSeller={openSeller} channels={(sel) => <SellerChannels by_source={sel.by_source} compact />} />
             </Accordion>
           )}
 
           {isAdmin && (
             <Accordion id="ex-trends" icon="trendUp" title={t("adm.ex.acc.trends")} subtitle={t("adm.ex.acc.trendsSub")} open={openOf("ex-trends")} onToggle={toggled("trends")}
-              summary={[
+              summary={hold([
                 topSeller ? { label: t("adm.ex.pill.top"), value: `${topSeller.name} · ${m(topSeller.sales)}` } : null,
                 { label: t("adm.ex.pill.count"), value: int(sales.totals.count, lang) },
-              ]}>
+              ], salesWait)}>
               {showProfit && <button type="button" className="ex-link" onClick={() => go("products", { sub: "rules-statement" })}><Icon name="receipt" size={13} /> {t("adm.fin.st.open")} <Icon name="arrowRight" size={13} /></button>}
               <Trends rows={sales.rows} range={dates} web={sf.isAll || sf.isWeb} sellers={sellerRows.rows} zero={sellerRows.zero} onSeller={openSeller} go={go} showCommission={showCommission} loading={sales.state === "loading"} />
             </Accordion>

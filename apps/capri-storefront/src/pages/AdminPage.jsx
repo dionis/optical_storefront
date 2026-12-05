@@ -10,6 +10,7 @@ import { SESSION_EVENT } from "../admin/adminApi.js";
 import { isDemoLogin } from "../admin/adminAuth.js";
 import { fetchMe, changeOwnPassword, roleKey } from "../admin/adminTeam.js";
 import { fetchBackendFeatures } from "../admin/backendFeatures.js";
+import { bootPrefetch } from "../admin/adminBoot.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import AdminDashboard from "../admin/AdminDashboard.jsx";
 import "../admin/admin.css";
@@ -244,6 +245,10 @@ export default function AdminPage() {
   // panel never flashes tabs the backend cannot serve.
   const [features, setFeatures] = useState(null);
 
+  // Tras iniciar sesión (sin recargar) las lecturas del arranque salen aquí; con la
+  // página recién abierta ya salieron desde main.jsx y esto no repite nada.
+  useEffect(() => { if (session) bootPrefetch(); }, [session]);
+
   useEffect(() => {
     if (!session) return undefined;
     let on = true;
@@ -281,7 +286,7 @@ export default function AdminPage() {
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => { timer = null; if (!getSession()) { setSession(null); setMe(null); } }, 1500);
       } else if (kind === "inactive") {
-        fetchMe().then((r) => setMe(r || null)).catch(() => {});
+        fetchMe({ fresh: true }).then((r) => setMe(r || null)).catch(() => {});
       }
     };
     window.addEventListener(SESSION_EVENT, onSession);

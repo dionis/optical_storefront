@@ -108,6 +108,9 @@ export default function StoreCosts({ me, go = null }) {
   const showTotal = !storeOnly && pnlStores.length > 1;
   // La columna que manda en los indicadores: la tienda elegida o el negocio entero.
   const focus = storeOnly ? pnlStores[0] : pnl?.total;
+  // Cambió el mes o la tienda y aún no llega la respuesta de ESA selección: lo
+  // de antes se atenúa (no pasa por el dato nuevo) hasta que llegue.
+  const stale = state === "loading" && Boolean(pnl);
   const costsOf = (p) => (p ? COST_KEYS.reduce((a, k) => a + (Number(p[k]) || 0), 0) : null);
   const storeName = (id) => { const s = ctx?.stores.find((x) => x.id === id); return s ? `${s.code} · ${s.name}` : id; };
   const storeCode = (id) => (id ? ctx?.stores.find((s) => s.id === id)?.code || "…" : t("adm.costs2.shared"));
@@ -247,12 +250,12 @@ export default function StoreCosts({ me, go = null }) {
       <p className="adm-sub sc-note"><Icon name="info" size={13} /> {t("adm.scr.sc.monthly")}</p>
       {isWeb && !establishmentId && <div className="adm-demo-banner">{t("adm.scr.sc.webNote")}</div>}
       {pnl?.cost_rules_missing && <div className="adm-demo-banner">{t("adm.costs2.noRules")}</div>}
-      {state === "loading" && !pnl && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.pos.generic")}</div>}
+      {state === "loading" && <div className="adm-src-note loading" role="status">{t("adm.ord.loading")}</div>}
+      {state === "error" && <div className="adm-login-err">{t("adm.err.pos.generic")} <button type="button" className="btn-sm" onClick={() => load()}>{t("adm.ss.retry")}</button></div>}
 
       {focus && (
         // Cada tarjeta abre su desglose exacto (PnlBreakdown.jsx): de qué está hecha y de dónde sale.
-        <div className="sc-kpis">
+        <div className={`sc-kpis ${stale ? "adm-revalidating" : ""}`.trim()} aria-busy={stale || undefined}>
           {[
             { tab: "sales", label: t("adm.costs2.row.net_sales"), value: m(focus.net_sales) },
             { tab: "costs", label: t("adm.scr.sc.costs"), value: m(costsOf(focus)) },
@@ -275,7 +278,7 @@ export default function StoreCosts({ me, go = null }) {
       )}
 
       {pnl && (
-        <div className="adm-card sc-card">
+        <div className={`adm-card sc-card ${stale ? "adm-revalidating" : ""}`.trim()} aria-busy={stale || undefined}>
           <div className="adm-head-row"><h3>{t("adm.costs2.pnlTitle")} · {month}{storeOnly && <small className="muted"> · {t("adm.scr.onlyStore")}</small>}</h3>
             <CostBreakdown from={`${month}-01`} to={monthEnd(month)} store={storeOnly || ""} expected={pnl.total?.waterfall ? pnl.total.waterfall.cogs : null} title={`${t("adm.cb.title")} · ${month}`}>{t("adm.cb.open")}</CostBreakdown></div>
           <div className="adm-table-wrap">

@@ -168,7 +168,7 @@ const readCollapsed = () => { try { return localStorage.getItem(NAV_KEY) === "1"
  * El cajón móvil se cierra solo al elegir sección, al pulsar Escape o al tocar
  * el fondo; en escritorio la barra recuerda si estaba contraída.
  */
-export default function AdminShell({ tab, onTab, user, onLogout, goTo = null, find, onFind, badges = {}, groups = navGroupsFor(null), me = null, children }) {
+export default function AdminShell({ tab, onTab, onPrefetch, user, onLogout, goTo = null, find, onFind, badges = {}, groups = navGroupsFor(null), me = null, children }) {
   const { t, lang, toggle } = useLang();
   const [collapsedPref, setCollapsedPref] = useState(readCollapsed);
   const [tabletPref, setTabletPref] = useState(readTabletCollapsed);
@@ -291,6 +291,9 @@ export default function AdminShell({ tab, onTab, user, onLogout, goTo = null, fi
         type="button"
         className={`adm-nav-item ${sub ? "sub" : ""} ${on ? "on" : ""}`}
         onClick={() => go(it.key)}
+        onMouseEnter={onPrefetch ? () => onPrefetch(it.key) : undefined}
+        onFocus={onPrefetch ? () => onPrefetch(it.key) : undefined}
+        onTouchStart={onPrefetch ? () => onPrefetch(it.key) : undefined}
         aria-current={on ? "page" : undefined}
         title={collapsed && !sub ? t(`adm.tab.${it.key}`) : undefined}
       >

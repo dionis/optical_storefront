@@ -147,7 +147,14 @@ export default function PendingBalances({ me, openSale, embedded = false, params
     balance: Math.round(rows.reduce((a, r) => a + r.balance, 0) * 100) / 100,
     late: rows.filter((r) => r.days > OVERDUE_DAYS).length,
   }), [rows]);
-  const summary = [
+  // Primera carga: «…» en vez de ceros que parecen dato (un cero real sí se pinta).
+  const firstLoad = (state === "loading" || state === "error") && !sales.length;
+  const ph = state === "error" ? "—" : "…";
+  const summary = firstLoad ? [
+    { label: t("adm.pb.count"), value: ph, tone: "muted" },
+    { label: t("adm.pb.balanceTotal"), value: ph, tone: "muted" },
+    { label: t("adm.pb.overdue7"), value: ph, tone: "muted" },
+  ] : [
     { label: t("adm.pb.count"), value: totals.count },
     { label: t("adm.pb.balanceTotal"), value: m(totals.balance), strong: true },
     { label: t("adm.pb.overdue7"), value: totals.late, tone: totals.late ? "bad" : "good" },

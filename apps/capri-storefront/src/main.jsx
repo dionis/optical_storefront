@@ -22,7 +22,11 @@ purgeStaleStorage();
 // El panel (/admin…) es una ruta perezosa: su trozo empieza a bajar ya, en
 // paralelo con el resto del arranque, en vez de esperar a que React la pida
 // (en una tableta lenta eran ~250 ms de espera en cascada).
-if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) import("./pages/AdminPage.jsx").catch(() => {});
+// Y sus primeras lecturas a la API salen a la vez (admin/adminBoot.js), sin esperar a ese trozo.
+if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
+  import("./pages/AdminPage.jsx").catch(() => {});
+  import("./admin/adminBoot.js").then((m) => m.bootPrefetch()).catch(() => {});
+}
 
 // La marca guardada por el dueño en el panel: la última conocida antes del primer
 // pintado (sin parpadeo) y la actual en segundo plano.

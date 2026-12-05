@@ -187,7 +187,7 @@ export default function Sellers({ onChanged, go, me, params = null }) {
     setState("loading");
     Promise.all([fetchSellers({ kind: "counter" }), fetchSellerStats({ from, to, kind: "counter" })])
       .then(([a, b]) => { if (seq !== loadSeq.current) return; setSellers((a.sellers || []).map(onThisOrigin)); setStats(b); setState("ok"); })
-      .catch(() => { if (seq === loadSeq.current) setState("error"); });
+      .catch(() => { if (seq === loadSeq.current) { setStats(null); setSellers([]); setState("error"); } });
   };
   useEffect(load, [from, to, demo]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -270,10 +270,10 @@ export default function Sellers({ onChanged, go, me, params = null }) {
       </div>
       <p className="adm-sub" style={{ marginTop: -8 }}>{t("adm.sel.intro")}</p>
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.sel.loadFailed")}</div>}
+      {state === "error" && <div className="adm-login-err" role="alert">{t("adm.err.sel.loadFailed")} <button type="button" className="btn-sm" onClick={() => load()}>{t("adm.ss.retry")}</button></div>}
 
       {stats && (
-        <div className="cost-kpi-row">
+        <div className={`cost-kpi-row ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined}>
           <button type="button" className="cost-kpi" onClick={() => setCreating(true)}><small><Icon name="sellers" size={13} />{t("adm.sel.active")}</small><b>{sellers.filter((s) => s.active && (!storeOnly || s.establishment_id === storeOnly)).length}</b>{storeOnly && <em>{t("adm.scr.sellersIn", { n: list.length })}</em>}</button>
           <button type="button" className="cost-kpi" onClick={() => go?.("orders", { preset: "all" })}><small><Icon name="orders" size={13} />{t("adm.sel.attributed")}</small><b>{totals.orders}</b><em>{t("adm.sel.unattributed", { n: stats.unattributed?.orders ?? 0 })}</em></button>
           <button type="button" className="cost-kpi" onClick={() => go?.("exec", { sub: "sales" })}><small><Icon name="dollar" size={13} />{t("adm.sel.sales")}</small><b>{fmtMoney(totals.revenue, "usd", lang)}</b></button>
@@ -285,10 +285,11 @@ export default function Sellers({ onChanged, go, me, params = null }) {
       {editing && <div style={{ marginBottom: 16 }}><SellerForm key={`${editing.id}-${editing.active}`} initial={editing} stores={stores} terminals={terminals} busy={busy} addressConflict={addressConflict} onCancel={() => { setAddressConflict(null); setEditing(null); }} onSubmit={(body) => run(() => updateSeller(editing.id, body), "adm.sel.updated")} /></div>}
 
       {state === "loading" && !sellers.length ? <div className="adm-skel-rows"><div className="adm-skel" style={{ height: 160 }} /></div>
+        : state === "error" ? null
         : !demo && list.length === 0 ? (
           <div className="adm-card"><div className="adm-empty"><Icon name="sellers" size={40} /><b>{t("adm.sel.empty")}</b><p>{t("adm.sel.emptyHint")}</p><button className="btn-sm primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />{t("adm.sel.new")}</button></div></div>
         ) : (
-          <div className="sel-grid">
+          <div className={`sel-grid ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined}>
             {list.map((s) => (
               <SellerCard key={s.id} s={s} stat={statBy[s.id]} lang={lang} store={storeBy[s.establishment_id]} terminal={termBy[s.terminal_id]}
                 onEdit={openEditor} onToggle={onToggle} onOpen={demo ? undefined : openPanel}

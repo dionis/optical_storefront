@@ -349,6 +349,9 @@ export default function OperationLog({ me }) {
 
   const colLabel = (k) => t(`adm.oplog.col.${k}`);
   const pages = Math.max(1, Math.ceil(data.total / limit));
+  // Primera carga: «…» en lugar de 0 operaciones / 0 personas / 0 tablas.
+  const firstLoad = (data.s === "loading" || data.s === "error") && !data.rows.length && !data.total;
+  const ph = data.s === "error" ? "—" : "…";
   const intervalText = `${fmtAt(interval.from, lang)} → ${fmtAt(interval.to, lang)}`;
 
   // ── Exportar (barra de filtros): las mismas filas que la pantalla, hasta 5.000. ──
@@ -475,9 +478,9 @@ export default function OperationLog({ me }) {
       {!demo && (
         <>
           <div className="ol-kpis">
-            <div><small>{t("adm.oplog.kpi.total")}</small><b>{fmtInt(data.total, lang)}</b></div>
-            <div><small>{t("adm.oplog.kpi.people")}</small><b>{fmtInt(data.facets.actors.length, lang)}</b></div>
-            <div><small>{t("adm.oplog.kpi.tables")}</small><b>{fmtInt(data.facets.tables.length, lang)}</b></div>
+            <div><small>{t("adm.oplog.kpi.total")}</small><b>{firstLoad ? ph : fmtInt(data.total, lang)}</b></div>
+            <div><small>{t("adm.oplog.kpi.people")}</small><b>{firstLoad ? ph : fmtInt(data.facets.actors.length, lang)}</b></div>
+            <div><small>{t("adm.oplog.kpi.tables")}</small><b>{firstLoad ? ph : fmtInt(data.facets.tables.length, lang)}</b></div>
             <div className="wide"><small>{t("adm.oplog.kpi.interval")}</small><b className="ol-int">{intervalText}</b></div>
           </div>
 

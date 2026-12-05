@@ -71,6 +71,9 @@ export default function PosApprovals({ params = {}, me }) {
   const oldest = pending.length ? pending.reduce((o, a) => (a.created_at < o.created_at ? a : o)) : null;
   const sum = (list) => list.reduce((s, a) => s + (Number(a.total) || 0), 0);
   const fmtWhen = (v) => new Date(v).toLocaleString(lang === "en" ? "en-US" : "es-US");
+  // Primera carga: sin cifras (ni 0 ni $0.00) hasta que llegue la respuesta.
+  const firstLoad = (state === "loading" || state === "error") && !rows.length;
+  const ph = state === "error" ? "—" : "…";
 
   const card = (a) => (
     <div key={a.id} className={`adm-card pos-appr-card ${a.id === focus ? "focus" : ""}`}>
@@ -116,8 +119,11 @@ export default function PosApprovals({ params = {}, me }) {
       {state === "error" && <div className="adm-demo-banner">{t("adm.err.pos.generic")}</div>}
       {state === "loading" && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
       <AccordionGroup>
-        <Accordion id="appr-pending" icon="hand" title={t("adm.scr.pending")} badge={pending.length} defaultOpen open={focus && pending.some((a) => a.id === focus) ? true : undefined} bodyClassName="scr-acc-cards"
-          summary={[
+        <Accordion id="appr-pending" icon="hand" title={t("adm.scr.pending")} badge={firstLoad ? undefined : pending.length} defaultOpen open={focus && pending.some((a) => a.id === focus) ? true : undefined} bodyClassName="scr-acc-cards"
+          summary={firstLoad ? [
+            { label: t("adm.scr.count"), value: ph, tone: "muted" },
+            { label: t("adm.scr.total"), value: ph, tone: "muted" },
+          ] : [
             { label: t("adm.scr.count"), value: pending.length, tone: pending.length ? "warn" : "muted" },
             { label: t("adm.scr.total"), value: m(sum(pending)), strong: pending.length > 0 },
             oldest ? { label: t("adm.scr.oldest"), value: fmtWhen(oldest.created_at), tone: "muted" } : null,
@@ -127,7 +133,7 @@ export default function PosApprovals({ params = {}, me }) {
             {state === "ok" && pending.length === 0 && <div className="adm-empty"><Icon name="checkCircle" size={32} /><b>{t("adm.pos.approvals.empty")}</b></div>}
           </div>
         </Accordion>
-        <Accordion id="appr-decided" icon="history" title={t("adm.scr.decided")} badge={decided.length} right={statusSelect} open={focus && decided.some((a) => a.id === focus) ? true : undefined} bodyClassName="scr-acc-cards"
+        <Accordion id="appr-decided" icon="history" title={t("adm.scr.decided")} badge={firstLoad ? undefined : decided.length} right={statusSelect} open={focus && decided.some((a) => a.id === focus) ? true : undefined} bodyClassName="scr-acc-cards"
           summary={DECIDED.map((s) => { const n = visible.filter((a) => a.status === s).length; return n ? { label: t(`adm.pos.approval.status.${s}`), value: n, tone: s === "approved" || s === "used" ? "good" : s === "rejected" ? "bad" : "muted" } : null; })}>
           <div className="pos-approvals">
             {decided.map(card)}

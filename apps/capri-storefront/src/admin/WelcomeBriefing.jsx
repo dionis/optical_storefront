@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
-import { adminFetch } from "./adminApi.js";
+import { adminGet } from "./adminApi.js";
 import { money } from "./adminOrders.js";
 import { navGroupsFor, tabsOf } from "./AdminShell.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -86,7 +86,7 @@ function useMainOffset() {
 
 export default function WelcomeBriefing({ me, onDone, go }) {
   const { t, lang } = useLang();
-  const { store, stores, param } = useStoreFilter(me);
+  const { store, stores, param, storeId } = useStoreFilter(me);
   const tabs = useMemo(() => tabsOf(navGroupsFor(me)), [me]);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -95,7 +95,8 @@ export default function WelcomeBriefing({ me, onDone, go }) {
 
   useEffect(() => {
     let on = true;
-    adminFetch(`/admin/pos/start-map${param("store") ? `?${param("store")}` : ""}`)
+    // La misma lectura (misma clave) que la tira de pendientes del Ejecutivo: una sola petición.
+    adminGet("/admin/pos/start-map", { query: { store: storeId === "all" ? "" : storeId }, ttl: 30_000 })
       .then((d) => on && setData(d))
       .catch(() => on && setFailed(true));
     return () => { on = false; };

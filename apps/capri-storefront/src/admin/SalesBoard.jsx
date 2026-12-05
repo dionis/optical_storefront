@@ -239,6 +239,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
   const [ins, setIns] = useState(null);
   const [summary, setSummary] = useState(null);
   const [state, setState] = useState("loading");
+  const [retryTick, setRetryTick] = useState(0);
   const [open, setOpen] = useState(() => readLs(LS_OPEN, DEFAULT_OPEN));
   const [tab, setTab] = useState({ product: "product", lens: "lens_design", payment: "payment_method" });
   const [expanded, setExpanded] = useState({});
@@ -280,9 +281,10 @@ export default function SalesBoard({ go, tabs = [], me }) {
       adminFetch(`/admin/sales-analytics/summary?${query}`),
     ])
       .then(([a, b]) => { if (on) { setIns(a); setSummary(b); setState("ok"); } })
-      .catch(() => on && setState("error"));
+      // Fallo: se vacía lo de la selección anterior (no se queda pasando por el dato nuevo).
+      .catch(() => { if (on) { setIns(null); setSummary(null); setState("error"); } });
     return () => { on = false; };
-  }, [query, grain, bys]);
+  }, [query, grain, bys, retryTick]);
   useEffect(() => {
     if (!open.sales) return undefined;
     let on = true;
@@ -548,7 +550,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
         )}
       </div>
 
-      {state === "error" && <div className="adm-demo-banner">{t("adm.err.pos.generic")}</div>}
+      {state === "error" && <div className="adm-demo-banner" role="alert">{t("adm.err.pos.generic")} <button type="button" className="btn-sm" onClick={() => setRetryTick((n) => n + 1)}>{t("adm.ss.retry")}</button></div>}
       {state === "loading" && !ins && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
       {ins?.truncated && <div className="adm-demo-banner"><Icon name="alert" size={15} /> {t("adm.ins.truncated")}</div>}
       {access?.profit && ins.cost_rules_missing && (

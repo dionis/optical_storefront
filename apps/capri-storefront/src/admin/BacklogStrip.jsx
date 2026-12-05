@@ -38,7 +38,7 @@ import { useStoreFilter } from "./StoreFilter.jsx";
 import "./backlog-strip.css";
 
 /** Un minuto: al volver a la pestaña la franja se pinta al instante y se refresca por detrás. */
-const STRIP_TTL = 60_000;
+const STRIP_TTL = 30_000;
 
 const cents = (c) => (Number(c) || 0) / 100;
 
@@ -87,7 +87,7 @@ export default function BacklogStrip({ me, go }) {
   useEffect(() => {
     let on = true;
     setFailed(false);
-    adminGet("/admin/pos/start-map", { query: { store: storeQ }, ttl: STRIP_TTL })
+    adminGet("/admin/pos/start-map", { query: { store: storeQ }, ttl: STRIP_TTL, onFresh: (d) => { if (on) setData(d); } })
       .then((d) => { if (on) setData(d); })
       .catch(() => { if (on) setFailed(true); });
     return () => { on = false; };

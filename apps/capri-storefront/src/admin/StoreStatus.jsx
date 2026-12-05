@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { money, shortDate } from "./adminOrders.js";
-import { adminFetch } from "./adminApi.js";
+import { adminFetch, getSession } from "./adminApi.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import Accordion, { AccordionGroup } from "./Accordion.jsx";
@@ -42,7 +42,13 @@ const readOpen = (id, fallback) => { try { const v = localStorage.getItem(`adm.a
 
 // Última respuesta por tienda (60 s): al volver a una tienda se pinta al
 // instante y se refresca por detrás, en vez de dejar la pantalla en «cargando».
-const CACHE = new Map();
+const RAW_CACHE = new Map();
+// Por persona de la sesión: lo de una cuenta no se ve desde la siguiente (mismo ámbito que la caché del panel).
+const who = () => { try { return getSession()?.user || ""; } catch { return ""; } };
+const CACHE = {
+  get: (id) => { const e = RAW_CACHE.get(id); return e && e.who === who() ? e : undefined; },
+  set: (id, v) => { RAW_CACHE.set(id, { ...v, who: who() }); },
+};
 const CACHE_MS = 60_000;
 
 /** Props: `go`/`tabs` (navegación) y `me` (GET /admin/team/me) para el filtro de tienda. */
@@ -60,17 +66,21 @@ export default function StoreStatus({ go, tabs = [], me }) {
   // Solo la última petición pinta: al cambiar de tienda deprisa, la respuesta
   // lenta de la anterior no debe pisar la pantalla (se guarda en caché igual).
   const seqRef = useRef(0);
+  // De qué tienda es lo que hay en pantalla: al cambiar a otra sin dato guardado
+  // se vacía (las cifras de la anterior no pueden pasar por las de la nueva).
+  const shownFor = useRef(storeId);
   const load = (id = storeId, { force = false } = {}) => {
     const seq = ++seqRef.current;
     const hit = CACHE.get(id);
-    if (hit) setData(hit.data);
+    if (hit) { setData(hit.data); shownFor.current = id; }
+    else if (shownFor.current !== id) { setData(null); shownFor.current = id; }
     if (hit && !force && Date.now() - hit.at < CACHE_MS) { setState("ok"); return; }
     setState("loading");
     adminFetch("/admin/store-status", { query: id ? { store: id } : {} })
       .then((r) => {
         CACHE.set(id, { data: r, at: Date.now() });
         if (seq !== seqRef.current) return;
-        setData(r); setState("ok");
+        setData(r); setState("ok"); shownFor.current = id;
       })
       .catch((e) => {
         if (seq !== seqRef.current) return;
@@ -222,7 +232,8 @@ export default function StoreStatus({ go, tabs = [], me }) {
   const toggled = (id) => (o) => setOpenMap((prev) => ({ ...prev, [id]: o }));
 
   return (
-    <div className="adm-section ss adm-fit" ref={bodyRef}>
+    <div className={`adm-section ss adm-fit ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined} ref={bodyRef}>
+      {state === "error" && <div className="adm-demo-banner" role="alert">{t("adm.ss.loadFailed")} <button type="button" className="btn-sm" onClick={() => load(storeId, { force: true })}>{t("adm.ss.retry")}</button></div>}
       <div className="adm-fit-bar">
         <div className="adm-fit-title">
           <h2>{t("adm.tab.storestatus")}<HelpTip topic="storestatus.what" size={16} /></h2>
