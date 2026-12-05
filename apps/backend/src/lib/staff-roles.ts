@@ -264,6 +264,8 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   { method: "GET", path: /^\/admin\/pricing\/frames\/(costs|band)$/, privilege: "costs.view" },
   { method: "GET", path: /^\/admin\/pricing\/frames\/(costs|band)$/, privilege: "costs.manage" },
   { method: "POST", path: /^\/admin\/pricing\/frames\/(cost|band)$/, privilege: "costs.manage" },
+  // What the shop paid for the store frame of a sale (T09): the route also checks costs.manage and lib/sale-permissions.ts saleEditDenied.
+  { method: "POST", path: /^\/admin\/pos\/sales\/[^/]+\/store-frame-cost$/, privilege: "costs.manage" },
   // Online-store referral promoters: authorized team members with `referrals.manage`
   // can manage promoters, photos, links and view stats/activity; payouts stay admin / payments.manage.
   { method: "GET", path: /^\/admin\/referrals(\/stats|\/[^/]+(\/activity)?)?$/, privilege: "referrals.manage" },

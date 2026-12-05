@@ -537,3 +537,75 @@ describe("computeCostSheet — lab surcharge for a high power (owner, 19-nov-202
     expect(computeCostSheet({ ...OWNER_ORDER, lab_surcharge: 0 }, OWNER_RULES).lines.some((l) => l.kind === "lab_surcharge")).toBe(false);
   });
 });
+
+describe("computeCostSheet — store frame off the catalog (T09: the cost typed at the till)", () => {
+  // A store frame has no SKU, no brand slug and no supplier row: only the cost typed at the till can price it.
+  const sale = (store_frame_cost_cents?: number | null, lens: { design_code: string | null } = { design_code: null }) => ({
+    total: 95,
+    paid: true,
+    items: [{ title: "Vogue VO5286", quantity: 1, sku: null, brand_slug: null, ...(store_frame_cost_cents === undefined ? {} : { store_frame_cost_cents }), lens }],
+  });
+  const frameLines = (sheet: CostSheet) => sheet.lines.filter((l) => l.key.startsWith("frame:"));
+
+  it("uses the typed cost as the frame's cost, defined, and it lowers the margin by exactly that", () => {
+    const without = computeCostSheet(sale(null), []);
+    const sheet = computeCostSheet(sale(4250), []);
+    expect(frameLines(sheet)).toHaveLength(1);
+    expect(frameLines(sheet)[0]).toMatchObject({ key: "frame:store-frame", kind: "frame_brand", group: "material", amount: 42.5, qty: 1, subtotal: 42.5, source: "order", undefined_cost: false });
+    expect(sheet.materials_total).toBe(42.5);
+    expect(sheet.cost_total).toBe(42.5);
+    expect(sheet.margin).toBe(52.5);
+    expect(undefinedCostCount(sheet)).toBe(0);
+    // And the "sin definir" sheet is not the same sheet: it says nothing about the cost.
+    expect(without.margin).toBe(95);
+  });
+
+  it("a cost typed as 0 is a real, defined zero (a gifted frame), not «sin definir»", () => {
+    const sheet = computeCostSheet(sale(0), []);
+    expect(frameLines(sheet)[0]).toMatchObject({ key: "frame:store-frame", amount: 0, subtotal: 0, undefined_cost: false });
+    expect(undefinedCostCount(sheet)).toBe(0);
+  });
+
+  it("without a cost (a sale from before T09, null, absent) the frame is «costo sin definir», never 0", () => {
+    for (const v of [undefined, null]) {
+      const sheet = computeCostSheet(sale(v), []);
+      expect(frameLines(sheet)).toHaveLength(1);
+      expect(frameLines(sheet)[0]).toMatchObject({ amount: 0, subtotal: 0, undefined_cost: true });
+      expect(undefinedCostCount(sheet)).toBe(1);
+    }
+  });
+
+  it("a value that is not whole non-negative cents is not a cost: it reads «sin definir»", () => {
+    for (const v of [-5, 12.5, NaN, Infinity, "4250" as unknown as number]) {
+      expect(frameLines(computeCostSheet(sale(v), []))[0]).toMatchObject({ amount: 0, undefined_cost: true });
+    }
+  });
+
+  it("the frame's cost adds to the lenses' (rules), one frame line per item", () => {
+    const rules = [rule("lens_design", "sv", 6)];
+    const sheet = computeCostSheet(sale(3000, { design_code: "sv" }), rules);
+    expect(frameLines(sheet)).toHaveLength(1);
+    expect(sheet.materials_total).toBe(36);
+    expect(sheet.lines.find((l) => l.key === "lens_design:sv")).toMatchObject({ subtotal: 6, undefined_cost: false });
+  });
+
+  it("every store frame is one concept in the summaries, labelled for what it is", () => {
+    const sheet = computeCostSheet(sale(4250), []);
+    expect(condenseLines(sheet.lines).find((c) => c.key === "frame_brand:store-frame")).toMatchObject({ label: "Montura de la tienda (fuera de catálogo)", amount: 42.5 });
+    expect(lineKind(frameLines(sheet)[0])).toBe("frame_brand");
+    expect(lineGroup(frameLines(sheet)[0])).toBe("material");
+  });
+
+  it("the patient's own frame is unchanged: it carries no cost and reads «sin definir» in the order's sheet (the analytics exempt it)", () => {
+    // An own-frame line has no SKU, brand or typed cost; computeCostSheet cannot tell it from any other unknown frame.
+    const sheet = computeCostSheet({ total: 60, paid: true, items: [{ title: "own", quantity: 1, sku: null, brand_slug: null, lens: { design_code: "sv" } }] }, [rule("lens_design", "sv", 6)]);
+    expect(frameLines(sheet)).toHaveLength(1);
+    expect(frameLines(sheet)[0]).toMatchObject({ key: "frame:?", amount: 0, undefined_cost: true });
+    expect(sheet.materials_total).toBe(6);
+  });
+
+  it("a stored manual sheet still wins over everything", () => {
+    const manual = { lines: [{ key: "x", label: "Ajuste", amount: 10, qty: 1 }], updated_at: "2026-12-04T00:00:00Z", updated_by: null };
+    expect(computeCostSheet(sale(4250), [], null, manual).materials_total).toBe(10);
+  });
+});

@@ -13,6 +13,7 @@ import { parseLensFinish } from "./lens-finish";
 import { applyFilter, previousPeriod, type AnalyticsFilter, type Breakdown, type SaleListRow } from "./sales-analytics";
 import { hasPrivilege } from "./staff-profile";
 import { profilesByUser } from "./staff-profile-data";
+import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
 import { tenant } from "./tenant";
 
 /**
@@ -71,6 +72,11 @@ export interface InsightLine {
   lens_finish?: string | null;
   /** Lab surcharge for a high power (lib/lab-surcharge.ts), cents; part of the line's material cost. */
   lab_surcharge_cents?: number;
+  /**
+   * A store frame off the catalog: what the shop paid for it, cents (T09; read
+   * from the order line, lib/store-frame-cost.ts). null/absent = not defined.
+   */
+  store_frame_cost_cents?: number | null;
   payment_methods: string[] | null;
   qty: number;
   total_cents: number;
@@ -206,7 +212,7 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
     // model (store_frame_cost_variation), so two stores selling the same
     // frame must not share a memo entry — that would cost one with the
     // other's money.
-    const key = [l.establishment_id, l.sku, l.brand_slug, l.category, l.lens_design, l.lens_material, l.lens_photo, l.lens_ar, l.lens_finish ?? "", l.qty].join("|");
+    const key = [l.establishment_id, l.sku, l.brand_slug, l.category, l.lens_design, l.lens_material, l.lens_photo, l.lens_ar, l.lens_finish ?? "", l.qty, l.store_frame_cost_cents ?? ""].join("|");
     const hit = memo.get(key);
     if (hit) return hit;
     const sheet = computeCostSheet(
@@ -218,6 +224,7 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
           quantity: l.qty,
           sku: l.sku,
           brand_slug: l.brand_slug,
+          store_frame_cost_cents: l.store_frame_cost_cents ?? null,
           lens: { design_code: l.lens_design, material_code: l.lens_material, photo_code: l.lens_photo, ar_code: l.lens_ar, finish: parseLensFinish(l.lens_finish) },
         }],
       },
@@ -728,7 +735,9 @@ export function linesQuery(pg: Knex, f: AnalyticsFilter, tz: string): Knex.Query
       "sale_fact.seller_id", "sale_fact.seller_code", "sale_fact.product_id", "sale_fact.sku", "sale_fact.title", "sale_fact.brand",
       "sale_fact.category", "sale_fact.lens_design", "sale_fact.lens_material", "sale_fact.lens_photo", "sale_fact.lens_ar", "sale_fact.lens_finish",
       "sale_fact.payment_methods", "sale_fact.qty", "sale_fact.total_cents", "sale_fact.tax_cents", "sale_fact.sold_date_local", "sale_fact.lab_surcharge_cents",
-      pg.raw("EXTRACT(HOUR FROM sale_fact.sold_at AT TIME ZONE ?)::int AS hour", [tz])
+      pg.raw("EXTRACT(HOUR FROM sale_fact.sold_at AT TIME ZONE ?)::int AS hour", [tz]),
+      // A store frame off the catalog: its cost from the order line (T09; sale_fact keeps no cost column).
+      pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`)
     )
     .orderBy("sale_fact.sold_at", "desc")
     .limit(MAX_INSIGHT_LINES + 1);
@@ -775,6 +784,7 @@ async function loadLines(pg: Knex, f: AnalyticsFilter, tz: string, orderIds?: st
         total_cents: Number(r.total_cents),
         tax_cents: Number(r.tax_cents),
         lab_surcharge_cents: Number(r.lab_surcharge_cents) || 0,
+        store_frame_cost_cents: r.store_frame_cost_cents == null ? null : Number(r.store_frame_cost_cents),
         hour: Number(r.hour),
       };
     }),

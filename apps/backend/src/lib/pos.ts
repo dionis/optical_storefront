@@ -359,7 +359,10 @@ export interface PosLineInput {
   photo?: unknown;
   /** Own frame: brand, model, color and its size (lens width, bridge, temple), for the lab. */
   own_frame?: unknown;
-  /** Store frame off the catalog: the same specs plus `price` (dollars, required). */
+  /**
+   * Store frame off the catalog: the same specs plus `price` (dollars, required)
+   * and `cost` (what the shop paid for it, dollars; 0 is valid, absent = unknown).
+   */
   store_frame?: unknown;
 }
 
@@ -417,12 +420,41 @@ export function ownFrameSummary(specs: OwnFrameSpecs | null, description: string
 export const STORE_FRAME_PRICE = { min: 0.01, max: 5000 } as const;
 
 /**
+ * Cost limits (dollars) of a store frame: what the shop paid for it. Same
+ * ceiling as the price; 0 is allowed (a gifted or fully amortised frame) as
+ * long as it is typed on purpose.
+ */
+export const STORE_FRAME_COST = { min: 0, max: STORE_FRAME_PRICE.max } as const;
+
+/**
+ * The cost of a store frame as the till sends it, in cents. `undefined`/`null`
+ * (the key is not there: a panel from before this field) = unknown → `null`,
+ * the sale stands and the cost reads "sin definir" — never 0. A value that IS
+ * there must be a number or a numeric string within `STORE_FRAME_COST`; a blank
+ * string, text, a boolean or a negative is `bad_store_frame_cost`. Pure.
+ */
+export function cleanStoreFrameCost(raw: unknown): { cost_cents: number | null } | { reason: string } {
+  if (raw === undefined || raw === null) return { cost_cents: null };
+  let c: number;
+  if (typeof raw === "number") c = raw;
+  else if (typeof raw === "string") {
+    const t = raw.replace(/[$,\s]/g, "");
+    // Number("") is 0: a blank must never become a zero cost.
+    if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return { reason: "bad_store_frame_cost" };
+    c = Number(t);
+  } else return { reason: "bad_store_frame_cost" };
+  if (!Number.isFinite(c) || c < STORE_FRAME_COST.min || c > STORE_FRAME_COST.max) return { reason: "bad_store_frame_cost" };
+  return { cost_cents: Math.round(c * 100) };
+}
+
+/**
  * A store frame that is not in the catalog (owner, 9-nov-2026): specs as for
  * an own frame, a name (brand or model) required, and the price the seller
- * charges. Reasons: `bad_store_frame` (sizes), `store_frame_needs_name`,
- * `bad_store_frame_price`. Pure.
+ * charges, plus (T09) what the shop paid for it (`cost_cents`, null when the
+ * client did not send it). Reasons: `bad_store_frame` (sizes),
+ * `store_frame_needs_name`, `bad_store_frame_price`, `bad_store_frame_cost`. Pure.
  */
-export function cleanStoreFrame(raw: unknown): { specs: OwnFrameSpecs; price_cents: number } | { reason: string } {
+export function cleanStoreFrame(raw: unknown): { specs: OwnFrameSpecs; price_cents: number; cost_cents: number | null } | { reason: string } {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return { reason: "store_frame_needs_name" };
   const specs = cleanOwnFrame(raw);
   if ("reason" in specs) return { reason: "bad_store_frame" };
@@ -430,7 +462,9 @@ export function cleanStoreFrame(raw: unknown): { specs: OwnFrameSpecs; price_cen
   const o = raw as Record<string, unknown>;
   const p = typeof o["price"] === "number" ? o["price"] : Number(String(o["price"] ?? "").replace(/[$,\s]/g, ""));
   if (!Number.isFinite(p) || p < STORE_FRAME_PRICE.min || p > STORE_FRAME_PRICE.max) return { reason: "bad_store_frame_price" };
-  return { specs: specs.specs, price_cents: Math.round(p * 100) };
+  const cost = cleanStoreFrameCost(o["cost"]);
+  if ("reason" in cost) return cost;
+  return { specs: specs.specs, price_cents: Math.round(p * 100), cost_cents: cost.cost_cents };
 }
 
 export interface PosLine {
@@ -446,6 +480,8 @@ export interface PosLine {
   own_frame: OwnFrameSpecs | null;
   /** Store frame off the catalog: the price charged for the frame, in cents (null otherwise). */
   frame_price_cents?: number | null;
+  /** Store frame off the catalog: what the shop paid for it, in cents; null = not defined (never 0 by default). */
+  frame_cost_cents?: number | null;
 }
 
 /** A sale carries one frame: either from the catalog or the customer's own, never both. */
@@ -496,6 +532,7 @@ export function cleanLines(input: unknown): { reason: string } | { lines: PosLin
       photo: typed ? photo : null,
       own_frame: typed ? specs : null,
       frame_price_cents: store ? store.price_cents : null,
+      frame_cost_cents: store ? store.cost_cents : null,
     });
   }
   return { lines };

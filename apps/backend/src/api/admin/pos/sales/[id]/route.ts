@@ -4,6 +4,8 @@ import { customerContacts, limitedSale, posHandler, posScope, saleForUser, saleI
 import { updateSaleDetails, type SaleDetailsPatch } from "../../../../../lib/pos-sale-admin";
 import { creatorRoleOf } from "../../../../../lib/pos-sale-route";
 import { saleEditDenied, salePermissions } from "../../../../../lib/sale-permissions";
+import { hasPrivilege } from "../../../../../lib/staff-profile";
+import { getSaleStoreFrameCost } from "../../../../../lib/store-frame-cost";
 
 /**
  * GET /admin/pos/sales/:id — one sale of the user's stores, with its payments
@@ -11,6 +13,11 @@ import { saleEditDenied, salePermissions } from "../../../../../lib/sale-permiss
  * saleAccessFor): their own sale in full; a colleague's sale of their store
  * only while it owes money, reduced to the collection view (`limited: true`,
  * with its payments); anything else is 403 `forbidden_sale`.
+ *
+ * `store_frame_cost` (T09): present only when the sale has a store frame off the
+ * catalog AND the person holds costs.view or costs.manage — `{ cost_cents }`
+ * (null = «sin definir»), plus `can_edit` (costs.manage and may correct the
+ * sale). Receipts and every other caller never get it.
  *
  * The full view also says what the person may do with the sale afterwards
  * (`permissions`: can_edit, can_delete, can_move — lib/sale-permissions.ts).
@@ -34,10 +41,14 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
       listClaims(req.scope, { establishmentIds: [sale.establishment_id] }),
       creatorRoleOf(req.scope, sale.seller_id),
     ]);
+    const permissions = salePermissions(scope, sale, creatorRole);
+    const seesCosts = hasPrivilege(scope, "costs.view") || hasPrivilege(scope, "costs.manage");
+    const frameCost = seesCosts ? await getSaleStoreFrameCost(req.scope, sale) : null;
     res.json({
       sale,
       insurance_claims: claims.filter((c) => c.sale_id === sale.id).map((c) => ({ id: c.id, payer_name: c.payer_name, covered: c.covered, status: c.status })),
-      permissions: salePermissions(scope, sale, creatorRole),
+      permissions,
+      ...(frameCost ? { store_frame_cost: { cost_cents: frameCost.cost_cents, can_edit: permissions.can_edit && hasPrivilege(scope, "costs.manage") } } : {}),
     });
   });
 }
