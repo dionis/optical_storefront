@@ -292,7 +292,7 @@ export default function PosCash({ me }) {
       )}
 
       {view === "day" && !noData && (
-        <Section title={t("adm.cash.history")} icon="history" level={3} collapsible defaultOpen={false} rememberAs="cash.history" summary={<Badge tone="neutral">{t("adm.tbl.rows", { n: history.length })}</Badge>}>
+        <Section title={t("adm.cash.history")} icon="history" level={3} collapsible defaultOpen={false} rememberAs="cash.history" summary={<Badge tone="neutral">{tPlural(t, "adm.tbl.rows", history.length)}</Badge>}>
           <DataTable id="cash-history" cols={historyCols} rows={history} rowKey="id" cards dense defaultSort={{ key: "closed_at", dir: "desc" }}
             totals={histTotals} totalsLabel={t("adm.tbl.total")} emptyText={t("adm.cash.none")} emptyIcon="history" />
         </Section>

@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// exec/SectionBodies.jsx — los cuerpos de las seis «tarjetas de sección» del Ejecutivo (F12).
+// detail/bodies/SectionBodies.jsx — los cuerpos de las seis «tarjetas de sección» del Ejecutivo (F12).
 //
 // Qué es: lo que antes pintaba el cuerpo de cada acordeón, SIN cambiarlo, ahora dentro de la ventana de detalle
 // (ui/DetailModal). Mismos componentes y mismas peticiones; la diferencia es que se piden AL ABRIR la ventana y no al
@@ -15,15 +15,15 @@
 // ── Mapa del módulo (F12 · 6-dic-2026) ──
 // Usa: Executive.jsx, ExecutiveCosts.jsx, HelpTip.jsx, StoreOrders.jsx, icons.jsx, ui/index.js, i18n/LanguageContext.jsx
 // Estilos: exec.css
-// Lo usan: exec/details.jsx (carga perezosa)
-import { useLang } from "../../i18n/LanguageContext.jsx";
-import Icon from "../icons.jsx";
-import HelpTip from "../HelpTip.jsx";
-import Trends, { CatalogMini } from "../Executive.jsx";
-import ExecutiveCosts from "../ExecutiveCosts.jsx";
-import { SellerChannels } from "../SellerPanel.jsx";
-import { OrdersStagesView } from "../StoreOrders.jsx";
-import { EmptyState, Money, Pct, Skeleton, tPlural } from "../ui/index.js";
+// Lo usan: detail/registry.jsx (carga perezosa)
+import { useLang } from "../../../i18n/LanguageContext.jsx";
+import Icon from "../../icons.jsx";
+import HelpTip from "../../HelpTip.jsx";
+import Trends, { CatalogMini } from "../../Executive.jsx";
+import ExecutiveCosts from "../../ExecutiveCosts.jsx";
+import { SellerChannels } from "../../SellerPanel.jsx";
+import { OrdersStagesView } from "../../StoreOrders.jsx";
+import { EmptyState, Money, Pct, Skeleton, tPlural } from "../../ui/index.js";
 
 const int = (n, lang) => (Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
 const cents = (c) => (Number(c) || 0) / 100;

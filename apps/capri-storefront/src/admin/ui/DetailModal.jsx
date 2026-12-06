@@ -18,7 +18,7 @@
 // explica que la cifra es correcta pero no se puede desglosar aquí, con el botón a la pantalla completa.
 //
 // Cuándo usarla: cualquier pantalla con tarjetas de resumen. En el Ejecutivo se alimenta de un registro
-// declarativo (exec/details.jsx: añadir una tarjeta = añadir una entrada). Patrón en SISTEMA-DE-DISENO.md.
+// declarativo (detail/registry.jsx: añadir una tarjeta = añadir una entrada). Patrón en SISTEMA-DE-DISENO.md.
 // Ejemplo
 //   <DetailModal open={open} onClose={close} icon="sales" title="Ventas" figure={<Money v={1234.5} />}
 //     delta={<Delta v={12} />} context="Op1 · Fry · Semana · 30 nov – 6 dic (hora de Texas)"
@@ -27,12 +27,13 @@
 //     <DetailBlock title="Por día">…</DetailBlock>
 //   </DetailModal>
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (F12 · 6-dic-2026) ──
-// Usa: icons.jsx, ui/ExportMenu.jsx, ui/Modal.jsx, ui/Skeleton.jsx, ui/useUiLang.js
+// ── Mapa del módulo (F13 · 6-dic-2026) ──
+// Usa: icons.jsx, ui/EmptyState.jsx, ui/ExportMenu.jsx, ui/Modal.jsx, ui/Skeleton.jsx, ui/useUiLang.js
 // Estilos: ui/detail-modal.css
 // Lo usan: ExecutiveHub.jsx, ui/index.js
 import { Suspense } from "react";
 import Icon from "../icons.jsx";
+import EmptyState from "./EmptyState.jsx";
 import ExportMenu from "./ExportMenu.jsx";
 import Modal from "./Modal.jsx";
 import Skeleton from "./Skeleton.jsx";
@@ -87,6 +88,46 @@ export function DetailNoExact({ onFull, hint }) {
       <Icon name="info" size={16} />
       <p>{hint || t("adm.dm.noExact")}</p>
       {typeof onFull === "function" ? <button type="button" className="ux-btn" onClick={onFull}>{t("adm.dm.full")}</button> : null}
+    </div>
+  );
+}
+
+/**
+ * La tabla estándar de un desglose: encabezado, filas y la fila Total (solo se omite `total` cuando la lista es parcial y no se puede prometer una suma) (también con la lista vacía: el estado vacío
+ * estándar dentro de la tabla y «Total $0.00» debajo, nunca una tabla sin total). La última columna lleva la cifra del Total.
+ * @param {object} props
+ * @param {Array<{key: string, label: string, align?: "r", cell: (row: any, i: number) => React.ReactNode}>} props.cols Al menos dos.
+ * @param {Array<any>} props.rows
+ * @param {{ label?: string, value: React.ReactNode, inline?: boolean }} props.total `value` va bajo la última columna (un <Money>);
+ *   con `inline` (listas de pedidos, solicitudes, cajas: la cifra es un CONTEO) el Total es una sola celda «Total · 14 pedidos».
+ * @param {(row: any, i: number) => string} [props.rowKey]
+ * @param {string} [props.emptyTitle] Qué decir cuando no hay filas.
+ * @param {string} [props.emptyIcon="receipt"]
+ * @param {string} [props.testid="dm-list"]
+ */
+export function DetailTable({ cols, rows, total, rowKey, emptyTitle, emptyIcon = "receipt", testid = "dm-list" }) {
+  const { t } = useUiLang();
+  const last = cols[cols.length - 1];
+  return (
+    <div className="adm-table-wrap">
+      <table className="adm-table dense responsive ux-dlist" data-testid={testid}>
+        <thead><tr>{cols.map((c) => <th key={c.key} className={c.align === "r" ? "r" : undefined}>{c.label}</th>)}</tr></thead>
+        <tbody>
+          {rows.length ? rows.map((r, i) => (
+            <tr key={rowKey ? rowKey(r, i) : i}>{cols.map((c) => <td key={c.key} data-label={c.label} className={c.align === "r" ? "r num" : undefined}>{c.cell(r, i)}</td>)}</tr>
+          )) : <tr className="ux-dlist-empty"><td colSpan={cols.length}><EmptyState compact icon={emptyIcon} title={emptyTitle || t("adm.dm.emptyList")} /></td></tr>}
+        </tbody>
+        {total && <tfoot>
+          {total.inline ? (
+            <tr data-testid="dm-total"><td colSpan={cols.length}>{total.label || t("adm.ex.so.total")} <b className="num" data-testid="dm-total-v">{total.value}</b></td></tr>
+          ) : (
+            <tr data-testid="dm-total">
+              <td colSpan={cols.length - 1}>{total.label || t("adm.ex.so.total")}</td>
+              <td className="r num" data-label={last.label} data-testid="dm-total-v">{total.value}</td>
+            </tr>
+          )}
+        </tfoot>}
+      </table>
     </div>
   );
 }

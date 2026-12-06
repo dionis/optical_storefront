@@ -14,7 +14,7 @@
 //      useAdminQuery/adminCache)
 // Usa: adminCosting.js, adminOrders.js, ui/index.js, i18n/LanguageContext.jsx
 // Estilos: cost-breakdown.css
-// Lo usan: Costs.jsx, ExecutiveCosts.jsx, ExecutiveHub.jsx, exec/ExecBodies.jsx, OrdersTab.jsx, SaleDetailPanel.jsx, SalesBoard.jsx,
+// Lo usan: Costs.jsx, ExecutiveCosts.jsx, ExecutiveHub.jsx, detail/bodies/ExecBodies.jsx, OrdersTab.jsx, SaleDetailPanel.jsx, SalesBoard.jsx,
 //          StoreAccounts.jsx, StoreCosts.jsx y 2 más
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";

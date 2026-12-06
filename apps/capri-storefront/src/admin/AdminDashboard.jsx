@@ -175,7 +175,8 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
   const demo = isDemoLogin();
   // La bienvenida sale UNA vez al día por persona (WelcomeBriefing.briefingShown); el botón del pie del menú la vuelve a abrir.
   const who = me?.id || me?.email || user || "";
-  const [showBriefing, setShowBriefing] = useState(() => !demo && Boolean(me) && !briefingShown(who));
+  // F13: un enlace con `?d=` (ventana de detalle abierta) no se tapa con la bienvenida: en esa carga no se muestra.
+  const [showBriefing, setShowBriefing] = useState(() => !demo && Boolean(me) && !briefingShown(who) && !new URLSearchParams(window.location.search).get("d"));
   useEffect(() => { if (showBriefing) markBriefingShown(who); }, [showBriefing, who]);
   useEffect(() => { if (demo) ensureSeed(); }, [demo]);
   const loadSellers = () => { if (demo || restricted) return; fetchSellers().then((r) => setSellers(r?.sellers ?? [])).catch(() => {}); };

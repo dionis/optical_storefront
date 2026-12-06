@@ -1,3 +1,4 @@
+// F13: las ocho tarjetas (hoy, semana, mes, con saldo, por aprobar, anulaciones, listos, seguro) se abren en la ventana estándar (detail/DetailHost.jsx).
 // F8: avisos de atención desconocidos se leen como frase (tOr/humanizeCode), nunca como clave cruda.
 // Dónde se usa: pestaña «Estado de tienda» de /admin — la visión general de las
 // tiendas AHORA MISMO, para el dueño, los superadmin (cualquier tienda) y el
@@ -21,12 +22,12 @@
 // bloque; CSV con el resumen arriba y las ventas recientes debajo. Es el reporte
 // de UNA tienda: con varias a la vista, los tres botones quedan apagados y un
 // aviso dice que elijas una (no se exporta «la primera» en silencio).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (F13 · 6-dic-2026) ──
 // Pantalla: pestaña `storestatus` (Estado de tienda) · grupo Resumen · dueño y superadmin; supervisor y encargado la
 //           tienen de inicio
 // Lee: GET /admin/store-status (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Usa: GlobalFilterBar.jsx, ReportDoc.jsx, SortTh.jsx, StoreFilter.jsx, adminF8.js, adminOrders.js, icons.jsx,
-//      ui/format.js, ui/index.js y 2 más
+//      detail/DetailHost.jsx, detail/registry.jsx, ui/format.js, ui/index.js y 2 más
 // Estilos: fit.css, screens.css
 // Lo usan: AdminDashboard.jsx
 import { humanizeCode, tOr } from "./adminF8.js";
@@ -39,7 +40,9 @@ import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import { exportReport } from "./ReportDoc.jsx";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
-import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, addDaysYmd, todayYmd, useAdminQuery } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { BODY } from "./detail/registry.jsx";
 import { fmtMoney } from "./ui/format.js";
 import "./screens.css";
 import "./fit.css";
@@ -83,6 +86,8 @@ function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
   const { t, lang } = useLang();
   const { setStoreId, store: globalStore, stores: allStores } = useStoreFilter(me);
   const q = useAdminQuery("/admin/store-status", { params: { store: id }, ttl: TTL });
+  // F13: cada tarjeta se abre en la ventana estándar (detail/DetailHost.jsx); abre ya con la tienda de este bloque.
+  const dt = useDetail({ me, go });
   const data = q.data || null;
   const s = data?.status;
   // La tienda elegida ya no está en su alcance: el filtro vuelve a «Todas».
@@ -221,17 +226,26 @@ function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
   reportRef.current = report;
 
   // Las tarjetas: hoy, semana y mes con su variación; después lo que espera a alguien. Cinco a la vista, el resto tras «Ver más».
-  const period = (key, label, extra = {}) => ({ key, label, value: <Money v={s[key].total} dim={dim} />, onClick: link("salesboard"), hint: `${s[key].count} ${t("adm.scr.count")} · ${t("adm.fit.ss.avg", { v: m(s[key].avg_ticket) })}`, ...extra });
-  const count = (key, label, n, onClick, extra = {}) => ({ key, label, value: <span>{n}</span>, tone: n > 0 ? "warn" : undefined, onClick, ...extra });
+  // Hoy, semana (lunes → hoy) y mes (1 → hoy) son los del servidor (lib/store-status.ts): la ventana los desglosa con «Ventas» de esa tienda y ese tramo.
+  const today = todayYmd();
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay() || 7;
+  const span = { today: { from: today, to: today }, week: { from: addDaysYmd(today, 1 - dow), to: today }, month: { from: `${today.slice(0, 8)}01`, to: today } };
+  const period = (key, label, extra = {}) => {
+    const figure = <Money v={s[key].total} dim={dim} />;
+    const hint = `${s[key].count} ${t("adm.scr.count")} · ${t("adm.fit.ss.avg", { v: m(s[key].avg_ticket) })}`;
+    return { key, label, value: figure, hint, ...dt.card({ id: key, key: "sales", title: label, figure: <Money v={s[key].total} />, raw: s[key].total, hint, delta: extra.delta, scope: { ...span[key], storeId: id, label }, full: { tab: "salesboard" } }), ...extra };
+  };
+  // Las de conteo: `open` dice cómo se abre cada una (con su cuerpo propio, o sin desglose y por qué).
+  const count = (key, label, n, open, extra = {}) => ({ key, label, value: <span>{n}</span>, tone: n > 0 ? "warn" : undefined, ...dt.card({ id: key, title: label, figure: String(n), raw: n, tone: n > 0 ? "warn" : undefined, hint: extra.hint, scope: { from: today, to: today, storeId: id, label: t("adm.d.nowCtx") }, ...open }), ...extra });
   const items = [
     period("today", t("adm.my.today"), { delta: d.dToday !== null ? <Delta v={d.dToday} kind="pct" dim={dim} /> : undefined }),
     period("week", t("adm.my.week")),
     period("month", t("adm.my.month")),
-    count("balance", t("adm.ss.pend.balance"), p.with_balance.count, link("possales"), { hint: p.with_balance.count > 0 ? m(p.with_balance.amount) : undefined }),
-    count("approvals", t("adm.ss.pend.approvals"), p.approvals, link("approvals")),
-    count("voids", t("adm.ss.pend.voids"), p.voids, link("possales")),
-    count("ready", t("adm.ss.pend.ready"), p.ready.length, link("possales")),
-    count("insurance", t("adm.ss.pend.insurance"), p.insurance_claims, link("possales"), { hint: p.insurance_claims > 0 ? m(s.insurance_due) : undefined }),
+    count("balance", t("adm.ss.pend.balance"), p.with_balance.count, { icon: "dollar", how: t("adm.d.how.ss.balance"), Body: BODY.balances, bodyProps: { expectCents: Math.round(p.with_balance.amount * 100), expectCount: p.with_balance.count }, full: { tab: "pendingbalances" } }, { hint: p.with_balance.count > 0 ? m(p.with_balance.amount) : undefined }),
+    count("approvals", t("adm.ss.pend.approvals"), p.approvals, { icon: "hand", how: t("adm.d.how.ss.approvals"), Body: BODY.approvals, bodyProps: { expectCount: p.approvals }, full: { tab: "approvals" } }),
+    count("voids", t("adm.ss.pend.voids"), p.voids, { icon: "alert", how: t("adm.d.how.ss.voids"), why: t("adm.d.why.ss.voids"), full: { tab: "possales" } }),
+    count("ready", t("adm.ss.pend.ready"), p.ready.length, { icon: "truck", how: t("adm.d.how.ss.ready"), Body: BODY.ready, bodyProps: { rows: p.ready, expectCount: p.ready.length }, full: { tab: "possales" } }),
+    count("insurance", t("adm.ss.pend.insurance"), p.insurance_claims, { icon: "security", how: t("adm.d.how.ss.insurance"), why: t("adm.d.why.ss.insurance"), full: { tab: "possales" } }, { hint: p.insurance_claims > 0 ? m(s.insurance_due) : undefined }),
   ];
   // Secciones plegables con el contenido montado solo al abrir; lo urgente arranca abierto.
   const initial = { "ss-alerts": true, "ss-tills": d.urgent === "tills", "ss-pending": d.urgent === "pending" };
@@ -372,10 +386,10 @@ function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
               </table>
             </div>
           ))}
-      </div>
+       </div>
+      {dt.render()}
     </div>
   );
-
   if (solo) {
     return (
       <div className="ss-one" ref={bodyRef}>

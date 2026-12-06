@@ -24,7 +24,7 @@
 // Pantalla: pestaña `salesboard` (Panel de ventas) · grupo Resumen · dueño, superadmin, supervisor y encargado
 // Lee: GET /admin/pos/context, /admin/sales-analytics/insights, /admin/sales-analytics/sales,
 //      /admin/sales-analytics/summary (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
-// Usa: CostBreakdown.jsx, GlobalFilterBar.jsx, HelpTip.jsx, SortTh.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js,
+// Usa: detail/DetailHost.jsx, GlobalFilterBar.jsx, HelpTip.jsx, SortTh.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js,
 //      charts.jsx, icons.jsx y 7 más
 // Estilos: sales-board.css
 // Lo usan: AdminDashboard.jsx, SellerPanel.jsx
@@ -42,7 +42,7 @@ import { money } from "./adminOrders.js";
 import { ADMIN_API_URL, getSession } from "./adminApi.js";
 import { methodName, posContext } from "./posApi.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
-import CostBreakdown from "./CostBreakdown.jsx";
+import { useDetail } from "./detail/DetailHost.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { useSortable } from "./useSortable.js";
@@ -150,14 +150,14 @@ function MoneySplit({ totals, m, t }) {
 }
 
 /** Tabla densa de una dimensión: nombre, ventas, (ganancia/comisión), (margen), nº, unidades, peso; totales al pie. */
-function DimTable({ by, rows, totals, label, m, t, second, showMargin, canDrill, onDrill, focusKey, colorOf, inCompare, expanded, onExpand }) {
+function DimTable({ by, rows, totals, label, m, t, second, hasWf, showMargin, canDrill, onDrill, focusKey, colorOf, inCompare, expanded, onExpand }) {
   const { lang } = useLang();
   // Las cabeceras ordenan (useSortable.js); sin orden elegido, como llegan (por la métrica mostrada, de mayor a menor).
   const sorted = useSortable(rows, { id: `sb-dim-${by}`, getters: { name: (r) => label(by, r) } });
   const visible = expanded ? sorted.rows : sorted.rows.slice(0, ROWS_PREVIEW);
   const dimLabel = t(`adm.board.by.${by}`);
   const H = {
-    total: t("adm.board.kpi.total"), second: second === "profit" ? t("adm.wf.legacyProfitCol") : second ? t(`adm.ins.metric.${second}`) : "", margin: t("adm.wf.legacyProfitPctCol"),
+    total: t("adm.board.kpi.total"), second: second === "profit" ? t(hasWf ? "adm.wf.grossProfitCol" : "adm.wf.legacyProfitCol") : second ? t(`adm.ins.metric.${second}`) : "", margin: t(hasWf ? "adm.wf.grossProfitPctCol" : "adm.wf.legacyProfitPctCol"),
     count: t("adm.board.kpi.count"), units: t("adm.board.units"), share: t("adm.board.share"),
   };
   const th = (col, text, align = "") => <SortTh col={col} sort={sorted.sort} onSort={sorted.toggle} align={align}>{text}</SortTh>;
@@ -211,13 +211,28 @@ function DimTable({ by, rows, totals, label, m, t, second, showMargin, canDrill,
   );
 }
 
+/**
+ * F14 en el panel: cuando el servidor trae la cascada (`waterfall`) en el total, el período anterior, cada punto de la serie y cada
+ * fila de cada dimensión, la ganancia que se rotula es la «Ganancia bruta» de la cascada (ingreso neto − costo) y el costo es el de
+ * la cascada: una sola cuenta con el Estado de resultados y el Ejecutivo. Si falta en cualquier punto no se mezcla: queda el
+ * rótulo antiguo («antes de reserva») con las cifras antiguas, como antes. Sin cascada en el período anterior, esa comparación se omite. Devuelve `{ data, hasWf }`.
+ */
+function withCascade(d) {
+  const has = (o) => Boolean(o?.waterfall) && o.waterfall.gross_profit != null;
+  const dims = Object.values(d?.breakdowns || {}).flatMap((b) => b?.rows || []);
+  if (!d || !has(d.totals) || !(d.series || []).every(has) || !dims.every(has) || !(d.rows || []).every(has)) return { data: d, hasWf: false };
+  const gp = (o) => ({ ...o, profit: o.waterfall.gross_profit, margin_pct: o.waterfall.gross_profit_pct ?? null, cost: o.waterfall.cogs });
+  const breakdowns = Object.fromEntries(Object.entries(d.breakdowns || {}).map(([k, b]) => [k, { ...b, rows: (b?.rows || []).map(gp) }]));
+  return { data: { ...d, totals: gp(d.totals), previous: d.previous ? (has(d.previous) ? gp(d.previous) : { ...d.previous, profit: null, margin_pct: null, cost: null }) : d.previous, series: (d.series || []).map(gp), rows: (d.rows || []).map(gp), breakdowns }, hasWf: true };
+}
+
 /** Props: `go`/`tabs` (navegación) y `me` (GET /admin/team/me) para el filtro de tienda global; sin él se deduce del contexto del POS. */
 export default function SalesBoard({ go, tabs = [], me }) {
   const { t, lang } = useLang();
   const { DESIGNS, MATERIALS, PHOTO, AR } = useAdminLensCatalog();
   const [ctx, setCtx] = useState(null);
   // Período y rango: los globales del panel (barra de filtros de AdminShell).
-  const { from, to } = usePeriodFilter();
+  const { from, to, label: periodLabelOf } = usePeriodFilter();
   const [f, setF] = useState({ payment_methods: [], categories: [], rx: "" });
   const [grain, setGrain] = useState(null); // null = la que convenga al periodo
   useEffect(() => { setGrain(null); }, [from, to]);
@@ -261,7 +276,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
   // Lecturas con useAdminQuery: mientras llega lo nuevo se ve lo anterior atenuado; sin dato, carga (nunca ceros).
   const insQ = useAdminQuery(`/admin/sales-analytics/insights?${query}&${qs({ grain, by: bys })}`, { ttl: 60_000 });
   const sumQ = useAdminQuery(`/admin/sales-analytics/summary?${query}`, { ttl: 60_000 });
-  const ins = insQ.data || null;
+  const { data: ins, hasWf } = useMemo(() => withCascade(insQ.data || null), [insQ.data]);
   const summary = sumQ.data || null;
   useEffect(() => { if (ins?.access) setAccess(ins.access); }, [ins]);
   const state = insQ.status === "error" && !ins ? "error" : insQ.loading && !ins ? "loading" : insQ.dim ? "loading" : "ok";
@@ -388,7 +403,6 @@ export default function SalesBoard({ go, tabs = [], me }) {
   };
 
   // F4: la ganancia de este panel NO es la «Ganancia bruta» de la cascada (resta comisiones y cobro): se nombra con precisión.
-  const hasWf = false; // las series y filas de insights no traen `waterfall`: mezclarlo contradiría las tablas. Pendiente: servidor.
   const gpOf = (o) => o?.profit;
   const gpPctOf = (o) => o?.margin_pct;
   const gpName = t(hasWf ? "adm.wf.grossProfit" : "adm.wf.legacyProfit");
@@ -443,26 +457,32 @@ export default function SalesBoard({ go, tabs = [], me }) {
   // KpiRow: cinco cifras principales y «Ver más» con el resto (mismas cifras que la tira anterior).
   const dim = state === "loading" && Boolean(ins);
   const kd = (c, p, inverse = false) => { const v = pctChange(c, p); return v === null ? undefined : <Delta v={v} kind="pct" inverse={inverse} dim={dim} />; };
+  // Toda cifra se abre en la ventana estándar (detail/): el desglose es el de «Ventas» del Ejecutivo para ESTA tienda y ESTE período.
+  // Con un filtro propio (vendedor, producto, método de pago, categoría o receta) la cifra ya no es la general: sin desglose aproximado.
+  const dt = useDetail({ me, go });
+  const ownFilter = Boolean(f.payment_methods.length || f.categories.length || f.rx || focus.some((x) => x.by !== "establishment"));
+  const scope = { from, to, storeId: storeFocus ? storeFocus.key : globalAll ? "all" : globalStore, label: periodLabelOf(t) };
+  const dc = (id, key, figure, raw, extra = {}) => dt.card({ id, key: ownFilter ? undefined : key, why: ownFilter ? t("adm.d.host.ownFilters") : extra.why, figure, raw, scope, ...extra });
   const kpiItems = cur ? [
-    { key: "sales", label: t("adm.board.kpi.total"), value: <Money v={cur.sales} dim={dim} />, delta: kd(cur.sales, prev.sales) },
-    { key: "count", label: t("adm.board.kpi.count"), value: <span className="ux-num">{cur.count}</span>, delta: kd(cur.count, prev.count), onClick: () => setOpenOne("sales", true) },
-    { key: "avg", label: t("adm.board.kpi.avg"), value: <Money v={cur.avg_ticket} dim={dim} />, delta: kd(cur.avg_ticket, prev.avg_ticket) },
-    access?.profit ? { key: "profit", label: gpName, value: <Money v={gpOf(cur)} dim={dim} tone={gpOf(cur) < 0 ? "neg" : "none"} />, delta: kd(gpOf(cur), gpOf(prev)) }
-      : access?.commission ? { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission) }
-        : { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
-    access?.profit ? { key: "margin", label: gpPctName, value: gpPctOf(cur) == null ? "—" : <Pct v={gpPctOf(cur)} dim={dim} />, hint: gpPctOf(prev) != null ? t("adm.board.vsPrev", { v: fmtPct(gpPctOf(prev)) }) : undefined }
-      : summary ? { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint") }
-        : { key: "units2", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
-    (access?.profit || access?.commission) && { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
-    summary && { key: "discount", label: t("adm.board.kpi.discount"), value: <Money v={summary.current.discount} dim={dim} /> },
-    access?.profit && { key: "cost", label: t("adm.sb.kpi.cost"), value: <CostBreakdown from={from} to={to} store={globalAll ? "" : globalStore} expected={cur.cost}><Money v={cur.cost} dim={dim} /></CostBreakdown>, delta: kd(cur.cost, prev.cost, true) },
-    access?.profit && access?.commission && { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission, true) },
-    access?.profit && summary && { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint") },
-    summary && !isSeller && { key: "insurance", label: t("adm.board.kpi.insurance"), value: <Money v={summary.insurance_due} dim={dim} /> },
+    { key: "sales", label: t("adm.board.kpi.total"), value: <Money v={cur.sales} dim={dim} />, delta: kd(cur.sales, prev.sales), ...dc("sales", "sales", <Money v={cur.sales} />, cur.sales, { delta: kd(cur.sales, prev.sales) }) },
+    { key: "count", label: t("adm.board.kpi.count"), value: <span className="ux-num">{cur.count}</span>, delta: kd(cur.count, prev.count), ...dc("count", "count", String(cur.count), cur.count, { delta: kd(cur.count, prev.count) }) },
+    { key: "avg", label: t("adm.board.kpi.avg"), value: <Money v={cur.avg_ticket} dim={dim} />, delta: kd(cur.avg_ticket, prev.avg_ticket), ...dc("avg", "ticket", <Money v={cur.avg_ticket} />, cur.avg_ticket, { delta: kd(cur.avg_ticket, prev.avg_ticket) }) },
+    access?.profit ? { key: "profit", label: gpName, value: <Money v={gpOf(cur)} dim={dim} tone={gpOf(cur) < 0 ? "neg" : "none"} />, delta: kd(gpOf(cur), gpOf(prev)), ...dc("profit", "profit", <Money v={gpOf(cur)} />, gpOf(cur), { title: gpName, delta: kd(gpOf(cur), gpOf(prev)) }) }
+      : access?.commission ? { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission), ...dc("commission", null, <Money v={cur.commission} />, cur.commission, { title: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), how: t("adm.d.how.sb.commission"), why: t("adm.d.why.sb.commission"), delta: kd(cur.commission, prev.commission) }) }
+        : { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units), ...dc("units", "units", String(cur.units), cur.units, { delta: kd(cur.units, prev.units) }) },
+    access?.profit ? { key: "margin", label: gpPctName, value: gpPctOf(cur) == null ? "—" : <Pct v={gpPctOf(cur)} dim={dim} />, hint: gpPctOf(prev) != null ? t("adm.board.vsPrev", { v: fmtPct(gpPctOf(prev)) }) : undefined, ...dc("margin", "margin", gpPctOf(cur) == null ? "—" : <Pct v={gpPctOf(cur)} />, gpPctOf(cur), { title: gpPctName }) }
+      : summary ? { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint"), ...dc("balance", "balance", <Money v={summary.balance_due} />, summary.balance_due, { hint: t("adm.board.kpi.balanceHint") }) }
+        : { key: "units2", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units), ...dc("units2", "units", String(cur.units), cur.units, { title: t("adm.sb.kpi.units"), delta: kd(cur.units, prev.units) }) },
+    (access?.profit || access?.commission) && { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units), ...dc("units", "units", String(cur.units), cur.units, { delta: kd(cur.units, prev.units) }) },
+    summary && { key: "discount", label: t("adm.board.kpi.discount"), value: <Money v={summary.current.discount} dim={dim} />, ...dc("discount", null, <Money v={summary.current.discount} />, summary.current.discount, { title: t("adm.board.kpi.discount"), how: t("adm.d.how.sb.discount"), why: t("adm.d.why.sb.discount") }) },
+    access?.profit && { key: "cost", label: t("adm.sb.kpi.cost"), value: <Money v={cur.cost} dim={dim} />, delta: kd(cur.cost, prev.cost, true), ...dc("cost", "cost", <Money v={cur.cost} />, cur.cost, { title: t("adm.sb.kpi.cost"), delta: kd(cur.cost, prev.cost, true) }) },
+    access?.profit && access?.commission && { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission, true), ...dc("commission", null, <Money v={cur.commission} />, cur.commission, { title: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), how: t("adm.d.how.sb.commission"), why: t("adm.d.why.sb.commission"), delta: kd(cur.commission, prev.commission, true) }) },
+    access?.profit && summary && { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint"), ...dc("balance", "balance", <Money v={summary.balance_due} />, summary.balance_due, { hint: t("adm.board.kpi.balanceHint") }) },
+    summary && !isSeller && { key: "insurance", label: t("adm.board.kpi.insurance"), value: <Money v={summary.insurance_due} dim={dim} />, ...dc("insurance", null, <Money v={summary.insurance_due} />, summary.insurance_due, { title: t("adm.board.kpi.insurance"), how: t("adm.d.how.sb.insurance"), why: t("adm.d.why.sb.insurance") }) },
   ].filter(Boolean) : [];
   const tiles = cur && <KpiRow items={kpiItems} dim={dim} label={t("adm.tab.salesboard")} />;
 
-  const tableProps = { totals: cur || {}, label, m, t, second, showMargin: Boolean(access?.profit), canDrill, onDrill: drill, colorOf, inCompare, onExpand: (by, v) => setExpanded((x) => ({ ...x, [by]: v })) };
+  const tableProps = { totals: cur || {}, label, m, t, second, hasWf, showMargin: Boolean(access?.profit), canDrill, onDrill: drill, colorOf, inCompare, onExpand: (by, v) => setExpanded((x) => ({ ...x, [by]: v })) };
   const dimTable = (by) => <DimTable key={by} by={by} rows={rowsOf(by)} focusKey={focusOf(by)?.key} expanded={Boolean(expanded[by])} {...tableProps} inCompare={by === mainBy ? inCompare : null} />;
   const tabbed = (sec) => {
     const visibleDims = sec.dims.filter((d) => dims.includes(d));
@@ -557,6 +577,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
       {cur && (
         <div className={`ins-body ${state === "loading" ? "busy" : ""}`} aria-busy={state === "loading"} ref={bodyRef}>
           {tiles}
+          {dt.render()}
 
           {cur.count > 0 && bestBucket && (
             <ul className="sb-notes">

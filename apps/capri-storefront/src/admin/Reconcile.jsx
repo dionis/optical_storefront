@@ -42,7 +42,7 @@
 // Lee: GET /admin/finance/reconcile (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Usa: StoreFilter.jsx, icons.jsx, periodStore.js, ui/format.js, ui/index.js, i18n/LanguageContext.jsx
 // Estilos: reconcile.css
-// Lo usan: AdminDashboard.jsx, Costs.jsx, ExecutiveHub.jsx, exec/ExecBodies.jsx, StoreCosts.jsx, StoreMonthStatement.jsx
+// Lo usan: AdminDashboard.jsx, Costs.jsx, ExecutiveHub.jsx, detail/bodies/ExecBodies.jsx, StoreCosts.jsx, StoreMonthStatement.jsx
 // Regla: Juez de la cascada: GET /admin/finance/reconcile compara Ejecutivo, pedidos y libro al centavo. Solo dueño y
 //        superadmin.
 import { useMemo } from "react";

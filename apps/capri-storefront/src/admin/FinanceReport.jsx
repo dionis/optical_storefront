@@ -50,6 +50,7 @@ import { categoriesOf, columnsOf, costShares, rowsOf, SECTIONS } from "./finance
 import { store as ls } from "./finance/model.js";
 import "./finance-report.css";
 import { tPlural } from "./ui/format.js";
+import { useDetail } from "./detail/DetailHost.jsx";
 import { Chip, EmptyState, ErrorState, KpiRow, PageHeader, Section, Skeleton, StatementTable, useAdminQuery } from "./ui/index.js";
 
 const CATS = categoriesOf();
@@ -79,6 +80,7 @@ export default function FinanceReport({ me, go = null }) {
   const [lines, setLines] = useState(() => { try { return localStorage.getItem("adm.frp.lines") === "1"; } catch { return false; } });
   const flipLines = () => setLines((v) => { try { localStorage.setItem("adm.frp.lines", v ? "0" : "1"); } catch { /* sin almacenamiento */ } return !v; });
   const tableRef = useRef(null);
+  const dt = useDetail({ me, go });
 
   useEffect(() => { ls.set("adm.frp", { group, layout, detail, sel: sel ? [...sel] : null }); }, [group, layout, detail, sel]);
 
@@ -87,6 +89,8 @@ export default function FinanceReport({ me, go = null }) {
   const doc = q0.data || null;
 
   const m = (v) => (v === null || v === undefined ? "—" : money(Number(v), "usd", lang));
+  // Cada cifra se abre en la ventana estándar; con la tienda y el período de la pantalla. Solo hay desglose donde la cifra es la misma del Ejecutivo.
+  const card = (id, key, title, raw, extra = {}) => dt.card({ id, key, title, figure: m(raw), raw: raw == null ? null : Number(raw), scope: { from, to, storeId: sf.storeId || "all", label: periodName(t) }, ...extra });
   const pct = (v) => (v === null || v === undefined ? "" : `${v} %`);
   const dateLocale = lang === "en" ? "en-US" : "es-US";
   const periodLabel = useCallback((p) => {
@@ -333,13 +337,14 @@ export default function FinanceReport({ me, go = null }) {
           <KpiRow
             label={t("adm.frp.title")}
             items={[
-              { key: "rev", label: t("adm.frp.kpi.revenue"), value: m(all.revenue.total), hint: tPlural(t, "adm.frp.kpi.sales", all.sales_count) },
-              { key: "cogs", label: t("adm.frp.kpi.cogs"), value: m(all.cogs.total_all), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.cogs.total_all / all.revenue.total) * 1000) / 10) }) : undefined },
-              { key: "opex", label: t("adm.frp.kpi.opex"), value: m(all.opex.total), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : undefined },
-              { key: "net", label: t("adm.frp.kpi.net"), value: m(all.net_income), tone: all.net_income < 0 ? "neg" : "pos", hint: all.pct.net_margin == null ? undefined : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) }) },
-              { key: "tax", label: t("adm.frp.kpi.tax"), value: m(all.sales_tax) },
+              { key: "rev", label: t("adm.frp.kpi.revenue"), value: m(all.revenue.total), hint: tPlural(t, "adm.frp.kpi.sales", all.sales_count), ...card("rev", "net", t("adm.frp.kpi.revenue"), all.revenue.total, { hint: tPlural(t, "adm.frp.kpi.sales", all.sales_count) }) },
+              { key: "cogs", label: t("adm.frp.kpi.cogs"), value: m(all.cogs.total_all), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.cogs.total_all / all.revenue.total) * 1000) / 10) }) : undefined, ...card("cogs", "cost", t("adm.frp.kpi.cogs"), all.cogs.total_all) },
+              { key: "opex", label: t("adm.frp.kpi.opex"), value: m(all.opex.total), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : undefined, ...card("opex", null, t("adm.frp.kpi.opex"), all.opex.total, { how: t("adm.d.how.fr.opex"), why: t("adm.d.why.fr.opex") }) },
+              { key: "net", label: t("adm.frp.kpi.net"), value: m(all.net_income), tone: all.net_income < 0 ? "neg" : "pos", hint: all.pct.net_margin == null ? undefined : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) }), ...card("net", null, t("adm.frp.kpi.net"), all.net_income, { how: t("adm.d.how.fr.net"), why: t("adm.d.why.fr.net"), tone: all.net_income < 0 ? "neg" : "pos" }) },
+              { key: "tax", label: t("adm.frp.kpi.tax"), value: m(all.sales_tax), ...card("tax", null, t("adm.frp.kpi.tax"), all.sales_tax, { how: t("adm.d.how.fr.tax"), why: t("adm.d.why.fr.tax") }) },
             ]}
           />
+          {dt.render()}
 
           {shares.length > 0 && (
             <Section className="frp-shares" title={t("adm.frp.shares")} subtitle={t("adm.frp.sharesHint")} collapsible defaultOpen={false} rememberAs="finreport.shares">

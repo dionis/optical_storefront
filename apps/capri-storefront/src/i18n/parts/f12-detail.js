@@ -1,11 +1,11 @@
 // F12 (6-dic-2026) «Ejecutivo sin desplazamiento»: los textos de la ventana de detalle estándar (ui/DetailModal) y de las ventanas
-// de cada tarjeta del Ejecutivo (exec/details.jsx, exec/ExecBodies.jsx). Mismas claves en es y en.
+// de cada tarjeta del Ejecutivo (detail/registry.jsx, detail/bodies/ExecBodies.jsx). Mismas claves en es y en.
 // ── Mapa del módulo (F12 · 6-dic-2026) ──
 // Contenido: claves `adm.dm.*` (la ventana estándar) y `adm.d.*` (las del Ejecutivo: «Cómo se calcula» de cada cifra y de cada
 //            sección, títulos de bloque). es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs.
 // Registro: se suma al diccionario del panel desde i18n/parts/admin.js → i18n/adminDict.js (solo panel).
-// Lo usan: ui/DetailModal.jsx, exec/details.jsx, exec/ExecBodies.jsx, ExecutiveHub.jsx
-// Ojo: `adm.d.how.*` y `adm.d.how.sec.*` se componen en código (los nombra exec/details.jsx por entrada): no borrar a mano.
+// Lo usan: ui/DetailModal.jsx, detail/registry.jsx, detail/bodies/ExecBodies.jsx, ExecutiveHub.jsx
+// Ojo: `adm.d.how.*` y `adm.d.how.sec.*` se componen en código (los nombra detail/registry.jsx por entrada): no borrar a mano.
 export default {
   es: {
     "adm.dm.how": "Cómo se calcula:",

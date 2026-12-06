@@ -78,6 +78,7 @@ import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
 import ErrorState from "./ui/ErrorState.jsx";
 import usePhone from "./ui/usePhone.js";
+import { tPlural } from "./ui/format.js";
 import "./tables.css";
 import "./ui/ui.css";
 
@@ -384,7 +385,7 @@ export default function DataTable({
         <div className="dt-bar">
           <div className="dt-bar-main">
             {title && <h3 className="dt-title">{title}</h3>}
-            <span className="dt-count adm-chip neutral" title={t("adm.tbl.rows", { n })}>{t("adm.tbl.rows", { n })}</span>
+            <span className="dt-count adm-chip neutral" title={tPlural(t, "adm.tbl.rows", n)}>{tPlural(t, "adm.tbl.rows", n)}</span>
             {loading && <span className="dt-loading">{t("adm.ord.loading")}</span>}
             {children}
           </div>

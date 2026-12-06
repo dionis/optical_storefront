@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// exec/details.jsx — el REGISTRO declarativo de las ventanas de detalle del Ejecutivo (F12).
+// detail/registry.jsx — el REGISTRO declarativo de las ventanas de detalle del Ejecutivo (F12).
 //
 // Qué es: una lista de definiciones —una por tarjeta— de la que salen LAS DOS cosas: la tarjeta (cifra, variación, tono, estado
 // de carga) y su ventana (título, cifra grande, «Cómo se calcula», cuerpo, botón «Abrir en pantalla completa»). Así la cifra de
@@ -16,15 +16,23 @@
 // `ex` es el contexto del ExecutiveHub (tienda, período, lecturas, permisos, `go`). Reglas: ninguna cifra se calcula aquí;
 // se pintan las del servidor tal como las leyó el Ejecutivo.
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (F12 · 6-dic-2026) ──
-// Usa: BacklogStrip.jsx (nowCells), exec/ExecBodies.jsx y exec/SectionBodies.jsx (perezosos), ui/index.js, i18n
-// Lo usan: ExecutiveHub.jsx
+// ── Mapa del módulo (F13 · 6-dic-2026: antes exec/details.jsx; ahora registro COMÚN de todas las pantallas) ──
+// Usa: BacklogStrip.jsx (nowCells), detail/bodies/ExecBodies.jsx, SectionBodies.jsx, NowBodies.jsx y ScreenBodies.jsx (perezosos), ui/index.js, i18n
+// Lo usan: detail/useDetailContext.jsx y detail/DetailHost.jsx (ExecutiveHub, StoreStatus, SalesBoard, FinanceReport)
 import { lazy } from "react";
 import { nowCells } from "../BacklogStrip.jsx";
 import { Delta, Money, Pct } from "../ui/index.js";
 
-const B = (name) => lazy(() => import("./ExecBodies.jsx").then((m) => ({ default: m[name] })));
-const S = (name) => lazy(() => import("./SectionBodies.jsx").then((m) => ({ default: m[name] })));
+const B = (name) => lazy(() => import("./bodies/ExecBodies.jsx").then((m) => ({ default: m[name] })));
+const S = (name) => lazy(() => import("./bodies/SectionBodies.jsx").then((m) => ({ default: m[name] })));
+const R = (name) => lazy(() => import("./bodies/ScreenBodies.jsx").then((m) => ({ default: m[name] })));
+const N = (name) => lazy(() => import("./bodies/NowBodies.jsx").then((m) => ({ default: m[name] })));
+/** El cuerpo de cada casilla de «Ahora mismo» (lista exacta; bodies/NowBodies.jsx) y lo que reciben. */
+const NOW_BODY = {
+  inLab: [N("NowBoardBody"), { bucket: "inLab" }], toDeliver: [N("NowBoardBody"), { bucket: "toDeliver" }],
+  overdue: [N("NowBalancesBody"), { overdue: true }], onStreet: [N("NowBalancesBody"), {}],
+  toApprove: [N("NowApprovalsBody"), {}], openTills: [N("NowTillsBody"), {}],
+};
 const int = (n, lang) => (Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
 
 /**
@@ -48,18 +56,18 @@ const neg = (v) => (ex) => (Number(v(ex)) < 0 ? "neg" : undefined);
  * report (ex.report: lo que exporta la ventana).
  */
 export const KPI_DEFS = [
-  { id: "sales", slug: "ventas", icon: "sales", label: "adm.ex.kpi.sales", how: "adm.d.how.sales", Body: B("SalesBody"), value: money((e) => e.tot.sales), delta: { k: "sales" }, help: "exec.kpi.sales", full: { tab: "salesboard" } },
-  { id: "cost", slug: "costo", icon: "costs", label: "adm.ex.kpi.cost", how: "adm.d.how.cost", Body: B("CostBody"), value: money((e) => e.realCost), delta: { k: "cost", inverse: true }, help: "exec.kpi.cost", needs: (e) => e.showProfit, full: { tab: "costs", admin: true }, warn: true },
-  { id: "profit", slug: "ganancia", icon: "trendUp", label: "adm.ex.kpi.profit", how: "adm.d.how.profit", Body: B("CascadeBody"), bodyProps: { hl: "gross_profit" }, value: money((e) => e.grossProfit), tone: neg((e) => e.grossProfit), delta: { k: "profit" }, help: "exec.kpi.profit", needs: (e) => e.showProfit, full: { tab: "costs", params: { sub: "profit" }, admin: true } },
-  { id: "margin", slug: "margen", icon: "percent", label: "adm.ex.kpi.margin", how: "adm.d.how.margin", Body: B("CascadeBody"), bodyProps: { hl: "gross_profit", ratio: true }, value: (e) => <Pct v={e.grossPct} dim={e.dim} />, delta: { k: "margin", kind: "pct" }, help: "exec.kpi.margin", needs: (e) => e.showProfit, full: { tab: "costs", admin: true } },
-  { id: "balance", slug: "por-cobrar", icon: "hand", label: "adm.ex.kpi.balance", how: "adm.d.how.balance", Body: B("BalanceBody"), value: (e) => (e.salesFailed ? "—" : <Money v={e.sales.totals.balance} />), tone: (e) => (Number(e.sales.totals.balance) > 0 ? "neg" : undefined), delta: { k: "balance", inverse: true }, help: "exec.kpi.balance", loading: (e) => e.salesWait, full: { tab: "pendingbalances" } },
-  { id: "count", slug: "n-ventas", icon: "receipt", label: "adm.ex.kpi.count", how: "adm.d.how.count", Body: B("CountBody"), value: num((e) => e.tot.count), delta: { k: "count", kind: "count" }, full: { tab: "possales" } },
-  { id: "units", slug: "unidades", icon: "glasses", label: "adm.ex.kpi.units", how: "adm.d.how.units", Body: B("UnitsBody"), value: num((e) => e.tot.units), delta: { k: "units", kind: "count" }, full: { tab: "salesboard" } },
-  { id: "ticket", slug: "ticket", icon: "tag", label: "adm.ex.kpi.ticket", how: "adm.d.how.ticket", Body: B("TicketBody"), value: money((e) => e.tot.avg_ticket), delta: { k: "ticket" }, full: { tab: "salesboard" } },
-  { id: "paid", slug: "cobrado", icon: "dollar", label: "adm.ex.kpi.paid", how: "adm.d.how.paid", Body: B("PaidBody"), value: (e) => (e.salesFailed ? "—" : <Money v={e.sales.totals.paid} />), delta: { k: "paid" }, help: "exec.kpi.collected", loading: (e) => e.salesWait, full: { tab: "cash" } },
-  { id: "net", slug: "ingreso-neto", icon: "receipt", label: "adm.cb.net", how: "adm.d.how.net", Body: B("CascadeBody"), bodyProps: { hl: "net" }, value: money((e) => e.wf?.net ?? e.tot.net), delta: { k: "net" }, needs: (e) => e.showProfit && Boolean(e.wf), full: { tab: "products", params: { sub: "rules-statement" }, admin: true } },
-  { id: "contribution", slug: "contribucion", icon: "layers", label: "adm.cb.contribution", how: "adm.d.how.contribution", Body: B("CascadeBody"), bodyProps: { hl: "contribution" }, value: money((e) => e.wf?.contribution), tone: neg((e) => e.wf?.contribution), delta: { k: "contribution" }, needs: (e) => e.showProfit && Boolean(e.wf), full: { tab: "products", params: { sub: "rules-statement" }, admin: true } },
-  { id: "cashNet", slug: "caja", icon: "wallet", label: "adm.ex.kpi.cashNet", how: "adm.d.how.cashNet", Body: B("CashNetBody"), value: (e) => <Money v={e.cashTot ? e.cashTot.cash_net_cents / 100 : null} dim={e.dim} />, tone: (e) => (e.cashTot && e.cashTot.cash_net_cents < 0 ? "neg" : undefined), delta: { k: "cashNet" }, help: "exec.cash", loading: (e) => e.cashQ.loading && !e.cashTot, needs: (e) => !e.sf.isWeb && !e.isSeller && Boolean(e.cashTot || e.cashQ.loading), full: { tab: "cash" } },
+  { id: "sales", slug: "ventas", icon: "sales", label: "adm.ex.kpi.sales", how: "adm.d.how.sales", Body: B("SalesBody"), raw: (e) => Number(e.tot.sales), value: money((e) => e.tot.sales), delta: { k: "sales" }, help: "exec.kpi.sales", full: { tab: "salesboard" } },
+  { id: "net", slug: "ingreso-neto", icon: "receipt", label: "adm.cb.net", how: "adm.d.how.net", Body: B("CascadeBody"), bodyProps: { hl: "net" }, raw: (e) => Number(e.wf?.net ?? e.tot.net), value: money((e) => e.wf?.net ?? e.tot.net), delta: { k: "net" }, needs: (e) => e.showProfit && Boolean(e.wf), full: { tab: "products", params: { sub: "rules-statement" }, admin: true } },
+  { id: "cost", slug: "costo", icon: "costs", label: "adm.ex.kpi.cost", how: "adm.d.how.cost", Body: B("CostBody"), raw: (e) => e.realCost, value: money((e) => e.realCost), delta: { k: "cost", inverse: true }, help: "exec.kpi.cost", needs: (e) => e.showProfit, full: { tab: "costs", admin: true }, warn: true },
+  { id: "profit", slug: "ganancia", icon: "trendUp", label: "adm.ex.kpi.profit", how: "adm.d.how.profit", Body: B("CascadeBody"), bodyProps: { hl: "gross_profit" }, raw: (e) => e.grossProfit, value: money((e) => e.grossProfit), tone: neg((e) => e.grossProfit), delta: { k: "profit" }, help: "exec.kpi.profit", needs: (e) => e.showProfit, full: { tab: "costs", params: { sub: "profit" }, admin: true } },
+  { id: "margin", slug: "margen", icon: "percent", label: "adm.ex.kpi.margin", how: "adm.d.how.margin", Body: B("CascadeBody"), bodyProps: { hl: "gross_profit", ratio: true }, raw: (e) => e.grossPct, value: (e) => <Pct v={e.grossPct} dim={e.dim} />, delta: { k: "margin", kind: "pct" }, help: "exec.kpi.margin", needs: (e) => e.showProfit, full: { tab: "costs", admin: true } },
+  { id: "contribution", slug: "contribucion", icon: "layers", label: "adm.cb.contribution", how: "adm.d.how.contribution", Body: B("CascadeBody"), bodyProps: { hl: "contribution" }, raw: (e) => Number(e.wf?.contribution), value: money((e) => e.wf?.contribution), tone: neg((e) => e.wf?.contribution), delta: { k: "contribution" }, needs: (e) => e.showProfit && Boolean(e.wf), full: { tab: "products", params: { sub: "rules-statement" }, admin: true } },
+  { id: "paid", slug: "cobrado", icon: "dollar", label: "adm.ex.kpi.paid", how: "adm.d.how.paid", Body: B("PaidBody"), raw: (e) => Number(e.sales.totals.paid), value: (e) => (e.salesFailed ? "—" : <Money v={e.sales.totals.paid} />), delta: { k: "paid" }, help: "exec.kpi.collected", loading: (e) => e.salesWait, full: { tab: "cash" } },
+  { id: "balance", slug: "por-cobrar", icon: "hand", label: "adm.ex.kpi.balance", how: "adm.d.how.balance", Body: B("BalanceBody"), raw: (e) => Number(e.sales.totals.balance), value: (e) => (e.salesFailed ? "—" : <Money v={e.sales.totals.balance} />), tone: (e) => (Number(e.sales.totals.balance) > 0 ? "neg" : undefined), delta: { k: "balance", inverse: true }, help: "exec.kpi.balance", loading: (e) => e.salesWait, full: { tab: "pendingbalances" } },
+  { id: "cashNet", slug: "caja", icon: "wallet", label: "adm.ex.kpi.cashNet", how: "adm.d.how.cashNet", Body: B("CashNetBody"), raw: (e) => (e.cashTot ? e.cashTot.cash_net_cents / 100 : null), value: (e) => <Money v={e.cashTot ? e.cashTot.cash_net_cents / 100 : null} dim={e.dim} />, tone: (e) => (e.cashTot && e.cashTot.cash_net_cents < 0 ? "neg" : undefined), delta: { k: "cashNet" }, help: "exec.cash", loading: (e) => e.cashQ.loading && !e.cashTot, needs: (e) => !e.sf.isWeb && !e.isSeller && Boolean(e.cashTot || e.cashQ.loading), full: { tab: "cash" } },
+  { id: "count", slug: "n-ventas", icon: "receipt", label: "adm.ex.kpi.count", how: "adm.d.how.count", Body: B("CountBody"), raw: (e) => Number(e.tot.count), value: num((e) => e.tot.count), delta: { k: "count", kind: "count" }, full: { tab: "possales" } },
+  { id: "units", slug: "unidades", icon: "glasses", label: "adm.ex.kpi.units", how: "adm.d.how.units", Body: B("UnitsBody"), raw: (e) => Number(e.tot.units), value: num((e) => e.tot.units), delta: { k: "units", kind: "count" }, full: { tab: "salesboard" } },
+  { id: "ticket", slug: "ticket", icon: "tag", label: "adm.ex.kpi.ticket", how: "adm.d.how.ticket", Body: B("TicketBody"), raw: (e) => Number(e.tot.avg_ticket), value: money((e) => e.tot.avg_ticket), delta: { k: "ticket" }, full: { tab: "salesboard" } },
 ];
 
 /**
@@ -75,13 +83,17 @@ export const SECTION_DEFS = [
   { id: "catalog", slug: "catalogo", icon: "glasses", label: "adm.ex.acc.catalog", how: "adm.d.how.sec.catalog", Body: S("CatalogBody"), summary: (e) => e.summaries.catalog, needs: (e) => e.isAdmin, full: { tab: "products" } },
 ];
 
+const NOW_DAY = B("NowDayBody");
+
+/** Cuerpos sueltos que las pantallas piden por nombre en `dt.card({ Body: BODY.x })` (perezosos: no pesan hasta que se abre la ventana). */
+export const BODY = { balances: N("NowBalancesBody"), approvals: N("NowApprovalsBody"), tills: N("NowTillsBody"), ready: R("ReadyBody") };
 /** Las ocho casillas de «Ahora mismo» como entradas (la cifra sale de nowCells, la misma de la franja). */
 export function nowEntries(ex) {
   const { cells } = nowCells(ex.nowData, { t: ex.t, lang: ex.lang });
   const FULL = { inLab: { tab: ["storeorders", "possales"], params: { stage: "in_lab" } }, toDeliver: { tab: ["storeorders", "possales"], params: { stage: "ready" } }, overdue: { tab: ["pendingbalances", "possales"], params: { overdue: 1 } }, onStreet: { tab: ["pendingbalances", "possales"] }, toApprove: { tab: ["approvals", "pos"] }, openTills: { tab: "cash" }, yesterday: { tab: "salesboard" }, today: { tab: "salesboard" } };
   return cells.map((c) => ({
     id: `now:${c.key}`, slug: `ahora-${c.key}`, group: "now", icon: c.icon, title: c.label, cell: c, how: c.how, full: FULL[c.key],
-    Body: c.ref ? B("NowDayBody") : B("NowPlainBody"), bodyProps: c.ref ? { day: c.key === "today" ? ex.today : ex.yesterday } : undefined,
+    Body: c.ref ? NOW_DAY : NOW_BODY[c.key][0], bodyProps: c.ref ? { day: c.key === "today" ? ex.today : ex.yesterday } : NOW_BODY[c.key][1],
   }));
 }
 

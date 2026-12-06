@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// exec/ExecBodies.jsx — los cuerpos de las ventanas de detalle de cada tarjeta del Ejecutivo (F12).
+// detail/bodies/ExecBodies.jsx — los cuerpos de las ventanas de detalle de cada tarjeta del Ejecutivo (F12).
 //
 // Qué es: lo que se ve DENTRO de la ventana (ui/DetailModal) de cada cifra. Cada cuerpo recibe `ex`, el contexto que arma
 // ExecutiveHub (tienda, período, lecturas ya hechas, permisos) y pinta: desglose que suma la cifra → evolución → documentos.
@@ -10,16 +10,16 @@
 // —o la lista quedó truncada— NO se pinta una tabla aproximada: se deja la cifra, «Cómo se calcula» y el botón a la pantalla
 // completa (DetailNoExact). Todo se pide al abrir la ventana: el Ejecutivo cerrado no lee nada de esto.
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (F12 · 6-dic-2026) ──
+// ── Mapa del módulo (F13 · 6-dic-2026) ──
 // Usa: CostBreakdown.jsx, Reconcile.jsx, StoreOrders.jsx, ui/index.js, ui/dates.js, i18n/LanguageContext.jsx
 // Lee: (nada propio) las lecturas del Ejecutivo; la lista de un día de «Ahora mismo» usa GET /admin/sales-analytics/sales
-// Lo usan: exec/details.jsx (carga perezosa)
+// Lo usan: detail/registry.jsx (carga perezosa)
 import { useMemo } from "react";
-import { useLang } from "../../i18n/LanguageContext.jsx";
-import { CostBreakdownBody } from "../CostBreakdown.jsx";
-import { ReconcileSummary } from "../Reconcile.jsx";
-import { StoreOrdersTable, salesTotals, useStoreSales } from "../StoreOrders.jsx";
-import { DetailBlock, DetailNoExact, Money, Skeleton, Waterfall, exactly, fmtDay, isYmd, selfCheck } from "../ui/index.js";
+import { useLang } from "../../../i18n/LanguageContext.jsx";
+import { CostBreakdownBody } from "../../CostBreakdown.jsx";
+import { ReconcileSummary } from "../../Reconcile.jsx";
+import { StoreOrdersTable, salesTotals, useStoreSales } from "../../StoreOrders.jsx";
+import { DetailBlock, DetailNoExact, DetailTable, Money, Skeleton, Waterfall, exactly, fmtDay, isYmd, selfCheck } from "../../ui/index.js";
 
 const int = (n, lang) => (Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
 const live = (r) => r.status !== "voided";
@@ -69,6 +69,13 @@ function DocsBlock({ ex, title, rows, field, figure, data }) {
   const tot = useMemo(() => salesTotals(list), [list]);
   if ((d.state === "loading" || d.state === "idle") && !list.length) return <DetailBlock title={title}><Skeleton kind="row" rows={5} /></DetailBlock>;
   if (field && figure != null && (d.truncated || !exactly([tot[field]], figure).ok)) return <DetailBlock title={title}><DetailNoExact onFull={ex.fullOpen} /></DetailBlock>;
+  // Cifra en cero (p. ej. «Por cobrar $0.00»): el estado vacío estándar con su fila Total, nunca una tabla sin total.
+  if (field && figure != null && d.state === "ok" && !list.length) {
+    const isMoney = ["total", "paid", "balance"].includes(field);
+    const label = t({ total: "adm.ex.kpi.sales", paid: "adm.ex.kpi.paid", balance: "adm.ex.kpi.balance", count: "adm.ex.kpi.count", units: "adm.ex.kpi.units" }[field]);
+    const cols = [{ key: "s", label: t("adm.d.col.sale") }, { key: "v", label, align: "r" }];
+    return <DetailBlock title={title}><DetailTable cols={cols} rows={[]} emptyTitle={t("adm.ex.so.empty")} total={{ value: isMoney ? <Money v={0} /> : "0" }} /></DetailBlock>;
+  }
   return (
     <DetailBlock title={title}>
       <StoreOrdersTable data={d} rows={rows ? list : undefined} storeLabel={ex.sf.isAll ? ex.storeLabel : null} me={ex.me} byOrder={ex.stages.byOrder} compact onChanged={ex.refresh} />
@@ -184,12 +191,6 @@ export function NowDayBody({ ex, day }) {
   const data = useStoreSales({ from: day, to: day, storeId: ex.storeId });
   const cell = ex.nowData?.periods?.[day === ex.today ? "today" : "yesterday"];
   return <DocsBlock ex={ex} data={data} title={t("adm.d.nowDay")} field="total" figure={cell ? (Number(cell.sales_cents) || 0) / 100 : null} />;
-}
-
-/** «Ahora mismo» sin lista exacta (laboratorio, por entregar, dinero en la calle…): la cifra y el camino a la pantalla completa. */
-export function NowPlainBody({ ex }) {
-  const { t } = useLang();
-  return <DetailNoExact onFull={ex.fullOpen} hint={t("adm.d.nowNoList")} />;
 }
 
 /** Cuadre: el veredicto y «cifra por cifra» de la pestaña Cuadre. */

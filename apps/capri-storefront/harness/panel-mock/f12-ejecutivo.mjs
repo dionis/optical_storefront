@@ -3,6 +3,7 @@
 //   (b) cifras       cada tarjeta × 3 períodos (Hoy/Mes/Año) × 2 tiendas: la cifra de la ventana = el total de su desglose, al centavo
 //   (c) teclado      Tab hasta la tarjeta → Enter abre · el foco queda dentro (Tab ×30) · Esc cierra y el foco vuelve a la tarjeta
 //   (d) peticiones   lecturas del Ejecutivo cerrado (compara con otro build: BASE_ANTES) y lo que se pide AL ABRIR cada ventana
+//   (f) ruta nueva  las seis casillas de «Ahora mismo» con GET /admin/pos/start-map/detail en 200 (lista, Total = cifra), 404 (sin desglose, sin error) y parcial (aviso, sin Total)
 //   (e) recarga      `?d=…` reabre la ventana; abrir pone `d` en la dirección y cerrar lo quita
 //   node serve.mjs <dist> <puerto> &
 //   BASE=http://127.0.0.1:5742 [BASE_ANTES=http://127.0.0.1:5731] node f12-ejecutivo.mjs part=a|b|c|d|e|all out=/ruta/f12.json [shots=/ruta]
@@ -72,24 +73,35 @@ async function partA() {
 }
 
 // ── (b) cifra = total del desglose ───────────────────────────────────────────
-const KPI_SLUGS = ["ventas", "costo", "ganancia", "margen", "por-cobrar", "n-ventas", "unidades", "ticket", "cobrado", "ingreso-neto", "contribucion", "caja"];
+const KPI_SLUGS = ["ventas", "ingreso-neto", "costo", "ganancia", "margen", "contribucion", "cobrado", "por-cobrar", "caja", "n-ventas", "unidades", "ticket"];
+const NOW_SLUGS = ["ahora-inLab", "ahora-toDeliver", "ahora-overdue", "ahora-onStreet", "ahora-toApprove", "ahora-openTills", "ahora-yesterday", "ahora-today"];
 async function readModal(page) {
   return page.evaluate(() => {
     const root = document.querySelector("[data-testid=detail-modal]"); if (!root) return null;
     const fig = document.querySelector("[data-testid=dm-figure]")?.innerText.trim();
     const noExact = Boolean(root.querySelector(".ux-dnoexact, [data-testid=cb-inexact]"));
-    const cell = (label) => { const td = [...root.querySelectorAll("table.dt-table tfoot td")].find((x) => x.getAttribute("data-label") === label); return td?.innerText.trim() || null; };
+    const cell = (label) => { const td = [...root.querySelectorAll("table.dt-table tfoot td, table.ux-dlist tfoot td")].find((x) => x.getAttribute("data-label") === label); return td?.innerText.trim() || null; };
     const first = root.querySelector("table.dt-table tfoot td")?.innerText || null;
+    const totalV = root.querySelector("[data-testid=dm-total-v]")?.innerText.trim() || null;
     const total = root.querySelector("[data-testid=dm-total] td:nth-child(2)")?.innerText.trim() || null;
     const wf = [...root.querySelectorAll("[data-testid=dm-waterfall] tbody tr")].map((r) => [r.querySelector("th,td")?.innerText.trim(), r.querySelector("td:last-child")?.innerText.trim()]);
-    return { fig, noExact, precio: cell("Precio") || cell("Price"), cobrado: cell("Cobrado") || cell("Collected"), saldo: cell("Saldo") || cell("Balance"), first, total, wf, cogs: root.querySelector("[data-testid=cb-cogs]")?.innerText.trim() || null, formula: root.querySelector(".ux-dformula b")?.innerText.trim() || null, ctx: document.querySelector("[data-testid=dm-context]")?.innerText.trim() || null, title: document.querySelector(".ux-panel-title")?.innerText.trim() || null };
+    return { fig, noExact, totalV, rows: root.querySelectorAll("table.ux-dlist tbody tr:not(.ux-dlist-empty)").length, precio: cell("Precio") || cell("Price"), cobrado: cell("Cobrado") || cell("Collected"), saldo: cell("Saldo") || cell("Balance"), first, total, wf, cogs: root.querySelector("[data-testid=cb-cogs]")?.innerText.trim() || null, formula: root.querySelector(".ux-dformula b")?.innerText.trim() || null, ctx: document.querySelector("[data-testid=dm-context]")?.innerText.trim() || null, title: document.querySelector(".ux-panel-title")?.innerText.trim() || null };
   });
 }
 function verdict(slug, m) {
   if (!m) return { v: "NO ABRE" };
   if (m.noExact && !["costo"].includes(slug)) return { v: "sin desglose (aviso estándar)", fig: m.fig };
+  if (slug === "ahora-yesterday" || slug === "ahora-today") { const f2 = money(m.fig), t2 = money(m.precio ?? m.totalV); return { v: f2 === t2 ? "ok" : `DIFIERE ${m.precio ?? m.totalV}`, fig: m.fig, total: m.precio ?? m.totalV }; }
+  if (slug.startsWith("ahora-")) {
+    if (m.totalV == null) return { v: "DIFIERE sin fila Total", fig: m.fig };
+    const isMoney = /\$/.test(m.fig || "");
+    // El Total de las listas de «Ahora mismo» es «N ventas · $X» (F13): la cifra de la casilla es N o es $X.
+    const amount = String(m.totalV).match(/\$[\d,]+(\.\d+)?/g)?.slice(-1)[0] ?? m.totalV;
+    const a = isMoney ? money(m.fig) : parseInt(String(m.fig).replace(/[^\d]/g, ""), 10), b = isMoney ? money(amount) : parseInt(String(m.totalV).match(/\d[\d,]*/)?.[0].replace(/,/g, ""), 10);
+    return { v: a === b ? "ok" : `DIFIERE ${m.totalV}`, fig: m.fig, total: m.totalV, rows: m.rows };
+  }
   const f = money(m.fig);
-  const pick = { ventas: m.total, "n-ventas": null, unidades: null, "por-cobrar": m.saldo, cobrado: m.cobrado, ticket: m.formula, caja: m.total, costo: m.cogs };
+  const pick = { ventas: m.total, "n-ventas": null, unidades: null, "por-cobrar": m.saldo ?? m.totalV, cobrado: m.cobrado, ticket: m.formula, caja: m.total, costo: m.cogs };
   const wfRow = (names) => m.wf.find(([l]) => names.some((n) => (l || "").toLowerCase().startsWith(n)));
   if (slug === "ventas") { const t1 = money(pick.ventas), t2 = money(m.precio); return { v: f === t1 && f === t2 ? "ok" : `DIFIERE serie ${m.total} lista ${m.precio} cifra ${m.fig}`, fig: m.fig, total: m.total }; }
   if (slug === "n-ventas") { const n = parseInt((m.first || "").match(/(\d[\d,]*)\s+(ventas|sales)/)?.[1]?.replace(/,/g, ""), 10); return { v: n === parseInt(String(m.fig).replace(/,/g, ""), 10) ? "ok" : `DIFIERE ${m.first} vs ${m.fig}`, fig: m.fig, total: m.first }; }
@@ -104,7 +116,7 @@ function verdict(slug, m) {
 async function partB() {
   const rows = [];
   for (const period of ["today", "month", "year"]) for (const store of ["all", "est_01", "est_02"]) {
-    for (const slug of KPI_SLUGS) {
+    for (const slug of [...KPI_SLUGS, ...NOW_SLUGS]) {
       const { ctx, page } = await open({ period, store, slug });
       await page.waitForTimeout(900);
       const m = await readModal(page);
@@ -193,7 +205,30 @@ async function partE() {
   res.e = out; console.log(`(e) recarga con d: ${out.filter((r) => r.ok).length}/${out.length} ok`); for (const r of out.filter((x) => !x.ok)) console.log("  FALLA", JSON.stringify(r));
 }
 
-const run = { a: partA, b: partB, c: partC, d: partD, e: partE };
+
+// ── (f) la ruta /admin/pos/start-map/detail: 200, 404 y lista parcial ───────────
+async function partF() {
+  const out = [];
+  const SIX = NOW_SLUGS.slice(0, 6);
+  for (const m of ["ok", "404", "partial"]) for (const store of ["all", "est_01"]) for (const slug of SIX) {
+    mode.detail = m;
+    const { ctx, page } = await open({ period: "month", store, slug });
+    await page.waitForTimeout(1200);
+    const r = await readModal(page);
+    const extra = await page.evaluate(() => ({ partial: Boolean(document.querySelector("[data-testid=dm-partial]")), alert: Boolean(document.querySelector("[data-testid=detail-modal] [role=alert]")), note: document.querySelector(".ux-dnoexact")?.innerText || "" }));
+    let ok = false, why = "";
+    if (!r) why = "NO ABRE";
+    else if (m === "ok") { const v = verdict(slug, r); ok = v.v === "ok"; why = v.v; }
+    else if (m === "404") { ok = r.noExact && !extra.alert && r.rows === 0 && Boolean(r.fig); why = `noExact=${r.noExact} alerta=${extra.alert}`; }
+    else { ok = extra.partial && r.totalV == null && !r.noExact; why = `aviso=${extra.partial} total=${r.totalV}`; }
+    out.push({ modo: m, store, slug, fig: r?.fig, total: r?.totalV, filas: r?.rows, ok, why });
+    await ctx.close();
+  }
+  mode.detail = "ok";
+  res.f = out; console.log(`(f) ruta detail: ${out.filter((r) => r.ok).length}/${out.length} ok`); for (const r of out.filter((x) => !x.ok)) console.log("  FALLA", JSON.stringify(r));
+}
+
+const run = { a: partA, b: partB, c: partC, d: partD, e: partE, f: partF };
 for (const p of PART === "all" ? Object.keys(run) : PART.split(",")) await run[p]();
 fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
 await browser.close();

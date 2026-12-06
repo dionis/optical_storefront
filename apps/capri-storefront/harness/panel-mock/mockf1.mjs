@@ -11,7 +11,7 @@ import { hooks as HOOKS7 } from "./routes7.mjs";
 import { hooks as HOOKS8 } from "./routes8.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
-export const mode = { fail: false, empty: false, role: "owner" };
+export const mode = { fail: false, empty: false, role: "owner", detail: "ok", cascade: false }; // detail: "ok" | "404" (servidor sin la ruta) | "partial" (lista parcial)
 const EXTRA = (() => { try { return JSON.parse(fs.readFileSync(new URL("./extra.json", import.meta.url))); } catch { return {}; } })();
 const days = (from, to) => { const out = []; for (let t = Date.parse(from + "T12:00:00Z"); t <= Date.parse(to + "T12:00:00Z"); t += 864e5) out.push(new Date(t).toISOString().slice(0, 10)); return out; };
 const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -24,25 +24,30 @@ function insights(q) {
   const span = days(from, to).length; const pf = shift(from, -span), pt = shift(from, -1);
   const prev = SALES.filter((s) => inRange(s, pf, pt, st));
   const grain = span > 62 ? "month" : span > 1 ? "day" : "hour";
-  const series = days(from, to).map((d) => { const l = list.filter((s) => s._day === d); const f = figures(l); return { bucket: d, sales: f.sales, profit: f.profit, commission: f.commission, count: f.count, units: f.units }; });
+  const series = days(from, to).map((d) => { const l = list.filter((s) => s._day === d); const f = figures(l); return { bucket: d, sales: f.sales, profit: f.profit, cost: f.cost, commission: f.commission, count: f.count, units: f.units }; });
   const group = (keyf) => { const m = new Map(); for (const s of list) { const k = keyf(s); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } const tot = list.length ? sum(list, (s) => s.total) : 1; return [...m.entries()].map(([key, l]) => ({ ...figures(l), key, ...(q.by === "establishment" ? label(key) : { label: null, color: null }), share: Math.round(sum(l, (s) => s.total) / tot * 1000) / 10 })).sort((a, b) => b.sales - a.sales); };
   const bySeller = group((s) => s.seller_code || "web").map((r) => ({ ...r, label: SELLERS.find((x) => x.code === r.key)?.name || "Tienda en línea" }));
   const byEst = group((s) => s._store).map((r) => ({ ...r, ...label(r.key) }));
   const byProduct = group((s) => s.frame_brand).map((r) => ({ ...r, label: r.key }));
   const by = q.by || "seller"; const rows = by === "establishment" ? byEst : by === "product" ? byProduct : bySeller;
-  return { access: accessOf(mode.role), filter: { from, to }, grain, by, totals: figures(list), previous: figures(prev), previous_range: { from: pf, to: pt }, series, rows, compare: [], breakdowns: { seller: { rows: bySeller, compare: [] }, establishment: { rows: byEst, compare: [] }, product: { rows: byProduct, compare: [] } }, missing_cost_lines: list.filter((s) => s.missing_cost).length, cost_rules_missing: false, truncated: false };
+  // F14: con `mode.cascade` cada total, punto de la serie y fila trae `waterfall` (ingreso neto − costo = ganancia bruta), como el servidor.
+  const wf = (o) => { if (!mode.cascade || !o) return o; const tax = 0, net = Math.round((o.sales - tax) * 100) / 100, cogs = Number(o.cost) || 0, gp = Math.round((net - cogs) * 100) / 100; return { ...o, waterfall: { gross: o.sales, tax, net, cogs, gross_profit: gp, gross_profit_pct: net > 0 ? Math.round(gp / net * 1000) / 10 : null, variable: { seller_commission: o.commission || 0, payment_fee: 0, percent_rules: [], manual: 0, total: o.commission || 0 }, contribution: gp - (o.commission || 0), fixed: null, result: null, manual_included: false } }; };
+  const W = (a) => a.map(wf);
+  return { access: accessOf(mode.role), filter: { from, to }, grain, by, totals: wf(figures(list)), previous: figures(prev), previous_range: { from: pf, to: pt }, series: W(series), rows: W(rows), compare: [], breakdowns: { seller: { rows: W(bySeller), compare: [] }, establishment: { rows: W(byEst), compare: [] }, product: { rows: W(byProduct), compare: [] } }, missing_cost_lines: list.filter((s) => s.missing_cost).length, cost_rules_missing: false, truncated: false };
 }
 function salesList(q) {
   const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
   let list = SALES.filter((s) => inRange(s, from, to, st));
-  if (q.pending) list = SALES.filter((s) => s.balance > 0 && (!st || s._store === st));
+  if (q.pending) list = SALES.filter((s) => s.balance > 0 && s._store !== "web" && (!st || s._store === st));
   const page = Number(q.page) || 0, limit = Number(q.limit) || 200;
   const rows = list.slice().sort((a, b) => b.sold_at.localeCompare(a.sold_at)).slice(page * limit, page * limit + limit).map((s) => { const { _stage, _day, _store, _age, ...r } = s; return { ...r, id: s.sale_id || s.order_id, store: s.establishment_id, delivered_at: _stage === "delivered" ? s.sold_at : null, promised_on: shift(_day, 7), total_cents: Math.round(s.total * 100), paid_cents: Math.round(s.paid * 100), balance_cents: Math.round(s.balance * 100) }; });
   return { access: accessOf(mode.role), sales: rows, page, limit, total: list.length, has_more: false };
 }
 function orderBoard(q) {
-  const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
-  const all = SALES.filter((s) => inRange(s, from, to, st)).map((s) => ({ id: s.order_id, number: s.number, stage: s._stage, terminal: null, created_at: s.sold_at, channel: s.channel, total: s.total, customer: s.customer, next_stages: [], establishment_id: s.establishment_id }));
+  // F13: sin fechas la vista «etapas» devuelve todo (como el servidor), no solo desde noviembre.
+  const noDates = q.view === "stages" && !q.from && !q.to;
+  const from = q.from || (noDates ? "0000-01-01" : "2026-11-01"), to = q.to || (noDates ? "9999-12-31" : TODAY), st = storeOf(q);
+  const all = SALES.filter((s) => inRange(s, from, to, st) && (!q.stage || s._stage === q.stage)).map((s) => ({ id: s.order_id, number: s.number, stage: s._stage, terminal: null, created_at: s.sold_at, channel: s.channel, total: s.total, customer: s.customer, next_stages: [], establishment_id: s.establishment_id, pos_sale_number: s.channel === "pos" ? s.number : null, display_id: s.channel === "web" ? Number(String(s.number).replace(/\D/g, "")) : null, pos_delivered_at: s.channel === "pos" && s._stage === "delivered" ? s.sold_at : null, promised_on: shift(s._day, 7) }));
   // F11b: como el servidor real, pagina con limit/offset y `count` es el total (antes devolvía las 102 y la tabla pintaba todas).
   const off = Number(q.offset) || 0, lim = Number(q.limit) || all.length;
   const orders = all.slice(off, off + lim);
@@ -60,10 +65,41 @@ function cashReport(q) {
     movements: [{ id: "m1", at: "2026-12-03T15:00:00Z", day: "2026-12-03", session_id: "cs1", establishment_id: "est_02", terminal_code: "T1", kind: "out", category: "supplies", amount_cents: 12000, note: "Papelería y bolsas", created_by: "Daniela Ruiz" }, { id: "m2", at: "2026-12-04T15:00:00Z", day: "2026-12-04", session_id: "cs1", establishment_id: "est_02", terminal_code: "T1", kind: "in", category: "float", amount_cents: 20000, note: "Fondo", created_by: "Daniela Ruiz" }, { id: "m3", at: "2026-12-04T18:00:00Z", day: "2026-12-04", session_id: "cs1", establishment_id: "est_02", terminal_code: "T1", kind: "out", category: "deposit", amount_cents: 23000, note: "Depósito banco", created_by: "Rafael Rojas" }],
     sessions: [{ id: "cs1", establishment_id: "est_02", terminal_code: "T1", opened_at: "2026-12-04T13:00:00Z", closed_at: "2026-12-04T23:00:00Z", opened_by: "Daniela Ruiz", closed_by: "Daniela Ruiz", status: "closed", opening_cents: 20000, expected_cents: 118000, counted_cents: 117750, diff_cents: -250 }, { id: "cs2", establishment_id: "est_01", terminal_code: "T1", opened_at: "2026-12-05T14:00:00Z", closed_at: null, opened_by: "Marilin García", closed_by: null, status: "open", opening_cents: 15000, expected_cents: null, counted_cents: null, diff_cents: null }], by_day: [], truncated: false };
 }
+
+// F13/F14: GET /admin/pos/start-map/detail — las filas EXACTAS de cada casilla de «Ahora mismo», del mismo conjunto que la franja
+// (mismas definiciones que startMap): count y amount_cents del conjunto completo, rows = una página (limit 50, máx 200).
+function startDetail(q) {
+  const st = q.store && q.store !== "all" ? q.store : ""; const kind = q.kind;
+  const lim = Math.min(200, Math.max(1, Number(q.limit) || 50)), off = Math.max(0, Number(q.offset) || 0);
+  const c = (v) => Math.round(v * 100);
+  const pend = SALES.filter((s) => s.balance > 0 && s._store !== "web" && (!st || s._store === st));
+  const open = (stages) => SALES.filter((s) => stages.includes(s._stage) && (!st || s._store === st));
+  const sale = (s) => ({ kind: "sale", sale_id: s.sale_id || null, order_id: s.order_id, number: s.channel === "pos" ? s.number : null, display_id: s.channel === "web" ? Number(String(s.number).replace(/\D/g, "")) || null : null, channel: s.channel, store_id: s._store, store_code: (STORES.find((x) => x.id === s._store) || {}).code || null, store_name: (STORES.find((x) => x.id === s._store) || {}).name || null, sold_at: s.sold_at, sold_date_local: s._day, stage: s._stage, stage_since: s.sold_at, days_in_stage: Math.max(0, Math.round((Date.parse(TODAY) - Date.parse(s._day)) / 864e5)), promised_on: shift(s._day, 7), days_overdue: Math.max(0, Math.round((Date.parse(TODAY) - Date.parse(shift(s._day, 7))) / 864e5)), total_cents: c(s.total), balance_cents: c(s.balance), patient_name: s.customer || null });
+  let list, rows, amount = 0, balance = 0;
+  if (kind === "lab" || kind === "to_deliver") { list = open(kind === "lab" ? ["confirmed", "in_lab"] : ["shipped", "in_transit"]); rows = list.map(sale); amount = sum(list, (s) => c(s.total)); balance = sum(list, (s) => c(s.balance)); }
+  else if (kind === "street" || kind === "overdue") { list = kind === "street" ? pend : pend.filter((s) => shift(s._day, 7) < TODAY); rows = list.map(sale); amount = sum(list, (s) => c(s.balance)); balance = amount; }
+  else if (kind === "approvals") {
+    list = (JSON.parse(respondBase("GET", "/admin/pos/discount-approvals", new URL("http://x/admin/pos/discount-approvals?status=pending" + (st && st !== "web" ? "&store=" + st : ""))).body).approvals || []).filter((a) => a.status === "pending" && (!a.expires_at || Date.parse(a.expires_at) > Date.parse("2026-12-05T18:00:00-06:00")));
+    rows = list.map((a) => ({ id: a.id, type: "over_limit", store_id: a.establishment_id, store_code: (STORES.find((x) => x.id === a.establishment_id) || {}).code || null, store_name: null, requested_by: a.requested_by, requested_by_name: "Vendedor " + a.requested_by, discount_pct: a.discount_pct, list_cents: c(a.list), total_cents: c(a.total), amount_cents: c(a.list - a.total), created_at: a.created_at, expires_at: a.expires_at }));
+    amount = sum(rows, (r) => r.amount_cents);
+  } else if (kind === "open_tills") {
+    list = (JSON.parse(respondBase("GET", "/admin/pos/cash-sessions", new URL("http://x/admin/pos/cash-sessions?limit=200" + (st && st !== "web" ? "&store=" + st : ""))).body).sessions || []).filter((x) => !x.closed_at);
+    rows = list.map((x) => ({ id: x.id, store_id: x.establishment_id, store_code: (STORES.find((y) => y.id === x.establishment_id) || {}).code || null, store_name: null, opened_at: x.opened_at, opened_by: "u_1", opened_by_name: x.opened_by_person?.name || "Ana Lugo", opening_cents: c(x.opening || 0), expected_cents: c(x.expected || x.opening || 0) }));
+    amount = sum(rows, (r) => r.expected_cents);
+  } else return { status: 400, body: { message: "bad_kind", reason: "bad_kind" } };
+  return { kind, store: q.store || "all", count: rows.length, amount_cents: amount, balance_cents: balance, rows: rows.slice(off, off + lim), limit: lim, offset: off, partial: mode.detail === "partial" };
+}
 function startMap(q) {
-  const st = q.store || ""; const pend = SALES.filter((s) => s.balance > 0 && (!st || s._store === st));
+  const st = q.store || ""; const pend = SALES.filter((s) => s.balance > 0 && s._store !== "web" && (!st || s._store === st));
   const g = (a, b) => { const l = SALES.filter((s) => s._day >= a && s._day <= b && (!st || s._store === st)); return { sales_cents: Math.round(sum(l, (s) => s.total) * 100), count: l.length, cost_cents: Math.round(sum(l, (s) => s.cost) * 100), profit_cents: Math.round(sum(l, (s) => s.profit) * 100), commission_cents: Math.round(sum(l, (s) => s.commission) * 100) }; };
-  return { pending: { in_lab: { count: SALES.filter((s) => s._stage === "in_lab").length, cents: 148000 }, to_deliver: { count: SALES.filter((s) => s._stage === "shipped").length, balance_cents: 31000 }, on_street: { count: pend.length, cents: Math.round(sum(pend, (s) => s.balance) * 100) }, overdue_balances: { count: pend.filter((s) => s._age > 14).length, cents: Math.round(sum(pend.filter((s) => s._age > 14), (s) => s.balance) * 100) }, approvals: 2, open_tills: 1 }, periods: Object.fromEntries([["yesterday",["2026-12-04","2026-12-04"],["2026-12-03","2026-12-03"]],["today",["2026-12-05","2026-12-05"],["2026-12-04","2026-12-04"]],["this_week",["2026-11-30","2026-12-05"],["2026-11-23","2026-11-29"]],["last_week",["2026-11-23","2026-11-29"],["2026-11-16","2026-11-22"]],["this_month",["2026-12-01","2026-12-05"],["2026-11-01","2026-11-30"]],["last_month",["2026-11-01","2026-11-30"],["2026-10-01","2026-10-31"]]].map(([k,a,b])=>[k,{...g(a[0],a[1]),prev:g(b[0],b[1])}])), pending_truncated: false, stores: [] };
+  // F13: las definiciones del servidor (lib/start-map.ts): laboratorio = pedido abierto antes de «empacado»; por entregar = empacado o en
+  // camino; dinero en la calle = ventas de caja con saldo; atrasados = fecha prometida anterior a hoy; aprobaciones y cajas = sus listas.
+  const open = (stages) => SALES.filter((s) => stages.includes(s._stage) && (!st || s._store === st));
+  const lab = open(["confirmed", "in_lab"]), del = open(["shipped", "in_transit"]);
+  const late = pend.filter((s) => shift(s._day, 7) < TODAY);
+  const approvals = (JSON.parse(respondBase("GET", "/admin/pos/discount-approvals", new URL("http://x/admin/pos/discount-approvals?status=pending" + (st && st !== "web" ? "&store=" + st : ""))).body).approvals || []).filter((a) => a.status === "pending" && (!a.expires_at || Date.parse(a.expires_at) > Date.parse("2026-12-05T18:00:00-06:00"))).length;
+  const tills = (JSON.parse(respondBase("GET", "/admin/pos/cash-sessions", new URL("http://x/admin/pos/cash-sessions?limit=200" + (st && st !== "web" ? "&store=" + st : ""))).body).sessions || []).filter((s) => !s.closed_at).length;
+  return { pending: { in_lab: { count: lab.length, cents: Math.round(sum(lab, (s) => s.total) * 100), balance_cents: Math.round(sum(lab, (s) => s.balance) * 100) }, to_deliver: { count: del.length, cents: Math.round(sum(del, (s) => s.total) * 100), balance_cents: Math.round(sum(del, (s) => s.balance) * 100) }, on_street: { count: pend.length, cents: Math.round(sum(pend, (s) => s.balance) * 100) }, overdue_balances: { count: late.length, cents: Math.round(sum(late, (s) => s.balance) * 100) }, approvals, open_tills: tills }, periods: Object.fromEntries([["yesterday",["2026-12-04","2026-12-04"],["2026-12-03","2026-12-03"]],["today",["2026-12-05","2026-12-05"],["2026-12-04","2026-12-04"]],["this_week",["2026-11-30","2026-12-05"],["2026-11-23","2026-11-29"]],["last_week",["2026-11-23","2026-11-29"],["2026-11-16","2026-11-22"]],["this_month",["2026-12-01","2026-12-05"],["2026-11-01","2026-11-30"]],["last_month",["2026-11-01","2026-11-30"],["2026-10-01","2026-10-31"]]].map(([k,a,b])=>[k,{...g(a[0],a[1]),prev:g(b[0],b[1])}])), pending_truncated: false, stores: [] };
 }
 function posContext() {
   const r = ROLES[mode.role] || ROLES.owner; const mine = r.stores.length ? STORES.filter((s) => r.stores.includes(s.id)) : STORES;
@@ -95,6 +131,23 @@ export function respond(method, p, u) {
     } catch { /* cuerpo ilegible: no se anota */ }
   }
   const r = respondBase(method, p, u);
+  // F13 (A6): el servidor real trae el costo por tipo en el resumen de costos y las comisiones por vendedor en las reglas; el
+  // simulador no los traía y «Costo» y «Reglas y comisiones» no se podían probar. Se completan SIN tocar ningún otro número.
+  if (method === "GET" && p === "/admin/costing/summary" && !mode.fail && r.status === 200) {
+    const d = JSON.parse(r.body);
+    if (!d.cogs_by_type && d.waterfall) {
+      const c = Number(d.waterfall.cogs) || 0, cut = (w) => Math.round(c * w * 100) / 100;
+      const frame = cut(0.45), lens = cut(0.3), photo = cut(0.05), ar = cut(0.05), lab = cut(0.1), per_sale = cut(0.03);
+      const other = Math.round((c - frame - lens - photo - ar - lab - per_sale) * 100) / 100;
+      d.cogs_by_type = [["frame", frame], ["lens", lens], ["photo", photo], ["ar", ar], ["lab", lab], ["per_sale", per_sale], ["other", other]].map(([type, amount]) => ({ type, amount }));
+    }
+    return { ...r, body: JSON.stringify(d) };
+  }
+  if (method === "GET" && p === "/admin/finance/rules" && !mode.fail && r.status === 200) {
+    const d = JSON.parse(r.body);
+    if (!d.commissions) d.commissions = { default_pct: 4, sellers: SELLERS.map((s) => ({ id: s.id, code: s.code, name: s.name, establishment_id: s.establishment_id, active: s.active, pct: s.commission_pct ?? 4, own_pct: s.commission_pct })) };
+    return { ...r, body: JSON.stringify(d) };
+  }
   if (method === "GET" && p === "/admin/store-costs/statement" && !mode.fail && r.status === 200) {
     lateLog.statements += 1;
     return { ...r, body: JSON.stringify({ ...JSON.parse(r.body), late_entries: lateOf(q) }) };
@@ -113,6 +166,7 @@ function respondBase(method, p, u) {
   if (p === "/admin/sales-analytics/summary") { const i = insights(q); return j({ access: accessOf(mode.role), current: i.totals, previous: i.previous, ...i.totals }); }
   if (p === "/admin/order-board" && q.view === "stages") return j(orderBoard(q));
   if (p === "/admin/pos/cash-report") return j(cashReport(q));
+  if (p === "/admin/pos/start-map/detail") { if (mode.detail === "404") return j({ message: "Not found" }, 404); const d = startDetail(q); return d.status ? j(d.body, d.status) : j(d); }
   if (p === "/admin/pos/start-map") return j(startMap(q));
   if (p === "/admin/pos/sales" && method === "GET") return j(salesList({ ...q, pending: q.pending }));
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];

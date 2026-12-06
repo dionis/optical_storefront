@@ -3,7 +3,7 @@
    (indicio «ver detalle» idéntico en todas) y la tarjeta de sección (SectionCard). F12.
    Solo tokens (--adm-*): sin colores ni tamaños sueltos.
    ============================================================================ */
-/* ── Mapa del módulo (F12 · 6-dic-2026) ──
+/* ── Mapa del módulo (F13 · 6-dic-2026) ──
    Lo importan: ui/DetailModal.jsx, ui/SectionCard.jsx
 */
 
@@ -96,3 +96,12 @@
 .ux-detail .so-wrap { max-height: none; overflow-x: auto; overflow-y: visible; }
 /* El cuerpo nunca desborda a lo ancho: lo que sea más ancho (tabla de pedidos, tira de etapas) se desplaza dentro de su propio bloque. */
 .ux-dbody > *, .ux-dblock > * { min-width: 0; max-width: 100%; }
+
+/* ── Tabla estándar de un desglose (DetailTable, F13): la fila Total siempre, también con la lista vacía ── */
+.ux-dlist tfoot td { border-top: 2px solid var(--adm-line); font-weight: var(--adm-fw-bold); color: var(--adm-ink); background: var(--adm-surface-2); font-variant-numeric: tabular-nums; }
+.ux-dlist .ux-dlist-empty td { padding: 0; background: transparent; }
+.ux-dlist .ux-dlist-empty:hover td { background: transparent; }
+
+/* F13: lista parcial (aviso) y paginación de las listas largas de las ventanas. */
+.ux-dpartial { margin: 0 0 var(--adm-s-2, 8px); padding: 8px 12px; border-radius: var(--adm-r-sm, 8px); background: var(--adm-warn-bg, #fff7e6); color: var(--adm-warn-ink, #8a5a00); font-size: var(--adm-fs-sm, 13px); }
+.ux-dpager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: var(--adm-fs-sm, 13px); color: var(--adm-ink-2, inherit); }

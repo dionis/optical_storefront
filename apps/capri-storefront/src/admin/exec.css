@@ -1,9 +1,9 @@
 /* Ejecutivo de una pantalla (ExecutiveHub.jsx) y Pedidos de la tienda
    (StoreOrders.jsx). F12: la cabecera de una línea y los cuerpos de las ventanas de detalle (los de los antiguos acordeones, en
-   exec/SectionBodies.jsx); las tarjetas y la ventana viven en ui/ (ui.css, detail-modal.css). Tokens --adm-* (admin.css) y --st-*
+   detail/bodies/SectionBodies.jsx); las tarjetas y la ventana viven en ui/ (ui.css, detail-modal.css). Tokens --adm-* (admin.css) y --st-*
    (tema de tienda, admin-theme.css). Nada de aquí se aplica fuera de .ex-root. */
 /* ── Mapa del módulo (F12 · 6-dic-2026) ──
-   Lo importan: ExecutiveHub.jsx, StageBar.jsx, StoreOrders.jsx, exec/SectionBodies.jsx
+   Lo importan: ExecutiveHub.jsx, StageBar.jsx, StoreOrders.jsx, detail/bodies/SectionBodies.jsx
 */
 
 /* ── Cabecera: título legible en claro y oscuro (tinta del modo, nunca navy) ─ */

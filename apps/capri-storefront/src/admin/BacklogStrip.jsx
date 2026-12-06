@@ -28,7 +28,7 @@
 //
 // F12 (6-dic-2026): la franja es PRESENTACIÓN pura de la lectura que hace el Ejecutivo (`q` = useAdminQuery de start-map) y
 // cada casilla abre su ventana de detalle (`onOpen(clave)`) en lugar de saltar de pantalla: la pantalla destino pasa a ser el
-// botón «Abrir en pantalla completa» de esa ventana (exec/details.jsx). Una fila de ≤ 64 px a partir de 1200 px de ancho de la
+// botón «Abrir en pantalla completa» de esa ventana (detail/registry.jsx). Una fila de ≤ 64 px a partir de 1200 px de ancho de la
 // franja; por debajo, cuatro columnas en dos filas (la etiqueta «Dinero en la calle» no cabe en una celda de 120 px).
 // `nowCells` arma las ocho casillas UNA vez: las usan la franja y la cabecera de cada ventana (misma cifra, mismo texto).
 //
@@ -36,7 +36,7 @@
 // ── Mapa del módulo (FD · 6-dic-2026 · F12) ──
 // Usa: adminOrders.js, icons.jsx, i18n/LanguageContext.jsx
 // Estilos: backlog-strip.css
-// Lo usan: ExecutiveHub.jsx, exec/details.jsx
+// Lo usan: ExecutiveHub.jsx, detail/registry.jsx
 import { useMemo } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

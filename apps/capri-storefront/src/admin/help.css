@@ -26,8 +26,8 @@
 }
 .adm-help-btn:focus-visible { outline: none; box-shadow: var(--adm-shadow-glow); }
 /* En cabeceras de tabla y etiquetas en mayúsculas el «?» no debe gritar. */
-th .adm-help-btn, .ex-kpi .adm-help-btn, label .adm-help-btn, legend .adm-help-btn { opacity: .75; }
-th .adm-help-btn:hover, .ex-kpi .adm-help-btn:hover, label .adm-help-btn:hover, legend .adm-help-btn:hover { opacity: 1; }
+th .adm-help-btn, label .adm-help-btn, legend .adm-help-btn { opacity: .75; }
+th .adm-help-btn:hover, label .adm-help-btn:hover, legend .adm-help-btn:hover { opacity: 1; }
 /* Pantallas táctiles: zona de toque de 44 px (WCAG 2.5.5) sin agrandar el
    dibujo: el «?» mide 12–16 px y el ::after invisible lo rodea hasta 44. */
 @media (pointer: coarse) {
@@ -50,8 +50,6 @@ th .adm-help-btn:hover, .ex-kpi .adm-help-btn:hover, label .adm-help-btn:hover, 
 .pos-rx .adm-help-row, .adm-team-form .adm-help-row { display: flex; }
 /* Pasos del POS: el «?» del paso activo va pegado a su botón. */
 .pos-steps li { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-/* KPI del ejecutivo: el botón «ir a» ocupa la tarjeta y el «?» queda en la esquina. */
-.ex-kpi.has-help small { padding-right: 16px; }
 /* En cabeceras h2/h3 el «?» va algo separado y centrado con el texto. */
 h2 > .adm-help-btn, h3 > .adm-help-btn { margin-left: 8px; vertical-align: middle; }
 
