@@ -75,12 +75,14 @@ export default function Overlay({ open, onClose, kind, side = "right", title, su
     };
   }, [open, dismissible]);
 
+  // `drawer` a secas choca con la clase `.drawer` del menú móvil de la TIENDA (styles/index.css: position fixed + translateX(-100%) bajo 900 px): el cajón salía fuera de pantalla en el móvil (F6, 6-dic-2026). Por eso se llama `ux-drawer`.
+  const kindClass = kind === "drawer" ? "ux-drawer" : kind;
   const mount = open ? host() : null;
   if (!open || !mount) return null;
   const style = width != null ? { "--ux-w": typeof width === "number" ? `${width}px` : width } : undefined;
   return createPortal(
-    <div className={cx("ux-scrim", kind, kind === "drawer" && side)} onMouseDown={(e) => { if (dismissible && e.target === e.currentTarget) onClose?.(); }}>
-      <div ref={panelRef} className={cx("ux-panel", kind, kind === "modal" && size !== "md" && size, className)} style={style} role="dialog" aria-modal="true" aria-labelledby={title ? `${uid}-t` : undefined} tabIndex={-1}>
+    <div className={cx("ux-scrim", kindClass, kind === "drawer" && side)} onMouseDown={(e) => { if (dismissible && e.target === e.currentTarget) onClose?.(); }}>
+      <div ref={panelRef} className={cx("ux-panel", kindClass, kind === "modal" && size !== "md" && size, className)} style={style} role="dialog" aria-modal="true" aria-labelledby={title ? `${uid}-t` : undefined} tabIndex={-1}>
         <div className="ux-panel-head">
           <div className="ux-panel-titles">
             {title ? <h2 className="ux-panel-title" id={`${uid}-t`}>{title}</h2> : null}

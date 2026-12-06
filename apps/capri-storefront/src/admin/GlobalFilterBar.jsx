@@ -73,10 +73,10 @@ import "./empty-period.css";
  *   storestatus  foto de AHORA (caja abierta, saldos, pendientes) → sin período.
  *   approvals    cola de aprobaciones vivas → sin período y sin exportación.
  *   audit        sí filtra por tienda y fechas, pero no registra exportación.
- *   orders       pedidos de la WEB: no hay tienda que elegir, y la pantalla lleva
- *                sus propias fechas (Hoy · 7 · 30 · 90 días · Todo, desde/hasta, y el
- *                enlace a un pedido abre «Todo»): el período de la barra no la
- *                filtraba, así que fuera (revisión 9-nov-2026). Exporta por su cuenta.
+ *   orders       (F6, 6-dic-2026) tienda y período de la barra, y exporta (PDF y CSV de
+ *                la página que se ve): ya no lleva «Desde/Hasta» ni chips de días propios.
+ *                Un enlace a un pedido (`?order=`) o `preset: "all"` pide SIN fechas y la
+ *                pantalla lo avisa con un botón para volver al período de la barra.
  * Solo el buscador (la pantalla no depende de tienda ni de fechas, y exporta
  * por su cuenta o no exporta):
  *   catalog           clave de grupo (ver abajo). «Productos y precios»
@@ -122,8 +122,8 @@ export const BAR_TABS = {
   audit: { store: true, period: true, export: false },
   // Registro de operaciones: la tienda y el período de la barra lo filtran, y exporta (PDF, Excel, CSV) lo filtrado.
   oplog: ALL,
-  // Pedidos: la tienda de la barra filtra la lista (una tienda, la tienda online o todas); las fechas son las suyas.
-  orders: { store: true, period: false, export: false },
+  // Pedidos (F6): la tienda y el período de la barra filtran la lista; exporta la página que se ve.
+  orders: ALL,
   // «Productos y precios» (Productos + Precios y costos, 6-nov-2026): la tienda
   // deja solo sus columnas en la matriz y elige maestro/variación en «Reglas y
   // comisiones». Exporta: la matriz registra su libro de Excel y las reglas el

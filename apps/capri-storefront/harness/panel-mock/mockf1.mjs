@@ -7,6 +7,7 @@ import { hooks as HOOKS3 } from "./routes3.mjs";
 import { hooks as HOOKS4, ROLES, accessOf } from "./routes4.mjs";
 import { hooks as HOOKS5, f4 } from "./routes5.mjs";
 import { hooks as HOOKS6 } from "./routes6.mjs";
+import { hooks as HOOKS7 } from "./routes7.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 export const mode = { fail: false, empty: false, role: "owner" };
@@ -62,7 +63,7 @@ function startMap(q) {
 }
 function posContext() {
   const r = ROLES[mode.role] || ROLES.owner; const mine = r.stores.length ? STORES.filter((s) => r.stores.includes(s.id)) : STORES;
-  return { role: r.role, is_admin: r.is_admin, seller_code: r.seller_code, seller_block: null, assigned: mode.role === "manager" || mode.role === "seller" ? { establishment_id: r.stores[0], terminal_id: "t_" + r.stores[0] } : null, privileges: r.privileges, stores: mine.map((s) => ({ ...s, terminals: [{ id: "t_" + s.id, code: "T1", name: "Caja 1", receipt_locale: "es", ticket_locale: "en" }], payment_methods: ["cash", "card", "debit", "zelle"], promotions: [] })), payment_methods: [{ code: "cash", name: { es: "Efectivo", en: "Cash" }, is_active: true, fee_pct: 0 }, { code: "card", name: { es: "Tarjeta de crédito", en: "Credit card" }, is_active: true, fee_pct: 2.9, fee_fixed_cents: 30 }, { code: "debit", name: { es: "Débito", en: "Debit" }, is_active: true, fee_pct: 1.5 }, { code: "zelle", name: { es: "Zelle", en: "Zelle" }, is_active: true, fee_pct: 0 }], discount_limit_pct: 100, can_void: true, void_reasons: ["error", "return"], optical_thresholds: {}, timezone: "America/Chicago", backdate_max_days: 30, settings: {} };
+  return { role: r.role, is_admin: r.is_admin, seller_code: r.seller_code, seller_block: null, assigned: mode.role === "manager" || mode.role === "seller" ? { establishment_id: r.stores[0], terminal_id: "t_" + r.stores[0] } : null, privileges: r.privileges, stores: mine.map((s) => ({ ...s, terminals: [{ id: "t_" + s.id, code: "T1", name: "Caja 1", receipt_locale: "es", ticket_locale: "en" }], payment_methods: ["cash", "credit", "debit", "zelle", "insurance"], promotions: [] })), payment_methods: [{ code: "cash", name: { es: "Efectivo", en: "Cash" }, is_active: true, fee_pct: 0, builtin: true, kind: "cash", counts_as_cash: true, reference_fields: [] }, { code: "credit", name: { es: "Tarjeta de crédito", en: "Credit card" }, is_active: true, fee_pct: 2.9, fee_fixed_cents: 30, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }, { key: "auth_no", required: false }] }, { code: "debit", name: { es: "Débito", en: "Debit" }, is_active: true, fee_pct: 1.5, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }] }, { code: "zelle", name: { es: "Zelle", en: "Zelle" }, is_active: true, fee_pct: 0, builtin: true, kind: "transfer", reference_fields: [{ key: "confirmation", required: true }, { key: "sender", required: false }] }, { code: "insurance", name: { es: "Seguro (VSP)", en: "Insurance (VSP)" }, is_active: true, fee_pct: 0, builtin: true, kind: "insurance", receivable: true, reference_fields: [{ key: "payer", required: true }, { key: "member_id", required: true }] }], discount_limit_pct: 100, can_void: true, void_reasons: ["error", "return"], optical_thresholds: {}, timezone: "America/Chicago", backdate_max_days: 30, settings: {} };
 }
 
 export function respond(method, p, u) {
@@ -74,15 +75,15 @@ export function respond(method, p, u) {
   if (p === "/admin/sales-analytics/insights") return j(insights(q));
   if (p === "/admin/sales-analytics/sales") return j(salesList(q));
   if (p === "/admin/sales-analytics/summary") { const i = insights(q); return j({ access: accessOf(mode.role), current: i.totals, previous: i.previous, ...i.totals }); }
-  if (p === "/admin/order-board") return j(orderBoard(q));
+  if (p === "/admin/order-board" && q.view === "stages") return j(orderBoard(q));
   if (p === "/admin/pos/cash-report") return j(cashReport(q));
   if (p === "/admin/pos/start-map") return j(startMap(q));
   if (p === "/admin/pos/sales" && method === "GET") return j(salesList({ ...q, pending: q.pending }));
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];
   if (ex) return j(ex);
   f4.role = mode.role;
-  const hooks = [...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
+  const hooks = [...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
   for (const h of hooks) { const r = h(method, p, q, u); if (r) return r; }
   return base21(method, p, u);
 }
-export { STORES, SELLERS, SALES };
+export { STORES, SELLERS, SALES, orderBoard };

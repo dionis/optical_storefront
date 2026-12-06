@@ -120,3 +120,9 @@
   .pt-row { padding: 12px; }
   .pt-chips button { height: 32px; }
 }
+
+/* F6: lista en DataTable + ficha en Drawer. */
+.pt-filters { display: flex; flex-wrap: wrap; gap: var(--adm-sp-3, 12px); align-items: end; padding: var(--adm-sp-3, 12px); margin-bottom: var(--adm-sp-3, 12px); }
+.pt-filters .pt-search { height: var(--adm-ctl-h, 36px); min-width: 220px; }
+.pt-cell-who { display: grid; gap: 1px; min-width: 0; }
+.pt-cell-who small { overflow-wrap: anywhere; }

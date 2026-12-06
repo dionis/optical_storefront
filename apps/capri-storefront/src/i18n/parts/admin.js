@@ -38,6 +38,7 @@ import priceMatrix from "./price-matrix.js";
 import posTablet from "./pos-tablet.js";
 import finance from "./finance.js";
 import patients from "./patients.js";
+import ventaPedidosF6 from "./venta-pedidos-f6.js";
 import tenant from "./tenant.js";
 import saleAdmin from "./sale-admin.js";
 import wearing from "./wearing.js";
@@ -63,4 +64,4 @@ import storeMonthStatement from "./store-month-statement.js";
 import ux from "./ux.js";
 import shell from "./shell.js";
 
-export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5];
+export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5, ventaPedidosF6];

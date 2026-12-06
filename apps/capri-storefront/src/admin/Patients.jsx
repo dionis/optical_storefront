@@ -7,6 +7,12 @@
 // totales los calcula el servidor (sale_fact, POS + web, sin anuladas).
 // La receta es dato de salud: la ficha no se exporta ni se imprime desde aquí,
 // y cada apertura queda en Auditoría (`patient.view`).
+// F6 (6-dic-2026): la lista pasa a DataTable (buscable, con tarjeta móvil de 3
+// niveles: paciente · total · compras/última/categoría) y la ficha se abre en un
+// Drawer (en vez de la segunda columna). La ficha (PatientFile) es la MISMA, con
+// la receta solo donde ya estaba y con el mismo permiso (el servidor decide;
+// `patient.view` sigue en Auditoría). Ningún dato de paciente se guarda en
+// sessionStorage/localStorage: adminCache.js lo deja solo en memoria (MEMORY_ONLY).
 import { VisualAcuityView } from "./VisualAcuityCard.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -15,8 +21,9 @@ import Icon from "./icons.jsx";
 import { money, shortDate } from "./adminOrders.js";
 import { fetchPatient, fetchPatients } from "./posApi.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
+import DataTable from "./DataTable.jsx";
+import { Drawer, ErrorState, FormRow, PageHeader, Section } from "./ui/index.js";
 import { DESIGNS, MATERIALS, PHOTO, AR_OPTIONS, L } from "../data/lensPricing.js";
-import useFitHeight from "./useFitHeight.js";
 import "./patients.css";
 
 const SORTS = ["recent", "total", "purchases", "avg"];
@@ -249,21 +256,19 @@ export default function Patients({ me, openSale, params = {} }) {
   const [state, setState] = useState("loading");
   const [sel, setSel] = useState(params.patient || null);
   const seq = useRef(0);
-  // Escritorio: lista y ficha se desplazan cada una por dentro y la página no.
-  const gridRef = useRef(null);
-  useFitHeight(gridRef, { min: 320 });
   // Llegar desde el buscador del panel con otro paciente, ya en esta pestaña.
   useEffect(() => { if (params.patient) setSel(params.patient); }, [params.patient]);
 
   useEffect(() => { const id = setTimeout(() => setDebQ(q.trim()), 300); return () => clearTimeout(id); }, [q]);
-  useEffect(() => {
+  const load = () => {
     const n = ++seq.current;
     setState("loading");
     // «Tienda online» no es un establecimiento: la lista va sin filtro de tienda.
     fetchPatients({ q: debQ.length >= 2 ? debQ : "", sort, store: isAll || isWeb ? "" : storeId, limit: 200, exam: tier === "exam" ? "overdue" : "" })
       .then((r) => { if (n !== seq.current) return; setList(r.patients || []); setTruncated(Boolean(r.truncated)); setState("ok"); })
       .catch((e) => { if (n === seq.current) setState(e.message || "adm.err.pos.generic"); });
-  }, [debQ, sort, storeId, isAll, isWeb, tier === "exam"]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  useEffect(load, [debQ, sort, storeId, isAll, isWeb, tier === "exam"]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (list || []).filter((p) => !tier || tier === "exam" || (tier === "lapsed" ? p.lapsed : p.tier === tier)), [list, tier]);
   const totals = useMemo(() => {
@@ -273,67 +278,58 @@ export default function Patients({ me, openSale, params = {} }) {
     return { patients: live.length, total, avg: n ? Math.round(total / n) : null };
   }, [list]);
   const m = (cents) => money((Number(cents) || 0) / 100, "usd", lang);
+  const selRow = sel ? (list || []).find((p) => p.id === sel) || null : null;
+
+  const cols = useMemo(() => [
+    { key: "name", header: t("adm.pt.f.name"), level: 1, get: (p) => nameOf(p) || p.email || "", render: (p) => (
+      <span className="pt-cell-who"><b>{nameOf(p) || p.email || t("adm.pt.noName")}</b><small className="muted">{[p.phone, p.email].filter(Boolean).join(" · ")}</small></span>) },
+    { key: "total_cents", header: t("adm.pt.totalSpent"), level: 2, type: "money", get: (p) => (Number(p.total_cents) || 0) / 100, render: (p) => <b>{m(p.total_cents)}</b> },
+    { key: "purchases", header: t("adm.pt.purchases"), level: 3, type: "int", get: (p) => p.purchases },
+    { key: "avg_cents", header: t("adm.pt.avgTicket"), level: 0, type: "money", get: (p) => (p.avg_cents == null ? null : p.avg_cents / 100), render: (p) => (p.avg_cents == null ? "—" : m(p.avg_cents)) },
+    { key: "last_at", header: t("adm.pt.lastPurchase"), level: 3, get: (p) => p.last_at || "", render: (p) => (p.last_at ? shortDate(p.last_at, lang) : t("adm.pt.never")) },
+    { key: "tier", header: t("adm.f6.pt.tierCol"), level: 3, get: (p) => p.tier || "", render: (p) => <TierBadge tier={p.tier} lapsed={p.lapsed} examOverdue={Boolean(p.exam?.overdue)} t={t} /> },
+  ], [t, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`adm-section pt ${sel ? "has-sel" : ""}`}>
-      <div className="adm-head-row">
-        <h2>{t("adm.tab.patients")}</h2>
-        <p className="muted pt-lead">{t("adm.pt.lead")}</p>
-      </div>
-      <div className="pt-grid" ref={gridRef}>
-        <div className="pt-listcol">
-          <div className="pt-bar">
-            <label className="pt-search">
-              <Icon name="search" size={14} />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("adm.pt.search")} aria-label={t("adm.pt.search")} autoComplete="off" />
-            </label>
-            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t("adm.pt.sortBy")} title={t("adm.pt.sortBy")}>
-              {SORTS.map((k) => <option key={k} value={k}>{t(`adm.pt.sort.${k}`)}</option>)}
-            </select>
-          </div>
-          <div className="pt-chips" role="group" aria-label={t("adm.pt.filterTier")}>
-            {["", ...TIERS, "lapsed", "exam"].map((k) => (
-              <button key={k || "all"} type="button" className={tier === k ? "on" : ""} aria-pressed={tier === k} onClick={() => setTier(k)}>
-                {k ? t(k === "lapsed" ? "adm.pt.lapsed" : k === "exam" ? "adm.pt.examDue" : `adm.pt.tier.${k}`) : t("adm.pt.all")}
-              </button>
-            ))}
-          </div>
-          {state === "ok" && !debQ && (
-            <p className="pt-agg">{t("adm.pt.agg", { n: totals.patients, total: m(totals.total), avg: totals.avg == null ? "—" : m(totals.avg) })}</p>
-          )}
-          {state === "loading" && !list && <div className="adm-src-note loading">{t("adm.pt.loading")}</div>}
-          {state !== "ok" && state !== "loading" && <div className="adm-login-err">{t(state)}</div>}
-          {list && (
-            <ul className="pt-list" aria-busy={state === "loading"}>
-              {shown.map((p) => (
-                <li key={p.id}>
-                  <button type="button" className={`pt-row ${sel === p.id ? "on" : ""}`} onClick={() => setSel(p.id)} aria-current={sel === p.id ? "true" : undefined}>
-                    <span className="pt-row-main">
-                      <b>{nameOf(p) || p.email || t("adm.pt.noName")}</b>
-                      <small>{[p.phone, p.email].filter(Boolean).join(" · ")}</small>
-                    </span>
-                    <span className="pt-row-nums">
-                      <b>{m(p.total_cents)}</b>
-                      <small>{t("adm.pt.rowNums", { n: p.purchases, avg: p.avg_cents == null ? "—" : m(p.avg_cents) })}</small>
-                      <small>{p.last_at ? shortDate(p.last_at, lang) : t("adm.pt.never")}</small>
-                    </span>
-                    <TierBadge tier={p.tier} lapsed={p.lapsed} examOverdue={Boolean(p.exam?.overdue)} t={t} />
-                  </button>
-                </li>
-              ))}
-              {!shown.length && <li className="pt-empty">{t(tier === "exam" ? "adm.pt.noneExam" : debQ ? "adm.pt.noMatch" : "adm.pt.none")}</li>}
-            </ul>
-          )}
-          {truncated && <p className="pt-note"><Icon name="info" size={12} /> {t("adm.pt.truncated")}</p>}
-        </div>
-        <div className="pt-filecol">
-          {sel ? (
-            <PatientFile key={sel} id={sel} stores={stores} openSale={openSale} onBack={() => setSel(null)} />
-          ) : (
-            <div className="pt-file pt-pick"><Icon name="user" size={28} /><p>{t("adm.pt.pick")}</p></div>
-          )}
+    <div className="adm-section pt">
+      <PageHeader title={t("adm.tab.patients")} icon="user" subtitle={t("adm.pt.lead")} />
+      <div className="adm-card pt-filters">
+        <FormRow label={t("adm.f6.pt.searchLbl")}>
+          <span className="pt-search">
+            <Icon name="search" size={14} />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("adm.pt.search")} autoComplete="off" />
+          </span>
+        </FormRow>
+        <FormRow label={t("adm.pt.sortBy")}>
+          <select className="ux-input" value={sort} onChange={(e) => setSort(e.target.value)}>
+            {SORTS.map((k) => <option key={k} value={k}>{t(`adm.pt.sort.${k}`)}</option>)}
+          </select>
+        </FormRow>
+        <div className="pt-chips" role="group" aria-label={t("adm.pt.filterTier")}>
+          {["", ...TIERS, "lapsed", "exam"].map((k) => (
+            <button key={k || "all"} type="button" className={tier === k ? "on" : ""} aria-pressed={tier === k} onClick={() => setTier(k)}>
+              {k ? t(k === "lapsed" ? "adm.pt.lapsed" : k === "exam" ? "adm.pt.examDue" : `adm.pt.tier.${k}`) : t("adm.pt.all")}
+            </button>
+          ))}
         </div>
       </div>
+      {state === "ok" && !debQ && (
+        <p className="pt-agg">{t("adm.pt.agg", { n: totals.patients, total: m(totals.total), avg: totals.avg == null ? "—" : m(totals.avg) })}</p>
+      )}
+      {state !== "ok" && state !== "loading" && <ErrorState error={new Error(t(state))} onRetry={load} stale={Boolean(list)} compact={Boolean(list)} />}
+      <Section title={t("adm.tab.patients")} icon="user" level={3} flush>
+        <DataTable
+          id="patients" cols={cols} rows={shown} rowKey="id" cards dense skeleton maxHeight="64vh"
+          loading={state === "loading" && !list} refreshing={state === "loading" && Boolean(list)}
+          emptyText={t(tier === "exam" ? "adm.pt.noneExam" : debQ ? "adm.pt.noMatch" : "adm.pt.none")} emptyIcon="user"
+          onRowClick={(p) => setSel(p.id)} rowTitle={t("adm.pt.pick")} activeKey={sel}
+        />
+        {truncated && <p className="pt-note"><Icon name="info" size={12} /> {t("adm.pt.truncated")}</p>}
+      </Section>
+      <Drawer open={Boolean(sel)} onClose={() => setSel(null)} width={720}
+        title={selRow ? nameOf(selRow) || selRow.email || t("adm.pt.noName") : t("adm.tab.patients")}>
+        {sel && <PatientFile key={sel} id={sel} stores={stores} openSale={openSale ? (ref) => { setSel(null); openSale(ref); } : undefined} />}
+      </Drawer>
     </div>
   );
 }
