@@ -32,8 +32,11 @@ export async function install(ctx, { delay = 700, calls = [], t0 = () => 0, resp
     const req = route.request(); const u = new URL(req.url()); const p = u.pathname.replace(/^.*\/medusa(-staging)?/, "");
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204 });
     const m = req.method(); const at = Date.now();
-    calls.push({ m, p, q: u.search, at: at - t0() });
+    // F5: el cuerpo de las escrituras, para comparar «mismas llamadas, mismos cuerpos» (routes6.mjs lo lee de globalThis.__body).
+    const postBody = req.postData() || "";
+    calls.push({ m, p, q: u.search, at: at - t0(), ...(m === "GET" ? {} : { body: postBody }) });
     await new Promise((r) => setTimeout(r, delay));
+    globalThis.__body = postBody; // justo antes de responder (síncrono): ninguna petición concurrente lo pisa
     return route.fulfill(respondFn(m, p, u));
   });
 }

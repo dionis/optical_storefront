@@ -12,11 +12,22 @@
  *
  * Dollars out (two decimals). Cost items keep their own fields so the screen
  * can say «$1,200 al mes» or «$50 a la semana × 52 ÷ 12».
+ *
+ * F5 (P1 of the panel program, 6-dic-2026): the breakdown now speaks the CASCADE (T18/T19/T21,
+ * lib/finance-waterfall.ts). `waterfall` (and `stores[].waterfall`) is `entityWaterfall` of the same entity-months
+ * the store result (`monthPnlOf`) and the Estado mensual read, so every card and row of «Resultado por tienda»
+ * opens a breakdown that ends on the SAME figure, to the cent (tests/pnl-breakdown.test.ts). The old `totals`
+ * keeps its fixed / shared / break-even fields; its variable, contribution and result are now the cascade's
+ * (they used to leave out the reserve and the manual cost of material). What the old model split by source
+ * (fees by method, commission by seller, cost of goods by type) stays as DETAIL: when a detail does not add up to
+ * its cascade line (a fee recorded in another month, the owner's manual cost of material) the difference comes
+ * as an explicit `adjust` figure instead of being hidden.
  */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";
-import { bucketSum, loadLedger, percentRulesCents, sumFeesByStore, type EntityMonth } from "./financial-statement";
+import { bucketSum, entityWaterfall, loadLedger, percentRulesCents, sumFeesByStore, type EntityMonth } from "./financial-statement";
+import type { Waterfall } from "./finance-waterfall";
 import { STORE_COST_MODULE } from "../modules/store-cost";
 import { computePnl, monthlyCharge, type CostItemLike, type Pnl } from "./store-costs";
 import { tenant } from "./tenant";
@@ -49,7 +60,9 @@ export interface BreakdownItem {
 export interface PnlBreakdown {
   month: string;
   store: { id: string; code: string; name: string } | null;
-  stores: Array<{ id: string; code: string; name: string; net_sales: number; sales_count: number; result: number }>;
+  stores: Array<{ id: string; code: string; name: string; net_sales: number; sales_count: number; result: number; waterfall: Waterfall }>;
+  /** F5: the cascade of the stores in view (the same account as the store result and the Estado mensual), dollars. */
+  waterfall: Waterfall;
   sales: {
     gross: number;
     sales_tax: number;
@@ -62,9 +75,12 @@ export interface PnlBreakdown {
     count: number;
     avg_ticket: number | null;
   };
-  cogs: { frames: number; lenses: number; treatments: number; per_order: number; per_sale: number; total: number };
-  fees: { total: number; by_method: Array<{ method_code: string; amount: number; count: number }>; web: number };
-  commissions: { total: number; sellers: Array<{ seller_code: string | null; net_sales: number; pct: number | null; commission: number }> };
+  /** `total` is the cascade's cost of goods; `adjust` = what the owner's manual material cost (and rounding) adds to the sum of the parts. */
+  cogs: { frames: number; lenses: number; treatments: number; per_order: number; per_sale: number; adjust: number; total: number };
+  /** `total` is the cascade's fee; `by_method` / `web` are the detail by payment date; `adjust` = fees of sales recorded in another month. */
+  fees: { total: number; by_method: Array<{ method_code: string; amount: number; count: number }>; web: number; adjust: number };
+  /** `total` is the cascade's commission; `adjust` = what it differs from the sum of the sellers (normally 0). */
+  commissions: { total: number; sellers: Array<{ seller_code: string | null; net_sales: number; pct: number | null; commission: number }>; adjust: number };
   items: BreakdownItem[];
   totals: Pnl;
   /** Days of the month and how many are left (store calendar), for «per day to break even». */
@@ -110,19 +126,6 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
   const lm = ledger[0];
   const tz = tenant().timezone;
 
-  let all: EntityMonth | null = null;
-  const shownEntities: EntityMonth[] = [];
-  const perStore: PnlBreakdown["stores"] = [];
-  for (const s of shownStores) {
-    const e = lm.entities.get(s.id);
-    if (!e) continue;
-    all = addEntity(all, e);
-    shownEntities.push(e);
-    const p = computePnl({ net_sales: e.net_sales, shipping_income: e.shipping_income ?? 0, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared") });
-    perStore.push({ id: s.id, code: s.code, name: s.name, net_sales: d(e.net_sales), sales_count: e.sales_count, result: d(p.result) });
-  }
-  const e: EntityMonth = all ?? { entity: "none", channel: "pos", net_sales: 0, sales_tax: 0, gross_sales: 0, sales_count: 0, cogs: { frames: 0, lenses: 0, treatments: 0, per_order: 0, per_sale: 0, total: 0 }, payment_fees: 0, commissions: 0, costs: [] };
-
   // Payment fees by method: the till's rows of the month (same rule as the ledger,
   // sumFeesByStore). What the ledger has beyond them is the web gateway's fee.
   const ids = shownStores.map((s) => s.id);
@@ -153,10 +156,49 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
   }
   methods.sort((a, b) => b.amount - a.amount);
 
-  // Cost items with what they charged in view, and the whole of each item this month.
+  // Cost items of the books (what each one charged is read from the ledger inside `assembleBreakdown`).
   const svc = container.resolve(STORE_COST_MODULE) as { listCostItems: (f: unknown, o: unknown) => Promise<Array<Record<string, unknown>>> };
-  const rows = await svc.listCostItems({}, { take: 5000 });
-  const itemById = new Map(rows.map((r) => [String(r.id), r]));
+  const costRows = await svc.listCostItems({}, { take: 5000 });
+  return assembleBreakdown({ month, lm, shownStores, storeId, methods, tillFees, costRows, tz, now: new Date() });
+}
+
+/** What `assembleBreakdown` needs: the ledger month and the three things read from the database besides it. */
+export interface BreakdownInput {
+  month: string;
+  lm: { entities: ReadonlyMap<string, EntityMonth>; sellers: Array<{ seller_code: string | null; net_sales: number; pct: number | null; commission: number }> };
+  shownStores: Array<{ id: string; code: string; name: string }>;
+  storeId: string | null;
+  /** Fees by payment method (till rows of the month) and their total, cents. */
+  methods: PnlBreakdown["fees"]["by_method"];
+  tillFees: number;
+  /** Every cost item row of the books. */
+  costRows: Array<Record<string, unknown>>;
+  tz: string;
+  now: Date;
+}
+
+/**
+ * The breakdown of the month from a loaded ledger. PURE (no I/O): tests/pnl-breakdown.test.ts feeds it a `ledgerOf`
+ * result and checks its `waterfall` against `monthPnlOf` and the Estado mensual, and that the parts add up to it.
+ */
+export function assembleBreakdown(input: BreakdownInput): PnlBreakdown {
+  const { month, lm, shownStores, storeId, methods, tillFees, costRows, tz, now } = input;
+  let all: EntityMonth | null = null;
+  const shownEntities: EntityMonth[] = [];
+  const perStore: PnlBreakdown["stores"] = [];
+  for (const s of shownStores) {
+    const e = lm.entities.get(s.id);
+    if (!e) continue;
+    all = addEntity(all, e);
+    shownEntities.push(e);
+    const p = computePnl({ net_sales: e.net_sales, shipping_income: e.shipping_income ?? 0, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared") });
+    const wf = entityWaterfall([e]);
+    perStore.push({ id: s.id, code: s.code, name: s.name, net_sales: d(e.net_sales), sales_count: e.sales_count, result: wf.result ?? d(p.result), waterfall: wf });
+  }
+  const e: EntityMonth = all ?? { entity: "none", channel: "pos", net_sales: 0, sales_tax: 0, gross_sales: 0, sales_count: 0, cogs: { frames: 0, lenses: 0, treatments: 0, per_order: 0, per_sale: 0, total: 0 }, payment_fees: 0, commissions: 0, costs: [] };
+
+  // Cost items with what they charged in view, and the whole of each item this month.
+  const itemById = new Map(costRows.map((r) => [String(r.id), r]));
   const charged = new Map<string, { cents: number; bucket: BreakdownItem["bucket"]; per_sale: boolean }>();
   for (const c of e.costs) {
     if (!c.cents) continue;
@@ -208,7 +250,10 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
     percent_rules: percentRulesCents(shownEntities),
   });
   const web = e.web_net_sales ?? (e.channel === "web" ? e.net_sales : 0);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  // F5: THE cascade of what is in view — the very call `monthPnlOf` makes for the total column (store-pnl.ts).
+  const wf = entityWaterfall(shownEntities);
+  const cents = (v: number) => Math.round(v * 100);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const isCurrent = today.startsWith(month);
   const days = daysOf(month);
   const store = storeId ? shownStores.find((s) => s.id === storeId) ?? null : null;
@@ -217,6 +262,7 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
     month,
     store: store ? { id: store.id, code: store.code, name: store.name } : null,
     stores: perStore,
+    waterfall: wf,
     sales: {
       gross: d(e.gross_sales),
       sales_tax: d(e.sales_tax),
@@ -229,25 +275,35 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
       count: e.sales_count,
       avg_ticket: e.sales_count ? d(Math.round(e.net_sales / e.sales_count)) : null,
     },
-    cogs: { frames: d(e.cogs.frames), lenses: d(e.cogs.lenses), treatments: d(e.cogs.treatments), per_order: d(e.cogs.per_order), per_sale: d(e.cogs.per_sale), total: d(e.cogs.total) },
-    fees: { total: d(e.payment_fees), by_method: methods, web: d(Math.max(0, e.payment_fees - tillFees)) },
+    cogs: {
+      frames: d(e.cogs.frames), lenses: d(e.cogs.lenses), treatments: d(e.cogs.treatments), per_order: d(e.cogs.per_order), per_sale: d(e.cogs.per_sale),
+      adjust: d(cents(wf.cogs) - e.cogs.total),
+      total: wf.cogs,
+    },
+    fees: { total: wf.variable.payment_fee, by_method: methods, web: d(Math.max(0, e.payment_fees - tillFees)), adjust: d(cents(wf.variable.payment_fee) - e.payment_fees) },
     // `lm.sellers` is already in dollars (commissionsOf divides once): never d() again.
-    commissions: { total: d(e.commissions), sellers: lm.sellers.map((s) => ({ seller_code: s.seller_code, net_sales: s.net_sales, pct: s.pct, commission: s.commission })).filter((s) => s.commission || s.net_sales) },
+    commissions: {
+      total: wf.variable.seller_commission,
+      sellers: lm.sellers.map((s) => ({ seller_code: s.seller_code, net_sales: s.net_sales, pct: s.pct, commission: s.commission })).filter((s) => s.commission || s.net_sales),
+      adjust: d(cents(wf.variable.seller_commission) - e.commissions),
+    },
     items,
     totals: {
       ...totals,
       net_sales: d(totals.net_sales),
       shipping_income: d(totals.shipping_income),
-      cogs: d(totals.cogs),
-      payment_fees: d(totals.payment_fees),
-      commissions: d(totals.commissions),
-      variable_manual: d(totals.variable_manual),
+      // The variable block, the margin and the result are the CASCADE's (the old `computePnl` left out the reserve).
+      cogs: wf.cogs,
+      payment_fees: wf.variable.payment_fee,
+      commissions: wf.variable.seller_commission,
+      variable_manual: wf.variable.manual,
       fixed: d(totals.fixed),
       shared: d(totals.shared),
-      variable_total: d(totals.variable_total),
-      contribution: d(totals.contribution),
+      variable_total: wf.variable.total,
+      contribution: wf.contribution,
+      contribution_pct: wf.contribution_pct,
       fixed_total: d(totals.fixed_total),
-      result: d(totals.result),
+      result: wf.result ?? d(totals.result),
       break_even: totals.break_even === null ? null : d(totals.break_even),
     },
     calendar: { days, left: isCurrent ? days - Number(today.slice(8, 10)) + 1 : 0, is_current: isCurrent },

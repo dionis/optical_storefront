@@ -143,3 +143,17 @@ test("otro usuario no ve el dato guardado de la sesión anterior (scope de admin
   const b = createQueryController("/admin/priv");
   assert.equal(deriveStatus(b.getState()), "loading");
 });
+
+test("fresh (F5, regla T20): no sirve lo guardado y pide siempre; sin fresh, sí lo reutiliza", async () => {
+  const warm = createQueryController("/admin/pos/cash-sessions"); warm.start(); await wait(30); warm.stop();
+  assert.equal(calls.length, 1);
+  const cached = createQueryController("/admin/pos/cash-sessions");
+  assert.equal(cached.getState().data?.n, 1, "sin fresh arranca con lo guardado");
+  const fresh = createQueryController("/admin/pos/cash-sessions", { fresh: true });
+  assert.equal(fresh.getState().data, undefined, "con fresh NO arranca con lo guardado (nada de cifras viejas)");
+  assert.equal(fresh.getState().fetching, true);
+  fresh.start(); await wait(30);
+  assert.equal(calls.length, 2, "con fresh pidió otra vez aunque había dato");
+  assert.equal(fresh.getState().data.n, 2);
+  fresh.stop();
+});

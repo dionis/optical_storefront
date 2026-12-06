@@ -21,8 +21,13 @@
 // resultado (`contribution`, `result`, `payment_fees`) NO restaban la reserva ni los variables manuales y ya no se
 // leen (el punto de equilibrio y el desglose de gastos fijos y propios/compartidos siguen siendo los de antes).
 // Cada costo de lo vendido abre su «Desglose del costo» (CostBreakdown) y la banda «Cuadra ✔» (ReconcileBand) juzga
-// el mismo mes. Las tarjetas Ganancia bruta, Margen de contribución y Resultado no abren el desglose antiguo
-// (PnlBreakdown explica las cifras viejas): la tabla de abajo ES su desglose.
+// el mismo mes.
+//
+// F5 · P1 (6-dic-2026): «Ver de dónde sale» volvió a TODAS las cifras. El desglose (PnlBreakdown.jsx, ruta
+// /admin/store-costs/breakdown) ya habla la cascada: sus cifras son las de esta tabla y las del Estado mensual, al
+// centavo. Se abre desde las cinco tarjetas (Ingreso neto, Ganancia bruta, Margen de contribución, Resultado, Punto de
+// equilibrio), desde CADA celda de la tabla (la de una tienda abre el desglose de esa tienda; la del total, el de lo
+// que se ve) y desde «Ver el desglose de…». Qué pestaña abre cada fila lo decide `tabOfRow` (pnlBreakdownModel.js).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -41,6 +46,7 @@ import CostBreakdown from "./CostBreakdown.jsx";
 import { ReconcileBand, canSeeReconcile } from "./Reconcile.jsx";
 import { Chip, KpiRow, Money, PageHeader, Pct, Section, Skeleton, ErrorState, Waterfall, fmtAcc, fmtPct, cascadeRows } from "./ui/index.js";
 import PnlBreakdown from "./PnlBreakdown.jsx";
+import { BREAKDOWN_TABS, tabOfRow } from "./pnlBreakdownModel.js";
 import CostNameInput from "./CostNameInput.jsx";
 import "./screens.css";
 import "./pnl-breakdown.css";
@@ -73,7 +79,7 @@ export default function StoreCosts({ me, go = null }) {
   const [allItems, setAllItems] = useState([]);
   // Tienda(s) a las que se aplica el costo nuevo o el cambio: id → true.
   const [alsoIn, setAlsoIn] = useState({});
-  // Tarjeta abierta en el desglose (null = cerrado).
+  // Desglose abierto: { tab, store } (store = id de la tienda de la columna, o null = lo que se ve); null = cerrado.
   const [brk, setBrk] = useState(null);
   const canManage = !me || me.is_admin !== false || (me.privileges || []).includes("costs.manage");
   const isAdmin = !me || me.is_admin !== false;
@@ -199,23 +205,29 @@ export default function StoreCosts({ me, go = null }) {
   const missingWaterfall = Boolean(pnl) && cascadeCols.length > 0 && cascadeCols.every((c) => !c.w);
   // Lo que cuelga de la cascada y NO es una línea suya: el gasto fijo partido en propio y compartido y el punto de
   // equilibrio. Son los campos de siempre del resultado (`fixed`, `shared`, `break_even`): no cambiaron.
+  // La cifra de una celda como botón que abre SU desglose (la pestaña la decide la fila; la tienda, la columna).
+  const openBrk = useCallback((rowKey, colKey) => setBrk({ tab: tabOfRow(rowKey), store: colKey === "total" ? storeOnly || null : colKey }), [storeOnly]);
+  const linkCell = useCallback((rowKey, colKey, text) => (tabOfRow(rowKey) && text !== "—" ? (
+    <button type="button" className="brk-link" onClick={() => openBrk(rowKey, colKey)} aria-haspopup="dialog" title={t("adm.brk.open")}>{text}</button>
+  ) : text), [openBrk, t]);
   const decorate = useCallback((rows) => {
-    const cellsOf = (get) => Object.fromEntries(cascadeCols.map((c) => [c.key, c.p ? fmtAcc(get(c.p), { lang }) : "—"]));
+    const cellsOf = (get, rowKey) => Object.fromEntries(cascadeCols.map((c) => [c.key, c.p ? linkCell(rowKey, c.key, fmtAcc(get(c.p), { lang })) : "—"]));
     const out = [];
     for (const r of rows) {
       out.push(r);
       if (r.key === "fixed") {
-        out.push({ key: "fixed_own", kind: "item", label: t("adm.wf.fixedOwn"), cells: cellsOf((p) => p.fixed) });
-        out.push({ key: "fixed_shared", kind: "item", label: t("adm.wf.fixedShared"), cells: cellsOf((p) => p.shared) });
+        out.push({ key: "fixed_own", kind: "item", label: t("adm.wf.fixedOwn"), cells: cellsOf((p) => p.fixed, "fixed_own") });
+        out.push({ key: "fixed_shared", kind: "item", label: t("adm.wf.fixedShared"), cells: cellsOf((p) => p.shared, "fixed_shared") });
       }
     }
-    out.push({ key: "break_even", kind: "line", label: t("adm.wf.breakEven"), cells: Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.break_even == null ? "—" : fmtAcc(c.p.break_even, { lang })])) });
+    out.push({ key: "break_even", kind: "line", label: t("adm.wf.breakEven"), cells: Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.break_even == null ? "—" : linkCell("break_even", c.key, fmtAcc(c.p.break_even, { lang }))])) });
     return out;
-  }, [cascadeCols, lang, t]);
+  }, [cascadeCols, lang, t, linkCell]);
   // El costo de lo vendido de cada columna abre SU desglose (la tienda, o todas en el total): importe = el de la tabla.
+  // Las demás filas (neto, ganancia bruta, comisiones, reserva, margen, fijos, resultado) abren el desglose de la cascada.
   const renderCell = useCallback((row, col, text) => (row.key === "cogs" ? (
     <CostBreakdown from={`${month}-01`} to={monthEnd(month)} store={col.key === "total" ? storeOnly || "" : col.key} expected={col.w ? col.w.cogs : null} title={`${t("adm.cb.title")} · ${col.key === "total" ? t("adm.costs2.total") : col.label} · ${month}`}>{text}</CostBreakdown>
-  ) : text), [month, storeOnly, t]);
+  ) : linkCell(row.key, col.key, text)), [month, storeOnly, t, linkCell]);
 
   // ── PDF · Excel · CSV desde la barra global (un solo reporte, tres formatos) ──
   const report = useCallback(() => {
@@ -272,11 +284,11 @@ export default function StoreCosts({ me, go = null }) {
   const loadingFirst = state === "loading" && !pnl;
   const windowOver = { from: `${month}-01`, to: monthEnd(month), store: storeOnly || "" };
   const kpiItems = [
-    { key: "net", label: t("adm.wf.net"), value: <Money v={w?.net} dim={stale} />, onClick: () => setBrk("sales") },
-    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w?.gross_profit} dim={stale} />, hint: w?.gross_profit_pct == null ? null : <Pct v={w.gross_profit_pct} /> },
-    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w?.contribution} dim={stale} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} /> },
-    { key: "res", label: t("adm.wf.result"), value: <Money v={w?.result} dim={stale} tone={w && Number(w.result) < 0 ? "neg" : "none"} />, tone: w && Number(w.result) < 0 ? "neg" : "accent" },
-    { key: "be", label: t("adm.wf.breakEven"), value: <Money v={focus?.break_even} dim={stale} />, hint: t("adm.costs2.breakEvenHint"), onClick: () => setBrk("breakeven") },
+    { key: "net", label: t("adm.wf.net"), value: <Money v={w?.net} dim={stale} />, onClick: () => setBrk({ tab: "sales", store: storeOnly || null }) },
+    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w?.gross_profit} dim={stale} />, hint: w?.gross_profit_pct == null ? null : <Pct v={w.gross_profit_pct} />, onClick: () => setBrk({ tab: "gross", store: storeOnly || null }) },
+    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w?.contribution} dim={stale} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} />, onClick: () => setBrk({ tab: "margin", store: storeOnly || null }) },
+    { key: "res", label: t("adm.wf.result"), value: <Money v={w?.result} dim={stale} tone={w && Number(w.result) < 0 ? "neg" : "none"} />, tone: w && Number(w.result) < 0 ? "neg" : "accent", onClick: () => setBrk({ tab: "result", store: storeOnly || null }) },
+    { key: "be", label: t("adm.wf.breakEven"), value: <Money v={focus?.break_even} dim={stale} />, hint: t("adm.costs2.breakEvenHint"), onClick: () => setBrk({ tab: "breakeven", store: storeOnly || null }) },
   ];
 
   return (
@@ -305,7 +317,7 @@ export default function StoreCosts({ me, go = null }) {
         </>
       )}
       {brk && (
-        <PnlBreakdown month={month} storeId={storeOnly || null} scopeLabel={scopeLabel} tab={brk} paymentMethods={ctx?.payment_methods || []}
+        <PnlBreakdown month={month} storeId={brk.store} scopeLabel={brk.store ? storeName(brk.store) : scopeLabel} tab={brk.tab} paymentMethods={ctx?.payment_methods || []}
           onClose={() => setBrk(null)} onGoSales={go ? () => { setBrk(null); go("possales"); } : null} />
       )}
 
@@ -316,7 +328,7 @@ export default function StoreCosts({ me, go = null }) {
           <p className="adm-sub sc-note"><Icon name="info" size={13} /> {t("adm.f4.sc.reserveNote")}</p>
           <div className="sc-detail adm-noprint">
             <span>{t("adm.f4.sc.detail")}</span>
-            {["sales", "costs", "breakeven"].map((k) => <button key={k} type="button" className="btn-sm ghost" onClick={() => setBrk(k)} aria-haspopup="dialog">{t(`adm.f4.sc.tab.${k}`)}</button>)}
+            {BREAKDOWN_TABS.map((k) => <button key={k} type="button" className="btn-sm ghost" onClick={() => setBrk({ tab: k, store: storeOnly || null })} aria-haspopup="dialog">{t(`adm.f4.sc.tab.${k}`)}</button>)}
           </div>
         </Section>
       )}

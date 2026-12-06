@@ -35,7 +35,7 @@ const qs = (o) => {
  */
 const cached = (path, ttl, fallback) => cachedGet(path, { ttl, fetcher: () => call(path, { raw: true }, fallback) });
 /** Tras una mutación: olvida esas lecturas y vuelve a pedir las que estén en pantalla. */
-const after = (prefixes) => (r) => { prefixes.forEach((p) => invalidate(p)); return r; };
+const after = (prefixes) => (r) => { invalidate(prefixes); return r; };
 /** Lo que cambia al registrar, cobrar, entregar o anular una venta. */
 const SALE_READS = ["/admin/pos/sales", "/admin/sales-analytics", "/admin/pos/cash", "/admin/pos/statement", "/admin/order-board", "/admin/store-costs/pnl", "/admin/pos/start-map", "/admin/pos/customers", "/admin/patients"];
 const CASH_READS = ["/admin/pos/cash", "/admin/pos/start-map"];
@@ -111,6 +111,15 @@ export const approveCashSession = (id, approvalSignature) => call(`/admin/pos/ca
 export const fetchCashDocument = (id, kind, print = false) => call(`/admin/pos/cash-sessions/${encodeURIComponent(id)}/document${qs({ kind, print: print ? 1 : "" })}`);
 /** Reenvía el documento al dueño y a la lista de administradores. */
 export const emailCashDocument = (id, kind) => call(`/admin/pos/cash-sessions/${encodeURIComponent(id)}/email`, { method: "POST", body: { kind } });
+
+/* Depósitos bancarios del efectivo contado (FC-6, F5). Las LECTURAS las hace useAdminQuery con `fresh` (CashDeposits.jsx);
+   aquí solo las escrituras, que invalidan las lecturas de caja (CASH_READS). El servidor valida: el importe no pasa de lo contado. */
+/** { session_id, amount, bank, deposited_on?, account_last4?, reference?, note? } registra un depósito de una caja CERRADA. */
+export const createCashDeposit = (body) => call("/admin/pos/cash-deposits", { method: "POST", body }).then(after(CASH_READS));
+/** Corrige un depósito activo (mismo cuerpo que al registrarlo). */
+export const editCashDeposit = (id, body) => call(`/admin/pos/cash-deposits/${encodeURIComponent(id)}`, { method: "POST", body }).then(after(CASH_READS));
+/** { reason } anula un depósito (solo dueño y superadmin): no se borra, queda «anulado» con quién y por qué. */
+export const voidCashDeposit = (id, reason) => call(`/admin/pos/cash-deposits/${encodeURIComponent(id)}/void`, { method: "POST", body: { reason } }).then(after(CASH_READS));
 
 export const listMethods = () => cached("/admin/pos/payment-methods", TTL.context);
 export const createMethod = (body) => call("/admin/pos/payment-methods", { method: "POST", body }).then(after(CONTEXT_READS));

@@ -362,5 +362,9 @@ export default defineConfig({
     {
       resolve: "./src/modules/offline-request",
     },
+    // Depósitos bancarios del efectivo contado en cada cierre de caja (FC-6). Solo registro: no mueve las cifras de la caja. Nunca se borran; se anulan con motivo.
+    {
+      resolve: "./src/modules/cash-deposit",
+    },
   ],
 });

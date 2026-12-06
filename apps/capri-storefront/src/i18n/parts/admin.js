@@ -57,8 +57,10 @@ import webShowcase from "./web-showcase.js";
 import offlineRequests from "./offline-requests.js";
 import costBreakdown from "./cost-breakdown.js";
 import financeF4 from "./finance-f4.js";
+import pnlBreakdownF5 from "./pnl-breakdown-f5.js";
+import cashF5 from "./cash-f5.js";
 import storeMonthStatement from "./store-month-statement.js";
 import ux from "./ux.js";
 import shell from "./shell.js";
 
-export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4];
+export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5];

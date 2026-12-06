@@ -79,9 +79,10 @@ export function deriveStatus(s) {
  * @param {number} [o.ttl=60000] milisegundos que el dato se considera fresco.
  * @param {(url: string) => Promise<any>} [o.fetcher] sustituye al global (pruebas).
  * @param {any} [o.previous] dato de la consulta anterior para enseñarlo atenuado mientras llega el nuevo.
+ * @param {boolean} [o.fresh=false] F5 · regla T20: NUNCA servir lo guardado; cada montaje pide a la red (caja, cobros, aprobaciones).
  */
-export function createQueryController(url, { ttl = 60_000, fetcher, previous } = {}) {
-  const hit = url ? peek(url) : undefined;
+export function createQueryController(url, { ttl = 60_000, fetcher, previous, fresh = false } = {}) {
+  const hit = url && !fresh ? peek(url) : undefined;
   let state = url
     ? { url, data: hit !== undefined ? hit : previous, error: null, fetching: hit === undefined, placeholder: hit === undefined && previous !== undefined }
     : { url: null, data: undefined, error: null, fetching: false, placeholder: false };
@@ -110,7 +111,7 @@ export function createQueryController(url, { ttl = 60_000, fetcher, previous } =
       if (!url || alive) return;
       alive = true;
       offCache = cacheSubscribe(url, ({ data, error }) => (error ? onError(error) : onData(data)));
-      cachedGet(url, { ttl, fetcher, swr: true }).then(onData, onError);
+      cachedGet(url, { ttl, fetcher, swr: true, force: fresh }).then(onData, onError);
     },
     /** Deja de escuchar (al desmontar o cambiar de URL). */
     stop() { alive = false; if (offCache) { offCache(); offCache = null; } },
@@ -131,6 +132,7 @@ export function createQueryController(url, { ttl = 60_000, fetcher, previous } =
  * @param {number} [o.ttl=60000] frescura en ms.
  * @param {boolean} [o.enabled=true] false = no pide nada (p. ej. hasta tener el contexto).
  * @param {boolean} [o.keepPrevious=true] al cambiar de consulta, enseñar (atenuado) el dato anterior mientras llega el nuevo.
+ * @param {boolean} [o.fresh=false] lecturas que NO se cachean entre escrituras (caja y cobros, regla T20 de F5): nunca se enseña lo guardado, siempre se pide.
  * @param {(data: any) => any} [o.select] transforma el dato (memoizado; pásala estable con useCallback o fuera del componente).
  * @param {(url: string) => Promise<any>} [o.fetcher] sustituye al global (pruebas).
  * @returns {{
@@ -141,15 +143,15 @@ export function createQueryController(url, { ttl = 60_000, fetcher, previous } =
  *  `loading` = no hay NADA que enseñar (pinta <Skeleton>); `dim` = atenuar lo que se ve
  *  (dato de la consulta anterior o refresco en curso); `stale` = dato + última lectura fallida.
  */
-export function useAdminQuery(path, { params, ttl = 60_000, enabled = true, keepPrevious = true, select, fetcher } = {}) {
+export function useAdminQuery(path, { params, ttl = 60_000, enabled = true, keepPrevious = true, select, fetcher, fresh = false } = {}) {
   const url = enabled && path ? buildQueryUrl(path, params) : null;
   const lastData = useRef(undefined);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   // El controlador se crea con la URL (y el dato anterior); en el primer render ya trae lo cacheado → sin parpadeo.
   const ctrl = useMemo(
-    () => createQueryController(url, { ttl, previous: keepPrevious ? lastData.current : undefined, fetcher: fetcherRef.current ? (u) => fetcherRef.current(u) : undefined }),
-    [url, ttl, keepPrevious], // eslint-disable-line react-hooks/exhaustive-deps
+    () => createQueryController(url, { ttl, fresh, previous: keepPrevious ? lastData.current : undefined, fetcher: fetcherRef.current ? (u) => fetcherRef.current(u) : undefined }),
+    [url, ttl, keepPrevious, fresh], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // useSyncExternalStore: el render siempre lee el estado MÁS NUEVO del controlador (sin desfases al cambiar de URL).
   const current = useSyncExternalStore(ctrl.subscribe, ctrl.getState, ctrl.getState);

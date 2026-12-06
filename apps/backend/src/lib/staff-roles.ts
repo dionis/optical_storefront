@@ -227,6 +227,10 @@ const RESTRICTED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // Approving a difference (POST …/approve) is deliberately NOT here: owner and superadmin only (the route checks is_admin).
   { method: "GET", path: /^\/admin\/pos\/cash-sessions\/[^/]+(\/document)?$/ },
   { method: "POST", path: /^\/admin\/pos\/cash-sessions\/[^/]+\/email$/ },
+  // Bank deposits of the cash a closed register counted (lib/cash-deposit.ts): read, record and edit follow the closing's rule (own stores);
+  // voiding one (POST …/:id/void) is deliberately NOT here: owner and superadmin only (the route checks is_admin).
+  { method: "GET", path: /^\/admin\/pos\/cash-deposits(\/(pending|report))?$/ },
+  { method: "POST", path: /^\/admin\/pos\/cash-deposits(\/[^/]+)?$/ },
   // Store status: the route lets in admins, supervisors and managers, for their stores.
   { method: "GET", path: /^\/admin\/store-status$/ },
   // Patient files: the routes let in supervisors and managers, patients of their stores only.

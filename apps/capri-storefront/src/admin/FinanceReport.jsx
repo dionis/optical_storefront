@@ -17,6 +17,11 @@
 // Excel/CSV lleva además una hoja con todas las partidas de las categorías
 // elegidas).
 //
+// F5 · P2 (6-dic-2026): migrada a src/admin/ui — PageHeader, KpiRow, Section,
+// StatementTable, Skeleton/EmptyState/ErrorState y useAdminQuery. NINGUNA cifra
+// cambia: el modelo (finance/categoryReport.js), los filtros, la exportación y el
+// formato del dinero (`m`) son los de antes; solo cambia cómo se pintan.
+//
 // Datos: GET /admin/finance/category-report (lib/category-report.ts), el mismo
 // libro que el Resultado por tienda y el Estado de resultados. Filas: el
 // modelo puro finance/categoryReport.js (scripts/test-category-report.mjs).
@@ -27,11 +32,11 @@ import Icon from "./icons.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
-import { fetchCategoryReport } from "./finance/financeApi.js";
 import { categoriesOf, columnsOf, costShares, rowsOf, SECTIONS } from "./finance/categoryReport.js";
 import { store as ls } from "./finance/model.js";
 import "./finance-report.css";
 import { tPlural } from "./ui/format.js";
+import { Chip, EmptyState, ErrorState, KpiRow, PageHeader, Section, Skeleton, StatementTable, useAdminQuery } from "./ui/index.js";
 
 const CATS = categoriesOf();
 const COSTS = CATS.filter((c) => c.section !== "revenue").map((c) => c.id);
@@ -52,22 +57,13 @@ export default function FinanceReport({ me }) {
   const [showZero, setShowZero] = useState(false);
   const [q, setQ] = useState("");
   const [openMap, setOpenMap] = useState({});
-  const [doc, setDoc] = useState(null);
-  const [state, setState] = useState("loading");
   const tableRef = useRef(null);
 
   useEffect(() => { ls.set("adm.frp", { group, layout, detail, sel: sel ? [...sel] : null }); }, [group, layout, detail, sel]);
 
-  // Solo pinta la última petición (cambiar de tienda o de período deprisa no mezcla respuestas).
-  const seq = useRef(0);
-  const load = useCallback(() => {
-    const n = ++seq.current;
-    setState("loading");
-    fetchCategoryReport({ from, to, store: sf.storeId || "all", group })
-      .then((d) => { if (n === seq.current) { setDoc(d); setState("ok"); } })
-      .catch((e) => { if (n === seq.current) { setDoc(null); setState(e.message || "adm.err.fin.load_failed"); } });
-  }, [from, to, sf.storeId, group]);
-  useEffect(load, [load]);
+  // Lectura con useAdminQuery: sin ceros mientras carga, dato anterior atenuado, error con «Reintentar».
+  const q0 = useAdminQuery("/admin/finance/category-report", { params: { from, to, store: sf.storeId || "all", group } });
+  const doc = q0.data || null;
 
   const m = (v) => (v === null || v === undefined ? "—" : money(Number(v), "usd", lang));
   const pct = (v) => (v === null || v === undefined ? "" : `${v} %`);
@@ -132,7 +128,7 @@ export default function FinanceReport({ me }) {
   const openCat = (id) => {
     setOpenMap((o) => ({ ...o, [id]: true }));
     if (sel && !sel.has(id)) toggleCat(id);
-    requestAnimationFrame(() => tableRef.current?.querySelector(`[data-cat="${id}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }));
+    requestAnimationFrame(() => tableRef.current?.querySelector(`[data-row="${id}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }));
   };
   const setAllOpen = (v) => { setDetail(v); setOpenMap({}); };
 
@@ -228,18 +224,30 @@ export default function FinanceReport({ me }) {
   // márgenes, que aquí son todo el documento), así que cada botón saca el informe completo de una pulsación.
   useRegisterExport(doc ? { ...menuHandlers({ report, title: t("adm.frp.title"), name: "contabilidad-categorias" }), audiences: false } : null);
 
+  // Las filas del modelo puro → filas de <StatementTable> (mismos textos de cifra que antes: `cellText`).
+  const stRows = rows.map((r) => {
+    if (r.type === "sec") return { key: `sec-${r.id}`, kind: "section", label: rowLabel(r) };
+    const cells = Object.fromEntries(cols.map((c) => [c.key, cellText(r, c)]));
+    cells.__pc = pct(r.pct);
+    if (r.type === "cat") {
+      const open = r.expandable && (isOpen(r.id) || Boolean(q.trim()));
+      return { key: r.id, kind: "line", label: r.label, note: r.expandable ? tPlural(t, "adm.frp.parts", r.count) : undefined, cells, toggle: r.expandable ? { open, onToggle: () => setOpenMap((o) => ({ ...o, [r.id]: !isOpen(r.id) })), label: t("adm.frp.toggle", { cat: r.label }) } : undefined };
+    }
+    if (r.type === "det") return { key: r.id, kind: "item", label: r.label, note: detailSub(r.detail) || undefined, cells };
+    if (r.type === "sum") return { key: r.id, kind: "sub", label: rowLabel(r), cells };
+    return { key: r.id, kind: r.id === "net_income" ? "key" : r.id === "net_margin" ? "line" : r.id === "gross_profit" ? "sub" : "total", label: rowLabel(r), cells };
+  });
+
   const empty = doc && all && !all.revenue.total && !all.cogs.total_all && !all.opex.total;
 
   return (
     <div className="adm-section frp">
-      <div className="adm-head-row frp-head">
-        <h2><Icon name="layers" size={20} /> {t("adm.frp.title")}</h2>
-        <div className="frp-scope">
-          <span className="adm-chip neutral" title={t("adm.frp.monthsHint")}><Icon name="calendar" size={12} /> {monthsText || periodName(t)}</span>
-          <span className="adm-chip neutral"><Icon name="store" size={12} /> {scopeText}</span>
-        </div>
-      </div>
-      <p className="frp-lead">{t("adm.frp.lead")}</p>
+      <PageHeader
+        title={t("adm.frp.title")}
+        icon="layers"
+        subtitle={t("adm.frp.lead")}
+        meta={<><Chip label={t("adm.ux.period")} value={monthsText || periodName(t)} /><Chip label={t("adm.ux.store")} value={scopeText} /></>}
+      />
 
       {/* Filtros propios (tienda y período: barra global) */}
       <div className="frp-bar" role="group" aria-label={t("adm.frp.cats")}>
@@ -292,24 +300,25 @@ export default function FinanceReport({ me }) {
         </div>
       </div>
 
-      {state === "loading" && !doc && <div className="adm-src-note loading">{t("adm.frp.loading")}</div>}
-      {state !== "ok" && state !== "loading" && (
-        <div className="adm-login-err">{t(state)} <button type="button" className="btn-xs" onClick={load}>{t("adm.fin.retry")}</button></div>
-      )}
+      {q0.loading && <><Skeleton kind="kpi" count={5} /><Skeleton kind="row" rows={8} /></>}
+      {q0.status === "error" && <ErrorState error={q0.error} onRetry={q0.retry} />}
+      {q0.stale && <ErrorState stale compact error={q0.error} onRetry={q0.retry} />}
 
       {doc && all && (
-        <div className={`frp-body ${state === "loading" ? "is-loading" : ""}`}>
-          <div className="frp-kpis">
-            <div className="frp-kpi"><small>{t("adm.frp.kpi.revenue")}</small><b>{m(all.revenue.total)}</b><i>{tPlural(t, "adm.frp.kpi.sales", all.sales_count)}</i></div>
-            <div className="frp-kpi"><small>{t("adm.frp.kpi.cogs")}</small><b>{m(all.cogs.total_all)}</b><i>{all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.cogs.total_all / all.revenue.total) * 1000) / 10) }) : ""}</i></div>
-            <div className="frp-kpi"><small>{t("adm.frp.kpi.opex")}</small><b>{m(all.opex.total)}</b><i>{all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : ""}</i></div>
-            <div className={`frp-kpi ${all.net_income < 0 ? "bad" : "good"}`}><small>{t("adm.frp.kpi.net")}</small><b>{m(all.net_income)}</b><i>{all.pct.net_margin == null ? "" : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) })}</i></div>
-            <div className="frp-kpi muted"><small>{t("adm.frp.kpi.tax")}</small><b>{m(all.sales_tax)}</b><i /></div>
-          </div>
+        <div className={`frp-body ${q0.dim ? "ux-dim" : ""}`}>
+          <KpiRow
+            label={t("adm.frp.title")}
+            items={[
+              { key: "rev", label: t("adm.frp.kpi.revenue"), value: m(all.revenue.total), hint: tPlural(t, "adm.frp.kpi.sales", all.sales_count) },
+              { key: "cogs", label: t("adm.frp.kpi.cogs"), value: m(all.cogs.total_all), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.cogs.total_all / all.revenue.total) * 1000) / 10) }) : undefined },
+              { key: "opex", label: t("adm.frp.kpi.opex"), value: m(all.opex.total), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : undefined },
+              { key: "net", label: t("adm.frp.kpi.net"), value: m(all.net_income), tone: all.net_income < 0 ? "neg" : "pos", hint: all.pct.net_margin == null ? undefined : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) }) },
+              { key: "tax", label: t("adm.frp.kpi.tax"), value: m(all.sales_tax) },
+            ]}
+          />
 
           {shares.length > 0 && (
-            <section className="frp-shares" aria-label={t("adm.frp.shares")}>
-              <h3>{t("adm.frp.shares")} <small>{t("adm.frp.sharesHint")}</small></h3>
+            <Section className="frp-shares" title={t("adm.frp.shares")} subtitle={t("adm.frp.sharesHint")} collapsible defaultOpen>
               <ul>
                 {shares.slice(0, 10).map((s) => (
                   <li key={s.id}>
@@ -321,60 +330,31 @@ export default function FinanceReport({ me }) {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Section>
           )}
 
           {filtered && <p className="frp-note"><Icon name="filter" size={12} /> {t("adm.frp.partial", { n: selCount, m: CATS.length })}</p>}
 
           {empty && !filtered ? (
-            <div className="adm-empty">{t("adm.frp.empty")}</div>
+            <EmptyState title={t("adm.frp.empty")} />
           ) : rows.length === 0 ? (
-            <div className="adm-empty">{t("adm.frp.noMatch")}</div>
+            <EmptyState title={t("adm.frp.noMatch")} />
           ) : (
             <div className="frp-table-wrap">
               <div className="frp-table-tools">
                 <button type="button" className="btn-xs" onClick={() => setAllOpen(!detail)}><Icon name={detail ? "chevronUp" : "chevronDown"} size={12} /> {detail ? t("adm.frp.collapseAll") : t("adm.frp.expandAll")}</button>
               </div>
               <div className="frp-scroll" ref={tableRef}>
-                <table className="frp-table">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="c">{t("adm.frp.concept")}</th>
-                      {cols.map((c) => <th key={c.key} scope="col" className={c.kind === "total" ? "tot" : ""} title={c.kind === "entity" ? entName(c.ent) : undefined} style={c.ent?.color ? { boxShadow: `inset 0 3px 0 ${c.ent.color}` } : undefined}>{colLabel(c)}</th>)}
-                      <th scope="col" className="pc" title={t("adm.frp.pctRevHint")}>{t("adm.frp.pctRev")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => {
-                      if (r.type === "sec") return <tr key={r.id} className="sec"><th colSpan={cols.length + 2} scope="rowgroup">{rowLabel(r)}</th></tr>;
-                      const open = r.type === "cat" && r.expandable && (isOpen(r.id) || Boolean(q.trim()));
-                      return (
-                        <tr key={r.id} className={`${r.type} ${r.type === "res" ? `res-${r.id}` : ""}`} data-cat={r.type === "cat" ? r.id : undefined}>
-                          <th scope="row" className="c">
-                            {r.type === "cat" && r.expandable ? (
-                              <button type="button" className="frp-toggle" aria-expanded={open} onClick={() => setOpenMap((o) => ({ ...o, [r.id]: !isOpen(r.id) }))} aria-label={t("adm.frp.toggle", { cat: r.label })}>
-                                <Icon name={open ? "chevronDown" : "chevronRight"} size={12} /> {r.label} <small>{tPlural(t, "adm.frp.parts", r.count)}</small>
-                              </button>
-                            ) : r.type === "det" ? (
-                              <span className="frp-det">
-                                <span>{r.label}</span>
-                                {detailSub(r.detail) && <small>{detailSub(r.detail)}</small>}
-                              </span>
-                            ) : (
-                              <span className="frp-lbl">{rowLabel(r)}</span>
-                            )}
-                          </th>
-                          {cols.map((c) => {
-                            const v = r.values[c.key];
-                            const neg = (r.type === "res" && !r.isPct && Number(v) < 0);
-                            return <td key={c.key} data-label={colLabel(c)} className={`${c.kind === "total" ? "tot" : ""} ${neg ? "neg" : ""}`} title={v === null && r.type === "det" ? t("adm.frp.byStoreUnknown") : undefined}>{cellText(r, c)}</td>;
-                          })}
-                          <td className="pc" data-label={t("adm.frp.pctRev")}>{pct(r.pct)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <StatementTable
+                  caption={t("adm.frp.title")}
+                  head={t("adm.frp.concept")}
+                  testid="frp-table"
+                  columns={[
+                    ...cols.map((c) => ({ key: c.key, label: colLabel(c), title: c.kind === "entity" ? entName(c.ent) : undefined, strong: c.kind === "total" })),
+                    { key: "__pc", label: t("adm.frp.pctRev"), title: t("adm.frp.pctRevHint"), sec: true },
+                  ]}
+                  rows={stRows}
+                />
               </div>
             </div>
           )}

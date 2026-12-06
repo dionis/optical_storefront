@@ -153,3 +153,24 @@
 }
 @media (prefers-reduced-motion: reduce) { .cash-card { animation: none !important; } }
 @media print { .cash-overlay { display: none !important; } }
+
+/* F5 · Caja y cobros diarios -------------------------------------------------------------- */
+/* Esperado · contado · diferencia del cierre: tres cifras iguales de grandes, la diferencia en color. */
+.cc-triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.cc-triple > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--adm-line); background: var(--adm-surface, var(--adm-bg)); min-width: 0; }
+.cc-triple small { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--adm-muted); }
+.cc-triple b { font-family: var(--adm-display); font-size: clamp(15px, 4.4vw, 20px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cc-triple em { font-style: normal; font-size: 11.5px; font-weight: 600; }
+.cc-triple .cc-diff { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 8px 10px; font-size: inherit; }
+.cc-triple .cc-diff.short, .cc-triple .cc-diff.over, .cc-triple .cc-diff.ok { border-color: transparent; }
+/* Cajas abiertas de días anteriores: arriba de todo, en rojo suave, con «Cerrar caja» en cada una. */
+.cash-stale { border: 1px solid var(--adm-red-line, var(--adm-red)); background: var(--adm-red-soft); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; margin-bottom: 10px; }
+.cash-stale h3 { margin: 0; font-size: 14px; color: var(--adm-red-dark, var(--adm-red)); display: flex; align-items: center; gap: 6px; }
+.cash-stale-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.cash-stale-row .grow { flex: 1 1 260px; min-width: 0; }
+/* Depósitos bancarios (CashDeposits.jsx) */
+.cd { display: grid; gap: 16px; }
+.cd-sub { margin: 14px 0 4px; font-size: 13px; }
+.cd-form { display: grid; gap: 12px; }
+.cd-form input { width: 100%; }
+@media (max-width: 480px) { .cc-triple { gap: 6px; } .cc-triple > div { padding: 6px 8px; } }

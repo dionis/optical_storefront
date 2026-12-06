@@ -170,20 +170,25 @@ export function prefetch(url, opts) {
  * actualice sola tras la mutación.
  */
 export function invalidate(prefix = "") {
+  // F5: acepta VARIOS prefijos en una sola llamada (`after([...])` de posApi.js). Con una llamada por prefijo, la segunda
+  // subía la época y descartaba las lecturas que la primera acababa de lanzar para la pantalla abierta: la caja se quedaba
+  // con la cifra de antes de la escritura hasta el siguiente refresco.
+  const prefixes = Array.isArray(prefix) ? prefix : [prefix];
+  const hit = (k) => prefixes.some((p) => k.startsWith(p));
   epoch += 1;
   const keys = new Set();
-  for (const k of mem.keys()) if (k.startsWith(prefix)) keys.add(k);
+  for (const k of mem.keys()) if (hit(k)) keys.add(k);
   try {
     for (let i = 0; i < sessionStorage.length; i++) {
       const k = sessionStorage.key(i);
-      if (k && k.startsWith(LS_PREFIX) && k.slice(LS_PREFIX.length).startsWith(prefix)) keys.add(k.slice(LS_PREFIX.length));
+      if (k && k.startsWith(LS_PREFIX) && hit(k.slice(LS_PREFIX.length))) keys.add(k.slice(LS_PREFIX.length));
     }
   } catch { /* noop */ }
   for (const k of keys) { mem.delete(k); dropLs(k); }
   // Las lecturas en vuelo de esas URL son anteriores a la escritura: se sueltan
   // (siguen para quien ya las espera, pero no se reutilizan ni se guardan).
-  for (const k of [...inflight.keys()]) if (k.startsWith(prefix)) inflight.delete(k);
-  for (const [k, set] of subs) if (k.startsWith(prefix) && set.size && fetcher) load(k).catch(() => {});
+  for (const k of [...inflight.keys()]) if (hit(k)) inflight.delete(k);
+  for (const [k, set] of subs) if (hit(k) && set.size && fetcher) load(k).catch(() => {});
   return keys.size;
 }
 

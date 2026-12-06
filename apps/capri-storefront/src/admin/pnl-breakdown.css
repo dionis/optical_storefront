@@ -3,17 +3,12 @@
 .sc-kpi.clickable:hover, .sc-kpi.clickable:focus-visible { border-color: var(--adm-accent); box-shadow: 0 0 0 3px var(--adm-accent-soft); outline: none; }
 .sc-kpi.clickable:active { transform: scale(.99); }
 .sc-kpi .sc-kpi-more { font-style: normal; margin-top: 2px; font-size: 10.5px; font-weight: 700; color: var(--adm-accent-ink); display: inline-flex; align-items: center; gap: 4px; }
-.brk-wrap { position: fixed; inset: 0; z-index: 400; display: flex; justify-content: flex-end; }
-.brk-backdrop { position: absolute; inset: 0; background: rgba(15, 18, 30, .38); }
-.brk-panel { position: relative; width: min(640px, 100%); height: 100%; background: var(--adm-surface); box-shadow: -8px 0 28px rgba(0,0,0,.18); display: flex; flex-direction: column; }
-.brk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 18px 8px; }
-.brk-head small { color: var(--adm-muted); font-weight: 700; font-size: 11.5px; }
-.brk-head h3 { margin: 4px 0 0; font-size: 19px; font-family: var(--adm-display); }
-.brk-x { border: 1px solid var(--adm-line); background: var(--adm-surface); border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; flex: none; }
-.brk-tabs { display: flex; gap: 4px; padding: 0 14px 8px; border-bottom: 1px solid var(--adm-line); overflow-x: auto; }
+.brk-tabs { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 0 0 10px; border-bottom: 1px solid var(--adm-line); }
 .brk-tabs button { border: 1px solid var(--adm-line); background: var(--adm-surface); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--adm-muted); cursor: pointer; white-space: nowrap; min-height: 34px; }
 .brk-tabs button.on { background: var(--adm-accent); border-color: var(--adm-accent); color: #fff; }
+.brk-tabs button:focus-visible { outline: 2px solid var(--adm-ring, var(--adm-accent)); outline-offset: 2px; }
 .brk-body { padding: 14px 18px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.brk-body-in { padding: 14px 0 8px; }
 .brk-lead { margin: 0; font-size: 13px; color: var(--adm-muted); line-height: 1.45; }
 .brk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .brk-table th, .brk-table td { padding: 7px 4px; border-bottom: 1px solid var(--adm-line-2, var(--adm-line)); vertical-align: top; text-align: left; }
@@ -57,3 +52,8 @@
 .cst-copy { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px dashed var(--adm-accent); border-radius: 8px; font-size: 12.5px; background: var(--adm-accent-soft); }
 .cst-copy label { display: inline-flex; align-items: center; gap: 5px; }
 .cst-copy small { color: var(--adm-muted); }
+
+/* F5 · P1: una celda de la cascada de «Resultado por tienda» que abre su desglose (StoreCosts.jsx → .brk-link). */
+.brk-link { border: 0; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; font-variant-numeric: inherit; cursor: pointer; border-bottom: 1px dotted var(--adm-muted); }
+.brk-link:hover { color: var(--adm-accent-ink, var(--adm-accent)); border-bottom-color: var(--adm-accent); }
+.brk-link:focus-visible { outline: 2px solid var(--adm-ring, var(--adm-accent)); outline-offset: 2px; border-radius: 3px; }
