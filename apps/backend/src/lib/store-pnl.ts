@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { bucketSum, entityWaterfall, loadLedger } from "./financial-statement";
+import { bucketSum, entityWaterfall, loadLedger, type LoadedLedger } from "./financial-statement";
 import { frameCostsLoaded } from "./frame-cost";
 import { lensCellCostsKnown } from "./lens-cost";
 import { costSourcesMissing } from "./sales-insights";
@@ -77,8 +77,16 @@ export function itemChargesOf(entities: ReadonlyMap<string, { costs: ReadonlyArr
 }
 
 export async function monthPnl(container: MedusaContainer, month: string, storeIds: string[] | null): Promise<MonthPnl> {
-  const { ledger, shownStores, rules } = await loadLedger(container, [month], storeIds);
-  const lm = ledger[0];
+  return monthPnlOf(await loadLedger(container, [month], storeIds), month);
+}
+
+/**
+ * The month's result from an already loaded ledger (T21: the monthly store statement loads two months once and reads
+ * its reconciliation from THIS function, the very one `/admin/store-costs/pnl` runs). Pure: no I/O.
+ */
+export function monthPnlOf(loaded: Pick<LoadedLedger, "ledger" | "shownStores" | "rules">, month: string): MonthPnl {
+  const { ledger, shownStores, rules } = loaded;
+  const lm = ledger.find((l) => l.month === month) ?? ledger[0];
   const c = (v: number) => v / 100;
   const stores: StorePnl[] = shownStores.map((s) => {
     const e = lm.entities.get(s.id);

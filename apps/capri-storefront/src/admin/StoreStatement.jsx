@@ -36,6 +36,7 @@ import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
+import StoreMonthStatement from "./StoreMonthStatement.jsx";
 import "./store-statement.css";
 import "./screens.css";
 
@@ -88,7 +89,7 @@ function Acc({ open, onToggle, title, sum, children }) {
 }
 
 /** Props: `me` (alcance del usuario; `go` del panel se acepta y no se usa). */
-export default function StoreStatement({ me }) {
+function SalesStatement({ me }) {
   const { t, lang } = useLang();
   const catalog = useAdminLensCatalog();
   const [ctx, setCtx] = useState(null);
@@ -485,6 +486,28 @@ export default function StoreStatement({ me }) {
         </div>
       )}
       {sp.panel}
+    </div>
+  );
+}
+
+// La pestaña «Estado de cuenta» tiene dos documentos: el estado mensual de la tienda (T21: resultados, pagos, por partida,
+// amortización) y el de ventas y cobros (el de siempre, con la liquidación de tiendas asociadas). Se recuerda el último que se vio.
+const VIEWS = ["month", "sales"];
+const readView = () => { try { const v = localStorage.getItem("adm_statement_view"); return VIEWS.includes(v) ? v : "month"; } catch { return "month"; } };
+
+/** Props: `me` (alcance del usuario). */
+export default function StoreStatement({ me }) {
+  const { t } = useLang();
+  const [view, setView] = useState(readView);
+  const pick = (v) => { setView(v); try { localStorage.setItem("adm_statement_view", v); } catch { /* sin almacenamiento: no se recuerda */ } };
+  return (
+    <div className="stmt-switch-root">
+      <div className="stmt-switch adm-noprint" role="radiogroup" aria-label={t("adm.sms.views")} data-testid="statement-views">
+        {VIEWS.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={view === k} className={view === k ? "on" : ""} onClick={() => pick(k)} data-testid={`statement-view-${k}`}>{t(k === "month" ? "adm.sms.viewMonth" : "adm.sms.viewSales")}</button>
+        ))}
+      </div>
+      {view === "month" ? <StoreMonthStatement me={me} /> : <SalesStatement me={me} />}
     </div>
   );
 }
