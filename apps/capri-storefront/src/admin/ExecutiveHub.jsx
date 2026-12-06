@@ -239,12 +239,12 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   // Rentabilidad y el desglose de un pedido. `totals.profit` (neto − costo − comisiones) es otra línea y no se
   // muestra con ese nombre; los gastos variables se ven en «Margen de contribución» (Ver más).
   const grossProfit = wf ? Number(wf.gross_profit) || 0 : tot.profit;
-  const pGrossProfit = ptot ? (ptot.waterfall ? Number(ptot.waterfall.gross_profit) || 0 : ptot.profit) : undefined;
   const grossPct = wf && wf.gross_profit_pct != null ? wf.gross_profit_pct : tot.margin_pct;
 
   // Variaciones contra el período anterior: una por tarjeta, mismo contrato
   // (kpiDelta). `null` mientras no hay cifra anterior → la tarjeta pinta «—».
   const ptot = prevIns?.totals || null;
+  const pGrossProfit = ptot ? (ptot.waterfall ? Number(ptot.waterfall.gross_profit) || 0 : ptot.profit) : undefined;
   const pCost = ptot && showProfit ? (ptot.waterfall ? Number(ptot.waterfall.cogs) || 0 : Number(ptot.cost) || 0) : null;
   const pCashTot = prevCash?.totals || null;
   const dOpts = (kind, invert = false) => ({ kind, invert, lang, fmt: (v) => m(v) });
