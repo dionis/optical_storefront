@@ -13,7 +13,8 @@
 // la receta solo donde ya estaba y con el mismo permiso (el servidor decide;
 // `patient.view` sigue en Auditoría). Ningún dato de paciente se guarda en
 // sessionStorage/localStorage: adminCache.js lo deja solo en memoria (MEMORY_ONLY).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11b (6-dic-2026): sin la cabecera de sección repetida (el título «Pacientes» va en la barra de la tabla) y 15 filas por página en escritorio.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `patients` (Pacientes) · grupo Comercial · dueño, superadmin, supervisor y encargado
 // Lee: GET /admin/patients, /admin/patients/:id (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -331,9 +332,9 @@ export default function Patients({ me, openSale, params = {} }) {
         <p className="pt-agg">{t("adm.pt.agg", { n: totals.patients, total: m(totals.total), avg: totals.avg == null ? "—" : m(totals.avg) })}</p>
       )}
       {state !== "ok" && state !== "loading" && <ErrorState error={new Error(t(state))} onRetry={load} stale={Boolean(list)} compact={Boolean(list)} />}
-      <Section title={t("adm.tab.patients")} icon="user" level={3} flush>
+      <Section level={3} flush>
         <DataTable
-          id="patients" cols={cols} rows={shown} rowKey="id" cards dense skeleton
+          id="patients" title={t("adm.tab.patients")} cols={cols} rows={shown} rowKey="id" cards dense skeleton
           loading={state === "loading" && !list} refreshing={state === "loading" && Boolean(list)}
           emptyText={t(tier === "exam" ? "adm.pt.noneExam" : debQ ? "adm.pt.noMatch" : "adm.pt.none")} emptyIcon="user"
           onRowClick={(p) => setSel(p.id)} rowTitle={t("adm.pt.pick")} activeKey={sel}

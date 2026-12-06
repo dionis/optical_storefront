@@ -29,7 +29,7 @@
 // equilibrio), desde CADA celda de la tabla (la de una tienda abre el desglose de esa tienda; la del total, el de lo
 // que se ve) y desde «Ver el desglose de…». Qué pestaña abre cada fila lo decide `tabOfRow` (pnlBreakdownModel.js).
 // F11 (6-dic-2026): la cascada de costos va plegada (se recuerda); «Guardar» del formulario de costo en una barra pegada abajo.
-// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `storecosts` (Resultado por tienda) · grupo Tiendas · dueño y superadmin; cualquier rol con
 //           privilegio costs.view o costs.manage
 // Lee: GET /admin/pos/context, /admin/store-costs, /admin/store-costs/pnl (rutas detectadas en el código; las de lectura
@@ -195,17 +195,17 @@ export default function StoreCosts({ me, go = null }) {
 
   // ── Costos registrados: una sola tabla con orden y selector de columnas ──
   const cols = useMemo(() => [
-    { key: "store", header: t("adm.pos.store"), get: (it) => storeCode(it.establishment_id), essential: true, width: 10 },
-    { key: "category", header: t("adm.costs2.category"), get: (it) => t(`adm.costs2.cat.${it.category}`), essential: true, width: 22 },
-    { key: "kind", header: t("adm.costs2.kind"), get: (it) => t(`adm.costs2.kind.${it.kind}`), type: "chip", tone: (it) => (it.kind === "fixed" ? "neutral" : "warn"), width: 10 },
-    { key: "description", header: t("adm.costs2.description"), get: (it) => it.description || "", width: 26 },
-    { key: "amount", header: t("adm.pos.pay.amount"), type: "money", essential: true, width: 12 },
-    { key: "frequency", header: t("adm.costs2.frequency"), get: (it) => t(`adm.costs2.freq.${it.frequency}`), essential: true, width: 12 },
-    { key: "validity", header: t("adm.costs2.validity"), get: (it) => `${it.starts_on || ""}${it.ends_on ? ` → ${it.ends_on}` : ""}`, sortValue: (it) => it.starts_on || "", width: 20 },
+    { key: "store", header: t("adm.pos.store"), get: (it) => storeCode(it.establishment_id), essential: true, width: 10, level: 3, phoneRank: 1 },
+    { key: "category", header: t("adm.costs2.category"), get: (it) => t(`adm.costs2.cat.${it.category}`), essential: true, width: 22, level: 1 },
+    { key: "kind", header: t("adm.costs2.kind"), get: (it) => t(`adm.costs2.kind.${it.kind}`), type: "chip", tone: (it) => (it.kind === "fixed" ? "neutral" : "warn"), width: 10, level: 3, phoneRank: 3 },
+    { key: "description", header: t("adm.costs2.description"), get: (it) => it.description || "", width: 26, level: 3, phoneRank: 4 },
+    { key: "amount", header: t("adm.pos.pay.amount"), type: "money", essential: true, width: 12, level: 2 },
+    { key: "frequency", header: t("adm.costs2.frequency"), get: (it) => t(`adm.costs2.freq.${it.frequency}`), essential: true, width: 12, level: 3, phoneRank: 2 },
+    { key: "validity", header: t("adm.costs2.validity"), get: (it) => `${it.starts_on || ""}${it.ends_on ? ` → ${it.ends_on}` : ""}`, sortValue: (it) => it.starts_on || "", width: 20, level: 3, phoneRank: 5 },
     { key: "vendor", header: t("adm.costs2.vendor"), get: (it) => it.vendor || "", hiddenByDefault: true, width: 18 },
     { key: "notes", header: t("adm.costs2.notes"), get: (it) => it.notes || "", hiddenByDefault: true, width: 26 },
     {
-      key: "acts", header: "", type: "action", always: true, export: false,
+      key: "acts", header: "", type: "action", always: true, export: false, level: 3,
       render: (it) => (
         <span className="pos-actions">
           {it.attachment_url && <a className="btn-xs" href={it.attachment_url} target="_blank" rel="noreferrer" title={t("adm.scr.sc.receipt")} aria-label={t("adm.scr.sc.receipt")}><Icon name="receipt" size={12} /></a>}
@@ -358,8 +358,8 @@ export default function StoreCosts({ me, go = null }) {
       )}
 
       {settlementRows.length > 0 && (
-        <div className="adm-card sc-card">
-          <h3>{t("adm.costs2.settlement")}</h3>
+        <Section title={t("adm.costs2.settlement")} icon="layers" collapsible defaultOpen={false} rememberAs="storecosts.settlement" className="sc-card"
+          summary={<span className="adm-chip">{settlementRows.length}</span>}>
           <table className="adm-table responsive">
             <thead><tr>{sth(settleSorted, "code", t("adm.pos.store"))}{sth(settleSorted, "net_sales", t("adm.wf.net"), "num")}{sth(settleSorted, "store_share", t("adm.costs2.storeShare"), "num")}{sth(settleSorted, "owner_share", t("adm.costs2.ownerShare"), "num")}</tr></thead>
             <tbody>
@@ -373,12 +373,12 @@ export default function StoreCosts({ me, go = null }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Section>
       )}
 
       {pnl && pnl.sellers.length > 0 && (
-        <div className="adm-card sc-card">
-          <h3>{t("adm.costs2.commissions")}</h3>
+        <Section title={t("adm.costs2.commissions")} icon="layers" collapsible defaultOpen={false} rememberAs="storecosts.commissions" className="sc-card"
+          summary={<span className="adm-chip">{pnl.sellers.length}</span>}>
           <table className="adm-table responsive">
             <thead><tr>{sth(commSorted, "seller_code", t("adm.pos.sales.seller"))}{sth(commSorted, "net_sales", t("adm.wf.net"), "num")}{sth(commSorted, "pct", "%", "num")}{sth(commSorted, "commission", t("adm.wf.sellerCommission"), "num")}</tr></thead>
             <tbody>
@@ -388,7 +388,7 @@ export default function StoreCosts({ me, go = null }) {
             </tbody>
           </table>
           <small className="muted">{t("adm.costs2.commissionHint")}</small>
-        </div>
+        </Section>
       )}
 
       <div className="adm-card sc-card sc-items">
@@ -472,6 +472,7 @@ export default function StoreCosts({ me, go = null }) {
           columns={columns}
           rows={items}
           rowKey="id"
+          cards
           dense
           title={t("adm.costs2.items")}
           loading={state === "loading"}

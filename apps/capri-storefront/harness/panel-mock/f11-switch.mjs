@@ -107,7 +107,7 @@ async function run(name, { setup, spec, pre, post, noRevert = false }) {
     if (pre) await pre();
     const f = await measure(spec);
     const chk = await failCheck(spec);
-    if (post && noRevert) { const p2 = await post(); out.failSave = { ...p2, toastsAfter: await page.evaluate(() => [...document.querySelectorAll('[role="alert"]')].map((n) => n.textContent.trim().slice(0, 60))), drawerOpen: await page.evaluate(() => Boolean(document.querySelector(".f8-check input"))) }; }
+    if (post && noRevert) { const p2 = await post(); out.failSave = { ...p2, toastsAfter: await page.evaluate(() => [...document.querySelectorAll('[role="alert"]')].map((n) => n.textContent.trim().slice(0, 60))), retryButtons: await page.evaluate(() => document.querySelectorAll(".ux-toast-retry").length), drawerOpen: await page.evaluate(() => Boolean(document.querySelector(".f8-check input"))) }; }
     out.fail = { ms: f.ms, moved: f.after, reverted: chk.value === f.before, value: chk.value, retryButtons: chk.retry, toasts: chk.toasts };
     net.fail = false;
   } catch (e) { out.error = String(e).slice(0, 200); }

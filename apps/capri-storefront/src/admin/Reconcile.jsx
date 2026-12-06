@@ -33,7 +33,8 @@
 //                                          (Resultado por tienda, Rentabilidad, Estado mensual)
 //   <Reconcile me={me} />                  // la pestaña
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11b (6-dic-2026): «Cifra por cifra», «Por tienda» y lo exento son secciones plegables; en teléfono nacen cerradas (el veredicto «Cuadra» queda en la cabecera) y en escritorio abiertas.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `reconcile` (Cuadre) · grupo Resumen · solo dueño y superadmin (más la franja «Cuadra ✔» del
 //           Ejecutivo)
 // Lee: GET /admin/finance/reconcile (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
@@ -46,7 +47,7 @@ import { useMemo } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
-import { Badge, EmptyState, ErrorState, Money, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { Badge, EmptyState, ErrorState, Money, PageHeader, Section, Skeleton, useAdminQuery, usePhone } from "./ui/index.js";
 import { fmtDay } from "./ui/format.js";
 import Icon from "./icons.jsx";
 import "./reconcile.css";
@@ -151,6 +152,7 @@ const PATHS = [
 /** La pestaña «Cuadre». */
 export default function Reconcile({ me }) {
   const { t, lang } = useLang();
+  const phone = usePhone();
   const q = useReconcile(me);
   const nameOf = useStoreName();
   const d = q.data;
@@ -202,7 +204,7 @@ export default function Reconcile({ me }) {
             </details>
           </Section>
 
-          <Section title={t("adm.rec.figures")} subtitle={t("adm.rec.figuresSub")} icon="layers" flush>
+          <Section title={t("adm.rec.figures")} subtitle={t("adm.rec.figuresSub")} icon="layers" flush collapsible defaultOpen={!phone} rememberAs="reconcile.figures" summary={<Badge tone={d.ok ? "ok" : "bad"} icon={d.ok ? "checkCircle" : "alert"}>{d.ok ? t("adm.rec.ok") : t("adm.rec.notOk")}</Badge>}>
             <div className="adm-table-wrap">
               <table className="adm-table dense responsive rc-table">
                 <thead>
@@ -242,13 +244,14 @@ export default function Reconcile({ me }) {
 /** Desglose por tienda: costo de lo vendido, lo «por venta» y las ventas contadas por cada camino. */
 function ByStore({ d, nameOf, q }) {
   const { t, lang } = useLang();
+  const phone = usePhone();
   const by = d.by_store || {};
   const pathIds = PATHS.map((p) => p.id).filter((id) => by[id] && Object.keys(by[id]).length);
   const keys = [...new Set(pathIds.flatMap((id) => Object.keys(by[id])))];
   if (!keys.length) return null;
   const count = (v) => (Number(v) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
   return (
-    <Section title={t("adm.rec.byStore")} subtitle={t("adm.rec.byStoreSub")} icon="store" flush collapsible defaultOpen>
+    <Section title={t("adm.rec.byStore")} subtitle={t("adm.rec.byStoreSub")} icon="store" flush collapsible defaultOpen={!phone} rememberAs="reconcile.bystore">
       <div className="adm-table-wrap">
         <table className="adm-table dense responsive rc-table">
           <thead>
@@ -282,6 +285,7 @@ function ByStore({ d, nameOf, q }) {
 
 /** Lo exento y lo apagado: por qué dos caminos pueden no coincidir aunque nada esté mal. */
 function Exempt({ d, nameOf, q }) {
+  const phone = usePhone();
   const { t, lang } = useLang();
   const n = (v) => (Number(v) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
   const insBy = d.by_store?.insights || {};
@@ -289,7 +293,7 @@ function Exempt({ d, nameOf, q }) {
   const off = Object.entries(d.items_off || {}).filter(([, v]) => v && v.count);
   const sets = d.sets || {};
   return (
-    <Section title={t("adm.rec.exempt")} subtitle={t("adm.rec.exemptSub")} icon="info" collapsible defaultOpen>
+    <Section title={t("adm.rec.exempt")} subtitle={t("adm.rec.exemptSub")} icon="info" collapsible defaultOpen={!phone} rememberAs="reconcile.exempt">
       <ul className="rc-list">
         <li>
           <b>{t("adm.rec.sets.board", { n: n(sets.board_orders) })}</b>

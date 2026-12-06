@@ -7,7 +7,7 @@
 // principal «Nueva regla» siempre visible; crear y editar en un <Drawer> (`ux-drawer`) con etiquetas visibles. La severidad solo ordena y
 // pinta (adminF8.js): qué se envía, a quién y cuándo lo decide el servidor y no cambia. Mismas llamadas y cuerpos:
 // GET /admin/sales-alerts/rules · GET …/deliveries · POST …/rules · POST …/rules/:id. docs-panel/ADMINISTRACION.md.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // F11 · 0: tras guardar, la lista se relee en silencio (sin esqueleto): las filas no desaparecen.
 // Pantalla: pestaña `alerts` (Alertas) · grupo Administración · dueño y superadmin; el supervisor, solo las suyas
 // Lee: GET /admin/pos/context, /admin/sales-alerts/deliveries, /admin/sales-alerts/rules, /admin/team (rutas detectadas
@@ -19,6 +19,7 @@
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
+import { useToastRetry } from "./ui/toastRetry.jsx";
 import Icon from "./icons.jsx";
 import { adminFetch } from "./adminApi.js";
 import { fetchTeam } from "./adminTeam.js";
@@ -118,6 +119,7 @@ function RuleForm({ initial, stores, canSchedule, suggestions, onSave, onCancel 
 export default function AlertRules({ me = null }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();
+  const failToast = useToastRetry();
   const [rules, setRules] = useState([]);
   const [canSchedule, setCanSchedule] = useState(false);
   const [stores, setStores] = useState([]);
@@ -151,7 +153,7 @@ export default function AlertRules({ me = null }) {
       toast({ tone: "success", title: t("adm.alerts.saved") });
       setEditing(null);
       load(true);
-    } catch (e) { toast({ tone: "error", title: t(errKey(e)) }); }
+    } catch (e) { failToast(t(errKey(e)), () => save(rule)); } // F11b: el aviso de error trae «Reintentar» (la misma escritura)
   };
   const ruleName = (id) => rules.find((r) => r.id === id)?.name || "…";
   const freq = (r) => r.mode === "immediate" ? t("adm.alerts.mode.immediate")

@@ -59,13 +59,15 @@
 // Exportar: `tableSpecFrom(cols, visibleKeys, rows, totals, { title, totalsLabel, empty })`
 // devuelve el bloque `tables[i]` de ReportDoc con `hidden: true` en las columnas
 // apagadas, y ReportDoc las deja fuera del papel, del Excel y del CSV.
-// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Usa: SortTh.jsx, adminOrders.js, icons.jsx, ui/ErrorState.jsx, useColumns.js, useSortable.js, i18n/LanguageContext.jsx
 // Estilos: tables.css, ui/ui.css
 // Lo usan: AlertRules.jsx, AuditLog.jsx, CashDeposits.jsx, CatalogSync.jsx, MySales.jsx, OfflineRequests.jsx,
 //          OrdersTab.jsx, Patients.jsx y 8 más
 // Regla: Totales y paginación son del cliente salvo cuando la pantalla pasa filas ya paginadas por el servidor; la
 //        exportación usa `tableSpecFrom`, no las filas visibles.
+// F11b: paginación de serie de 15 filas (selector 15/25/50/100 en escritorio, recordado en `adm.dt.size.<id>`; 12 en teléfono);
+//        el encabezado pegado (`sticky`) funciona porque `.dt-wrap.fits` suelta el recorte cuando la tabla cabe a lo ancho.
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -132,8 +134,13 @@ export function tableSpecFrom(cols, visibleKeys, rows, totals, extra = {}) {
    (transform) un `position: fixed` queda recortado o descolocado. */
 const PHONE = 768;
 /** Filas por página de serie en pantalla ancha y en teléfono (F11). */
-const AUTO_PAGE = 25;
+const AUTO_PAGE = 15;
+const AUTO_SIZES = [15, 25, 50, 100];
 const PHONE_PAGE = 12;
+/** F11b: el tamaño de página elegido por la persona se recuerda por tabla (solo preferencia visual). */
+const sizeKey = (id) => `adm.dt.size.${id}`;
+const readSize = (id) => { if (!id) return null; try { const n = Number(localStorage.getItem(sizeKey(id))); return AUTO_SIZES.includes(n) ? n : null; } catch { return null; } };
+const writeSize = (id, n) => { if (!id) return; try { localStorage.setItem(sizeKey(id), String(n)); } catch { /* sin almacenamiento */ } };
 /** Columnas `level: 3` que se ven en la línea de meta del teléfono; el resto, tras «+n». */
 const PHONE_META = 2;
 function popHost() {
@@ -241,12 +248,15 @@ export default function DataTable({
   const visible = columns.visible;
   // ── Ampliaciones opt-in (F2) ──
   const [pageIx, setPageIx] = useState(0);
-  const [sizeOv, setSizeOv] = useState(null);
+  const [sizeOv, setSizeOv] = useState(() => (pageSize === undefined && !maxHeight ? readSize(id) : null));
   const phone = usePhone();
   // F11: sin `pageSize` y sin `maxHeight`, paginación de serie (25; 12 en teléfono) solo cuando hay más filas que una página.
   const autoPaged = pageSize === undefined && !maxHeight;
   const basePage = pageSize === 0 ? 0 : pageSize || (autoPaged ? AUTO_PAGE : 0);
-  const size = basePage ? sizeOv || (phone ? Math.min(basePage, PHONE_PAGE) : basePage) : 0;
+  // F11b: en teléfono la página es de 12 como máximo salvo que la persona haya elegido otra; en escritorio, 15 de serie (caben en la
+  // ventana con el paginador a la vista) y «Filas por página» deja pasar a 25, 50 o 100 (se recuerda por tabla).
+  const size = basePage ? (autoPaged && !phone && sizeOv) || (!autoPaged && sizeOv) || (phone ? Math.min(basePage, PHONE_PAGE) : basePage) : 0;
+  const sizeChoices = Array.isArray(pageSizes) && pageSizes.length > 1 ? pageSizes : autoPaged ? AUTO_SIZES : null;
   const totalRows = sorted.rows.length;
   const lastPage = size ? Math.max(0, Math.ceil(totalRows / size) - 1) : 0;
   const page = Math.min(pageIx, lastPage);
@@ -263,8 +273,21 @@ export default function DataTable({
   const flipMore = (k) => setOpenMore((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const onKey = (r) => (e) => { if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); onRowClick(r); } };
   const colSpan = Math.max(1, visible.length);
+  // F11b: cabecera pegada. Mientras la tabla CABE en su ancho, la caja no es un contenedor de desplazamiento (`.fits`) y los `th`
+  // se pegan bajo la barra superior al bajar la página; si es más ancha, conserva su desplazamiento lateral.
+  const wrapRef = useRef(null);
+  const [fits, setFits] = useState(false);
+  useLayoutEffect(() => {
+    const w = wrapRef.current; const tb = w?.querySelector("table");
+    if (!w || !tb) return undefined;
+    const check = () => setFits(tb.scrollWidth <= w.clientWidth + 1);
+    check();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(check); ro.observe(w); ro.observe(tb);
+    return () => ro.disconnect();
+  }, [visible.length, shownRows.length, phone]);
   const cell = (c, r) => {
-    if (typeof c.render === "function") { const out = c.render(r); return out == null || out === "" ? <span className="dt-empty">—</span> : out; }
+    if (typeof c.render === "function") { const out = c.render(r); return out == null || out === "" ? (c.type === "action" ? null : <span className="dt-empty">—</span>) : out; }
     const v = rawOf(c, r);
     const text = formatCell(v, c.type, lang, t);
     if (text === "") return <span className="dt-empty">—</span>;
@@ -302,7 +325,7 @@ export default function DataTable({
           return (
             <Fragment key={k}>
               <tr className={cls || undefined} onClick={clickable ? () => onRowClick(r) : undefined} onKeyDown={clickable ? onKey(r) : undefined} tabIndex={clickable ? 0 : undefined} title={clickable ? rowTitle || t("adm.tbl.openRow") : undefined}>
-                {visible.map((c) => <td key={c.key} data-label={c.header} data-lvl={cards && c.level != null ? c.level : undefined} data-extra={extraKeys.has(c.key) ? "1" : undefined} style={cards && c.level === 3 ? { order: metaOrder.get(c.key) ?? 40 } : undefined} className={cellCls(c, r) || undefined}>{cell(c, r)}</td>)}
+                {visible.map((c) => <td key={c.key} data-label={c.header} data-lvl={cards && c.level != null ? c.level : undefined} data-extra={extraKeys.has(c.key) ? "1" : undefined} data-act={c.type === "action" ? "1" : undefined} style={cards && c.level === 3 ? { order: metaOrder.get(c.key) ?? 40 } : undefined} className={cellCls(c, r) || undefined}>{cell(c, r)}</td>)}
                 {cards && <td className="dt-br" aria-hidden="true" />}
                 {cards && extraKeys.size > 0 && !clickable && (
                   <td className="dt-more adm-noprint">
@@ -330,15 +353,15 @@ export default function DataTable({
   const tools = [];
   // Estados: error sin filas → sustituye a la tabla; error con filas → aviso ámbar encima.
   const errorBlock = error ? <div className="dt-state"><ErrorState error={error} onRetry={onRetry} stale={data.length > 0} compact={data.length > 0} /></div> : null;
-  const pager = size && (!autoPaged || totalRows > size) ? (
+  const pager = size && (!autoPaged || totalRows > Math.min(size, basePage)) ? (
     <div className="dt-extra adm-noprint">
       <span className="dt-pager-range">{totalRows ? t("adm.ux.pageRange", { from: page * size + 1, to: Math.min(totalRows, page * size + size), total: totalRows }) : ""}</span>
       <span className="dt-pager">
-        {Array.isArray(pageSizes) && pageSizes.length > 1 && (
+        {sizeChoices && !phone && (
           <label>
             <span className="ux-sr">{t("adm.ux.rowsPerPage")}</span>
-            <select value={size} onChange={(e) => { setSizeOv(Number(e.target.value)); setPageIx(0); }} title={t("adm.ux.rowsPerPage")}>
-              {pageSizes.map((n) => <option key={n} value={n}>{n}</option>)}
+            <select value={size} onChange={(e) => { const n = Number(e.target.value); setSizeOv(n); if (autoPaged) writeSize(id, n); setPageIx(0); }} title={t("adm.ux.rowsPerPage")}>
+              {(sizeChoices.includes(size) ? sizeChoices : [...sizeChoices, size].sort((a, b) => a - b)).map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
         )}
@@ -375,7 +398,7 @@ export default function DataTable({
       {error && data.length === 0 ? errorBlock : (
         <>
           {errorBlock}
-          {maxHeight ? <div className={`acc-scroll dt-scroll ${sticky ? "sticky" : ""}`} style={{ maxHeight }}>{table}</div> : <div className="dt-wrap">{table}</div>}
+          {maxHeight ? <div className={`acc-scroll dt-scroll ${sticky ? "sticky" : ""}`} style={{ maxHeight }}>{table}</div> : <div ref={wrapRef} className={`dt-wrap ${sticky && fits ? "fits" : ""}`.trim()}>{table}</div>}
           {pager}
         </>
       )}

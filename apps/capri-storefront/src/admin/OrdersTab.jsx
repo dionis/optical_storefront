@@ -21,7 +21,7 @@
 //     lista de la página, las mismas columnas que el CSV de antes.
 // La paginación sigue en el servidor (20 por página): los totales son los de la página.
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `orders` (Pedidos) · grupo Comercial · dueño y superadmin
 // Lee: GET /admin/costing/orders/:id, /admin/order-board, /admin/prescriptions/:id (rutas detectadas en el código; las
 //      de lectura pasan por useAdminQuery/adminCache)
@@ -43,7 +43,7 @@ import { fetchOrderCost, marginTone } from "./adminCosting.js";
 import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
 import DataTable from "./DataTable.jsx";
-import { Drawer, ErrorState, FormRow, PageHeader, Section } from "./ui/index.js";
+import { Drawer, ErrorState, FilterFold, FormRow, PageHeader, Section } from "./ui/index.js";
 import { useLazySalePanel } from "./ui/useLazySalePanel.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
@@ -452,7 +452,7 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
       <span className="ord-deliv"><Icon name={o.shipping_address?.city ? "truck" : "store"} size={13} />{o.shipping_address?.city || t("adm.ord.pickup")}</span>) },
     { key: "total", header: t("adm.col.total"), level: 2, type: "money", get: (o) => Number(o.total) || 0, render: (o) => fmtMoney(o.total, o.currency_code, lang), totalRender: (v) => fmtMoney(v, cur, lang) },
     { key: "stage", header: t("adm.ord.colStage"), level: 3, phoneRank: 2, get: (o) => (o.terminal && o.terminal !== "payment_pending" ? t(TERMINAL_BY_KEY[o.terminal].label) : t(STAGE_BY_KEY[o.stage]?.label || o.stage)), render: (o) => <StageBadge order={o} /> },
-    { key: "advance", header: t("adm.ord.colAdvance"), level: 3, type: "action", always: true, render: (o) => ((o.next_stages || []).length ? <StageControl order={o} busy={busyId === o.id} onMove={(target, opts) => move(o, target, opts)} /> : <span className="ord-noadv" aria-hidden="true" />) },
+    { key: "advance", header: t("adm.ord.colAdvance"), level: 3, type: "action", always: true, render: (o) => ((o.next_stages || []).length ? <StageControl order={o} busy={busyId === o.id} onMove={(target, opts) => move(o, target, opts)} /> : null) },
   ], [t, lang, busyId, sf.stores, cur]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const scopeText = sf.isAll ? t("adm.ex.scope.all") : sf.isWeb ? t("adm.ex.scope.web") : `${sf.store?.code || ""} ${sf.store?.name || ""}`.trim();
@@ -462,14 +462,22 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
       <PageHeader title={t("adm.ord.title")} icon="orders" subtitle={t("adm.f6.ord.sub")}
         meta={<span className="muted ord-scope"><Icon name="calendar" size={12} /> {scopeText} · {allDates ? t("adm.f6.ord.allDates") : `${per.from} → ${per.to}`}</span>} />
 
-      <div className="adm-card ord-filters">
-        <FormRow label={t("adm.f6.ord.searchLbl")}>
-          <span className="adm-find compact" title={t("adm.ord.searchTitle")}>
-            <Icon name="search" size={15} />
-            <input placeholder={t("adm.ord.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
-            {query && <button type="button" className="adm-find-x" title={t("adm.ord.clear")} aria-label={t("adm.ord.clear")} onClick={() => setQuery("")}><Icon name="close" size={12} /></button>}
-          </span>
-        </FormRow>
+      <FilterFold className="adm-card ord-filters" count={[stage, terminal, rx, seller].filter(Boolean).length}
+        lead={(
+          <FormRow label={t("adm.f6.ord.searchLbl")}>
+            <span className="adm-find compact" title={t("adm.ord.searchTitle")}>
+              <Icon name="search" size={15} />
+              <input placeholder={t("adm.ord.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+              {query && <button type="button" className="adm-find-x" title={t("adm.ord.clear")} aria-label={t("adm.ord.clear")} onClick={() => setQuery("")}><Icon name="close" size={12} /></button>}
+            </span>
+          </FormRow>
+        )}
+        tail={(
+          <div className="ord-filter-actions">
+            {hasFilters && <button type="button" className="ux-btn" onClick={() => { setStage(""); setTerminal(""); setRx(""); setSeller(""); setQuery(""); }}><Icon name="close" size={14} />{t("adm.ord.clearFilters")}</button>}
+            <button type="button" className="ux-btn" onClick={() => setReloadKey((k) => k + 1)} title={t("adm.sec.refresh")} aria-label={t("adm.sec.refresh")}><Icon name="refresh" size={15} /></button>
+          </div>
+        )}>
         <FormRow label={t("adm.ord.stage")}>
           <select className="ux-input" value={stage} onChange={(e) => setStage(e.target.value)}>
             <option value="">{t("adm.ord.allF")}</option>
@@ -496,11 +504,7 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
             {sellers.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
           </select>
         </FormRow>
-        <div className="ord-filter-actions">
-          {hasFilters && <button type="button" className="ux-btn" onClick={() => { setStage(""); setTerminal(""); setRx(""); setSeller(""); setQuery(""); }}><Icon name="close" size={14} />{t("adm.ord.clearFilters")}</button>}
-          <button type="button" className="ux-btn" onClick={() => setReloadKey((k) => k + 1)} title={t("adm.sec.refresh")} aria-label={t("adm.sec.refresh")}><Icon name="refresh" size={15} /></button>
-        </div>
-      </div>
+      </FilterFold>
 
       {allDates && (
         <p className="ord-alldates muted"><Icon name="info" size={13} /> {t("adm.f6.ord.allDatesNote")} <button type="button" className="ux-btn" onClick={() => setAllDates(false)}>{t("adm.f6.ord.useBar")}</button></p>
@@ -513,7 +517,7 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
         <div ref={tableRef}>
           <DataTable
             id="orders" cols={cols} rows={orders} rowKey="id" totals={totals} totalsLabel={t("adm.f6.ord.pageTotal", { n: orders.length })}
-            loading={loading} skeleton refreshing={loading && orders.length > 0} cards dense
+            loading={loading} skeleton refreshing={loading && orders.length > 0} cards dense pageSize={0}
             emptyText={hasFilters ? t("adm.ord.noResults") : t("adm.ord.noneInRange")} emptyIcon="orders"
             onRowClick={(o) => setOpenId(o.id)} rowTitle={t("adm.sd.openHint")} activeKey={openId}
           />

@@ -1355,3 +1355,10 @@ adm.wsc.err.offline
 - Sin cabeceras de tabla pegadas a nivel de página.
 - `PosNav` de Nueva venta no se pasó a `ActionBar` (ya era pegado).
 
+## F11b. Lo que queda
+
+- Medido solo con el simulador (102 ventas): con datos reales, repetir la medición en vivo (statement, security, cash, logbook, finreport).
+- `PriceMatrix` conserva su caja interior (`.pm-scroll`, F7); no se tocó.
+- La vista Reglas y comisiones de Productos y precios no se pinta con el simulador (falta `commissions`), así que el cambio de `FramesSection` solo está verificado por compilación.
+- `PosNav` no se tocó (21/21 visible).
+- A 1280x720 (no es objetivo) quedan sobre 1,6: statement 1,97, costs 2,00, profile 2,03, storestatus 1,93, salesboard 1,91, reconcile 1,88.

@@ -42,8 +42,11 @@ function salesList(q) {
 }
 function orderBoard(q) {
   const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
-  const orders = SALES.filter((s) => inRange(s, from, to, st)).map((s) => ({ id: s.order_id, number: s.number, stage: s._stage, terminal: null, created_at: s.sold_at, channel: s.channel, total: s.total, customer: s.customer, next_stages: [], establishment_id: s.establishment_id }));
-  return { orders, count: orders.length, truncated: false, scan_limit: 300 };
+  const all = SALES.filter((s) => inRange(s, from, to, st)).map((s) => ({ id: s.order_id, number: s.number, stage: s._stage, terminal: null, created_at: s.sold_at, channel: s.channel, total: s.total, customer: s.customer, next_stages: [], establishment_id: s.establishment_id }));
+  // F11b: como el servidor real, pagina con limit/offset y `count` es el total (antes devolvía las 102 y la tabla pintaba todas).
+  const off = Number(q.offset) || 0, lim = Number(q.limit) || all.length;
+  const orders = all.slice(off, off + lim);
+  return { orders, count: all.length, truncated: false, scan_limit: 300 };
 }
 function cashReport(q) {
   const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);

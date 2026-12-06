@@ -89,3 +89,10 @@
   .sb-acc { break-inside: avoid; }
   .sb-two { grid-template-columns: 1fr; }
 }
+
+/* F11b: la tabla por período ya no es una caja de 300 px con desplazamiento propio: va tras «Ver tabla por período (n)» y, abierta, la página
+   es la que se desplaza; el gráfico ocupa todo el ancho. Sin el aire doble entre las secciones plegables. */
+.sb-two { grid-template-columns: minmax(0, 1fr); }
+.sb-tbl-fold > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: var(--adm-fw-bold, 700); font-size: var(--adm-fs-sm, 13px); color: var(--adm-accent-ink, var(--adm-ink)); }
+.sb-tbl-fold > summary:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }
+.sb-accs > .ux-sec + .ux-sec { margin-top: 0; }

@@ -2,7 +2,7 @@
 // dueño (pestaña Precios, guardada solo en su navegador) en precio base real de
 // la web y de todas las tiendas. Primero muestra el plan; aplicar es otro paso.
 // Backend: POST /admin/store-pricing/import (lib/price-import.ts).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Escribe: POST /admin/store-pricing/import (toda escritura invalida la caché por prefijo)
 // Usa: adminOrders.js, adminStores.js, icons.jsx, priceStore.js, components/Feedback.jsx, i18n/LanguageContext.jsx
 // Lo usan: Stores.jsx, pricing/RulesView.jsx
@@ -13,6 +13,7 @@ import { money } from "./adminOrders.js";
 import { rawOverrides } from "./priceStore.js";
 import { importOwnerPrices } from "./adminStores.js";
 import Icon from "./icons.jsx";
+import { Section } from "./ui/index.js";
 
 const hasAny = (o) => o && ["frames", "cases", "lens", "materials", "treatments", "usage"].some((k) => o[k] && Object.keys(o[k]).length);
 
@@ -69,8 +70,7 @@ export default function PriceImport() {
   const lensCount = plan ? plan.lens.base.length + plan.lens.photo.length + plan.lens.ar.length : 0;
 
   return (
-    <div className="adm-card">
-      <h3><Icon name="upload" size={16} />{t("adm.priceImport.title")}</h3>
+    <Section title={t("adm.priceImport.title")} icon="upload" level={3} collapsible defaultOpen={false} rememberAs="stores.priceimport">
       <p className="adm-sub">{t("adm.priceImport.intro")}</p>
       <div className="adm-pricing-row">
         <button className="btn-sm primary" disabled={busy || !hasAny(local)} onClick={() => analyse(local)}>{t("adm.priceImport.fromBrowser")}</button>
@@ -111,6 +111,6 @@ export default function PriceImport() {
           </div>
         </div>
       )}
-    </div>
+    </Section>
   );
 }

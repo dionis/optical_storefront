@@ -24,7 +24,7 @@
 //   · «Entradas posteriores al mes» (LateEntriesSection.jsx): el rastro de lo que entró después de terminar el mes
 //     (`late_entries` del servidor; solo lectura e informativo: no cambia ninguna cifra de este estado).
 // F11 (6-dic-2026): los grupos de gasto del estado de resultados nacen plegados (se ve cada total; un clic abre las partidas).
-// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Lee: GET /admin/pos/context (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Usa: AddLateTicketButton.jsx, LateEntriesSection.jsx, ui/useLazySalePanel.jsx, CostBreakdown.jsx, GlobalFilterBar.jsx, Reconcile.jsx, StoreAccounts.jsx, StoreFilter.jsx, adminApi.js,
 //      adminCache.js, adminOrders.js, exportUtils.js y 9 más
@@ -106,6 +106,10 @@ function Skeleton() {
 const TABS = ["state", "accounts", "payments", "schedule"];
 const MAX_MONTHS = 12;
 const readTab = () => { try { const v = localStorage.getItem("adm_sms_tab"); return TABS.includes(v) ? v : "state"; } catch { return "state"; } };
+// F11b: «Ver detalle línea por línea» (las líneas, las partidas y el total gris); la preferencia se recuerda por persona.
+const readDetail = () => { try { return localStorage.getItem("adm.sms.detail") === "1"; } catch { return false; } };
+const saveDetail = (v) => { try { localStorage.setItem("adm.sms.detail", v ? "1" : "0"); } catch { /* sin almacenamiento */ } };
+const SUMMARY_KINDS = new Set(["section", "sub", "total", "key"]);
 const saveTab = (v) => { try { localStorage.setItem("adm_sms_tab", v); } catch { /* sin almacenamiento: la pestaña no se recuerda */ } };
 
 /**
@@ -165,6 +169,8 @@ export default function StoreMonthStatement({ me, go }) {
   }, [store, span.from, span.to, tick, rev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [wide, setWide] = useState(false);
+  const [detail, setDetail] = useState(readDetail);
+  const flipDetail = () => setDetail((d) => { saveDetail(!d); return !d; });
   const [closed, setClosed] = useState({});
   const [showNone, setShowNone] = useState(false);
   const loading = (state === "loading" || state === "idle") && !data;
@@ -200,6 +206,7 @@ export default function StoreMonthStatement({ me, go }) {
       ) : money$;
       const plain = r.kind === "item";
       const cells = { a: r.kind === "group" ? money$ : cogsBtn, p: plain ? "" : pctText(r.pct), prev: plain || r.prev === undefined ? "" : acc(r.prev, m), v: plain ? "" : varText(r, m) };
+      if (!detail && !SUMMARY_KINDS.has(r.kind)) return null; // F11b: resumen = secciones, subtotales y totales; el resto, tras «Ver detalle»
       const open = closed[r.key] === false; // F11: los grupos de gasto nacen plegados (su total se ve); «false» = el usuario lo abrió
       if (r.kind === "item" && closed[r.group] !== false) return null;
       return {
@@ -207,15 +214,14 @@ export default function StoreMonthStatement({ me, go }) {
         toggle: r.kind === "group" ? { open, onToggle: () => setClosed((c) => ({ ...c, [r.key]: open })), label: t("adm.sms.expandGroup", { g: r.label }) } : undefined,
       };
     }).filter(Boolean);
-  }, [data, rows, closed, store, span.from, span.to, m, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, rows, closed, detail, store, span.from, span.to, m, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const prevWord = multi ? t("adm.sms.vsPrevPeriod") : t("adm.sms.vsPrev");
 
   return (
     <div className="sms-root" data-testid="store-month-statement">
       <div className="sms-top">
         <div>
-          <h2>{t("adm.sms.title")} <Badge tone="neutral" icon="calendar" className="sms-open-badge">{t("adm.late.open")}</Badge><HelpTip variant="info" title={t("adm.late.open")} body={t("adm.late.openHelp")} /></h2>
-          <p className="adm-sub">{t("adm.sms.sub")}</p>
+          <h2>{t("adm.sms.title")} <Badge tone="neutral" icon="calendar" className="sms-open-badge">{t("adm.late.open")}</Badge><HelpTip variant="info" title={t("adm.late.open")} body={t("adm.late.openHelp")} /><HelpTip variant="info" title={t("adm.sms.title")} body={t("adm.sms.sub")} /></h2>
         </div>
         <div className="sms-actions adm-noprint">
           <AddLateTicketButton me={who} go={go} month={span.to} storeId={store === "all" ? "" : store} from={{ tab: "statement" }} className="adm-btn primary" />
@@ -271,7 +277,7 @@ export default function StoreMonthStatement({ me, go }) {
       <div className="sms-tabs adm-noprint" role="tablist" aria-label={t("adm.sms.tabs")} data-testid="sms-tabs">
         {TABS.map((k) => (
           <button key={k} type="button" role="tab" id={`sms-tab-${k}`} aria-selected={tab === k} aria-controls="sms-panel" tabIndex={tab === k ? 0 : -1} className={tab === k ? "on" : ""} onClick={() => pickTab(k)}
-            onKeyDown={(e) => { const i = TABS.indexOf(k); if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const n = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length]; pickTab(n); document.getElementById(`sms-tab-${n}`)?.focus(); } }}
+            onKeyDown={(e) => { const i = TABS.indexOf(k); if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) { e.preventDefault(); const n = e.key === "Home" ? TABS[0] : e.key === "End" ? TABS[TABS.length - 1] : TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length]; pickTab(n); document.getElementById(`sms-tab-${n}`)?.focus(); } }}
             data-testid={`sms-tab-${k}`}>{t(`adm.sms.tab.${k}`)}</button>
         ))}
       </div>
@@ -323,8 +329,11 @@ export default function StoreMonthStatement({ me, go }) {
           {/* ───────── 1 · Estado de resultados ───────── */}
           <section className="sms-block" aria-labelledby="sms-b1">
             <div className="sms-block-head">
-              <div><h3 id="sms-b1">{t("adm.sms.b1.title")}</h3><p>{t("adm.sms.b1.sub")}</p></div>
-              <button type="button" className="adm-btn ghost sms-cols-btn" onClick={() => setWide((w) => !w)} aria-pressed={wide}>{wide ? t("adm.sms.lessCols") : t("adm.sms.moreCols")}</button>
+              <div><h3 id="sms-b1">{t("adm.sms.b1.title")} <HelpTip variant="info" title={t("adm.sms.b1.title")} body={t("adm.sms.b1.sub")} /></h3></div>
+              <span className="sms-block-tools adm-noprint">
+                <button type="button" className="adm-btn ghost sms-cols-btn" onClick={flipDetail} aria-pressed={detail} data-testid="sms-detail">{detail ? t("adm.f11b.sms.hideDetail") : t("adm.f11b.sms.showDetail")}</button>
+                <button type="button" className="adm-btn ghost sms-cols-btn" onClick={() => setWide((w) => !w)} aria-pressed={wide}>{wide ? t("adm.sms.lessCols") : t("adm.sms.moreCols")}</button>
+              </span>
             </div>
             {!data.income.sales_count.value && !data.fixed.groups.length && !data.variable.total.amount && <p className="sms-empty">{t("adm.sms.emptyMonth")}</p>}
             <StatementTable
@@ -336,10 +345,10 @@ export default function StoreMonthStatement({ me, go }) {
               rows={statementRows}
             />
             <ReconcileBand me={me} go={go} over={{ from: `${span.from}-01`, to: monthEnd(span.to), store: store === "all" ? "" : store }} />
-            <div className="sms-total-band" data-testid="sms-total-cost">
+            {detail && <div className="sms-total-band" data-testid="sms-total-cost">
               <div><small>{t("adm.sms.r.totalCost")}</small><b className="num">{m(data.total_cost.amount)}</b></div>
               <p>{t("adm.sms.r.totalCostParts", { a: m(data.cogs.total.amount), b: m(data.variable.total.amount), c: m(data.fixed.total.amount) })}</p>
-            </div>
+            </div>}
             <p className="sms-be">
               <b>{t("adm.sms.r.breakEven")}: {data.break_even.sales === null ? "—" : m(data.break_even.sales)}</b>{" "}
               <span>{data.break_even.sales === null ? t("adm.sms.r.breakEvenNone") : data.break_even.reached ? t("adm.sms.r.breakEvenOver", { v: m(data.break_even.gap) }) : t("adm.sms.r.breakEvenGap", { v: m(Math.abs(data.break_even.gap)) })}</span>
@@ -412,14 +421,17 @@ export default function StoreMonthStatement({ me, go }) {
           {/* ───────── avisos y cuadre ───────── */}
           {tab === "state" && (<>
           <LateEntriesSection data={data.late_entries ?? null} onOpenSale={(id) => salePanel.open(id)} scopeName={scopeName(data, t)} span={span} />
-          <section className="sms-block notes" aria-labelledby="sms-b4">
-            <div className="sms-block-head"><div><h3 id="sms-b4">{t("adm.sms.notes")}</h3></div></div>
-            <p className={`sms-recon-state ${data.ok_reconciles ? "ok" : "bad"}`} role="status" data-testid="sms-reconciles">
-              <span aria-hidden="true">{data.ok_reconciles ? "✓" : "✕"}</span> {data.ok_reconciles ? t("adm.sms.recon.ok") : t("adm.sms.recon.bad", { n: data.reconciliation.differences.length })}
-            </p>
+          {/* F11b: avisos plegados (la frase «Cuadra / No cuadra» queda a la vista en la cabecera; abiertos de serie si no cuadra) */}
+          <details className="sms-block notes sms-fold" key={data.ok_reconciles ? "ok" : "bad"} open={!data.ok_reconciles}>
+            <summary>
+              <h3 id="sms-b4">{t("adm.sms.notes")}</h3>
+              <span className={`sms-recon-state ${data.ok_reconciles ? "ok" : "bad"}`} role="status" data-testid="sms-reconciles">
+                <span aria-hidden="true">{data.ok_reconciles ? "✓" : "✕"}</span> {data.ok_reconciles ? t("adm.sms.recon.ok") : t("adm.sms.recon.bad", { n: data.reconciliation.differences.length })}
+              </span>
+            </summary>
             {!data.ok_reconciles && <ul className="sms-notes">{data.reconciliation.differences.map((x) => <li key={x.id}>{t("adm.sms.recon.check", { id: x.id, a: m(x.a), b: m(x.b), d: acc(x.diff, m) })}</li>)}</ul>}
             <ul className="sms-notes">{data.notes.map((n) => <li key={n.code} className={n.severity}>{n.text}</li>)}</ul>
-          </section>
+          </details>
           </>)}
         </div>
       )}

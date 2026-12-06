@@ -19,7 +19,7 @@
 // lo mismo con los mismos cuerpos (posApi.js). Nuevo: las cajas abiertas de DÍAS ANTERIORES salen arriba con «Cerrar
 // caja» (cashModel.js · staleOpenSessions) y el cierre muestra esperado · contado · diferencia (CashClosePanel.jsx).
 // F11 (6-dic-2026): «Abrir caja» y «Registrar» van en una barra pegada abajo; el formulario de movimiento se lleva a la vista al abrirse.
-// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `cash` (Caja) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/pos/cash-sessions, /admin/pos/context (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -177,7 +177,7 @@ export default function PosCash({ me }) {
 
   return (
     <div className="adm-section pos">
-      <PageHeader title={t("adm.tab.cash")} icon="wallet" help={{ topic: "cash.session" }} subtitle={view === "day" ? t("adm.cash.storeSub") : undefined} meta={whereNote} actions={tillPick} />
+      <PageHeader title={t("adm.tab.cash")} icon="wallet" help={view === "day" ? { topic: "cash.session", title: t("adm.tab.cash"), body: t("adm.cash.storeSub") } : { topic: "cash.session" }} meta={whereNote} actions={tillPick} />
       <SubTabs value={view} onChange={setView} items={[{ key: "day", icon: "wallet", label: t("adm.cash.tab.day") }, { key: "deposits", icon: "dollar", label: t("adm.cash.tab.deposits") }, { key: "report", icon: "history", label: t("adm.cash.tab.report") }]} />
       {view === "report" && <CashReport ctx={ctx} me={who} />}
       {view === "deposits" && <CashDeposits ctx={ctx} isAdmin={isAdmin} store={isAll || isWeb ? "" : storeId} />}
@@ -292,7 +292,7 @@ export default function PosCash({ me }) {
       )}
 
       {view === "day" && !noData && (
-        <Section title={t("adm.cash.history")} icon="history" level={3}>
+        <Section title={t("adm.cash.history")} icon="history" level={3} collapsible defaultOpen={false} rememberAs="cash.history" summary={<Badge tone="neutral">{t("adm.tbl.rows", { n: history.length })}</Badge>}>
           <DataTable id="cash-history" cols={historyCols} rows={history} rowKey="id" cards dense defaultSort={{ key: "closed_at", dir: "desc" }}
             totals={histTotals} totalsLabel={t("adm.tbl.total")} emptyText={t("adm.cash.none")} emptyIcon="history" />
         </Section>

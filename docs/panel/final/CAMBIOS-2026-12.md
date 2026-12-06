@@ -89,3 +89,6 @@ Build de producción final, API simulada, **las 35 pestañas** con los cuatro ro
 
 Solo presentación: ningún cálculo, permiso ni cuerpo de escritura cambió. Nuevos: `ui/ActionBar`, `ui/usePhone`, `Section rememberAs`, `TabPanel keep`, `DataTable` compacto en teléfono. Interruptores de un clic optimistas en Tiendas, Vendedores, Referidos y Configuración del punto de venta (mismo `useOptimisticToggle`). Ver `INFORME-F11.md` en la raíz.
 
+## F11b (6-dic-2026). Menos desplazamiento, cierre
+
+Solo presentación. Nuevo `ui/FilterFold`; `DataTable` pagina de a 15 con selector y encabezado pegado; `PageHeader` manda el subtítulo a un «?» en teléfono; detalles plegados en Estado mensual y Reporte financiero; `pricing/FramesSection` sin cajas de 46vh. A 1440 todas las pantallas del simulador quedan en 1,57 ventanas o menos y a 390 en 3,09 o menos. Ver `INFORME-F11b.md`.

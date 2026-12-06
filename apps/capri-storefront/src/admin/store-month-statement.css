@@ -173,3 +173,41 @@
 .sms-late-line { font-size: var(--adm-fs-sm, 13px); color: var(--adm-muted); }
 .sms-late-note { margin: 0; padding: 8px 14px; font-size: var(--adm-fs-xs, 12px); color: var(--adm-muted); }
 .sms-late-ticket { font-weight: 700; margin-top: 0; }
+
+/* ── F11b · «Menos desplazamiento»: Estado mensual de una tienda ─────────────────────────────────────────────────── */
+/* Resumen compacto: las 8 cifras en dos filas, cabecera del documento en una línea, avisos plegados y el estado de resultados en
+   resumen (el detalle línea por línea va tras «Ver detalle línea por línea»). */
+.sms-cards { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; margin-bottom: 10px; }
+.sms-card { padding: 8px 12px; gap: 1px; }
+.sms-card > b { font-size: clamp(18px, 1.9vw, 23px); }
+.sms-doc-head { padding: 6px 14px; margin-bottom: 10px; gap: 4px 28px; }
+.sms-doc-head > div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.sms-doc-head small { display: inline; }
+.sms-doc-head i { display: inline; }
+.sms-block { padding: clamp(10px, 1.6vw, 16px); margin-bottom: 10px; }
+.sms-block-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.sms-total-band { margin-top: 10px; padding: 8px 14px; }
+.sms-total-band b { font-size: 20px; }
+.sms-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; cursor: pointer; list-style: none; min-height: 40px; align-content: center; }
+.sms-fold > summary::-webkit-details-marker { display: none; }
+.sms-fold > summary h3 { margin: 0; font-family: var(--adm-display); font-size: var(--adm-fs-lg, 16px); }
+.sms-fold > summary .sms-recon-state { margin: 0; }
+.sms-fold > summary:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }
+.sms-fold[open] > summary { margin-bottom: 8px; }
+@media (max-width: 768px) {
+  .sms-cards { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sms-card { padding: 6px 10px; }
+  .sms-doc-head { gap: 2px 14px; }
+}
+
+/* Las 8 cifras: 4 por fila desde 1000 px (dos filas completas, ninguna suelta); sin esa regla la 8.ª caía sola a una tercera fila. */
+@media (min-width: 1000px) { .sms-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sms-top { margin-bottom: 8px; }
+.sms-top .adm-sub { max-width: 110ch; }
+.sms-controls { margin-bottom: 8px; padding: 8px 14px; }
+.sms-root .ux-st th, .sms-root .ux-st td { padding-block: 5px; }
+.sms-root .ux-st .k-section th { padding-top: var(--adm-sp-2); }
+.sms-how { margin-bottom: 10px; }
+.sms-how summary { padding: 6px 14px; min-height: 36px; display: flex; align-items: center; }
+/* F11b: el bloque de avisos plegado es solo su cabecera de 40 px; sin relleno vertical sobrante. */
+.sms-fold:not([open]) { padding-top: 0; padding-bottom: 0; margin-bottom: 8px; }

@@ -69,7 +69,7 @@
 .frp-prep { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--adm-fs-xs, 12px); color: var(--adm-muted); }
 
 .frp-table-wrap { min-width: 0; border: 1px solid var(--adm-line); border-radius: var(--adm-radius); background: var(--adm-surface); padding: 8px 10px 10px; }
-.frp-table-tools { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.frp-table-tools { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
 .frp-scroll { overflow-x: auto; }
 .frp-table { width: 100%; border-collapse: collapse; font-size: var(--adm-fs-sm, 13px); }
 .frp-table thead th { position: sticky; top: 0; z-index: 1; background: var(--adm-navy-fill, #1F2A44); color: #fff; padding: 7px 8px; text-align: right; font-size: var(--adm-fs-xs, 12px); white-space: nowrap; }

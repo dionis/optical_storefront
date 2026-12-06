@@ -27,7 +27,7 @@
 // F10 (6-dic-2026): con el período global en un mes o rango PASADO, la cabecera lleva «Agregar ticket atrasado»
 // (AddLateTicketButton.jsx): abre Nueva venta con el último día de ese mes. Ojo: esta lista NO filtra por el período global (pide
 // las ventas más recientes de la tienda); el botón solo usa ese período para saber a qué mes agregar. Los meses no se congelan.
-// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `possales` (Ventas de tienda) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/pos/context, /admin/pos/customers, /admin/pos/sales, /admin/sales-analytics/sales (rutas detectadas en
 //      el código; las de lectura pasan por useAdminQuery/adminCache)
@@ -417,7 +417,7 @@ export default function PosSales({ me, params, go = null }) {
           id="pos-sales" cols={cols} columns={columns} rows={rows} rowKey="id" totals={totals} totalsLabel={t("adm.tbl.total")}
           defaultSort={{ key: "created_at", dir: "desc" }} loading={q.loading} skeleton refreshing={q.dim} cards emptyText={t("adm.pos.sales.empty")} emptyIcon="receipt"
           onRowClick={(s) => sp.open(s.id)} rowTitle={t("adm.sd.openHint")} activeKey={sp.saleId} rowClass={(s) => (s.status === "voided" ? "muted" : "")}
-          dense pageSize={25} pageSizes={[25, 50, 100]}
+          dense pageSize={15} pageSizes={[15, 25, 50, 100]}
           right={<ExportMenu title={t("adm.tab.possales")} name="ventas-tienda" report={report} />}
         >
           {econVisible && details.status === "loading" && <span className="dt-loading">{t("adm.tbl.completing")}</span>}

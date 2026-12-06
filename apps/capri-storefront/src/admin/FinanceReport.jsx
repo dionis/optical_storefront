@@ -27,7 +27,9 @@
 // modelo puro finance/categoryReport.js (scripts/test-category-report.mjs).
 // F10 (6-dic-2026): cuando el período es UN mes, la cabecera lleva «Agregar ticket atrasado» (AddLateTicketButton.jsx): abre Nueva
 // venta con el último día de ese mes. Los meses no se congelan (dueño, 6-dic-2026); ninguna cifra de esta pantalla cambia.
-// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
+// F11b (6-dic-2026): la tabla nace en resumen (secciones, subtotales y totales: utilidad bruta, utilidad neta, margen) y «Ver categorías y partidas» abre cada
+//      categoría (se recuerda por persona); con búsqueda o «Ver partidas» se ven siempre. Ninguna cifra cambia ni se pierde: todo sigue a un clic.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `finreport` (Contabilidad por categorías) · grupo Tiendas · dueño y superadmin
 // Lee: GET /admin/finance/category-report (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -73,6 +75,9 @@ export default function FinanceReport({ me, go = null }) {
   const [showZero, setShowZero] = useState(false);
   const [q, setQ] = useState("");
   const [openMap, setOpenMap] = useState({});
+  // F11b: la tabla nace en RESUMEN (secciones, subtotales y totales); «Ver categorías y partidas» la abre (se recuerda por persona).
+  const [lines, setLines] = useState(() => { try { return localStorage.getItem("adm.frp.lines") === "1"; } catch { return false; } });
+  const flipLines = () => setLines((v) => { try { localStorage.setItem("adm.frp.lines", v ? "0" : "1"); } catch { /* sin almacenamiento */ } return !v; });
   const tableRef = useRef(null);
 
   useEffect(() => { ls.set("adm.frp", { group, layout, detail, sel: sel ? [...sel] : null }); }, [group, layout, detail, sel]);
@@ -241,7 +246,8 @@ export default function FinanceReport({ me, go = null }) {
   useRegisterExport(doc ? { ...menuHandlers({ report, title: t("adm.frp.title"), name: "contabilidad-categorias" }), audiences: false } : null);
 
   // Las filas del modelo puro → filas de <StatementTable> (mismos textos de cifra que antes: `cellText`).
-  const stRows = rows.map((r) => {
+  const showLines = lines || detail || Boolean(q.trim());
+  const stRows = rows.filter((r) => showLines || (r.type !== "cat" && r.type !== "det")).map((r) => {
     if (r.type === "sec") return { key: `sec-${r.id}`, kind: "section", label: rowLabel(r) };
     const cells = Object.fromEntries(cols.map((c) => [c.key, cellText(r, c)]));
     cells.__pc = pct(r.pct);
@@ -360,7 +366,8 @@ export default function FinanceReport({ me, go = null }) {
           ) : (
             <div className="frp-table-wrap">
               <div className="frp-table-tools">
-                <button type="button" className="btn-xs" onClick={() => setAllOpen(!detail)}><Icon name={detail ? "chevronUp" : "chevronDown"} size={12} /> {detail ? t("adm.frp.collapseAll") : t("adm.frp.expandAll")}</button>
+                <button type="button" className="btn-xs" onClick={flipLines} aria-pressed={showLines} disabled={detail || Boolean(q.trim())} data-testid="frp-lines">{showLines ? t("adm.f11b.frp.hideLines") : t("adm.f11b.frp.showLines")}</button>
+                {showLines && <button type="button" className="btn-xs" onClick={() => setAllOpen(!detail)}><Icon name={detail ? "chevronUp" : "chevronDown"} size={12} /> {detail ? t("adm.frp.collapseAll") : t("adm.frp.expandAll")}</button>}
               </div>
               <div className="frp-scroll" ref={tableRef}>
                 <StatementTable

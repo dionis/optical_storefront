@@ -8,7 +8,7 @@
 // ni toca precios. La vista previa usa la MISMA función que la tienda
 // (data/showcase.js) sobre el número de modelos de cada marca.
 // Datos: GET/POST /admin/web-showcase (solo dueño y superadmin).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Lee: GET /admin/web-showcase (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Escribe: POST /admin/web-showcase (toda escritura invalida la caché por prefijo)
 // Usa: adminApi.js, icons.jsx, data/showcase.js, i18n/LanguageContext.jsx
@@ -19,6 +19,7 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { adminFetch } from "./adminApi.js";
 import { showcaseOrder } from "../data/showcase.js";
+import { Section } from "./ui/index.js";
 import "./web-showcase.css";
 
 const MODES = ["catalog", "brands", "random"];
@@ -94,8 +95,7 @@ export default function WebShowcaseCard({ demo = false }) {
   };
 
   return (
-    <div className="adm-card wsc">
-      <h3><Icon name="sparkles" size={16} />{t("adm.wsc.title")}</h3>
+    <Section className="wsc" title={t("adm.wsc.title")} icon="sparkles" level={3} collapsible defaultOpen={false} rememberAs="stores.showcase">
       <p className="adm-sub wsc-sub">{t("adm.wsc.sub")}</p>
 
       <div className="wsc-modes" role="radiogroup" aria-label={t("adm.wsc.modeAria")}>
@@ -180,6 +180,6 @@ export default function WebShowcaseCard({ demo = false }) {
         {msg && <span className={`wsc-msg ${msg.ok ? "ok" : "bad"}`} role="status">{msg.text}</span>}
       </div>
       <p className="adm-sub wsc-note"><Icon name="info" size={13} />{t("adm.wsc.note")}</p>
-    </div>
+    </Section>
   );
 }

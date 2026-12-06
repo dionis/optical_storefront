@@ -15,23 +15,25 @@
 //
 // Reglas del programa: useAdminQuery, Money y tPlural de ui/, mismas claves en es y en (parts/finance-f4.js).
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11b (6-dic-2026): las líneas del libro son un DataTable (15 por página; teléfono: fila de 2 líneas) y la comparación con el Estado mensual empieza plegada
+//      con su «Cuadra ✔» en la cabecera; Debe, Haber y resultado siguen en las cifras de arriba.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
+// Usa: DataTable.jsx (además de lo de abajo)
 // Pantalla: pestaña `journal` (Libro diario) · grupo Tiendas · dueño y superadmin; privilegio costs.view/manage
 // Lee: GET /admin/store-costs/journal (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Usa: GlobalFilterBar.jsx, StoreFilter.jsx, periodStore.js, ui/index.js, i18n/LanguageContext.jsx
 // Estilos: f4-reports.css
 // Lo usan: AdminDashboard.jsx
 // Regla: Libro diario en partida simple: Haber − Debe = resultado del mes, que debe igualar al Estado mensual.
-import { useCallback, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
-import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtRangeLabel, tPlural, useAdminQuery, usePhone } from "./ui/index.js";
+import DataTable from "./DataTable.jsx";
+import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
 import "./f4-reports.css";
 
-const SHOW = 25; // F9: 200 líneas medían ~47 000 px en el teléfono; F11: primera página de 25 (12 en teléfono); «Ver más» añade otras tantas (el CSV exporta todas)
-const SHOW_PHONE = 12;
 const errText = (e) => String(e?.reason || e?.message || e || "");
 const CHECK_KEYS = ["net_sales", "cogs", "variable", "fixed", "result"];
 
@@ -43,10 +45,6 @@ export default function Journal({ me }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);
   const per = usePeriodFilter();
-  const phone = usePhone();
-  const step = phone ? SHOW_PHONE : SHOW;
-  const [shown, setShown] = useState(0); // 0 = la primera página (el tamaño depende de la ventana)
-  const showN = shown || step;
   const store = sf.isAll ? "all" : sf.establishmentId || "all";
   const from = String(per.from || "").slice(0, 7);
   const to = String(per.to || "").slice(0, 7);
@@ -54,6 +52,16 @@ export default function Journal({ me }) {
   const d = q.data;
   const denied = q.status === "error" && /forbidden|403/.test(errText(q.error));
   const accName = (a) => (lang === "en" ? a.account_en : a.account_es) || a.code;
+  // F11b: las líneas del libro son un DataTable (15 por página en escritorio; en teléfono, 12 con fila de 2 líneas: cuenta + importe, y fecha/tienda/referencia).
+  const lineCols = useMemo(() => [
+    { key: "date", header: t("adm.f4.jr.col.date"), level: 3, phoneRank: 1, get: (l) => l.date },
+    { key: "account", header: t("adm.f4.jr.col.account"), level: 1, get: (l) => `${l.code} · ${accName(l)}`, render: (l) => (<>{l.code} · {accName(l)}{l.kind === "adjustment" ? <small><Badge tone="warn">{t("adm.f4.jr.kind.adjustment")}</Badge></small> : null}</>) },
+    { key: "store_code", header: t("adm.f4.jr.col.store"), level: 3, phoneRank: 2, get: (l) => l.store_code },
+    { key: "ref", header: t("adm.f4.jr.col.ref"), level: 3, phoneRank: 3, get: (l) => l.ref },
+    { key: "description", header: t("adm.f4.jr.col.desc"), level: 3, phoneRank: 4, get: (l) => l.description },
+    { key: "debit", header: t("adm.f4.jr.col.debit"), level: 2, type: "money", get: (l) => l.debit || 0, render: (l) => (l.debit ? <Money v={l.debit} dim={q.dim} /> : <span className="muted dt-empty">—</span>) },
+    { key: "credit", header: t("adm.f4.jr.col.credit"), level: 2, type: "money", get: (l) => l.credit || 0, render: (l) => (l.credit ? <Money v={l.credit} dim={q.dim} /> : <span className="muted dt-empty">—</span>) },
+  ], [t, lang, q.dim]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const report = useCallback(() => {
     if (!d) return null;
@@ -143,7 +151,7 @@ export default function Journal({ me }) {
             <span className="muted">{t("adm.f4.jr.single")}</span>
           </div>
 
-          <Section title={t("adm.f4.jr.compare")} icon="checkCircle" flush collapsible defaultOpen>
+          <Section title={t("adm.f4.jr.compare")} icon="checkCircle" flush collapsible defaultOpen={false} rememberAs="journal.compare" summary={d.ok_reconciles ? <Badge tone="ok" icon="checkCircle">{t("adm.rec.ok")}</Badge> : <Badge tone="bad" icon="alert">{t("adm.rec.notOk")}</Badge>}>
             <div className="adm-table-wrap">
               <table className="adm-table dense responsive f4-table" data-testid="jr-compare">
                 <thead><tr><th>{t("adm.f4.jr.col.account")}</th><th className="r">{t("adm.f4.jr.cmp.journal")}</th><th className="r">{t("adm.f4.jr.cmp.statement")}</th><th className="r">{t("adm.f4.jr.cmp.diff")}</th></tr></thead>
@@ -161,7 +169,7 @@ export default function Journal({ me }) {
             </div>
           </Section>
 
-          <Section title={t("adm.f4.jr.byAccount")} icon="clipboard" flush collapsible defaultOpen={false}>
+          <Section title={t("adm.f4.jr.byAccount")} icon="clipboard" flush collapsible defaultOpen={false} rememberAs="journal.accounts">
             <div className="adm-table-wrap">
               <table className="adm-table dense responsive f4-table" data-testid="jr-accounts">
                 <thead><tr><th>{t("adm.f4.jr.col.account")}</th><th className="r">{t("adm.f4.jr.col.debit")}</th><th className="r">{t("adm.f4.jr.col.credit")}</th></tr></thead>
@@ -181,30 +189,14 @@ export default function Journal({ me }) {
 
           <Section title={t("adm.f4.jr.entries")} subtitle={tPlural(t, "adm.f4.jr.linesN", d.lines.length)} icon="receipt" flush>
             {d.lines.length === 0 ? <EmptyState compact icon="receipt" title={t("adm.f4.jr.empty")} /> : (
-              <div className="adm-table-wrap">
-                <table className="adm-table dense responsive f4-table" data-testid="jr-lines">
-                  <thead><tr>
-                    <th>{t("adm.f4.jr.col.date")}</th><th>{t("adm.f4.jr.col.account")}</th><th>{t("adm.f4.jr.col.store")}</th><th>{t("adm.f4.jr.col.ref")}</th>
-                    <th>{t("adm.f4.jr.col.desc")}</th><th className="r">{t("adm.f4.jr.col.debit")}</th><th className="r">{t("adm.f4.jr.col.credit")}</th>
-                  </tr></thead>
-                  <tbody>
-                    {d.lines.slice(0, showN).map((l, i) => (
-                      <tr key={i} className={l.kind === "adjustment" ? "warn" : undefined}>
-                        <td data-label={t("adm.f4.jr.col.date")}>{l.date}</td>
-                        <td data-label={t("adm.f4.jr.col.account")}>{l.code} · {accName(l)}{l.kind === "adjustment" ? <small><Badge tone="warn">{t("adm.f4.jr.kind.adjustment")}</Badge></small> : null}</td>
-                        <td data-label={t("adm.f4.jr.col.store")}>{l.store_code}</td>
-                        <td data-label={t("adm.f4.jr.col.ref")}>{l.ref}</td>
-                        <td data-label={t("adm.f4.jr.col.desc")}>{l.description}</td>
-                        <td data-label={t("adm.f4.jr.col.debit")} className="r num">{l.debit ? <Money v={l.debit} dim={q.dim} /> : <span className="muted">—</span>}</td>
-                        <td data-label={t("adm.f4.jr.col.credit")} className="r num">{l.credit ? <Money v={l.credit} dim={q.dim} /> : <span className="muted">—</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot><tr><td data-label={t("adm.f4.jr.col.date")} colSpan={5}>{t("adm.f4.jr.total")}</td><td data-label={t("adm.f4.jr.col.debit")} className="r num"><Money v={d.totals.debit} dim={q.dim} /></td><td data-label={t("adm.f4.jr.col.credit")} className="r num"><Money v={d.totals.credit} dim={q.dim} /></td></tr></tfoot>
-                </table>
+              <div data-testid="jr-lines">
+                <DataTable
+                  id="journal-lines" bar={false} cols={lineCols} rows={d.lines} rowKey={(l, i) => i} cards dense
+                  rowClass={(l) => (l.kind === "adjustment" ? "warn" : "")}
+                  totals={{ debit: d.totals.debit, credit: d.totals.credit }} totalsLabel={t("adm.f4.jr.total")}
+                />
               </div>
             )}
-            {d.lines.length > showN && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setShown(showN + step)}>{t("adm.f4.jr.more", { n: Math.min(step, d.lines.length - showN) })}</button></p>}
           </Section>
         </div>
       )}

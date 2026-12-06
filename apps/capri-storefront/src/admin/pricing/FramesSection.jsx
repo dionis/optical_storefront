@@ -31,7 +31,7 @@
 // /admin/pricing/frames/across): se busca un modelo o un SKU y se ve lo que
 // cobra CADA tienda hoy en una sola fila, con el mismo cálculo de la caja. Ver
 // `AcrossBlock`.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026; F11b: las tablas ya no llevan caja con desplazamiento propio, la página desplaza y el encabezado queda pegado) ──
 // Lee: GET /admin/store-assortment/:id/products (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
 // Usa: DataTable.jsx, HelpTip.jsx, adminOrders.js, adminStores.js, icons.jsx, pricing/api.js, useStoreTheme.js,
@@ -838,7 +838,6 @@ function CostsBlock({ costs, overrides, store = "all", onCostSaved, onError }) {
         rowKey={(r) => r.sku}
         rowClass={(r) => (r.cost == null ? "pp-missing" : "")}
         dense
-        maxHeight="46vh"
         emptyIcon="prices"
         emptyText={t(onlyMissing ? "adm.price.frames.cost.noneMissing" : "adm.price.frames.cost.empty")}
         defaultSort={{ key: "margin", dir: "asc" }}
@@ -1101,7 +1100,6 @@ export default function FramesSection({ frames, store, storeId, onSaved, onError
           rows={frames.overrides}
           rowKey={(r) => `${r.kind}:${r.product_id}`}
           dense
-          maxHeight="46vh"
           emptyIcon="prices"
           emptyText={t("adm.price.frames.empty")}
           bar={frames.overrides.length > 0}

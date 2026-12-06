@@ -111,3 +111,66 @@ body:has(.adm-shell) .dlg { max-height: calc(100vh - 40px); max-height: calc(100
 
 /* F11: el pie de acciones de un panel lateral (Drawer) queda pegado abajo del propio panel, a la vista aunque el formulario sea largo. */
 .ux-panel-body .f8-foot { position: sticky; bottom: 0; z-index: 2; background: var(--adm-surface); padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+
+/* ── F11b · «Menos desplazamiento», segunda entrega ───────────────────────────────────────────────────────────────── */
+/* 1. Filtros plegados en teléfono (ui/FilterFold.jsx): el botón «Filtros (n)» ocupa una fila de 40 px; los campos van tras él. */
+.ux-ff { display: grid; gap: var(--adm-sp-2); }
+.ux-ff-btn { justify-content: flex-start; width: 100%; min-height: 40px; }
+.ux-ff-btn .ux-ff-chev { margin-left: auto; transition: transform var(--adm-dur-1, .12s); }
+.ux-ff-btn[aria-expanded="true"] .ux-ff-chev { transform: rotate(180deg); }
+.ux-ff-body { display: grid; gap: var(--adm-sp-3); }
+.ux-ff-body[hidden] { display: none; }
+
+/* 2. Una celda de acciones sin nada que mostrar no pinta ni etiqueta («Avanzar a:» vacío en la lista del teléfono). */
+@media (max-width: 768px) {
+  .adm-shell .dt .dt-table.dt-cards tbody tr:not(.dt-empty-row) > td[data-act="1"]::before { content: none; }
+  .adm-shell .dt .dt-table.dt-cards tbody tr:not(.dt-empty-row) > td[data-act="1"]:empty { display: none; }
+}
+
+/* 3. Cabecera de tabla pegada: cuando la tabla cabe en su ancho (DataTable pone `.fits`), la caja deja de ser un contenedor de
+   desplazamiento y los `th` se pegan bajo la barra superior mientras se baja la página. Una tabla más ancha que la caja conserva su
+   desplazamiento lateral (sin cabecera pegada). */
+.dt-wrap.fits { overflow-x: clip; }
+@media (min-width: 769px) {
+  .dt-wrap.fits .adm-table thead th { position: sticky; top: var(--adm-top-h, 50px); z-index: 3; }
+}
+.adm-card:has(.dt-wrap.fits), .ux-sec:has(.dt-wrap.fits), .ux-sec-body:has(.dt-wrap.fits) { overflow: visible; }
+
+/* 4. El hueco entre secciones de una página `f8-page` (rejilla con `gap`) se sumaba al margen de `.ux-sec + .ux-sec`: aire doble. */
+.f8-page > .ux-sec + .ux-sec, .ss-secs > .ux-sec + .ux-sec { margin-top: 0; }
+
+/* 5. Seguridad: los grupos de puntos en dos columnas desde 1200 px (cada columna se apila sola; las secciones no se comparan entre sí).
+   Las tres cifras de arriba bajan de alto (etiqueta y valor en una fila). */
+.f8-sec-cols { display: grid; gap: var(--adm-sp-3); grid-template-columns: minmax(0, 1fr); }
+.f8-sec-cols > .ux-sec { margin-top: 0; }
+@media (min-width: 1200px) {
+  .f8-sec-cols { display: block; column-count: 2; column-gap: var(--adm-sp-3); }
+  .f8-sec-cols > .ux-sec { break-inside: avoid; margin: 0 0 var(--adm-sp-3); }
+}
+.f8-page .adm-kpis:has(.adm-sec-kpi) { gap: var(--adm-sp-3); }
+.adm-sec-kpi { display: flex; align-items: baseline; justify-content: space-between; gap: var(--adm-sp-3); flex-wrap: wrap; padding-block: var(--adm-sp-2); }
+.adm-sec-kpi small { margin-bottom: 0; }
+
+/* 6. Lista compacta del teléfono: un dato de meta o de importe que solo trae «—» no ocupa sitio (ni su etiqueta). */
+@media (max-width: 768px) {
+  .adm-shell .dt .dt-table.dt-cards tbody tr:not(.dt-empty-row) > td:is([data-lvl="2"], [data-lvl="3"]):has(> .dt-empty:only-child) { display: none; }
+}
+
+/* 7. Cabecera de sección (ui/Section.jsx) más baja: 48 px en escritorio (antes 56) y, en teléfono, la flecha queda en la fila del título
+   (antes caía a una tercera fila con el resumen en medio). Seguimos ≥ 40 px de alto táctil. */
+@media (min-width: 769px) {
+  .ux-sec-head { min-height: 48px; padding-block: var(--adm-sp-2); }
+  .ux-sec-ico { width: 28px; height: 28px; }
+}
+@media (max-width: 640px) {
+  .ux-sec-head .ux-sec-text { order: 1; flex: 1 1 0; }
+  .ux-sec-head .ux-sec-chev { order: 2; margin-left: auto; }
+  .ux-sec-head .ux-sec-summary { order: 3; }
+  .ux-sec-head { min-height: 48px; padding-block: var(--adm-sp-2); }
+}
+
+/* 8. «Ver más / detalle» con <details>: la flecha de apertura (el marcador nativo se oculta al usar flex). */
+.sb-tbl-fold > summary::before, .sms-fold > summary::before, .cost-how > summary::before { content: "▸"; margin-right: 6px; display: inline-block; transition: transform var(--adm-dur-1, .12s); }
+.sb-tbl-fold[open] > summary::before, .sms-fold[open] > summary::before, .cost-how[open] > summary::before { transform: rotate(90deg); }
+.cost-how > summary { cursor: pointer; font-size: var(--adm-fs-sm, 13px); font-weight: var(--adm-fw-bold, 700); min-height: 40px; display: flex; align-items: center; }
+.cost-how > summary:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }

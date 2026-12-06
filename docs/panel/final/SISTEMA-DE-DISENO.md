@@ -132,3 +132,13 @@ Componentes y reglas nuevos (todos en `src/admin/ui/`, estilos con tokens; regla
 - **`DataTable`**: sin `pageSize` ni `maxHeight`, pagina de 25 en escritorio y de 12 en teléfono; en teléfono cada fila son 2 líneas (título e importe, y dos datos), el resto detrás de «+n» (`phoneRank` ordena los datos). Ya no hay cajas de altura fija con desplazamiento interior (Pacientes, Ventas).
 - Regla: ninguna pantalla con formulario deja su botón principal fuera de la ventana; verificado con `harness/panel-mock/f11-accion-visible.mjs`.
 
+### F11b. Menos desplazamiento: piezas y patrones nuevos
+
+- **`FilterFold`** (`ui/FilterFold.jsx`): en teléfono pliega los filtros tras un botón «Filtros (n)» (n = filtros activos; el buscador queda fuera, a la vista); en escritorio no cambia nada. Se usa en toda lista con más de 3 filtros (Pedidos). Es solo presentación: los filtros siguen siendo los mismos controles.
+- **`DataTable`**: la paginación de serie es de **15** filas (antes 25) con selector 15/25/50/100 en escritorio, recordado por persona en `adm.dt.size.<id>`; 12 filas en teléfono. Con `pageSize={0}` la tabla no pagina (la pantalla ya trae las filas paginadas del servidor: Pedidos); así no hay dos paginadores.
+- **Encabezado de tabla pegado**: `.dt-wrap.fits` (el componente detecta con `ResizeObserver` que la tabla cabe a lo ancho y suelta el recorte `overflow`) deja `thead th { position: sticky }` bajo la barra superior. Si la tabla es más ancha que la página, vuelve al desplazamiento horizontal sin encabezado pegado. Las cajas con `maxHeight` interior desaparecieron de `FramesSection`.
+- **`PageHeader`**: en teléfono el subtítulo pasa a un `HelpTip` junto al título (la frase sigue a un toque).
+- **Patrones de resumen**: (1) «detalle plegado con el total en la cabecera» (Estado mensual y Reporte financiero: se ven la cascada y los totales, las líneas se abren con «Ver detalle»; la elección se recuerda en `adm.sms.detail` y `adm.frp.lines`); (2) secciones `Section` plegadas con un chip de cuenta en `summary` (Costos por tienda: Liquidación y Comisiones); (3) dos columnas con `column-count: 2` a ≥1200 px (Seguridad); (4) ayuda larga dentro de `<details>` o de un «?».
+- Regla verificada con `harness/panel-mock/f11-primera-ventana.mjs`: en los 11 informes los filtros y la fila de cifras clave quedan completos dentro de la primera ventana a 1440x900 y 1280x720.
+- Teclado de `Tabs` (flechas, Inicio, Fin, `tabindex` itinerante, `role` tablist/tab/tabpanel) verificado con `harness/panel-mock/f11-tabs-teclado.mjs`.
+

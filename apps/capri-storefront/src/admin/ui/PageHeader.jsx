@@ -16,12 +16,14 @@
 //     actions={<ExportMenu report={report} />}
 //   />
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (FD · 6-dic-2026) ──
-// Usa: HelpTip.jsx, icons.jsx, ui/useUiLang.js
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
+// F11b: en teléfono el `subtitle` (si es texto y no hay `help`) pasa a un «i» junto al título: una a dos líneas menos en cada pantalla.
+// Usa: HelpTip.jsx, icons.jsx, ui/usePhone.js, ui/useUiLang.js
 // Estilos: ui/ui.css
 // Lo usan: ui/index.js
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
+import usePhone from "./usePhone.js";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";
 
@@ -43,6 +45,9 @@ import "./ui.css";
 export default function PageHeader({ title, subtitle, help, actions, meta, back, backLabel, level = 2, icon, id, className }) {
   const { t } = useUiLang();
   const H = `h${level}`;
+  // F11b: en teléfono la frase de apoyo (una o dos líneas bajo el título en TODAS las pantallas) pasa al «i» junto al título.
+  const phone = usePhone();
+  const subToHelp = phone && typeof subtitle === "string" && subtitle && !help;
   return (
     <header className={cx("ux-ph", className)}>
       <div className="ux-ph-main">
@@ -55,8 +60,9 @@ export default function PageHeader({ title, subtitle, help, actions, meta, back,
           {icon ? <Icon name={icon} size={20} /> : null}
           <span>{title}</span>
           {help ? <HelpTip variant="info" {...help} /> : null}
+          {subToHelp ? <HelpTip variant="info" title={typeof title === "string" ? title : undefined} body={subtitle} /> : null}
         </H>
-        {subtitle ? <p className="ux-ph-sub">{subtitle}</p> : null}
+        {subtitle && !subToHelp ? <p className="ux-ph-sub">{subtitle}</p> : null}
         {meta ? <div className="ux-ph-meta">{meta}</div> : null}
       </div>
       {actions ? <div className="ux-ph-actions adm-noprint">{actions}</div> : null}

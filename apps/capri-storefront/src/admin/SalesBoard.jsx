@@ -20,7 +20,7 @@
 // AdminShell: useStoreFilter + usePeriodFilter), y exportar se registra en esa
 // misma barra (useRegisterExport). Aquí queda solo lo propio del tablero: la
 // granularidad de la serie, el vendedor, comparar y los filtros finos.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `salesboard` (Panel de ventas) · grupo Resumen · dueño, superadmin, supervisor y encargado
 // Lee: GET /admin/pos/context, /admin/sales-analytics/insights, /admin/sales-analytics/sales,
 //      /admin/sales-analytics/summary (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
@@ -583,7 +583,9 @@ export default function SalesBoard({ go, tabs = [], me }) {
                     </>
                   )}
                 </div>
-                <div className="sb-scroll">
+                <details className="sb-tbl-fold">
+                  <summary>{t("adm.f11b.sb.table", { n: series.length })}</summary>
+                  <div className="adm-table-wrap">
                   <table className="adm-table sb-table">
                     <thead><tr>{sth(seriesSorted, "label", t("adm.ins.period"))}{sth(seriesSorted, "sales", t("adm.board.kpi.total"), "r")}{second && sth(seriesSorted, second, t(`adm.ins.metric.${second}`), "r")}{sth(seriesSorted, "count", t("adm.board.kpi.count"), "r")}{sth(seriesSorted, "units", t("adm.board.units"), "r")}</tr></thead>
                     <tbody>
@@ -598,7 +600,8 @@ export default function SalesBoard({ go, tabs = [], me }) {
                     </tbody>
                     <tfoot><tr><td>{t("adm.sb.total")}</td><td className="r">{m(cur.sales)}</td>{second && <td className="r">{m(cur[second])}</td>}<td className="r">{cur.count}</td><td className="r">{cur.units}</td></tr></tfoot>
                   </table>
-                </div>
+                  </div>
+                </details>
               </div>
             </Section>
 

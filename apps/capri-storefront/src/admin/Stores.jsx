@@ -2,7 +2,7 @@
 // (Op1, Op2, Op3…), cada una con su canal de venta. Backend: /admin/establishments.
 // Una de ellas puede ser LA TIENDA ONLINE (Tipo «Tienda online»): la web vende
 // a sus precios y los pedidos de la web son sus ventas (backend lib/online-store.ts).
-// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // F11 (parte 0 pendiente): activar/desactivar una tienda es optimista (ui/useOptimisticToggle: cambia en el mismo fotograma, vuelve atrás con «Reintentar»
 //      si falla); la escritura y su cuerpo son los de siempre.
 // Pantalla: pestaña `stores` (Tiendas) · grupo Tiendas · dueño y superadmin
@@ -32,7 +32,7 @@ import StoreHoursEditor from "./StoreHoursEditor.jsx";
 import { hoursStatus, weekLine, WEEKDAYS } from "./storeHours.js";
 import "./store-hours.css";
 import FieldError from "../components/FieldError.jsx";
-import { ErrorState, useToastRetry, useToggleQueue } from "./ui/index.js"; // F9: error con «Reintentar»; F11: activar/desactivar optimista
+import { ErrorState, Section, useToastRetry, useToggleQueue } from "./ui/index.js"; // F9: error con «Reintentar»; F11: activar/desactivar optimista
 import { LIMITS, phoneProblem, typedPhone } from "../data/fieldRules.js";
 
 const EMPTY = { name: "", address: "", phone: "" };
@@ -168,8 +168,8 @@ export default function Stores({ go = null }) {
       {demo && <div className="adm-demo-banner">{t("adm.stores.demoNote")}</div>}
       {state === "error" && <ErrorState title={t("adm.err.stores.loadFailed")} onRetry={load} />}
 
-      <form className="adm-card" onSubmit={create}>
-        <h3><Icon name="plus" size={16} />{t("adm.stores.newTitle")}</h3>
+      <Section title={t("adm.stores.newTitle")} icon="plus" level={3} collapsible defaultOpen={false} rememberAs="stores.new">
+      <form onSubmit={create}>
         <p className="adm-sub">{t("adm.stores.newSub")}</p>
         <div className="adm-form-grid">
           <label className="adm-field">{t("adm.stores.name")}<input className="adm-input" required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("adm.stores.namePh")} /></label>
@@ -181,6 +181,7 @@ export default function Stores({ go = null }) {
           <button className="btn-sm primary" disabled={demo || busy}><Icon name="plus" size={14} />{busy ? "…" : t("adm.stores.create")}</button>
         </div>
       </form>
+      </Section>
 
       {/* La tienda online: la cuarta tienda del negocio, sin caja ni dirección. */}
       <WebStoreCard go={go} demo={demo} stores={stores} />

@@ -17,7 +17,8 @@
 // Reglas del programa: useAdminQuery (nada de ceros mientras carga, dato anterior atenuado, error con «Reintentar»),
 // Money/Pct y tPlural de ui/, mismas claves en es y en (parts/finance-f4.js).
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11b (6-dic-2026): las tres tablas de tramos son un DataTable (15 por página, teléfono con fila de 2 líneas); la sección por tienda sigue abierta.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `receivablesaging` (Antigüedad de cobros) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/finance/receivables-aging (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -30,12 +31,11 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
-import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtDay, fmtRangeLabel, tPlural, useAdminQuery, usePhone } from "./ui/index.js";
+import DataTable from "./DataTable.jsx";
+import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtDay, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
 import "./f4-reports.css";
 
 const BUCKETS = ["d0_30", "d31_60", "d61_90", "d90_plus"];
-const SHOW = 25; // F11: 25 pacientes (12 en teléfono) y «Ver más» para el resto
-const SHOW_PHONE = 12;
 const usd = (cents) => (Number(cents) || 0) / 100;
 
 /** ¿Tiene sentido pedirlo? Todos los roles que ven Cobros pendientes (el servidor decide qué tiendas). */
@@ -43,10 +43,7 @@ export default function ReceivablesAging({ me }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);
   const per = usePeriodFilter();
-  const phone = usePhone();
-  const SHOWN = phone ? SHOW_PHONE : SHOW;
   const [byPeriod, setByPeriod] = useState(false);
-  const [showAll, setShowAll] = useState({});
   const store = sf.isAll ? "all" : sf.establishmentId || "all";
   const q = useAdminQuery("/admin/finance/receivables-aging", {
     params: { store, from: byPeriod ? per.from : "", to: byPeriod ? per.to : "" },
@@ -122,7 +119,7 @@ export default function ReceivablesAging({ me }) {
           {d.patients.by_store.length > 1 && (
             <Section title={t("adm.f4.ag.byStore")} icon="store" flush collapsible defaultOpen>
               <AgingTable
-                first={t("adm.f4.ag.col.store")} rows={d.patients.by_store.map((s) => ({ key: s.store_id, name: <b>{s.code} · <span className="muted">{s.name}</span></b>, g: s }))}
+                first={t("adm.f4.ag.col.store")} rows={d.patients.by_store.map((s) => ({ key: s.store_id, gname: `${s.code} ${s.name}`, name: <b>{s.code} · <span className="muted">{s.name}</span></b>, g: s }))}
                 total={d.patients} t={t} bucketLabel={bucketLabel} dim={q.dim} testid="ag-by-store"
               />
             </Section>
@@ -132,11 +129,10 @@ export default function ReceivablesAging({ me }) {
             {d.patients.rows.length === 0 ? <EmptyState compact icon="checkCircle" title={t("adm.f4.ag.empty")} /> : (
               <AgingTable
                 first={t("adm.f4.ag.col.name")} oldest
-                rows={(showAll.p ? d.patients.rows : d.patients.rows.slice(0, SHOWN)).map((r) => ({ key: r.key, name: <><b>{r.name || t("adm.f4.ag.noName")}</b><small className="muted">{[r.phone, r.store_ids.map(codeOf).join(", "), r.numbers.slice(0, 3).join(", ") + (r.numbers.length > 3 ? ` +${r.numbers.length - 3}` : "")].filter(Boolean).join(" · ")}</small></>, g: r, oldest: r.oldest_days }))}
+                rows={d.patients.rows.map((r) => ({ key: r.key, gname: r.name || "", name: <><b>{r.name || t("adm.f4.ag.noName")}</b><small className="muted">{[r.phone, r.store_ids.map(codeOf).join(", "), r.numbers.slice(0, 3).join(", ") + (r.numbers.length > 3 ? ` +${r.numbers.length - 3}` : "")].filter(Boolean).join(" · ")}</small></>, g: r, oldest: r.oldest_days }))}
                 total={d.patients} t={t} bucketLabel={bucketLabel} dim={q.dim} testid="ag-patients"
               />
             )}
-            {d.patients.rows.length > SHOWN && !showAll.p && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setShowAll((s) => ({ ...s, p: true }))}>{t("adm.ux.seeMore", { n: d.patients.rows.length - SHOWN })}</button></p>}
           </Section>
 
           {d.insurers && (
@@ -145,7 +141,7 @@ export default function ReceivablesAging({ me }) {
               {d.insurers.rows.length === 0 ? <EmptyState compact icon="checkCircle" title={t("adm.f4.ag.insEmpty")} /> : (
                 <AgingTable
                   first={t("adm.f4.ag.col.payer")} oldest claims
-                  rows={d.insurers.rows.map((r) => ({ key: r.key, name: <><b>{r.name}</b><small className="muted">{r.store_ids.map(codeOf).join(", ")}</small></>, g: r, oldest: r.oldest_days }))}
+                  rows={d.insurers.rows.map((r) => ({ key: r.key, gname: r.name || "", name: <><b>{r.name}</b><small className="muted">{r.store_ids.map(codeOf).join(", ")}</small></>, g: r, oldest: r.oldest_days }))}
                   total={d.insurers} t={t} bucketLabel={bucketLabel} dim={q.dim} testid="ag-insurers"
                 />
               )}
@@ -178,41 +174,22 @@ function Check({ d, t, lang }) {
   );
 }
 
-/** La tabla de tramos (una fila por tienda, paciente o aseguradora) con su total. */
+/**
+ * La tabla de tramos (una fila por tienda, paciente o aseguradora) con su total. F11b: es un DataTable (15 filas por página en escritorio;
+ * en teléfono, 12 con fila de 2 líneas: nombre + total y, debajo, antigüedad y n.º de ventas; los tramos, tras «+n»).
+ */
 function AgingTable({ first, rows, total, t, bucketLabel, dim, oldest = false, claims = false, testid }) {
+  const cols = useMemo(() => [
+    { key: "name", header: first, level: 1, get: (r) => r.gname ?? "", render: (r) => r.name },
+    ...(oldest ? [{ key: "oldest", header: t("adm.f4.ag.col.oldest"), level: 3, phoneRank: 1, align: "r", get: (r) => r.oldest ?? 0, render: (r) => tPlural(t, "adm.f4.ag.days", r.oldest) }] : []),
+    ...BUCKETS.map((k, i) => ({ key: k, header: bucketLabel(k), level: 3, phoneRank: 10 + i, type: "money", get: (r) => usd(r.g.buckets[k].cents), render: (r) => (r.g.buckets[k].cents ? <Money v={r.g.buckets[k].cents} cents dim={dim} /> : <span className="muted dt-empty">—</span>), totalRender: (v) => <Money v={v} cents dim={dim} /> })),
+    { key: "total", header: t("adm.f4.ag.col.total"), level: 2, type: "money", get: (r) => usd(r.g.total_cents), render: (r) => <b><Money v={r.g.total_cents} cents dim={dim} /></b>, totalRender: (v) => <b><Money v={v} cents dim={dim} /></b> },
+    { key: "count", header: claims ? t("adm.f4.ag.col.claims") : t("adm.f4.ag.col.count"), level: 3, phoneRank: 2, type: "int", get: (r) => r.g.count },
+  ], [first, oldest, claims, t, bucketLabel, dim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const totals = { ...Object.fromEntries(BUCKETS.map((k) => [k, total.buckets[k].cents])), total: total.total_cents, count: total.count };
   return (
-    <div className="adm-table-wrap">
-      <table className="adm-table dense responsive f4-table" data-testid={testid}>
-        <thead>
-          <tr>
-            <th>{first}</th>
-            {oldest && <th className="r">{t("adm.f4.ag.col.oldest")}</th>}
-            {BUCKETS.map((k) => <th key={k} className="r">{bucketLabel(k)}</th>)}
-            <th className="r">{t("adm.f4.ag.col.total")}</th>
-            <th className="r">{claims ? t("adm.f4.ag.col.claims") : t("adm.f4.ag.col.count")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key}>
-              <td data-label={first}>{r.name}</td>
-              {oldest && <td data-label={t("adm.f4.ag.col.oldest")} className="r num">{tPlural(t, "adm.f4.ag.days", r.oldest)}</td>}
-              {BUCKETS.map((k) => <td key={k} data-label={bucketLabel(k)} className="r num">{r.g.buckets[k].cents ? <Money v={r.g.buckets[k].cents} cents dim={dim} /> : <span className="muted">—</span>}</td>)}
-              <td data-label={t("adm.f4.ag.col.total")} className="r num"><b><Money v={r.g.total_cents} cents dim={dim} /></b></td>
-              <td data-label={t("adm.f4.ag.col.count")} className="r num">{r.g.count}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="strong">
-            <td data-label={first}>{t("adm.f4.ag.rowTotal")}</td>
-            {oldest && <td className="r" />}
-            {BUCKETS.map((k) => <td key={k} data-label={bucketLabel(k)} className="r num"><Money v={total.buckets[k].cents} cents dim={dim} /></td>)}
-            <td data-label={t("adm.f4.ag.col.total")} className="r num"><b><Money v={total.total_cents} cents dim={dim} /></b></td>
-            <td data-label={t("adm.f4.ag.col.count")} className="r num">{total.count}</td>
-          </tr>
-        </tfoot>
-      </table>
+    <div data-testid={testid}>
+      <DataTable id={`ag-${testid}`} bar={false} cols={cols} rows={rows} rowKey="key" cards dense totals={totals} totalsLabel={t("adm.f4.ag.rowTotal")} />
     </div>
   );
 }

@@ -50,6 +50,7 @@ import adminF8 from "./admin-f8.js";
 import lateTicket from "./late-ticket.js";
 import f11Switch from "./f11-switch.js";
 import f11Scroll from "./f11-scroll.js";
+import f11bScroll from "./f11b-scroll.js";
 import tenant from "./tenant.js";
 import saleAdmin from "./sale-admin.js";
 import wearing from "./wearing.js";
@@ -75,4 +76,4 @@ import storeMonthStatement from "./store-month-statement.js";
 import ux from "./ux.js";
 import shell from "./shell.js";
 
-export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5, ventaPedidosF6, comercialF7, adminF8, lateTicket, f11Switch, f11Scroll];
+export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5, ventaPedidosF6, comercialF7, adminF8, lateTicket, f11Switch, f11Scroll, f11bScroll];

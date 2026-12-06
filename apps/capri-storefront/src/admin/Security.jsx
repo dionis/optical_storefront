@@ -6,7 +6,9 @@
 // servidor solo responde pasa/no pasa. docs-panel/ADMINISTRACION.md.
 // F11 (6-dic-2026): cada grupo es una sección plegable (abierta solo si tiene puntos por resolver, recordada por persona; la cifra «En orden / Faltan n»
 //      queda en la cabecera plegada) y la zona de peligro empieza cerrada: 2.6 ventanas → ≈1. Todos los puntos siguen a un clic.
-// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11b (6-dic-2026): los grupos van en dos columnas desde 1200 px (`.f8-sec-cols`), las tres cifras de arriba en una fila baja y sin el aire doble
+//      entre secciones (f9-pulido.css § F11b): a 1440 px de 2,07 a ≈1,2 ventanas con los mismos puntos y los mismos textos.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `security` (Seguridad) · grupo Administración · dueño y superadmin
 // Lee: GET /admin/security-status (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Escribe: POST /admin/maintenance/purge-orders (toda escritura invalida la caché por prefijo)
@@ -180,6 +182,7 @@ export default function Security() {
             </div>
           </div>
 
+          <div className="f8-sec-cols">
           {GROUPS.map(([group, match]) => {
             const items = audit.checks.filter((c) => match(c.key));
             if (!items.length) return null;
@@ -206,6 +209,7 @@ export default function Security() {
               </Section>
             );
           })}
+          </div>
 
           <DangerZone t={t} lang={lang} demo={demo} />
         </>

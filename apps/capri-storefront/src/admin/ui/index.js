@@ -41,6 +41,7 @@ export { default as Toggle } from "./Toggle.jsx";
 export { createToggleQueue, useToggleQueue, useOptimisticToggle } from "./useOptimisticToggle.js";
 export { useToastRetry } from "./toastRetry.jsx";
 export { default as FilterBar } from "./FilterBar.jsx";
+export { default as FilterFold } from "./FilterFold.jsx";
 export { default as StatementTable } from "./StatementTable.jsx";
 export { default as Waterfall } from "./Waterfall.jsx";
 export { cascadeRows, fmtAcc, selfCheck, WF_NAME, CASCADE_ORDER } from "./waterfallModel.js";
