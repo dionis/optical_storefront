@@ -1,0 +1,41 @@
+/* pricing/frame-cost.css — «Costo de la montura» por tienda: el interruptor de la cabecera de Monturas, la tarjeta de
+   Reglas y comisiones y el aviso de incoherencia. Solo variables --adm-* y tokens (F11 · parte 0.B). */
+
+.fc-sw { display: inline-flex; flex-direction: column; align-items: center; gap: var(--adm-sp-1); min-width: 0; max-width: 100%; }
+.fc-sw-row { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.fc-sw-t { font-size: var(--adm-fs-xs); font-weight: 700; line-height: var(--adm-lh-tight); color: var(--adm-muted); white-space: normal; text-align: left; min-width: 0; }
+.fc-sw.is-off .fc-sw-t { color: var(--adm-red-dark); }
+.fc-sw.is-warn .fc-sw-t { color: var(--adm-amber-dark); }
+.fc-sw-warn { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: var(--adm-sp-1); }
+.fc-stop { font-size: var(--adm-fs-xs); }
+
+/* En la cabecera de la tienda (matriz de Monturas): sin recortar, pegado al centro de la columna. */
+.pm-store .fc-sw.head { display: flex; width: 100%; padding: 1px 0 4px; gap: 0; }
+.fc-sw-lbl { font-size: var(--adm-fs-xs); font-weight: 600; line-height: var(--adm-lh-tight); color: var(--adm-muted); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.pm-store .fc-sw.head .fc-sw-row { width: 100%; justify-content: center; }
+.pm-store .fc-sw.head .fc-sw-t { text-transform: none; letter-spacing: 0; font-weight: 700; color: var(--adm-ink); }
+.pm-store .fc-sw.head.is-off .fc-sw-t { color: var(--adm-red-dark); }
+.pm-store .fc-sw.head.is-warn .fc-sw-t { color: var(--adm-amber-dark); }
+
+/* La tarjeta de Reglas y comisiones */
+.fc-card { display: flex; flex-direction: column; gap: var(--adm-sp-2); padding: var(--adm-sp-3) var(--adm-sp-4); background: var(--adm-surface); border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg); box-shadow: var(--adm-shadow-card); }
+.fc-card-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--adm-sp-1) var(--adm-sp-3); }
+.fc-card-h h3 { margin: 0; font-size: var(--adm-fs-lg); }
+.fc-loading { margin: 0; font-size: var(--adm-fs-sm); color: var(--adm-muted); }
+.fc-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-2) var(--adm-sp-4); }
+.fc-label { display: inline-flex; align-items: center; gap: 6px; min-width: 150px; font-size: var(--adm-fs-md); }
+.fc-cells { display: flex; flex-wrap: wrap; gap: var(--adm-sp-2) var(--adm-sp-4); }
+.fc-cell { display: inline-flex; align-items: center; gap: var(--adm-sp-2); min-height: 40px; }
+.fc-store { display: inline-flex; align-items: center; gap: 6px; font-size: var(--adm-fs-sm); font-weight: 800; }
+.fc-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.fc-err { color: var(--adm-red-dark); display: inline-flex; align-items: center; gap: var(--adm-sp-2); }
+
+/* Aviso de incoherencia (arriba de la tabla de Monturas y dentro de la tarjeta) */
+.fc-warns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--adm-sp-1); }
+.fc-warns li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-2); }
+.fc-warn-store { font-size: var(--adm-fs-sm); }
+
+/* El aviso nunca se corta: en teléfono el texto baja a otra línea (la insignia base es de una sola línea). */
+.fc-warns .ux-badge, .fc-sw-warn .ux-badge { white-space: normal; text-align: left; border-radius: var(--adm-r-md, 10px); }
+.fc-warns li { min-width: 0; }
+.fc-sw-warn { max-width: 100%; min-width: 0; }

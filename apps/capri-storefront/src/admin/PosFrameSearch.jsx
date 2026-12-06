@@ -6,6 +6,11 @@
 // Cada resultado trae además marca, fotos y ficha técnica (`brand`, `images`,
 // `specs`) y cada color su nombre y códigos: `onAdd(p, v)` recibe los dos
 // objetos enteros para que la línea de la venta los guarde (frameLineFields).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/products (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: PosFrameCard.jsx, icons.jsx, posApi.js, pricing/promo.js, data/imageUrl.js, i18n/LanguageContext.jsx
+// Estilos: pricing/promo.css
+// Lo usan: pos/StepFrame.jsx
 import { useEffect, useId, useRef, useState, useLayoutEffect } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

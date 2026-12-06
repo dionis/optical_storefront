@@ -7,6 +7,9 @@
    (admin.css) y --st-* (tema de tienda, admin-theme.css). AdminShell mide la
    cabecera real (--adm-top-real: en el móvil crece) y la propia barra
    (--adm-bar-h) para que lo que va debajo pueda contar con ellas (fit.css). */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: GlobalFilterBar.jsx
+*/
 
 .adm-bar {
   position: sticky; top: var(--adm-top-real, var(--adm-top-h)); z-index: 35;
@@ -29,7 +32,7 @@
    acento y su tinta (botón, no texto: siempre con borde y fondo). */
 .adm-bar-seg { display: inline-flex; align-items: stretch; padding: 3px; gap: 2px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); box-shadow: var(--adm-shadow-card); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .adm-bar-seg::-webkit-scrollbar { display: none; }
-.adm-bar-seg button { flex: 0 0 auto; border: 1px solid transparent; background: transparent; border-radius: 999px; padding: 4px 9px; min-height: 24px; font: 700 12px var(--adm-font); color: var(--adm-muted); cursor: pointer; line-height: 1.3; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.adm-bar-seg button { flex: 0 0 auto; border: 1px solid transparent; background: transparent; border-radius: 999px; padding: 4px 9px; min-height: 24px; font: 700 var(--adm-fs-xs, 12px) var(--adm-font); color: var(--adm-muted); cursor: pointer; line-height: 1.3; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
 .adm-bar-seg button:hover { color: var(--adm-ink); background: var(--adm-surface-2); border-color: var(--adm-line); }
 .adm-bar-seg button.on { background: var(--adm-accent); color: var(--st-ink, #fff); border-color: var(--adm-accent-deep, var(--adm-accent)); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .12); }
 .adm-bar-seg button.on:hover { color: var(--st-ink, #fff); background: var(--adm-accent-deep, var(--adm-accent)); }
@@ -39,12 +42,12 @@
 .adm-bar-range { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 8px 2px 10px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-muted); box-shadow: var(--adm-shadow-card); transition: border-color .15s, box-shadow .15s; }
 .adm-bar-range .adm-ico { flex: 0 0 auto; }
 .adm-bar-range-sep { color: var(--adm-faint); font-weight: 700; padding: 0 1px; }
-.adm-bar-range input[type="date"] { min-height: 26px; height: 26px; width: 106px; font: 600 12px var(--adm-font); color: var(--adm-muted); padding: 0 2px; border: 0; border-radius: 6px; background: transparent; }
+.adm-bar-range input[type="date"] { min-height: 26px; height: 26px; width: 106px; font: 600 var(--adm-fs-xs, 12px) var(--adm-font); color: var(--adm-muted); padding: 0 2px; border: 0; border-radius: var(--adm-r-sm, 6px); background: transparent; }
 .adm-bar-range input[type="date"]:focus { outline: none; color: var(--adm-ink); background: var(--adm-surface-2); }
 .adm-bar-range:focus-within { border-color: var(--adm-accent); box-shadow: var(--adm-shadow-glow); }
 .adm-bar-range.on { border-color: var(--adm-accent-line); color: var(--adm-ink); }
 .adm-bar-range.on input[type="date"] { color: var(--adm-ink); }
-.adm-bar-range-btn { font: 600 12px var(--adm-font); color: var(--adm-muted); cursor: pointer; padding-right: 11px; white-space: nowrap; }
+.adm-bar-range-btn { font: 600 var(--adm-fs-xs, 12px) var(--adm-font); color: var(--adm-muted); cursor: pointer; padding-right: 11px; white-space: nowrap; }
 .adm-bar-range-btn:hover { color: var(--adm-ink); border-color: var(--adm-accent-line); }
 .adm-bar-range-btn:focus-visible { outline: none; border-color: var(--adm-accent); box-shadow: var(--adm-shadow-glow); }
 .adm-bar-range input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
@@ -78,7 +81,7 @@
   background: var(--adm-surface); box-shadow: var(--adm-shadow-lg);
   text-align: left;
 }
-.adm-aud-head { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; font: 800 10.5px/1.3 var(--adm-font); letter-spacing: .1em; text-transform: uppercase; color: var(--adm-accent-ink); }
+.adm-aud-head { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; font: 800 var(--adm-fs-xs, 12px)/1.3 var(--adm-font); letter-spacing: .1em; text-transform: uppercase; color: var(--adm-accent-ink); }
 .adm-aud-head > span { flex: 1 1 auto; min-width: 0; }
 .adm-aud-x { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--adm-muted); cursor: pointer; }
 .adm-aud-x:hover { color: var(--adm-ink); background: var(--adm-surface-2); border-color: var(--adm-line); }
@@ -86,12 +89,12 @@
 
 /* Una opción: icono, nombre y una línea que dice qué lleva — se tiene que ver
    de un vistazo cuál sale con costos y cuál no. */
-.adm-aud-opt { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 8px 9px; border: 1px solid transparent; border-radius: var(--adm-radius-sm); background: transparent; color: var(--adm-ink); font: 600 12px var(--adm-font); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.adm-aud-opt { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 8px 9px; border: 1px solid transparent; border-radius: var(--adm-radius-sm); background: transparent; color: var(--adm-ink); font: 600 var(--adm-fs-xs, 12px) var(--adm-font); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
 .adm-aud-opt > .adm-ico { flex: 0 0 auto; margin-top: 1px; color: var(--adm-muted); }
 .adm-aud-opt > span { display: grid; gap: 2px; min-width: 0; }
-.adm-aud-opt b { font: 800 12.5px/1.3 var(--adm-font); }
-.adm-aud-opt small { font: 500 11px/1.35 var(--adm-font); color: var(--adm-muted); }
-.adm-aud-opt em { font: 700 11px/1.3 var(--adm-font); font-style: normal; color: var(--adm-accent-ink); }
+.adm-aud-opt b { font: 800 var(--adm-fs-sm, 13px)/1.3 var(--adm-font); }
+.adm-aud-opt small { font: 500 var(--adm-fs-xs, 12px)/1.35 var(--adm-font); color: var(--adm-muted); }
+.adm-aud-opt em { font: 700 var(--adm-fs-xs, 12px)/1.3 var(--adm-font); font-style: normal; color: var(--adm-accent-ink); }
 .adm-aud-opt:hover { background: var(--adm-surface-2); border-color: var(--adm-line); }
 .adm-aud-opt:hover > .adm-ico { color: var(--adm-ink); }
 .adm-aud-opt:focus-visible { outline: none; background: var(--adm-accent-soft); border-color: var(--adm-accent); }
@@ -99,7 +102,7 @@
 .adm-aud-opt.share > .adm-ico { color: var(--adm-accent-ink); }
 
 /* El aviso de qué significa «por tienda» en la pantalla abierta. */
-.adm-aud-note { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; padding: 7px 8px; border-top: 1px solid var(--adm-line); font: 500 11px/1.4 var(--adm-font); color: var(--adm-muted); }
+.adm-aud-note { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; padding: 7px 8px; border-top: 1px solid var(--adm-line); font: 500 var(--adm-fs-xs, 12px)/1.4 var(--adm-font); color: var(--adm-muted); }
 .adm-aud-note .adm-ico { flex: 0 0 auto; margin-top: 1px; }
 @media (max-width: 480px) { .adm-aud-pop { width: calc(100vw - 24px); } }
 @media (prefers-reduced-motion: reduce) { .adm-aud-opt { transition: none; } }
@@ -127,13 +130,13 @@
   .adm-bar-range { order: 2; flex: 0 1 auto; justify-content: center; }
   .adm-bar-export { order: 3; margin-left: auto; }
   .adm-bar-seg { order: 4; flex-basis: 100%; max-width: 100%; flex-wrap: wrap; overflow: visible; justify-content: space-between; border-radius: 16px; }
-  .adm-bar-seg button { padding: 5px 7px; min-height: 30px; flex: 1 1 auto; text-align: center; font-size: 11.5px; }
+  .adm-bar-seg button { padding: 5px 7px; min-height: 30px; flex: 1 1 auto; text-align: center; font-size: var(--adm-fs-xs, 12px); }
   .adm-bar-range input[type="date"] { width: 108px; }
   .adm-bar-export .adm-export-menu .btn-xs { min-height: 34px; padding: 0 9px; }
   .adm-bar .adm-store-filter.compact .adm-sf-txt { max-width: 34vw; }
 }
 @media (max-width: 420px) {
-  .adm-bar-export .adm-export-menu .btn-xs { padding: 0 8px; font-size: 11.5px; }
+  .adm-bar-export .adm-export-menu .btn-xs { padding: 0 8px; font-size: var(--adm-fs-xs, 12px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .adm-bar, .adm-bar-seg button, .adm-bar-range { transition: none; }
@@ -148,7 +151,7 @@
    queda a la derecha; todo lo que se toca mide 44 px. */
 @media (pointer: coarse) {
   .adm-bar .adm-omni-box { min-height: 44px; }
-  .adm-bar .adm-omni-input { font-size: 16px; }
+  .adm-bar .adm-omni-input { font-size: var(--adm-fs-lg, 16px); }
   .adm-bar .adm-store-filter.compact .adm-sf-btn, .adm-bar .adm-store-filter.static { min-height: 44px; }
   .adm-bar-range { min-height: 44px; }
   .adm-bar-seg button { min-height: 44px; padding: 6px 12px; }

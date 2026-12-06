@@ -14,6 +14,10 @@
 // stages: [{ key, label, icon?, count, amount?, tint? }] — `tint` es un color
 // CSS opcional; si falta, el tramo i recibe el acento mezclado con la superficie
 // (claro → fuerte) para que el conjunto se lea como una progresión, no un arcoíris.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, icons.jsx, ui.jsx, i18n/LanguageContext.jsx
+// Estilos: exec.css, fit.css
+// Lo usan: Executive.jsx, SaleDetailPanel.jsx, StoreOrders.jsx
 import { useMemo, useRef } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -75,6 +79,10 @@ export function stageRows(stages) {
   return { rows, total, amount: rows.reduce((s, x) => s + x.amount, 0) };
 }
 
+/**
+ * Componente React `StageBar`. Props: stages, onPick, active, lang: givenLang, currency, showAmount,
+ * emptyText. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export function StageBar({ stages = [], onPick, active, lang: givenLang, currency = "usd", showAmount = true, emptyText }) {
   const { t, lang: ctxLang } = useLang();
   const lang = givenLang || ctxLang;

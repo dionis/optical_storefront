@@ -30,6 +30,7 @@ const PNL = {
   sellers: [{ seller_code: "DAN", net_sales: 4200, pct: 5, commission: 210 }, { seller_code: "ANA", net_sales: 3100, pct: 7, commission: 217 }],
 };
 const RULES = [
+  { id: "frame_cost:all", kind: "frame_cost", match_key: "all", label: "Costo de la montura (proveedor, marca o montura de tienda)", amount: 0, unit: "fixed", active: true, enabled: true, sort_order: -1, synthetic: true },
   { id: "r1", kind: "order_fixed", match_key: "lab", label: "Laboratorio (montaje)", amount: 1, unit: "fixed", active: true, enabled: true, sort_order: 0 },
   { id: "r2", kind: "order_fixed", match_key: "packaging", label: "Empaque", amount: 0.5, unit: "fixed", active: true, enabled: false, sort_order: 0 },
   { id: "r3", kind: "order_percent", match_key: "payment_fee", label: "Comisión del cobro (porcentaje)", amount: 2.9, unit: "percent", active: true, enabled: true, sort_order: 0 },
@@ -60,13 +61,17 @@ function statement(url) {
   const tax_lines = { revenue: { schedule_c: "1", f1120s: "1a" }, cogs: { schedule_c: "4 (Part III)", f1120s: "2 (Form 1125-A)" }, cost_of_goods: { schedule_c: "4 (Part III, 39)", f1120s: "2" }, gross_profit: { schedule_c: "5", f1120s: "3" }, advertising: { schedule_c: "8", f1120s: "16" }, commissions: { schedule_c: "10", f1120s: "19" }, card_fees: { schedule_c: "27a (Part V)", f1120s: "19" }, rent: { schedule_c: "20b", f1120s: "11" }, payroll: { schedule_c: "26", f1120s: "8" }, utilities: { schedule_c: "25", f1120s: "19" }, opex: { schedule_c: "28", f1120s: "20" }, net_income: { schedule_c: "31", f1120s: "21" }, software: { schedule_c: "18", f1120s: "19" }, professional_fees: { schedule_c: "17", f1120s: "19" }, supplies: { schedule_c: "22", f1120s: "19" }, taxes_licenses: { schedule_c: "23", f1120s: "12" } };
   return { from: "2026-08-01", to: "2026-11-30", group, months: ["2026-08", "2026-09", "2026-10", "2026-11"], periods, entities, statements, tax_lines, business: { name: "RUBI LENS", legal_name: "Rubi Lens LLC", timezone: "America/Chicago", currency: "USD" }, generated_at: new Date().toISOString() };
 }
+// F11: «Costo de la montura» y «Se cobra» valen POR TIENDA (como el servidor): lo escrito en una tienda no mueve las otras.
+const ENABLED = {};
+const enabledIn = (r, store) => (store && store !== "all" && `${r.id}|${store}` in ENABLED ? ENABLED[`${r.id}|${store}`] : r.enabled);
 const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 const inner = window.fetch;
 window.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : input.url, location.origin);
   const p = url.pathname.replace("/medusa", "");
   const method = (init?.method || "GET").toUpperCase();
-  if (p === "/admin/finance/rules") return json({ month: "2026-11", stores: STORES, sales_count: { est_01: 12, est_02: 18, est_03: 10 }, items: ITEMS, rules: RULES, commissions: { default_pct: DEFAULT, sellers: SELLERS }, taxes: { rate_pct: 7, source: "database" }, profit_target_pct: 30, pnl: PNL });
+  if (p === "/admin/finance/rules") return json({ month: "2026-11", stores: STORES, sales_count: { est_01: 12, est_02: 18, est_03: 10 }, items: ITEMS, rules: RULES.map((r) => ({ ...r, enabled: enabledIn(r, url.searchParams.get("store")) })), commissions: { default_pct: DEFAULT, sellers: SELLERS }, taxes: { rate_pct: 7, source: "database" }, profit_target_pct: 30, pnl: PNL });
+  if (p === "/admin/pricing/costs/toggle" && method === "POST") { const b = JSON.parse(init.body); const r = RULES.find((x) => x.id === b.ref_id); if (r) { if (b.store && b.store !== "all") ENABLED[`${b.ref_id}|${b.store}`] = b.enabled === true; else r.enabled = b.enabled === true; } window.__toggles = [...(window.__toggles || []), b]; return json({ costs: {} }); }
   if (p === "/admin/finance/statement") return json(statement(url));
   if (p === "/admin/finance/rules/import") return json({ changes: [{ sheet: "costs", op: "update", id: "c1", label: "Renta local Flagler", fields: { amount_cents: [250000, 260000], frequency: ["monthly", "biweekly"] } }, { sheet: "costs", op: "create", id: null, label: "Bolsa", fields: { establishment_id: [null, "est_02"], amount_cents: [null, 75], per_sale: [null, true] } }], errors: [], unchanged: 12, counts: { create: 1, update: 1 }, applied: false });
   if (p === "/admin/pricing/commissions" && method === "GET") return json({ default_pct: DEFAULT });

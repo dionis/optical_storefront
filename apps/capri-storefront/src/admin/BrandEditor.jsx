@@ -2,6 +2,13 @@
 // El dueño elige colores y sube sus logos; la vista previa muestra cabecera, botón,
 // precio de oferta y la franja del correo antes de guardar. El servidor
 // (POST /admin/tenant/brand) es quien exige el contraste; aquí solo se adelanta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/tenant/brand (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/tenant/brand, POST /admin/tenant/brand/logo, POST /admin/tenant/brand/publish, POST
+//          /admin/tenant/brand/revert (toda escritura invalida la caché por prefijo)
+// Usa: adminTenant.js, components/Feedback.jsx, config/brandRuntime.js, config/brandVars.js, config/tenant.js,
+//      i18n/LanguageContext.jsx
+// Lo usan: Setup.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -54,6 +61,10 @@ function LogoField({ label, url, fallback, busy, onFile, onClear, t }) {
   );
 }
 
+/**
+ * Componente React `BrandEditor`. Sin props. El contexto, los datos y las reglas están en la cabecera de este
+ * archivo.
+ */
 export default function BrandEditor() {
   const { t } = useLang();
   const { toast, confirm } = useFeedback();

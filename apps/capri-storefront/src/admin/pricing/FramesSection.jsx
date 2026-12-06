@@ -31,6 +31,13 @@
 // /admin/pricing/frames/across): se busca un modelo o un SKU y se ve lo que
 // cobra CADA tienda hoy en una sola fila, con el mismo cálculo de la caja. Ver
 // `AcrossBlock`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/store-assortment/:id/products (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: DataTable.jsx, HelpTip.jsx, adminOrders.js, adminStores.js, icons.jsx, pricing/api.js, useStoreTheme.js,
+//      i18n/LanguageContext.jsx
+// Estilos: pricing/pricing-across.css
+// Lo usan: pricing/RulesView.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { money } from "../adminOrders.js";
@@ -995,6 +1002,10 @@ function AcrossBlock({ onError }) {
   );
 }
 
+/**
+ * Componente React `FramesSection`. Props: frames, store, storeId, onSaved, onError. El contexto, los datos y
+ * las reglas están en la cabecera de este archivo.
+ */
 export default function FramesSection({ frames, store, storeId, onSaved, onError }) {
   const { t, lang } = useLang();
   const [busy, setBusy] = useState("");

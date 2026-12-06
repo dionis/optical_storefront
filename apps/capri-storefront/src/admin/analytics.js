@@ -7,8 +7,14 @@
 //
 // NOTE: localStorage is per-browser. For real cross-device SaaS analytics this layer should
 // post events to Dionis's backend — the track*/recordOrder functions are the seam for that.
-import { generateDemo } from "./seed.js";
+// `seed.js` (datos de demostración + el catálogo entero, ≈380 KB) ya NO se importa aquí de forma estática: solo lo
+// necesita el modo demo (VITE_ADMIN_DEMO_LOGIN=true, apagado en producción) y se baja al primer `ensureSeed()`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: seed.js, ui/dates.js, components/userAuth.js
+// Lo usan: App.jsx, AdminDashboard.jsx, Executive.jsx, ExecutiveCosts.jsx, components/CartContext.jsx,
+//          pages/CaseDetail.jsx, pages/ProductDetail.jsx
 import { getUser } from "../components/userAuth.js";
+import { ymdIn } from "./ui/dates.js";
 
 const DAILY = "oer_daily";
 const ORDERS = "oer_orders";
@@ -19,9 +25,12 @@ const rd = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const todayKey = () => { const d = new Date(); return d.toISOString().slice(0, 10); };
 
-export function ensureSeed() {
+/** Carga una sola vez los datos de demostración de la tienda pública (localStorage); el panel real no los usa. */
+export async function ensureSeed() {
   if (localStorage.getItem(SEEDED)) return;
   try {
+    const { generateDemo } = await import("./seed.js");
+    if (localStorage.getItem(SEEDED)) return; // otra llamada llegó primero mientras se bajaba el módulo
     const { daily, orders } = generateDemo(90);
     const curDaily = rd(DAILY, {});
     for (const k of Object.keys(daily)) if (!curDaily[k]) curDaily[k] = daily[k];
@@ -33,6 +42,7 @@ export function ensureSeed() {
   } catch {}
 }
 
+/** Borra los pedidos y contadores de demostración y deja los reales. */
 export function clearDemo() {
   // remove demo orders + all daily buckets, keep real (non-demo) orders
   const real = getOrders().filter((o) => !o.demo);
@@ -51,15 +61,20 @@ function incDaily(field, n = 1) {
   wr(DAILY, d);
   bump();
 }
+/** Cuenta una visita por sesión del navegador (tienda pública). */
 export function trackAccess() {
   if (sessionStorage.getItem(ACCESS_FLAG)) return;
   sessionStorage.setItem(ACCESS_FLAG, "1");
   incDaily("access");
 }
+/** Suma una vista de producto al contador del día. */
 export function trackView() { incDaily("view"); }
+/** Suma un «agregar al carrito» al contador del día. */
 export function trackAddToCart() { incDaily("atc"); }
+/** Suma un favorito al contador del día. */
 export function trackFav() { incDaily("fav"); }
 
+/** Guarda un pedido de la tienda pública en el almacén local para las estadísticas de demostración. */
 export function recordOrder(order) {
   const list = getOrders();
   const rec = {
@@ -81,6 +96,7 @@ export function recordOrder(order) {
 
 // ---- reads ----
 export function getDaily() { return rd(DAILY, {}); }
+/** Pedidos guardados en el almacén local de estadísticas. */
 export function getOrders() { return rd(ORDERS, []); }
 // NOTE: `allOrders()` and `updateOrderStatus()` used to live here and backed the
 // panel's Orders tab. They read and wrote seeded localStorage that no real
@@ -93,7 +109,7 @@ export function getOrders() { return rd(ORDERS, []); }
 // units sold per product — this month and all-time (for the Prices tab).
 // `productSalesFrom(orders)` is the source-agnostic core: the demo tab feeds it
 // localStorage orders, the REAL panel feeds it orders mapped from the Medusa
-// order board (see realAnalytics.js). Same shape either way: { month, ever }.
+// order board (that mapper, realAnalytics.js, was removed in F9: nothing imported it). Same shape either way: { month, ever }.
 export function productSalesFrom(orders) {
   const monthAgo = Date.now() - 30 * 864e5;
   const month = {}, ever = {};
@@ -108,6 +124,7 @@ export function productSalesFrom(orders) {
   }
   return { month, ever };
 }
+/** Ventas por producto de los pedidos guardados. */
 export function productSales() { return productSalesFrom(getOrders()); }
 
 // a customer's own orders (used by the "Mi cuenta" area)
@@ -118,6 +135,7 @@ export function ordersByUser(email) {
 
 // ---- change notifications (so the dashboard re-renders live) ----
 const subs = new Set();
+/** Se suscribe a los cambios del almacén de estadísticas; devuelve la función para cancelar. */
 export function subscribe(f) { subs.add(f); return () => subs.delete(f); }
 function bump() { for (const f of subs) f(); }
 
@@ -154,6 +172,10 @@ export function summarize(range) {
   const { from, to } = range;
   return summarizeOrders(getOrders().filter((o) => inRange(o.t, from, to)), range);
 }
+/**
+ * Resume pedidos y contadores diarios de un rango en las cifras de las tarjetas (ventas, pedidos, visitas,
+ * conversión).
+ */
 export function summarizeOrders(orders, { from, to }, daily = getDaily()) {
   const days = eachDay(from, to);
   let access = 0, view = 0, atc = 0, fav = 0;
@@ -167,7 +189,9 @@ export function summarizeOrders(orders, { from, to }, daily = getDaily()) {
   // sales over time (revenue per day)
   const revByDay = Object.fromEntries(days.map((k) => [k, 0]));
   const ordByDay = Object.fromEntries(days.map((k) => [k, 0]));
-  for (const o of orders) { const k = o.t.slice(0, 10); if (k in revByDay) { revByDay[k] += o.total; ordByDay[k] += 1; } }
+  // El día de una venta es el de la TIENDA (ui/dates.js): `o.t` es un instante UTC y `slice(0, 10)` movía al día siguiente
+  // las ventas hechas desde las 19:00 de Texas (18:00 en invierno), descuadrando «Ventas en el tiempo» frente al resto del panel.
+  for (const o of orders) { const k = ymdIn(o.t); if (k in revByDay) { revByDay[k] += o.total; ordByDay[k] += 1; } }
   const salesSeries = days.map((k) => ({ label: k.slice(5), value: Math.round(revByDay[k] * 100) / 100 }));
   const ordersSeries = days.map((k) => ({ label: k.slice(5), value: ordByDay[k] }));
   const accessSeries = days.map((k) => ({ label: k.slice(5), value: (daily[k]?.access) || 0 }));

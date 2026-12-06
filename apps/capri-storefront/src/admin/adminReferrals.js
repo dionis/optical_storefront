@@ -1,22 +1,74 @@
 // Dónde se usa: pestaña Referidos / Promotores (/admin?tab=referrals) y portal
 // público del promotor (/promotor). Sin hook de idioma: devuelve datos o lanza
 // AdminApiError con `reason` (quien pinta traduce).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/referrals/stats (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/referrals/:id, PATCH /admin/referrals/:id, POST /admin/referrals, POST /admin/referrals/:id,
+//          POST /admin/referrals/:id/activity, POST /admin/referrals/:id/payouts, POST
+//          /admin/referrals/:id/payouts/:id/void, POST /admin/referrals/:id/rotate-link y 1 más (toda escritura invalida
+//          la caché por prefijo)
+// Usa: adminApi.js, adminSellers.js, lib/imagePrep.js
+// Lo usan: ReferralDetailPanel.jsx, Referrals.jsx, pages/SellerDashboard.jsx
 import qrcode from "qrcode-generator";
 import { adminFetch, adminUpload } from "./adminApi.js";
 import { onThisOrigin } from "./adminSellers.js";
 import { withSniffedType } from "../lib/imagePrep.js";
 
+/**
+ * Llama a `POST /admin/referrals`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export const fetchReferrals = () => adminFetch("/admin/referrals");
+/**
+ * Llama a `POST /admin/referrals/:id`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export const fetchReferral = (id) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}`);
+/**
+ * Llama a `POST /admin/referrals`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export const createReferral = (body) => adminFetch("/admin/referrals", { method: "POST", body });
+/**
+ * Llama a `PATCH /admin/referrals/:id`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export const updateReferral = (id, body) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}`, { method: "PATCH", body });
+/**
+ * Llama a `DELETE /admin/referrals/:id`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export const deleteReferral = (id) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}`, { method: "DELETE" });
+/**
+ * Llama a `POST /admin/referrals/:id/rotate-link`. Al ser una escritura, quien la llama debe invalidar la
+ * caché de lo que cambia.
+ */
 export const rotateReferralLink = (id) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}/rotate-link`, { method: "POST" });
+/**
+ * Llama a `POST /admin/referrals/stats`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export const fetchReferralStats = ({ from = "", to = "" } = {}) => adminFetch("/admin/referrals/stats", { query: { from, to } });
+/**
+ * Llama a `POST /admin/referrals/:id/activity`. Al ser una escritura, quien la llama debe invalidar la caché
+ * de lo que cambia.
+ */
 export const fetchReferralActivity = (id, { from = "", to = "", limit = 100 } = {}) =>
   adminFetch(`/admin/referrals/${encodeURIComponent(id)}/activity`, { query: { from, to, limit: String(limit) } });
+/**
+ * Llama a `POST /admin/referrals/:id/payouts`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export const fetchReferralPayouts = (id) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}/payouts`);
+/**
+ * Llama a `POST /admin/referrals/:id/payouts`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export const createReferralPayout = (id, body) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}/payouts`, { method: "POST", body });
+/**
+ * Llama a `POST /admin/referrals/:id/payouts/:payoutId/void`. Al ser una escritura, quien la llama debe
+ * invalidar la caché de lo que cambia.
+ */
 export const voidReferralPayout = (id, payoutId, reason = "") =>
   adminFetch(`/admin/referrals/${encodeURIComponent(id)}/payouts/${encodeURIComponent(payoutId)}/void`, { method: "POST", body: { reason } });
 
@@ -89,6 +141,7 @@ export async function prepareProfilePhoto(rawFile) {
   }
 }
 
+/** Llama a `GET /admin/referrals/photo`. */
 export async function uploadReferralPhoto(rawFile) {
   const file = await prepareProfilePhoto(rawFile);
   const fd = new FormData();
@@ -104,6 +157,7 @@ export function qrSvgMarkup(url, cellSize = 6) {
   return qr.createSvgTag({ cellSize, margin: 2, scalable: true });
 }
 
+/** Descarga el código QR de un enlace de referido como archivo SVG. */
 export function downloadQrSvg(url, filename = "referral-qr.svg") {
   const svg = qrSvgMarkup(url, 8);
   const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });

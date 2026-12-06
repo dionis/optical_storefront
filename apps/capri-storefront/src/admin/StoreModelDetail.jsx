@@ -2,12 +2,21 @@
 // tal como lo ve esa tienda: fotos por color, medidas, precio base y precio en la
 // tienda, y qué regla decide si está a la venta. Backend:
 // GET /admin/store-assortment/:id/products/:productId.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/store-assortment/:id/products/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: adminOrders.js, adminStores.js, data/imageUrl.js, i18n/LanguageContext.jsx
+// Lo usan: StoreAssortment.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { resolveImage, resolveImageSized } from "../data/imageUrl.js";
 import { money } from "./adminOrders.js";
 import { fetchStoreModel } from "./adminStores.js";
 
+/**
+ * Componente React `StoreModelDetail`. Props: storeId, productId, storeCode. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function StoreModelDetail({ storeId, productId, storeCode }) {
   const { t, lang } = useLang();
   const [p, setP] = useState(null);

@@ -3,6 +3,14 @@
 // Petición del dueño (4-dic-2026). Los nombres y precios de los tratamientos
 // salen del catálogo del panel, no de aquí; las líneas descriptivas, de
 // data/lensEducation.js. Los beneficios y usos solo dicen lo que ese texto respalda.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 33 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            lens.ax.* (33).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: components/ArChooser.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "lens.ax.title": "Antirreflejo",

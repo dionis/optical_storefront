@@ -1,5 +1,14 @@
 // Diccionario bilingüe para Referidos / Promotores (solo tienda online),
 // edición del promotor en /promotor, banner de referido y privilegio `referrals.manage`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 154 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ref.* (117), adm.err.* (19), adm.audit.* (7), adm.tab.* (1), adm.profile.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: Referrals.jsx, PayoutAccountFields.jsx, ReferralDetailPanel.jsx, pages/SellerDashboard.jsx,
+//          components/ReferralBanner.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.referrals": "Referidos / Promotores",

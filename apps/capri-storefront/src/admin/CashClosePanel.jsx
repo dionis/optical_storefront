@@ -6,6 +6,8 @@
 //   Si no cuadra y quien cierra no es dueño/superadmin: aviso de que queda
 //   pendiente de la autorización del dueño. El dueño ve «Autorizar con mi
 //   firma» (sus iniciales) y cierra en el mismo paso.
+// F5: el bloque «Debe haber · Contado · Diferencia» (cashModel.js · closeFigures) está siempre a la vista, con la
+// diferencia en color; sin contar todavía muestra «—», nunca un cero que parezca dato. La llamada de cierre no cambia.
 // En modo `approve` solo pide las iniciales del dueño para una sesión ya
 // contada que quedó pendiente (POST …/approve).
 //
@@ -15,6 +17,15 @@
 // También exporta la impresión del documento de apertura/cierre por duplicado
 // (hoja carta apaisada, dos copias con línea de corte, mismo aspecto que el
 // recibo doble de SaleDocuments.jsx): printCashDocument(sessionId, kind, lang, t).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/cash-sessions/:id/document (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/cash-sessions/:id/approve, POST /admin/pos/cash-sessions/:id/close (toda escritura invalida
+//          la caché por prefijo)
+// Usa: CashMovementPanel.jsx, HelpTip.jsx, SaleDocuments.jsx, adminOrders.js, cashModel.js, exportUtils.js, icons.jsx,
+//      posApi.js, components/Feedback.jsx y 1 más
+// Estilos: cash.css
+// Lo usan: PosCash.jsx
 import { useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -25,6 +36,7 @@ import { printHtml } from "./exportUtils.js";
 import { DUO_PAGE_CSS, PRINT_CSS } from "./SaleDocuments.jsx";
 import { approveCashSession, closeCashSession, fetchCashDocument } from "./posApi.js";
 import { CashOverlay, catLabelOf } from "./CashMovementPanel.jsx";
+import { closeFigures, orDash } from "./cashModel.js";
 import "./cash.css";
 
 const errKey = (e) => (e?.reason ? `adm.err.pos.${e.reason}` : e?.message?.startsWith("adm.") ? e.message : "adm.err.pos.generic");
@@ -34,6 +46,10 @@ const COINS = [0.25, 0.1, 0.05, 0.01];
 const SIG = /^[A-ZÑÁÉÍÓÚ]{2,4}$/;
 const cleanSig = (v) => String(v || "").toUpperCase().replace(/[^A-ZÑÁÉÍÓÚ]/g, "").slice(0, 4);
 
+/**
+ * Componente React `CashClosePanel`. Props: session, isAdmin, mode, onClose, onDone. El contexto, los datos y
+ * las reglas están en la cabecera de este archivo.
+ */
 export default function CashClosePanel({ session, isAdmin = false, mode = "close", onClose, onDone }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();
@@ -52,6 +68,7 @@ export default function CashClosePanel({ session, isAdmin = false, mode = "close
   const expected = session.expected;
   const diff = counted == null ? null : Math.round((counted - expected) * 100) / 100;
   const tone = diff == null ? "" : diff === 0 ? "ok" : diff < 0 ? "short" : "over";
+  const fig = closeFigures(expected, counted);
   const sigOk = SIG.test(signature);
   const approvalOk = SIG.test(approval);
   const needsApproval = diff != null && diff !== 0;
@@ -115,12 +132,11 @@ export default function CashClosePanel({ session, isAdmin = false, mode = "close
               <input inputMode="decimal" value={manual !== "" ? manual : touched ? String(fromDenoms) : ""} onChange={(e) => setManual(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" aria-label={t("adm.cash.counted")} />
             </label>
           )}
-          {diff != null && (
-            <div className={`cc-diff ${tone}`}>
-              <span>{t("adm.cash.diffCol")}</span>
-              <b>{diff > 0 ? "+" : diff < 0 ? "−" : ""}{m(Math.abs(diff))}</b>
-            </div>
-          )}
+          <div className="cc-triple" data-testid="cc-triple" role="group" aria-label={t("adm.cash.triple")}>
+            <div><small>{t("adm.cash.expected")}</small><b>{m(fig.expected)}</b></div>
+            <div><small>{t("adm.cash.counted")}</small><b>{orDash(fig.counted, m)}</b></div>
+            <div className={`cc-diff ${fig.tone}`}><small>{t("adm.cash.diffCol")}</small><b>{fig.diff == null ? "—" : `${fig.diff > 0 ? "+" : fig.diff < 0 ? "−" : ""}${m(Math.abs(fig.diff))}`}</b><em>{fig.tone ? t(`adm.cash.triple.${fig.tone}`) : t("adm.cash.triple.wait")}</em></div>
+          </div>
           {diff != null && diff === 0 && <p className="cash-hint">{t("adm.cash.noDiff")}</p>}
           {needsApproval && !isAdmin && !approving && <div className="cc-note">{t("adm.cash.diffNeedsOwner")}</div>}
           {needsApproval && isAdmin && !approving && (

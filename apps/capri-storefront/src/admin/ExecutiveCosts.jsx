@@ -17,12 +17,19 @@
 // fila `{ code, name, orders, revenue, cost, margin, commission, by_source }`
 // con `by_source = [{ source, orders, revenue }]`. Sin él, se pintan aquí los
 // iconos de cada red con su número de ventas.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/costing/summary (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: Accordion.jsx, CostBreakdown.jsx, HelpTip.jsx, adminAuth.js, adminCosting.js, adminOrders.js, analytics.js,
+//      charts.jsx, icons.jsx y 3 más
+// Estilos: ex-costs.css
+// Lo usan: Costs.jsx, ExecutiveHub.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KpiCard, DonutChart, CompareBarChart } from "./charts.jsx";
 import { rangeFor } from "./analytics.js";
 import { isDemoLogin } from "./adminAuth.js";
 import { money as fmtMoney, shortDate } from "./adminOrders.js";
 import { fetchCostSummary, marginTone } from "./adminCosting.js";
+import CostBreakdown from "./CostBreakdown.jsx";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import Accordion from "./Accordion.jsx";
@@ -217,11 +224,16 @@ function Glossary({ go }) {
   );
 }
 
+/**
+ * Componente React `ExecutiveCosts`. Props: preset, range: givenRange, store, go, onSeller, channels. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function ExecutiveCosts({ preset, range: givenRange, store = "", go, onSeller, channels }) {
   const { t, lang } = useLang();
   const demo = isDemoLogin();
   const [data, setData] = useState(null);
   const [state, setState] = useState(demo ? "demo" : "loading");
+  const [retryTick, setRetryTick] = useState(0);
   const H = useChartHeight(0.14, 90, 150);
   const HC = useChartHeight(0.22, 170, 240);
   const cmpRef = useRef(null);
@@ -233,9 +245,12 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
     if (demo) return undefined;
     let on = true;
     setState("loading");
-    fetchCostSummary({ from, to, store }).then((d) => { if (on) { setData(d); setState("ok"); } }).catch(() => { if (on) setState("error"); });
+    fetchCostSummary({ from, to, store })
+      .then((d) => { if (on) { setData(d); setState("ok"); } })
+      // Fallo: se vacía lo anterior (las cifras de otro período/tienda no pasan por las de ahora).
+      .catch(() => { if (on) { setData(null); setState("error"); } });
     return () => { on = false; };
-  }, [from, to, store, demo]);
+  }, [from, to, store, demo, retryTick]);
 
   const tot = data?.totals || {};
   const byDay = data?.by_day || [];
@@ -254,8 +269,10 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
   return (
     <div className="adm-exec exc-root">
       {state === "loading" && !data && <div className="adm-src-note loading">{t("adm.real.loading")}</div>}
-      {state === "error" && <div className="adm-demo-banner">{t("adm.err.cost.loadFailed")}</div>}
+      {state === "error" && <div className="adm-demo-banner" role="alert">{t("adm.err.cost.loadFailed")} <button type="button" className="btn-sm" onClick={() => setRetryTick((n) => n + 1)}>{t("adm.ss.retry")}</button></div>}
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
+      {/* Sin respuesta todavía (o con error) no se pinta ninguna cifra: ni $0.00 ni 0. Con dato de la selección anterior, se atenúa hasta que llegue la nueva. */}
+      <div hidden={!data && !demo ? true : undefined} className={state === "loading" && data ? "adm-revalidating" : undefined} aria-busy={state === "loading" && data ? true : undefined}>
       {data && (
         <div className="adm-exec-alerts">
           {incomplete > 0 ? <button type="button" className="exec-alert warn" onClick={() => go("costs", { sub: "rules" })}><Icon name="alert" size={14} />{t("adm.cost.alertIncomplete", { n: incomplete })}<Icon name="arrowRight" size={13} /></button>
@@ -270,7 +287,7 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
       <div className="adm-kpis adm-exec-kpis exc-kpis">
         <KpiCard label={label("adm.ecost.kpi.paid", "cost.paid")} value={money(tot.gross ?? tot.revenue)} icon={<Icon name="dollar" />} sub={t("adm.cost.ordersN", { n: tot.orders ?? 0 })} hint={t("adm.cost.h.gross")} onClick={() => go("exec", { sub: "sales" })} />
         <KpiCard label={label("adm.ecost.kpi.net", "cost.net")} value={money(tot.net_base)} icon={<Icon name="wallet" />} sub={t("adm.ecost.kpi.deducted", { v: money(tot.deductions) })} hint={t("adm.cost.h.netBase")} onClick={() => go("costs", { sub: "rules" })} />
-        <KpiCard label={label("adm.ecost.kpi.cost", "cost.cost")} value={money(opCost)} icon={<Icon name="receipt" />} sub={t("adm.ecost.kpi.costSub", { m: money(tot.materials), p: money(opCost - (tot.materials || 0)) })} hint={t("adm.cost.h.opCost")} onClick={() => go("costs", { sub: "rules" })} />
+        <KpiCard label={label("adm.ecost.kpi.cost", "cost.cost")} value={<CostBreakdown from={from} to={to} store={store} expected={data?.waterfall ? data.waterfall.cogs : null}>{money(data?.waterfall ? data.waterfall.cogs : opCost)}</CostBreakdown>} icon={<Icon name="receipt" />} sub={t("adm.ecost.kpi.costSub", { m: money(tot.materials), p: money(opCost - (tot.materials || 0)) })} hint={t("adm.cost.h.opCost")} />
         <KpiCard label={label("adm.ecost.kpi.profit", "cost.profit")} value={money(tot.profit ?? tot.margin)} icon={<Icon name="trendUp" />} sub={t("adm.ecost.kpi.ofNet", { pct: pct(tot.profit_pct_net) })} deltaGood={tot.profit_gap == null ? true : tot.profit_gap >= 0} hint={t("adm.cost.h.ownerProfit")} onClick={() => go("costs", { sub: "profit" })} />
         <KpiCard label={label("adm.ecost.kpi.target", "cost.target")} value={tot.profit_target_pct == null ? "—" : `${pct(tot.profit_target_pct)} · ${money(tot.profit_target_amount)}`} icon={<Icon name="gauge" />}
           sub={tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : tot.profit_gap >= 0 ? t("adm.ecost.kpi.targetOk", { v: money(tot.profit_gap) }) : t("adm.ecost.kpi.targetSub", { v: money(-tot.profit_gap) })} hint={t("adm.cost.h.target")} onClick={() => go("costs", { sub: "allocation" })} />
@@ -332,6 +349,7 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
             </div>
           )}
         </Card>
+      </div>
       </div>
     </div>
   );

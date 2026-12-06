@@ -1,6 +1,9 @@
 // Dónde se usa: ficha de vendedor y perfil de la persona. Una persona que vende
 // tiene una sola dirección, guardada en esos dos sitios; si dicen cosas distintas,
 // aquí decide quien está editando (lib/seller-address.ts en el backend).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: Sellers.jsx, StaffProfile.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 

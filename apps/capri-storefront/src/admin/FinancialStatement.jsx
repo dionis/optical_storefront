@@ -13,6 +13,12 @@
 // Exporta Excel (escritor con estilos de exportXlsx.js) y PDF (impresión
 // aislada con membrete: negocio, período y la nota «Preparado para revisión
 // del contador — no sustituye asesoría fiscal»).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/finance/statement (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: HelpTip.jsx, adminOrders.js, exportUtils.js, exportXlsx.js, finance/financeApi.js, finance/model.js, icons.jsx,
+//      components/Feedback.jsx, i18n/LanguageContext.jsx
+// Estilos: FinancialStatement.css
+// Lo usan: FiscalReport.jsx, pricing/RulesView.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -92,6 +98,10 @@ function linesOf() {
 
 const isZeroLine = (line, cols) => !line.section && !line.strong && !line.pct && !line.count && cols.every((s) => !Number(line.get(s) || 0));
 
+/**
+ * Componente React `FinancialStatement`. Props: initialStore, onClose. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function FinancialStatement({ initialStore = null, onClose }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();
@@ -114,7 +124,7 @@ export default function FinancialStatement({ initialStore = null, onClose }) {
     setState("loading");
     fetchStatement({ from: `${range[0]}-01`, to: `${range[1]}-01`, store: "all", group })
       .then((d) => { if (!off) { setDoc(d); setState("ok"); } })
-      .catch((e) => { if (!off) { setState(e.message || "adm.err.fin.load_failed"); } });
+      .catch((e) => { if (!off) { setDoc(null); setState(e.message || "adm.err.fin.load_failed"); } });
     return () => { off = true; };
   }, [range, group]);
   useEffect(load, [load]);

@@ -27,6 +27,11 @@
 // falla, las cifras quedan en «—» y los botones siguen llevando a su pantalla.
 //
 //   <BacklogStrip me={me} go={go} />
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/start-map (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: AdminShell.jsx, HelpTip.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js, icons.jsx, i18n/LanguageContext.jsx
+// Estilos: backlog-strip.css
+// Lo usan: ExecutiveHub.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -38,7 +43,7 @@ import { useStoreFilter } from "./StoreFilter.jsx";
 import "./backlog-strip.css";
 
 /** Un minuto: al volver a la pestaña la franja se pinta al instante y se refresca por detrás. */
-const STRIP_TTL = 60_000;
+const STRIP_TTL = 30_000;
 
 const cents = (c) => (Number(c) || 0) / 100;
 
@@ -74,6 +79,10 @@ function Cell({ icon, label, value, sub, tone = "", zero = false, loading = fals
   );
 }
 
+/**
+ * Componente React `BacklogStrip`. Props: me, go. El contexto, los datos y las reglas están en la cabecera de
+ * este archivo.
+ */
 export default function BacklogStrip({ me, go }) {
   const { t, lang } = useLang();
   const { storeId, isAll } = useStoreFilter(me);
@@ -87,7 +96,7 @@ export default function BacklogStrip({ me, go }) {
   useEffect(() => {
     let on = true;
     setFailed(false);
-    adminGet("/admin/pos/start-map", { query: { store: storeQ }, ttl: STRIP_TTL })
+    adminGet("/admin/pos/start-map", { query: { store: storeQ }, ttl: STRIP_TTL, onFresh: (d) => { if (on) setData(d); } })
       .then((d) => { if (on) setData(d); })
       .catch(() => { if (on) setFailed(true); });
     return () => { on = false; };

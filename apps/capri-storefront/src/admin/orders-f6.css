@@ -1,0 +1,31 @@
+/* orders-f6.css — Pedidos (OrdersTab.jsx), F6. Solo lo que la pantalla necesita encima de ui/ y DataTable. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: OrdersTab.jsx
+*/
+.ord-f6 .ord-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--adm-sp-3, 12px); align-items: end; padding: var(--adm-sp-3, 12px); margin-bottom: var(--adm-sp-3, 12px); }
+.ord-f6 .ord-filters .adm-find { width: 100%; display: flex; }
+.ord-f6 .ord-filters .adm-find input { flex: 1; min-width: 0; }
+.ord-f6 .ord-filter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ord-f6 .ord-scope { display: inline-flex; align-items: center; gap: 6px; font-size: var(--adm-fs-sm, 13px); }
+.ord-f6 .ord-alldates { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--adm-fs-sm, 13px); }
+.ord-f6 .ord-seller-chip { margin-left: 6px; font-size: var(--adm-fs-xs, 12px); }
+.ord-f6 .ord-deliv { display: inline-flex; align-items: center; gap: 5px; }
+.ord-f6 .adm-pager { padding: 10px 14px; }
+.ord-drawer-badge { margin: 0 0 12px; }
+/* Línea de tiempo legible: «En camino», «Preparado»… nunca se cortan; la fecha pasa a la línea de abajo si no cabe. */
+.ord-tl { flex-wrap: wrap; row-gap: 2px; }
+.ord-tl b { white-space: nowrap; flex: none; }
+.ord-tl span { min-width: 0; overflow-wrap: anywhere; }
+/* Costo del pedido con los nombres de la cascada: una cifra por línea en el Drawer, sin amontonar. */
+.ord-detail-grid .ord-cost-mini { flex-direction: column; gap: 4px; align-items: stretch; }
+.ord-detail-grid .ord-cost-mini > span { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+/* Móvil: filtros en dos columnas (la búsqueda ocupa el ancho) y, en la tarjeta, ni «Avanzar a: —» cuando no hay a dónde avanzar. */
+@media (max-width: 768px) {
+  .ord-f6 .ord-filters { grid-template-columns: 1fr 1fr; }
+  .ord-f6 .ord-filters > :first-child { grid-column: 1 / -1; }
+  .ord-f6 .adm-table.dt-cards td:has(.ord-noadv) { display: none; }
+}
+/* La regla genérica `.ord-detail-grid li` (fila con borde) pisaba el relleno de la línea de tiempo y el punto tapaba la primera letra de «En camino»/«Preparado». */
+.ord-detail-grid .ord-timeline .ord-tl { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 2px 10px; padding: 0 0 12px 22px; border: 0; }
+.ux-panel .ord-edit-row input, .ux-panel .ord-edit-row select { flex: 1 1 100%; min-width: 0; }
+.ux-panel .ord-edit-row .btn-sm { flex: none; }

@@ -3,6 +3,9 @@
 // junto al botón, porque la tabla corta lo que se sale de su caja (overflow) y
 // tiene columnas pegadas con su propio apilado. Escape, un clic fuera o
 // desplazar la tabla lo cierran; flechas arriba/abajo recorren las opciones.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../../icons.jsx";

@@ -5,6 +5,14 @@
 // `adm.rpt.share.*` es lo que se imprime en la versión del reporte que se
 // socializa (sin costos) y `adm.rpt.aud.*` la elección entre las dos versiones
 // en la barra de filtros.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 85 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.rpt.* (49), adm.tbl.* (36).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: PosSales.jsx, StoreOrders.jsx, ReportDoc.jsx, DataTable.jsx, GlobalFilterBar.jsx, ExecutiveHub.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.rpt.statusTitle": "Reporte de estado · {store}",
@@ -22,7 +30,6 @@ export default {
     "adm.rpt.concept": "Concepto",
     "adm.rpt.value": "Valor",
     "adm.rpt.detail": "Detalle",
-    "adm.rpt.kpis": "Indicadores",
     "adm.rpt.salesTable": "Ventas del período",
     "adm.rpt.salesNote": "{n} ventas · una línea por venta",
     "adm.rpt.noSales": "Sin ventas en el período.",
@@ -43,7 +50,6 @@ export default {
     "adm.rpt.subtotal": "Subtotal · {group}",
     "adm.rpt.groupRows": "{n} líneas",
     "adm.rpt.dropZero": "{n} sin ventas en el período",
-    "adm.rpt.group": "Grupo",
     "adm.rpt.share.subtitle": "Versión para compartir · sin costos ni saldos",
     "adm.rpt.share.totalSales": "Total de ventas del período",
     "adm.rpt.share.salesCount": "{n} ventas",
@@ -111,7 +117,6 @@ export default {
     "adm.rpt.concept": "Item",
     "adm.rpt.value": "Value",
     "adm.rpt.detail": "Detail",
-    "adm.rpt.kpis": "Indicators",
     "adm.rpt.salesTable": "Sales in the period",
     "adm.rpt.salesNote": "{n} sales · one line per sale",
     "adm.rpt.noSales": "No sales in the period.",
@@ -132,7 +137,6 @@ export default {
     "adm.rpt.subtotal": "Subtotal · {group}",
     "adm.rpt.groupRows": "{n} lines",
     "adm.rpt.dropZero": "{n} with no sales in the period",
-    "adm.rpt.group": "Group",
     "adm.rpt.share.subtitle": "Shareable version · no costs or balances",
     "adm.rpt.share.totalSales": "Total sales in the period",
     "adm.rpt.share.salesCount": "{n} sales",

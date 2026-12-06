@@ -2,6 +2,22 @@
 // Alta/edición de promotores con foto de perfil, redes sociales (TikTok, Instagram,
 // Facebook, YouTube, WhatsApp + otras), cuenta de pago, duración configurable (30d → indefinido),
 // enlace corto + QR, seguimiento de accesos/clics, ventas web y liquidaciones.
+// F7 (6-dic-2026): mismo patrón que Vendedores — tarjeta compacta (enlaces plegados, acciones secundarias en «⋯») y detalle en `Drawer`
+// (ReferralDetailPanel.jsx). Lee GET /admin/referrals, /admin/referrals/stats, /admin/referrals/:id/activity; escribe POST/PATCH/DELETE
+// /admin/referrals[/:id], rotate-link y liquidaciones (payouts) con los mismos cuerpos de siempre.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11 (parte 0 pendiente): activar/desactivar un promotor es optimista (ui/useOptimisticToggle: cambia en el mismo fotograma, vuelve atrás con «Reintentar»
+//      si falla); la escritura y su cuerpo son los de siempre.
+// Pantalla: pestaña `referrals` (Referidos / Promotores) · grupo Comercial · dueño y superadmin; privilegio
+//           referrals.manage
+// Lee: GET /admin/referrals, /admin/referrals/:id, /admin/referrals/stats (rutas detectadas en el código; las de lectura
+//      pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/referrals/:id, PATCH /admin/referrals/:id, POST /admin/referrals, POST
+//          /admin/referrals/:id/rotate-link, POST /admin/referrals/photo (toda escritura invalida la caché por prefijo)
+// Usa: GlobalFilterBar.jsx, PayoutAccountFields.jsx, ReferralDetailPanel.jsx, adminAuth.js, adminOrders.js,
+//      adminReferrals.js, adminSellers.js, icons.jsx, periodStore.js y 8 más
+// Estilos: referrals.css, screens.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -27,6 +43,7 @@ import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import PayoutAccountFields, { cleanPayoutPayload, hydratePayoutAccount } from "./PayoutAccountFields.jsx";
 import ReferralDetailPanel from "./ReferralDetailPanel.jsx";
 import { Card } from "./ui.jsx";
+import { ActionMenu, Badge, ErrorState, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { usePeriodFilter } from "./periodStore.js";
@@ -320,6 +337,8 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
   );
 }
 
+// F7 «Comercial»: misma tarjeta compacta que Vendedores. A la vista: promotor, ventana de atribución, cuenta de pago, % y cifras del período;
+// plegado: enlace corto + QR, redes y portal. Acciones: «Ver detalle» (abre el cajón), «Editar» y el resto en «⋯». Mismos manejadores.
 function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onOpen, onQr }) {
   const { t } = useLang();
   const { toast } = useFeedback();
@@ -328,7 +347,7 @@ function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onO
   const mainLink = p.referral_url || p.short_url;
 
   return (
-    <div className={`sel-card ${p.active ? "" : "off"}`}>
+    <div className={`sel-card sel-compact ${p.active ? "" : "off"}`}>
       <div className="sel-head">
         {p.photo_url ? (
           <img className="ref-avatar-img" src={p.photo_url} alt={p.name} />
@@ -342,14 +361,15 @@ function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onO
         <span className="sel-code" title={t("adm.sel.codeTitle")}>{p.code}</span>
       </div>
 
-      <div className="ref-badges">
-        <span className="adm-chip neutral">{p.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: p.attribution_days })}</span>
+      <div className="sel-tags">
+        <Badge tone="info" icon="percent">{t("adm.f7.sel.pct", { pct: p.commission_pct })}</Badge>
+        <Badge tone="neutral">{p.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: p.attribution_days })}</Badge>
         {p.payout_account_masked ? (
-          <span className="adm-chip ok" title={p.payout_account_masked.summary}><Icon name="wallet" size={11} />{p.payout_account_masked.summary}</span>
+          <Badge tone="ok" icon="wallet" title={p.payout_account_masked.summary}>{p.payout_account_masked.summary}</Badge>
         ) : (
-          <span className="adm-chip neutral">{t("adm.ref.payoutEmpty")}</span>
+          <Badge tone="neutral">{t("adm.ref.payoutEmpty")}</Badge>
         )}
-        {!p.active && <span className="adm-chip bad"><Icon name="alert" size={11} />{t("adm.sel.inactive")}</span>}
+        {!p.active && <Badge tone="bad" icon="alert">{t("adm.sel.inactive")}</Badge>}
       </div>
 
       <div className="sel-stats sp-rowlink" onClick={() => onOpen(p)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(p); }}>
@@ -358,33 +378,40 @@ function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onO
         <div className="sel-stat"><small>{t("adm.sel.commissionShort", { pct: p.commission_pct })}</small><b>{fmtMoney(stat?.commission ?? 0, "usd", lang)}</b></div>
       </div>
 
-      <div className="sel-link" title={mainLink}>
-        <Icon name="link" size={14} />
-        <code>{mainLink}</code>
-        <button type="button" className="btn-xs" onClick={() => copy(mainLink, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
-        <button type="button" className="btn-xs" onClick={() => onQr(p)} title={t("adm.ref.qrShow")}><Icon name="qr" size={13} /></button>
-      </div>
-
-      <SocialLinks seller={p} text={text} stat={stat} onCopy={copy} />
-
-      <div className="sel-link" title={p.dashboard_url}>
-        <Icon name="dashboard" size={14} />
-        <code>{t("adm.ref.portalLink")}</code>
-        <button type="button" className="btn-xs" onClick={() => copy(p.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
-        <a className="btn-xs" href={p.dashboard_url} target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} /></a>
-      </div>
+      <details className="sel-more">
+        <summary>{t("adm.f7.sel.links")}</summary>
+        <div className="sel-link" title={mainLink}>
+          <Icon name="link" size={14} />
+          <code>{mainLink}</code>
+          <button type="button" className="btn-xs" onClick={() => copy(mainLink, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
+          <button type="button" className="btn-xs" onClick={() => onQr(p)} title={t("adm.ref.qrShow")} aria-label={t("adm.ref.qrShow")}><Icon name="qr" size={13} /></button>
+        </div>
+        <SocialLinks seller={p} text={text} stat={stat} onCopy={copy} />
+        <div className="sel-link" title={p.dashboard_url}>
+          <Icon name="dashboard" size={14} />
+          <code>{t("adm.ref.portalLink")}</code>
+          <button type="button" className="btn-xs" onClick={() => copy(p.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
+          <a className="btn-xs" href={p.dashboard_url} target="_blank" rel="noopener noreferrer" aria-label={t("adm.ref.portalLink")}><Icon name="external" size={13} /></a>
+        </div>
+      </details>
 
       <div className="sel-actions">
-        <button type="button" className="btn-xs" onClick={() => onOpen(p)}><Icon name="overview" size={13} />{t("adm.ref.detailBtn")}</button>
+        <button type="button" className="btn-xs primary" onClick={() => onOpen(p)}><Icon name="overview" size={13} />{t("adm.ref.detailBtn")}</button>
         <button type="button" className="btn-xs" onClick={() => onEdit(p)}><Icon name="edit" size={13} />{t("adm.sel.edit")}</button>
-        <button type="button" className="btn-xs" onClick={() => onToggle(p)}><Icon name={p.active ? "lock" : "check"} size={13} />{p.active ? t("adm.sel.deactivate") : t("adm.sel.activate")}</button>
-        <button type="button" className="btn-xs" onClick={() => onRotate(p)} title={t("adm.sel.rotateHint")}><Icon name="rotate" size={13} /></button>
-        <button type="button" className="btn-xs warn" onClick={() => onDelete(p)}><Icon name="trash" size={13} /></button>
+        <ActionMenu label={t("adm.f7.moreActions")} items={[
+          { key: "toggle", icon: p.active ? "lock" : "check", label: p.active ? t("adm.sel.deactivate") : t("adm.sel.activate"), onSelect: () => onToggle(p) },
+          { key: "rotate", icon: "rotate", label: t("adm.sel.rotate"), onSelect: () => onRotate(p) },
+          { key: "delete", icon: "trash", label: t("adm.sel.delete"), tone: "danger", onSelect: () => onDelete(p) },
+        ]} />
       </div>
     </div>
   );
 }
 
+/**
+ * Pantalla de pestaña `referrals` (Referidos / Promotores). Props: onChanged, go. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function Referrals({ onChanged, go }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
@@ -401,14 +428,16 @@ export default function Referrals({ onChanged, go }) {
   const [detail, setDetail] = useState(null);
   const [qrTarget, setQrTarget] = useState(null);
   const [busy, setBusy] = useState(false);
+  const failToast = useToastRetry();
+  const toggles = useToggleQueue({ onIdle: () => { load(true); onChanged?.(); } });
   const [q, setQ] = useState("");
   const rootRef = useRef(null);
 
   const loadSeq = useRef(0);
-  const load = () => {
+  const load = (silent = false) => {
     const seq = ++loadSeq.current;
     if (demo) { setState("demo"); return; }
-    setState("loading");
+    if (silent !== true) setState("loading"); // F11: tras un interruptor la relectura va en segundo plano
     Promise.all([fetchReferrals(), fetchReferralStats({ from, to })])
       .then(([a, b]) => {
         if (seq !== loadSeq.current) return;
@@ -452,6 +481,20 @@ export default function Referrals({ onChanged, go }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  // F11 · 0.A: activar/desactivar cambia en el mismo fotograma; updateReferral (la misma escritura) va por detrás y la relectura va
+  // después, en segundo plano. Si falla, vuelve y ofrece «Reintentar».
+  const flipActive = (x) => {
+    const put = (v) => setPromoters((l) => l.map((y) => (y.id === x.id ? { ...y, active: v } : y)));
+    toggles.run(`referral:${x.id}`, !x.active, {
+      base: Boolean(x.active),
+      apply: put,
+      revert: put,
+      send: (v) => updateReferral(x.id, { active: v }),
+      onSaved: (v) => { toast({ tone: "success", title: t(v ? "adm.sel.activated" : "adm.sel.deactivated") }); setCreating(false); setEditing(null); },
+      onFail: (e, retry) => failToast(stageErrorText(t, e, "adm.err.sel.saveFailed"), retry),
+    });
   };
 
   const onDelete = async (p) => {
@@ -498,7 +541,7 @@ export default function Referrals({ onChanged, go }) {
       </div>
 
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.ref.loadFailed")}</div>}
+      {state === "error" && <ErrorState title={t("adm.err.ref.loadFailed")} onRetry={load} />}
 
       {stats && (
         <div className="cost-kpi-row">
@@ -535,7 +578,7 @@ export default function Referrals({ onChanged, go }) {
               stat={statBy[p.id]}
               lang={lang}
               onEdit={openEdit}
-              onToggle={(x) => run(() => updateReferral(x.id, { active: !x.active }), x.active ? "adm.sel.deactivated" : "adm.sel.activated")}
+              onToggle={flipActive}
               onDelete={onDelete}
               onRotate={onRotate}
               onOpen={setDetail}

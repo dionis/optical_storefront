@@ -2,6 +2,9 @@
 // dueño necesita sin abrirlo — cuántas partidas, el total MENSUAL normalizado y
 // cómo se reparte por tienda — y el cuerpo plegable. Se recuerda abierto o
 // cerrado por acordeón (localStorage, con respaldo silencioso).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, adminOrders.js, finance/model.js, icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: pricing/CostsSection.jsx, pricing/RulesView.jsx
 import { useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { money } from "../adminOrders.js";
@@ -11,6 +14,7 @@ import { store as ls } from "./model.js";
 
 const KEY = "adm.fin.acc.open";
 
+/** Conjunto de secciones abiertas de un acordeón, recordado en localStorage (con valores por defecto). */
 export function useOpenSet(defaults = []) {
   const [open, setOpen] = useState(() => new Set(ls.get(KEY, defaults)));
   const toggle = (id) =>

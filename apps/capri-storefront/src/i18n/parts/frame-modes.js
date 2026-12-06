@@ -1,4 +1,12 @@
 // Nueva venta → Montura: las tres formas de asignarla (PosSale.jsx, decisión del dueño 9-nov-2026).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 42 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pos.* (28), adm.sd.* (7), adm.err.* (6), adm.doc.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: pos/StepFrame.jsx, SaleDetailPanel.jsx, PosSale.jsx, SaleDocuments.jsx, PosRx.jsx, PosSaleSummary.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.pos.fm.label": "¿De dónde sale la montura?",

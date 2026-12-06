@@ -7,6 +7,9 @@
 // aislada (#adm-print-root), oculta el resto del panel mientras dura la
 // impresión y limpia al terminar. Funciona con cualquier tarjeta, tabla o
 // pestaña completa.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: CashClosePanel.jsx, CashReport.jsx, Costs.jsx, FinancialStatement.jsx, FiscalReport.jsx, GlobalFilterBar.jsx,
+//          ReportDoc.jsx, StoreAccounts.jsx y 3 más
 
 const esc = (v) => {
   const s = v == null ? "" : String(v);
@@ -21,6 +24,7 @@ export function rowsToCsv(cols, rows) {
   return "﻿" + lines.join("\n");
 }
 
+/** Descarga un texto como archivo creando un enlace temporal. */
 export function downloadText(filename, text, mime = "text/csv;charset=utf-8") {
   const blob = new Blob([text], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -29,6 +33,7 @@ export function downloadText(filename, text, mime = "text/csv;charset=utf-8") {
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
 }
 
+/** Descarga filas como CSV; el nombre lleva la fecha de hoy. */
 export function downloadCsv(name, cols, rows) {
   downloadText(`${name}-${new Date().toISOString().slice(0, 10)}.csv`, rowsToCsv(cols, rows));
 }

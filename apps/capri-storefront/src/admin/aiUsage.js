@@ -3,10 +3,18 @@
 //
 // Sin hook de idioma: aquí no hay prosa, solo claves (`adm.ai.*`) que traduce
 // quien pinta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: DELETE /admin/ai-usage/alerts/:id, DELETE /admin/ai-usage/entries/:id, POST /admin/ai-usage, POST
+//          /admin/ai-usage/entries, POST /admin/ai-usage/status (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js
+// Lo usan: AdminDashboard.jsx, AiUsage.jsx
 import { adminFetch } from "./adminApi.js";
 
+/** Proveedores de IA cuyo consumo se mide. */
 export const PROVIDERS = ["anthropic", "gemini", "openai", "openrouter", "mistral", "xai", "qwen"];
+/** Actividades que gastan IA (lectura de recetas, medidas por visión, prueba virtual, traducción, medios…). */
 export const ACTIVITIES = ["ocr", "vision_measure", "tryon_render", "translation", "media_views", "media_video", "other"];
+/** Unidades de una alerta de consumo: dólares, porcentaje del tope o días. */
 export const ALERT_UNITS = ["usd", "percent", "days"];
 
 /** Tono del chip de estado de cada proveedor (clases `.adm-chip.*` de admin.css). */
@@ -21,12 +29,36 @@ const qs = (q) => {
   return s ? `?${s}` : "";
 };
 
+/**
+ * Llama a `POST /admin/ai-usage?…`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export const fetchAiUsage = (q) => adminFetch(`/admin/ai-usage${qs(q)}`);
+/**
+ * Llama a `POST /admin/ai-usage/status`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export const fetchAiStatus = () => adminFetch("/admin/ai-usage/status");
+/**
+ * Llama a `POST /admin/ai-usage/entries`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export const addCreditEntry = (body) => adminFetch("/admin/ai-usage/entries", { method: "POST", body });
+/**
+ * Llama a `DELETE /admin/ai-usage/entries/:id`. Al ser una escritura, quien la llama debe invalidar la caché
+ * de lo que cambia.
+ */
 export const deleteCreditEntry = (id) => adminFetch(`/admin/ai-usage/entries/${encodeURIComponent(id)}`, { method: "DELETE" });
+/**
+ * Llama a `POST /admin/ai-usage/alerts/:id`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export const saveAlert = (body, id) =>
   adminFetch(id ? `/admin/ai-usage/alerts/${encodeURIComponent(id)}` : "/admin/ai-usage/alerts", { method: "POST", body });
+/**
+ * Llama a `DELETE /admin/ai-usage/alerts/:id`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export const deleteAlert = (id) => adminFetch(`/admin/ai-usage/alerts/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** Clave del motivo de error que manda el servidor (`reason`), con respaldo genérico. */

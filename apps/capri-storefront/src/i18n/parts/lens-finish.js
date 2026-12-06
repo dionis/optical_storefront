@@ -1,6 +1,14 @@
 // Stock vs tallado digital: el acabado del lente en el POS, en «Precios y
 // costos» → Lentes y en los errores que el servidor devuelve como `reason`.
 // Parte propia para que el POS y el panel de precios no choquen en pricing.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 20 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.price.* (9), adm.pos.* (7), adm.err.* (4).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: pos/LensPicker.jsx, pos/StepLenses.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.pos.lens.finish": "Acabado",

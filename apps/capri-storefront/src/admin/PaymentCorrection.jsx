@@ -11,6 +11,10 @@
 // caja ABIERTA de hoy de esa tienda; una caja ya cerrada no se toca). Hace
 // falta un motivo; con «Otro», una nota. Todo queda en la auditoría.
 // El servidor vuelve a calcularlo todo (backend lib/payment-correction.ts).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/pos/sales/:id/payments/correct (toda escritura invalida la caché por prefijo)
+// Usa: adminOrders.js, icons.jsx, posApi.js, components/Feedback.jsx, i18n/LanguageContext.jsx
+// Lo usan: SaleDetailPanel.jsx
 import { useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -24,6 +28,10 @@ const isInsurer = (m) => Boolean(m && (m.kind === "insurance" || m.receivable));
 let seq = 0;
 const key = () => `n${++seq}`;
 
+/**
+ * Componente React `PaymentCorrection`. Props: sale, methods, storeMethods, storeLabel, onCancel, onDone. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function PaymentCorrection({ sale, methods, storeMethods = null, storeLabel = "", onCancel, onDone }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

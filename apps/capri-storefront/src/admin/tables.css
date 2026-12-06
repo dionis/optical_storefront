@@ -5,6 +5,9 @@
    un botón: mismo tipo, mismo color, sin fondo ni borde. La flecha se apaga en
    las columnas que no mandan y se enciende (color de acento) en la activa.
    Funciona en modo claro y oscuro porque solo usa tokens --adm-*. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: DataTable.jsx, SortTh.jsx
+*/
 
 th.sortable { padding: 0 !important; }
 th.sortable .sort-btn {
@@ -19,9 +22,9 @@ th.sortable.r .sort-btn, th.sortable.num .sort-btn { justify-content: flex-end; 
 th.sortable.c .sort-btn { justify-content: center; }
 th.sortable .sort-btn:hover { color: var(--adm-accent-ink, var(--adm-ink)); }
 th.sortable .sort-btn:focus-visible { outline: 2px solid var(--adm-accent, #c9a227); outline-offset: -2px; }
-th.sortable .sort-arr { font-size: 8px; line-height: 1; opacity: .3; transform: translateY(-.5px); transition: opacity .15s; }
-th.sortable .sort-btn:hover .sort-arr { opacity: .6; }
-th.sortable.on .sort-arr { opacity: 1; color: var(--adm-accent, #c9a227); }
+th.sortable .sort-arr { font-size: var(--adm-fs-xs, 12px); line-height: 1; opacity: .6; transform: translateY(-.5px); transition: opacity .15s; }
+th.sortable .sort-btn:hover .sort-arr { opacity: .85; }
+th.sortable.on .sort-arr { opacity: 1; color: var(--adm-accent-ink, var(--adm-accent, #c9a227)); }
 th.sortable.on .sort-label { color: var(--adm-accent-ink, var(--adm-ink)); }
 /* Las tablas que no son .adm-table (fit, estado de cuenta) no traen `.r` en admin.css */
 .adm-fit-table th.sortable.r, .stmt-tbl th.sortable.r { text-align: right; }
@@ -38,13 +41,13 @@ th.sortable.on .sort-label { color: var(--adm-accent-ink, var(--adm-ink)); }
 .dt-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .dt-bar-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .dt-bar-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.dt-title { margin: 0; font-size: 14px; font-weight: 800; color: var(--adm-ink); }
+.dt-title { margin: 0; font-size: var(--adm-fs-md, 14px); font-weight: 800; color: var(--adm-ink); }
 .dt-count.adm-chip { font-weight: 700; }
-.dt-loading { color: var(--adm-faint); font-size: 12px; }
+.dt-loading { color: var(--adm-faint); font-size: var(--adm-fs-xs, 12px); }
 .dt-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .dt-scroll { overflow: auto; border: 1px solid var(--adm-line); border-radius: var(--adm-radius-sm); scrollbar-width: thin; }
 .dt-scroll.sticky .adm-table th { position: sticky; top: 0; z-index: 1; }
-.dt-table.dense th, .dt-table.dense td { padding: 5px 8px; font-size: 12px; }
+.dt-table.dense th, .dt-table.dense td { padding: 5px 8px; font-size: var(--adm-fs-xs, 12px); }
 .dt-table tbody tr[tabindex]:focus-visible > td { outline: 2px solid var(--adm-accent, #c9a227); outline-offset: -2px; }
 .dt-table tfoot td { font-weight: 700; background: var(--adm-surface-2); border-top: 2px solid var(--adm-line); border-bottom: 0; }
 .dt-table td .dt-empty { color: var(--adm-faint); }
@@ -58,13 +61,13 @@ th.sortable.on .sort-label { color: var(--adm-accent-ink, var(--adm-ink)); }
 .dt-pop {
   position: fixed; z-index: 60; min-width: 220px; max-width: min(360px, 92vw); display: flex; flex-direction: column;
   background: var(--adm-surface); color: var(--adm-ink); border: 1px solid var(--adm-line); border-radius: var(--adm-radius-sm);
-  box-shadow: var(--adm-shadow-lg, 0 10px 30px -8px rgba(0,0,0,.25)); padding: 8px; font: 13px/1.3 var(--adm-font, inherit);
+  box-shadow: var(--adm-shadow-lg, 0 10px 30px -8px rgba(0,0,0,.25)); padding: 8px; font: var(--adm-fs-sm, 13px)/1.3 var(--adm-font, inherit);
 }
 .dt-pop-tools { display: flex; gap: 4px; flex-wrap: wrap; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--adm-line-2); }
-.dt-pop-tools .btn-xs { min-height: 24px; padding: 0 8px; font-size: 11.5px; }
+.dt-pop-tools .btn-xs { min-height: 24px; padding: 0 8px; font-size: var(--adm-fs-xs, 12px); }
 .dt-pop-list { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: auto; scrollbar-width: thin; columns: 1; }
 .dt-pop-list li { break-inside: avoid; }
-.dt-pop-list label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; font-size: 13px; cursor: pointer; user-select: none; }
+.dt-pop-list label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--adm-r-sm, 6px); font-size: var(--adm-fs-sm, 13px); cursor: pointer; user-select: none; }
 .dt-pop-list label:hover { background: var(--adm-row-hover); }
 .dt-pop-list label.ess span::after { content: "•"; color: var(--adm-accent, #c9a227); margin-left: 5px; font-weight: 800; }
 .dt-pop-list input { margin: 0; accent-color: var(--adm-accent, #c9a227); width: 15px; height: 15px; flex: none; }
@@ -75,10 +78,10 @@ th.sortable.on .sort-label { color: var(--adm-accent-ink, var(--adm-ink)); }
 @media (max-width: 768px) {
   .dt-scroll { max-height: none !important; overflow: visible; border: 0; }
   .dt-table.responsive tfoot, .dt-table.responsive tfoot tr, .dt-table.responsive tfoot td { display: block; width: 100%; }
-  .dt-table.responsive tfoot tr { border: 1px solid var(--adm-line); border-radius: 12px; padding: 8px 10px; background: var(--adm-surface-2); }
+  .dt-table.responsive tfoot tr { border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg, 14px); padding: 8px 10px; background: var(--adm-surface-2); }
   .dt-table.responsive tfoot td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: 10px; }
   .dt-table.responsive tfoot td:empty { display: none; }
-  .dt-table.responsive tfoot td::before { content: attr(data-label); font-size: 11px; font-weight: 700; color: var(--adm-faint); text-transform: uppercase; letter-spacing: .05em; }
+  .dt-table.responsive tfoot td::before { content: attr(data-label); font-size: var(--adm-fs-xs, 12px); font-weight: 700; color: var(--adm-faint); text-transform: uppercase; letter-spacing: .05em; }
   .dt-table.responsive tr[tabindex]:focus-visible { outline: 2px solid var(--adm-accent, #c9a227); }
   .dt-pop { max-width: none; }
 }

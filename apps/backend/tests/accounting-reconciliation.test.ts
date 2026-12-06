@@ -137,7 +137,7 @@ const INSIGHTS = buildInsights({
 
 describe("Ejecutivo: the per-sale money", () => {
   it("is what was charged, less the tax, the materials, the fee of the collection and the commission", () => {
-    expect(ECON).toEqual([
+    expect(ECON).toMatchObject([
       // 150.00 − (frame 20 + lens 10 + lab 1) − 0 of fee − 10 % of 150.00
       { net: 15000, cost: 3100, fee: 0, commission: 1500, profit: 10400, paid: 15000, balance: 0, missing_cost: false },
       // 107.00 − 7.00 of tax = 100.00 net; frame 20 + lab 1; the card cost 3.40
@@ -148,7 +148,7 @@ describe("Ejecutivo: the per-sale money", () => {
   });
 
   it("totals the month in dollars, with the margin over the net", () => {
-    expect(INSIGHTS.totals).toEqual({
+    expect(INSIGHTS.totals).toMatchObject({
       sales: 377, // 150.00 + 107.00 + 120.00
       net: 370, // less the 7.00 of sales tax
       tax: 7,

@@ -1,5 +1,13 @@
 // Sincronización del catálogo (CatalogSync.jsx, /admin/catalog-sync) y la marca
 // «Nuevo» de Productos (CatalogManager.jsx).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 113 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sync.* (111), adm.tab.* (1), adm.audit.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: CatalogSync.jsx, adminF8.test.mjs, catalogSync.js
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.catalogsync": "Sincronización",
@@ -114,9 +122,6 @@ export default {
     "adm.sync.err.forbidden_role": "Tu rol no puede gestionar la sincronización.",
     "adm.sync.err.offline": "Sin conexión con el servidor.",
     "adm.sync.err.generic": "No se pudo completar la operación.",
-    "adm.cat.newOnly": "Solo nuevos ({n})",
-    "adm.cat.newTag": "Nuevo",
-    "adm.cat.newTitle": "Entró en el catálogo el {when}",
     "adm.audit.action.catalog.sync": "Sincronización del catálogo",
   },
   en: {
@@ -232,9 +237,6 @@ export default {
     "adm.sync.err.forbidden_role": "Your role cannot manage catalog sync.",
     "adm.sync.err.offline": "No connection to the server.",
     "adm.sync.err.generic": "The operation could not be completed.",
-    "adm.cat.newOnly": "New only ({n})",
-    "adm.cat.newTag": "New",
-    "adm.cat.newTitle": "Joined the catalog on {when}",
     "adm.audit.action.catalog.sync": "Catalog sync",
   },
 };

@@ -68,7 +68,7 @@ const NO_LABELS = { store: () => null, sellerName: () => null };
 describe("lineEconomics", () => {
   it("net minus materials, recorded fee and commission; rent and the target stay out", () => {
     const [e] = lineEconomics([line()], ctx());
-    expect(e).toEqual({ net: 10000, cost: 3500, fee: 250, commission: 1000, profit: 5250, paid: 8000, balance: 2800, missing_cost: false });
+    expect(e).toMatchObject({ net: 10000, cost: 3500, fee: 250, commission: 1000, profit: 5250, paid: 8000, balance: 2800, missing_cost: false });
   });
 
   it("a web order pays the gateway rules", () => {

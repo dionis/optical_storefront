@@ -1,6 +1,14 @@
 // Sistema «una vista» (fit.css): tira de etapas (StageBar.jsx), Estado de
 // tienda en acordeones (StoreStatus.jsx) y ayudas de los gráficos compactos
 // (charts.jsx, Resumen). Registrar en parts/index.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 69 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.fit.* (69).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: StoreStatus.jsx, StageBar.jsx, Executive.jsx, charts.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     // StageBar
@@ -36,7 +44,6 @@ export default {
     "adm.fit.ss.pill.sales": "ventas",
     "adm.fit.ss.vs": "vs. ayer",
     "adm.fit.ss.avg": "ticket {v}",
-    "adm.fit.ss.asOf": "Estado a {when}",
     "adm.fit.ss.exportName": "estado-tienda",
     "adm.fit.ss.open": "Abierta",
     "adm.fit.ss.active": "Activa",
@@ -69,10 +76,7 @@ export default {
     "adm.fit.ss.col.amount": "Importe",
     "adm.fit.ss.col.alert": "Aviso",
     "adm.fit.ss.col.severity": "Gravedad",
-    "adm.fit.ss.col.kpi": "Indicador",
-    "adm.fit.ss.col.value": "Valor",
     "adm.fit.ss.col.terminal": "Caja",
-    "adm.fit.ss.sheet.summary": "Resumen",
     "adm.fit.ss.sheet.alerts": "Avisos",
     "adm.fit.ss.sheet.tills": "Cajas",
     "adm.fit.ss.sheet.pending": "Pendientes",
@@ -111,7 +115,6 @@ export default {
     "adm.fit.ss.pill.sales": "sales",
     "adm.fit.ss.vs": "vs. yesterday",
     "adm.fit.ss.avg": "ticket {v}",
-    "adm.fit.ss.asOf": "Status as of {when}",
     "adm.fit.ss.exportName": "store-status",
     "adm.fit.ss.open": "Open",
     "adm.fit.ss.active": "Active",
@@ -144,10 +147,7 @@ export default {
     "adm.fit.ss.col.amount": "Amount",
     "adm.fit.ss.col.alert": "Alert",
     "adm.fit.ss.col.severity": "Severity",
-    "adm.fit.ss.col.kpi": "Indicator",
-    "adm.fit.ss.col.value": "Value",
     "adm.fit.ss.col.terminal": "Register",
-    "adm.fit.ss.sheet.summary": "Summary",
     "adm.fit.ss.sheet.alerts": "Alerts",
     "adm.fit.ss.sheet.tills": "Registers",
     "adm.fit.ss.sheet.pending": "Pending",

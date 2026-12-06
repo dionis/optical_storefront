@@ -1,6 +1,14 @@
 // Pantalla «Solicitudes sin conexión» del panel (admin/OfflineRequests.jsx,
 // /admin/offline-requests). Solo del panel: se registra en parts/admin.js.
 // `adm.tab.offreq` es la etiqueta del menú (AdminShell pide adm.tab.<clave>).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 45 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.offreq.* (44), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: OfflineRequests.jsx, offlineRequestsApi.js
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.offreq": "Solicitudes sin conexión",

@@ -5,6 +5,9 @@
 //           ADD, y para los progresivos la gama y «para quién».
 //   Edición POST /admin/pricing/lens-designs/:code (solo lo que cambia).
 // Los materiales y sus precios se añaden después desde el ⋯ del diseño.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, pricing/api.js, pricing/matrix/BrandDialog.jsx, pricing/matrix/Modal.jsx, i18n/LanguageContext.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import { useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import Icon from "../../icons.jsx";
@@ -15,6 +18,10 @@ import Modal from "./Modal.jsx";
 const CATS = ["sv", "bifocal", "prog"];
 const FIELD_OF = { bad_label: "label_es", bad_category: "category", code_taken: "label_es", bad_value: "tier" };
 
+/**
+ * Componente React `LensDesignDialog`. Props: group, onClose, onSaved. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function LensDesignDialog({ group = null, onClose, onSaved }) {
   const { t } = useLang();
   const editing = Boolean(group);

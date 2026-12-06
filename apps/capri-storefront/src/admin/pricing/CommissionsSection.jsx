@@ -7,6 +7,10 @@
 // sin % propio (lib/commission-pct.ts en el servidor). Datos: el bloque
 // `commissions` de GET /admin/finance/rules; se guarda con POST
 // /admin/pricing/commissions (solo lo que cambió).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/pricing/commissions (toda escritura invalida la caché por prefijo)
+// Usa: HelpTip.jsx, adminOrders.js, finance/financeApi.js, icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: pricing/RulesView.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { money } from "../adminOrders.js";
@@ -16,6 +20,10 @@ import { saveCommissions } from "../finance/financeApi.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/**
+ * Componente React `CommissionsSection`. Props: commissions, stores, earned, onSaved, onError. El contexto,
+ * los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function CommissionsSection({ commissions, stores = [], earned = [], onSaved, onError }) {
   const { t, lang } = useLang();
   const [defaultPct, setDefaultPct] = useState(commissions.default_pct == null ? "" : String(commissions.default_pct));

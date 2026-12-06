@@ -2,6 +2,12 @@
 // vendedores. Se separan de parts/index.js para que no viajen en la carga
 // inicial de la tienda; las mezcla i18n/adminDict.js cuando carga el panel.
 // OJO con el orden: es el de la lista original; si dos partes repiten una clave gana la última.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 0 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales: .
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 import posFrame from "./pos-frame.js";
 import posDocs from "./pos-docs.js";
 import adminTheme from "./admin-theme.js";
@@ -38,6 +44,12 @@ import priceMatrix from "./price-matrix.js";
 import posTablet from "./pos-tablet.js";
 import finance from "./finance.js";
 import patients from "./patients.js";
+import ventaPedidosF6 from "./venta-pedidos-f6.js";
+import comercialF7 from "./comercial-f7.js";
+import adminF8 from "./admin-f8.js";
+import lateTicket from "./late-ticket.js";
+import f11Switch from "./f11-switch.js";
+import f11Scroll from "./f11-scroll.js";
 import tenant from "./tenant.js";
 import saleAdmin from "./sale-admin.js";
 import wearing from "./wearing.js";
@@ -55,5 +67,12 @@ import repeatPatients from "./repeat-patients.js";
 import clinicalHistory from "./clinical-history.js";
 import webShowcase from "./web-showcase.js";
 import offlineRequests from "./offline-requests.js";
+import costBreakdown from "./cost-breakdown.js";
+import financeF4 from "./finance-f4.js";
+import pnlBreakdownF5 from "./pnl-breakdown-f5.js";
+import cashF5 from "./cash-f5.js";
+import storeMonthStatement from "./store-month-statement.js";
+import ux from "./ux.js";
+import shell from "./shell.js";
 
-export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests];
+export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5, ventaPedidosF6, comercialF7, adminF8, lateTicket, f11Switch, f11Scroll];

@@ -4,6 +4,9 @@
 // después) y los errores — y «Aplicar», que manda el MISMO lote con
 // apply: true. Con errores no se aplica nada (el servidor tampoco: 422
 // import_has_errors), así que el botón se apaga y se dice por qué.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, icons.jsx, pricing/matrix/Modal.jsx, i18n/LanguageContext.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import { useMemo } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import { money } from "../../adminOrders.js";
@@ -17,6 +20,10 @@ const fmt = (field, v, t, lang) => {
   return field === "discount" ? `${Math.round(n * 100) / 100} %` : money(n, "usd", lang);
 };
 
+/**
+ * Componente React `ImportDialog`. Props: file, local, plan, stores, busy, onApply, onClose. El contexto, los
+ * datos y las reglas están en la cabecera de este archivo.
+ */
 export default function ImportDialog({ file, local, plan, stores = [], busy = false, onApply, onClose }) {
   const { t, lang } = useLang();
   const changes = plan?.changes || [];

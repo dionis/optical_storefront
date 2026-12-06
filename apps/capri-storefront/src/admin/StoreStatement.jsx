@@ -19,6 +19,15 @@
 // El alcance se dice siempre en pantalla: la tienda online no tiene estado de
 // cuenta (se enseña el consolidado) y a quien no es administrador se le enseña
 // una de sus tiendas aunque la barra tenga otra elegida.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `statement` (Estado de cuenta) · grupo Tiendas · dueño y superadmin; supervisor y encargado sobre
+//           sus tiendas
+// Lee: GET /admin/pos/context, /admin/pos/statement (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, HelpTip.jsx, ReportDoc.jsx, SaleDetailPanel.jsx, SortTh.jsx, StoreFilter.jsx,
+//      StoreMonthStatement.jsx, adminOrders.js, exportUtils.js y 9 más
+// Estilos: screens.css, store-statement.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useAdminLensCatalog } from "../data/lensCatalog.js";
@@ -36,7 +45,10 @@ import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
+import StoreMonthStatement from "./StoreMonthStatement.jsx";
 import "./store-statement.css";
+import { ymdIn } from "./ui/dates.js";
+import { ErrorState } from "./ui/index.js"; // F9: error con «Reintentar» homogéneo
 import "./screens.css";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -88,7 +100,7 @@ function Acc({ open, onToggle, title, sum, children }) {
 }
 
 /** Props: `me` (alcance del usuario; `go` del panel se acepta y no se usa). */
-export default function StoreStatement({ me }) {
+function SalesStatement({ me }) {
   const { t, lang } = useLang();
   const catalog = useAdminLensCatalog();
   const [ctx, setCtx] = useState(null);
@@ -98,7 +110,7 @@ export default function StoreStatement({ me }) {
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading");
   const [error, setError] = useState("");
-  const [open, setOpen] = useState({ sales: true, methods: true, sellers: false, days: false });
+  const [open, setOpen] = useState({ sales: false, methods: false, sellers: false, days: false }); // F11: todo plegado; cada franja muestra su cifra y se abre con un clic (al imprimir se abren todas)
   const [printing, setPrinting] = useState(false);
   const ref = useRef(null);
   const isAdmin = Boolean(ctx?.is_admin ?? me?.is_admin);
@@ -234,7 +246,7 @@ export default function StoreStatement({ me }) {
       totals: { list: cents(tt.list_cents), discount: cents(tt.discount_cents), tax: cents(tt.tax_cents), total: cents(tt.total_cents), paid: cents(tt.paid_cents), insurance: cents(tt.insurance_cents), balance: cents(tt.balance_cents) },
       totalsLabel: t("adm.stmt.total"),
     };
-    const paymentRows = data.sales.filter((s) => s.status !== "voided").flatMap((s) => s.payments.map((p) => ({ ...p, sale: s.number, day: p.at.slice(0, 10) })));
+    const paymentRows = data.sales.filter((s) => s.status !== "voided").flatMap((s) => s.payments.map((p) => ({ ...p, sale: s.number, day: ymdIn(p.at) })));
     const payments = {
       name: t("adm.stmt.sheet.payments"),
       cols: [
@@ -319,14 +331,14 @@ export default function StoreStatement({ me }) {
       {scopeNote === "fallback" && <div className="adm-demo-banner adm-noprint">{t("adm.scr.st.fallback", { store: scopeLabel })}</div>}
 
       {state === "loading" && !data && <div className="adm-src-note loading">{t("adm.stmt.loading")}</div>}
-      {state === "error" && <div className="adm-login-err">{t(error)}</div>}
+      {state === "error" && <ErrorState error={error} onRetry={() => setReload((n) => n + 1)} />}
 
       {data && (
         <div className="stmt-doc" ref={ref} style={state === "loading" ? { opacity: 0.6 } : undefined}>
           <div className="stmt-band" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, background: bandColor, color: bandInk, borderRadius: 8, padding: "6px 12px", marginBottom: 10, fontSize: 12, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
-            <span style={{ fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", fontSize: 10, opacity: 0.9 }}>{TENANT.name}</span>
+            <span style={{ fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", fontSize: 12, opacity: 0.9 }}>{TENANT.name}</span>
             <b style={{ fontFamily: "var(--adm-display)", fontSize: 15 }}>{t("adm.stmt.title")} · {all ? t("adm.stmt.allStores") : data.store.name || data.store.code}</b>
-            <span style={{ fontSize: 11, opacity: 0.9 }}>{dayLabel(data.period.from, lang)} – {dayLabel(data.period.to, lang)}</span>
+            <span style={{ fontSize: 12, opacity: 0.9 }}>{dayLabel(data.period.from, lang)} – {dayLabel(data.period.to, lang)}</span>
           </div>
           <header className="stmt-head">
             {/* La óptica de ESTE despliegue (config/tenant.js), como en ReportDoc:
@@ -485,6 +497,28 @@ export default function StoreStatement({ me }) {
         </div>
       )}
       {sp.panel}
+    </div>
+  );
+}
+
+// La pestaña «Estado de cuenta» tiene dos documentos: el estado mensual de la tienda (T21: resultados, pagos, por partida,
+// amortización) y el de ventas y cobros (el de siempre, con la liquidación de tiendas asociadas). Se recuerda el último que se vio.
+const VIEWS = ["month", "sales"];
+const readView = () => { try { const v = localStorage.getItem("adm_statement_view"); return VIEWS.includes(v) ? v : "month"; } catch { return "month"; } };
+
+/** Props: `me` (alcance del usuario). */
+export default function StoreStatement({ me, go }) {
+  const { t } = useLang();
+  const [view, setView] = useState(readView);
+  const pick = (v) => { setView(v); try { localStorage.setItem("adm_statement_view", v); } catch { /* sin almacenamiento: no se recuerda */ } };
+  return (
+    <div className="stmt-switch-root">
+      <div className="stmt-switch adm-noprint" role="radiogroup" aria-label={t("adm.sms.views")} data-testid="statement-views">
+        {VIEWS.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={view === k} className={view === k ? "on" : ""} onClick={() => pick(k)} data-testid={`statement-view-${k}`}>{t(k === "month" ? "adm.sms.viewMonth" : "adm.sms.viewSales")}</button>
+        ))}
+      </div>
+      {view === "month" ? <StoreMonthStatement me={me} go={go} /> : <SalesStatement me={me} />}
     </div>
   );
 }

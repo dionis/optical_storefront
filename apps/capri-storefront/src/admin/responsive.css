@@ -16,6 +16,9 @@
    especificidad lo justo para ganar a las hojas de cada módulo, que se cargan
    después y empatan; así no hace falta !important.
    ══════════════════════════════════════════════════════════════════════════ */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: AdminShell.jsx
+*/
 
 /* ── 1. Cabecera ────────────────────────────────────────────────────────── */
 
@@ -37,7 +40,7 @@ html.adm-touch .adm-top .adm-find { display: none; }
 @media (max-width: 768px) {
   .adm-top { flex-wrap: nowrap; height: auto; min-height: 56px; padding-top: 6px; padding-bottom: 6px; }
   .adm-top-crumb { flex: 1 1 auto; min-width: 0; gap: 8px; }
-  .adm-top-sec { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 17px; }
+  .adm-top-sec { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: var(--adm-fs-lg, 16px); }
   .adm-top .adm-badge { display: none; }
   .adm-top .adm-store-pill { max-width: 38vw; }
   .adm-top-right { flex: 0 0 auto; gap: 6px; }
@@ -56,7 +59,7 @@ html.adm-touch .adm-top .adm-find { display: none; }
 .adm-bar-period-sel select {
   appearance: none; -webkit-appearance: none; min-height: 32px; padding: 0 30px 0 12px;
   border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-ink);
-  font: 700 13px var(--adm-font); box-shadow: var(--adm-shadow-card); cursor: pointer;
+  font: 700 var(--adm-fs-sm, 13px) var(--adm-font); box-shadow: var(--adm-shadow-card); cursor: pointer;
 }
 .adm-bar-period-sel select:focus-visible { outline: none; border-color: var(--adm-accent); box-shadow: var(--adm-shadow-glow); }
 .adm-bar-period-sel .adm-ico { position: absolute; right: 11px; pointer-events: none; color: var(--adm-muted); }
@@ -97,7 +100,7 @@ html.adm-touch .adm-bar-export:has(.adm-export-menu.idle) { display: none; }
 }
 
 /* Táctil: 44 px en todo lo de la barra. */
-html.adm-touch .adm-bar-period-sel select { min-height: 44px; font-size: 16px; }
+html.adm-touch .adm-bar-period-sel select { min-height: 44px; font-size: var(--adm-fs-lg, 16px); }
 
 /* ── 3. Objetivos táctiles ≥ 44 px ─────────────────────────────────────── */
 html.adm-touch .btn-xs,
@@ -158,8 +161,8 @@ html.adm-touch .adm-shell .pos .pos-search { min-height: 48px; }
 @media (max-width: 768px) {
   .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; padding: 10px 12px; }
   .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; padding: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; }
-  .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td::before { font-size: 10.5px; }
-  .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td:first-child { grid-column: 1 / -1; font-size: 15px; padding-bottom: 4px; border-bottom: 1px solid var(--adm-line); margin-bottom: 2px; }
+  .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td::before { font-size: var(--adm-fs-xs, 12px); }
+  .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td:first-child { grid-column: 1 / -1; font-size: var(--adm-fs-lg, 16px); padding-bottom: 4px; border-bottom: 1px solid var(--adm-line); margin-bottom: 2px; }
   .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td:first-child::before { display: none; }
   .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td.full { grid-column: 1 / -1; }
   .adm-shell .dt-table.responsive tbody tr:not(.dt-empty-row) > td .dt-empty { color: var(--adm-faint); }
@@ -168,8 +171,8 @@ html.adm-touch .adm-shell .pos .pos-search { min-height: 48px; }
 /* Celular: márgenes y títulos más contenidos. */
 @media (max-width: 768px) {
   .adm-body { padding-left: 10px; padding-right: 10px; }
-  .adm-head-row h2 { font-size: 21px; }
-  .adm-sub { font-size: 12.5px; }
+  .adm-head-row h2 { font-size: var(--adm-fs-xl, 20px); }
+  .adm-sub { font-size: var(--adm-fs-sm, 13px); }
 }
 
 /* Ventas de tienda → filtros: primero lo que se escribe (nº de venta, cliente),
@@ -205,8 +208,8 @@ html.adm-touch .adm-shell .pos .pos-search { min-height: 48px; }
   .adm-shell .pos .pos-rx-grid.cols-6 { grid-template-rows: repeat(7, auto); }
   .adm-shell .pos .pos-rx-grid.cols-8 { grid-template-rows: repeat(9, auto); }
   .adm-shell .pos .pos-rx-grid thead, .adm-shell .pos .pos-rx-grid tbody, .adm-shell .pos .pos-rx-grid tr { display: contents; }
-  .adm-shell .pos .pos-rx-grid thead th { text-align: left; align-self: center; font-size: 12px; padding: 0; white-space: nowrap; }
-  .adm-shell .pos .pos-rx-grid tbody th { text-align: center; font-size: 14px; padding: 0 0 2px; color: var(--adm-navy); }
+  .adm-shell .pos .pos-rx-grid thead th { text-align: left; align-self: center; font-size: var(--adm-fs-xs, 12px); padding: 0; white-space: nowrap; }
+  .adm-shell .pos .pos-rx-grid tbody th { text-align: center; font-size: var(--adm-fs-md, 14px); padding: 0 0 2px; color: var(--adm-navy); }
   .adm-shell .pos .pos-rx-grid input, .adm-shell .pos .pos-rx-grid select { min-width: 0; width: 100%; }
 }
 

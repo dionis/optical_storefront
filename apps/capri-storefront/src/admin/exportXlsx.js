@@ -6,6 +6,9 @@
 //
 // Usage: downloadXlsx("ventas-2026-10.xlsx", [{ name: "Ventas", cols: [{ header, key, width?, type? }], rows }])
 //   type: "money" (0.00), "int", "pct" (0.0%), "date" (text, ISO), "text" (default)
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: CashReport.jsx, FinancialStatement.jsx, GlobalFilterBar.jsx, ReportDoc.jsx, StoreStatement.jsx,
+//          finance/RulesIO.jsx, finance/rulesXlsx.js, pricing/PriceMatrix.jsx y 2 más
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);

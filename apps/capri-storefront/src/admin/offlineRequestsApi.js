@@ -2,9 +2,17 @@
 // que posApi.js: sin hook de idioma, los errores viajan como CLAVES
 // adm.offreq.* y traduce quien pinta; el token de la sesión lo pone adminFetch.
 // Sin caché a propósito: es una cola de trabajo que cambia al marcar estados.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/offline-requests (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/offline-requests/:id, POST /admin/offline-requests/:id/status (toda escritura invalida la caché
+//          por prefijo)
+// Usa: adminApi.js
+// Lo usan: OfflineRequests.jsx
 import { adminFetch } from "./adminApi.js";
 
+/** Estados de una solicitud sin conexión: nueva, contactada, convertida, descartada. */
 export const OFFREQ_STATUSES = ["new", "contacted", "converted", "discarded"];
+/** Filas por página de la lista de solicitudes sin conexión. */
 export const OFFREQ_PAGE = 20;
 
 /** Error con clave de traducción: 403 = rol sin acceso; 404 = servidor sin la ruta todavía. */

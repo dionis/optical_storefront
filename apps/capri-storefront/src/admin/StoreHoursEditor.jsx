@@ -4,6 +4,10 @@
 // lo usan el directorio («Abierta · cierra 18:00»), los recibos (la semana en
 // una línea) y la caja, que avisa si se vende fuera de horario.
 // Lógica compartida con el servidor: storeHours.js ↔ backend lib/store-hours.ts.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/establishments/:id (toda escritura invalida la caché por prefijo)
+// Usa: adminStores.js, icons.jsx, storeHours.js, components/Feedback.jsx, i18n/LanguageContext.jsx
+// Lo usan: Stores.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -13,6 +17,10 @@ import { DEFAULT_HOURS, WEEKDAYS, problemOf, weekLine } from "./storeHours.js";
 
 const clone = (h) => JSON.parse(JSON.stringify(h));
 
+/**
+ * Componente React `StoreHoursEditor`. Props: store, onSaved, onClose, disabled. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function StoreHoursEditor({ store, onSaved, onClose, disabled }) {
   const { t } = useLang();
   const { toast } = useFeedback();

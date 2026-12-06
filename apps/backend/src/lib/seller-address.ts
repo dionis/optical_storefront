@@ -2,7 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { recordAudit } from "./audit";
 import { sellerOfUser } from "./seller-link";
 import { sellerService, type Seller } from "./sellers";
-import { profileOf, saveProfile } from "./staff-profile-data";
+import { profileOf, profilesByUser, saveProfile } from "./staff-profile-data";
 
 /**
  * A person who sells at the counter has one address, kept in two places: their
@@ -78,6 +78,20 @@ export async function sellerWithAddress(container: MedusaContainer, seller: Sell
   const profile = await profileOf(container, seller.user_id);
   const link = addressLink(seller.address, profile.address, seller.address_separate);
   return { ...seller, address: link.address, address_link: link };
+}
+
+/**
+ * `sellerWithAddress` for a whole list with ONE profiles query instead of one per seller (T20: the list was
+ * an N+1 — every row asked for its person's profile on its own). Same output, same order.
+ */
+export async function sellersWithAddress(container: MedusaContainer, sellers: Seller[]): Promise<Array<Seller & { address_link: AddressLink | null }>> {
+  const profiles = await profilesByUser(container, sellers.map((s) => s.user_id).filter((id): id is string => Boolean(id)));
+  return sellers.map((seller) => {
+    if (!seller.user_id) return { ...seller, address_link: null };
+    const profile = profiles.get(seller.user_id);
+    const link = addressLink(seller.address, profile ? profile.address : null, seller.address_separate);
+    return { ...seller, address: link.address, address_link: link };
+  });
 }
 
 /** A profile's address as the panel sees it; null link when the person has no seller record. */

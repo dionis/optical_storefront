@@ -9,6 +9,10 @@
 // queda en notación estándar (20/20, 20/100-2, CF…) con su sugerencia de líneas
 // (datalist). Debajo, «Mejora con lentes: OD +7 líneas». Ojo dominante: dos
 // botones (OD / OI), pulsar el marcado lo quita.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, visualAcuity.js, i18n/LanguageContext.jsx
+// Estilos: visual-acuity.css
+// Lo usan: Patients.jsx, SaleDetailPanel.jsx, pos/StepRx.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { linesGained, normalizeVa, VA_SUGGEST } from "./visualAcuity.js";
@@ -23,6 +27,10 @@ export function vaText(v, t) {
   return ["CF", "HM", "LP", "NLP"].includes(v) ? t(`adm.va.code.${v}`) : v;
 }
 
+/**
+ * Componente React `VisualAcuityCard`. Props: value, onChange, disabled, idp. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function VisualAcuityCard({ value, onChange, disabled = false, idp = "va" }) {
   const { t } = useLang();
   const set = (k, e, v) => onChange({ ...value, va: { ...value.va, [k]: { ...value.va[k], [e]: v } } });

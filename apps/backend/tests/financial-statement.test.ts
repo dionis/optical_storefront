@@ -4,6 +4,7 @@ import {
   buildStatement,
   bucketSum,
   ledgerOf,
+  percentRulesCents,
   monthsBetween,
   periodKeyOf,
   statementDollars,
@@ -208,7 +209,7 @@ function executive(facts: LedgerFact[], month: string, saleFees: Map<string, num
     o.lines += 1;
     orders.set(l.order_id, o);
   }
-  const econ = lineEconomics(lines, { rules: RULES, orders, saleFees, commissionPct: pctOf });
+  const econ = lineEconomics(lines, { rules: RULES, orders, saleFees, commissionPct: pctOf, perSaleItems: input().items, onlineStoreId: null });
   const sum = (k: "net" | "cost" | "fee" | "commission" | "profit") => econ.reduce((s, e) => s + e[k], 0);
   return { net: sum("net"), cost: sum("cost"), fee: sum("fee"), commission: sum("commission"), profit: sum("profit") };
 }
@@ -234,7 +235,7 @@ describe("ledgerOf + statementOf: identities", () => {
     for (const lm of ledger) {
       for (const id of ["est_1", "est_2"]) {
         const e = lm.entities.get(id)!;
-        const p = computePnl({ net_sales: e.net_sales, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared") });
+        const p = computePnl({ net_sales: e.net_sales, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared"), percent_rules: percentRulesCents([e]) });
         const s = statementOf([e]);
         expect(s.net_income).toBe(p.result);
         expect(s.memo.contribution).toBe(p.contribution);
@@ -259,13 +260,16 @@ describe("ledgerOf + statementOf: identities", () => {
 
   it("COGS split, sales tax as a liability, per-sale and inactive items, shared costs adding up", () => {
     // o1 frame 20 + lens 10 + lab 1; o2 frame 20 + lab 1; o3 frame 20 + lens 10 + AR 4 + lab 1
-    expect(s1.cogs).toEqual({ frames: 6000, lenses: 2000, treatments: 400, per_order: 300, total: 8700 });
+    // T19: the per-sale bag ($0.75 × 3 sales) is cost of goods now, not a variable item
+    expect(s1.cogs).toEqual({ frames: 6000, lenses: 2000, treatments: 400, per_order: 300, per_sale: 225, total: 8925 });
     const st = statementOf([s1]);
     expect(st.sales_tax).toBe(700);
     expect(st.revenue.total).toBe(15000 + 10000 + 20000); // tax never revenue
     expect(st.cogs.items).toBe(4500); // the remake: cost_of_goods bucket
     expect(st.opex.advertising).toBe(spreadCents(12000, 52, 12, 9)); // weekly, 10th month
-    expect(st.opex.supplies).toBe(75 * 3); // per-sale bag × 3 sales of est_1
+    expect(st.opex.supplies).toBe(0); // the per-sale bag left the expenses…
+    expect(st.cogs.per_sale).toBe(75 * 3); // …and is cost of goods: $0.75 × 3 sales of est_1
+    expect(st.memo.per_sale_items).toBe(75 * 3);
     expect(s1.costs.find((c) => c.item_id === "off")).toBeUndefined();
     const softParts = [...oct.entities.values()].flatMap((e) => e.costs.filter((c) => c.item_id === "soft")).reduce((a, c) => a + c.cents, 0);
     expect(softParts).toBe(30001);
@@ -462,24 +466,24 @@ describe("store frame off the catalog (T09): the books and the Executive cost it
   const executiveCost = (cost: number | null | undefined) => {
     const l = { ...storeFact(cost), sale_id: "s_o9", terminal_id: null, title: null, brand: null, brand_slug: null, category: "frame", payment_methods: null, hour: 12 } as InsightLine;
     const orders = new Map([["o9", { gross: 9500, net: 9500, lines: 1 }]]);
-    const [e] = lineEconomics([l], { rules: RULES, orders, saleFees: new Map(), commissionPct: pctOf });
+    const [e] = lineEconomics([l], { rules: RULES, orders, saleFees: new Map(), commissionPct: pctOf, perSaleItems: input().items, onlineStoreId: null });
     return e;
   };
 
   it("the cost typed at the till is the frame's COGS (plus the per-order lab item), in both", () => {
-    expect(cogsOf(4250)).toBe(4250 + 100);
-    expect(executiveCost(4250).cost).toBe(4250 + 100);
+    expect(cogsOf(4250)).toBe(4250 + 100 + 75); // + the store's per-sale bag (T19)
+    expect(executiveCost(4250).cost).toBe(4250 + 100 + 75);
     expect(executiveCost(4250).missing_cost).toBe(false);
   });
   it("a typed 0 is a defined zero in both", () => {
-    expect(cogsOf(0)).toBe(100);
-    expect(executiveCost(0).cost).toBe(100);
+    expect(cogsOf(0)).toBe(175);
+    expect(executiveCost(0).cost).toBe(175);
     expect(executiveCost(0).missing_cost).toBe(false);
   });
   it("without a cost the books count nothing for the frame and the Executive says «sin definir»", () => {
     for (const v of [undefined, null]) {
-      expect(cogsOf(v)).toBe(100);
-      expect(executiveCost(v).cost).toBe(100);
+      expect(cogsOf(v)).toBe(175);
+      expect(executiveCost(v).cost).toBe(175);
       expect(executiveCost(v).missing_cost).toBe(true);
     }
   });

@@ -4,6 +4,14 @@
 // con etiqueta y precio. Las fotos de la montura llevan su texto dentro (una por
 // idioma), así que aquí solo va su texto alternativo. Familias de material (data/materialInfo.js):
 // cr39 · poly · mid (1.53–1.64) · high (1.65–1.70) · ultra (≥ 1.71).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 69 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            lens.mx.* (69).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: components/MaterialChooser.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "lens.mx.recoLead": "Según tu graduación te recomendamos:",

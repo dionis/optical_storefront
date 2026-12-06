@@ -14,6 +14,9 @@
 // fondo oscuro). Se pintan LAS DOS y el CSS esconde la que no toca
 // (`.adm-frame-mi-navy` / `.adm-frame-mi-white` en admin.css), porque hacerlo
 // por CSS evita re-montar la imagen al cambiar de tema y no necesita JS.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: components/measureIcons.jsx
+// Lo usan: AdminFrameCard.jsx
 import { useState } from "react";
 import { IconLensWidth, IconBridge, IconTemple, IconGlasses } from "../components/measureIcons.jsx";
 

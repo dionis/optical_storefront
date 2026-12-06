@@ -3,6 +3,14 @@
 // dueño y superadmin— eliminarla (oculta, restaurable), restaurarla o moverla
 // a otra tienda (toma el número siguiente de esa tienda). SaleDetailPanel.jsx y
 // PosSales.jsx (lista de eliminadas).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 131 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sd.* (87), adm.err.* (22), adm.pos.* (17), adm.audit.* (4), adm.doc.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: SaleDetailPanel.jsx, PaymentCorrection.jsx, PosSales.jsx, PosSaleSummary.jsx, pos/StepRx.jsx, PosSale.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.pos.rx.pending": "Graduación pendiente",
@@ -83,7 +91,6 @@ export default {
     "adm.sd.edit.rx": "Receta nueva",
     "adm.sd.edit.rxEdit": "Corregir la receta",
     "adm.sd.edit.rxHint": "Se revisa con las mismas reglas que en caja: una receta que el laboratorio no puede tallar no se guarda.",
-    "adm.sd.edit.rxDate": "Fecha de la receta",
     "adm.sd.edit.save": "Guardar cambios",
     "adm.sd.edit.cancel": "Cancelar",
     "adm.sd.edit.saved": "Datos de la venta actualizados",
@@ -224,7 +231,6 @@ export default {
     "adm.sd.edit.rx": "New prescription",
     "adm.sd.edit.rxEdit": "Correct the prescription",
     "adm.sd.edit.rxHint": "Checked with the same rules as at the till: a prescription the lab can't cut is not saved.",
-    "adm.sd.edit.rxDate": "Prescription date",
     "adm.sd.edit.save": "Save changes",
     "adm.sd.edit.cancel": "Cancel",
     "adm.sd.edit.saved": "Sale details updated",

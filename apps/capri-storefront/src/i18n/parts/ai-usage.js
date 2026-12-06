@@ -1,5 +1,13 @@
 // Consumo IA (AiUsage.jsx, /admin/ai-usage): saldo por proveedor, recargas,
 // alertas de saldo bajo y desglose del consumo por actividad, modelo y día.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 149 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ai.* (146), adm.audit.* (2), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: AiUsage.jsx, aiUsage.js
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.aiusage": "Consumo IA",

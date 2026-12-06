@@ -1,5 +1,5 @@
-// Mapa de inicio. Dónde se usa: AdminDashboard.jsx, en cada recarga del
-// navegador (`<WelcomeBriefing me={me} go={go} onDone=… />`). Se pinta como capa
+// Mapa de inicio. Dónde se usa: AdminDashboard.jsx, UNA vez al día por persona
+// (F3; ver briefingShown al final) y cuando se pulsa «Resumen del día» (`<WelcomeBriefing me={me} go={go} onDone=… />`). Se pinta como capa
 // sobre el ÁREA DE CONTENIDO del panel (portal dentro de `.adm-main`: la barra
 // lateral queda nítida y usable), con el fondo difuminado y una tarjeta centrada
 // donde CADA cifra es un botón que lleva a operar (`go(tab, params)`):
@@ -20,11 +20,19 @@
 // mientras carga; si falla, las cifras quedan en «—» y los botones siguen
 // llevando a su pantalla. Escape, el fondo y «Omitir» la cierran; «Empezar»
 // también. Props: `me` (GET /admin/team/me), `onDone`, `go`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/start-map (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: AdminShell.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js, icons.jsx, useStoreTheme.js,
+//      i18n/LanguageContext.jsx
+// Estilos: start-map.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Saludo diario: una vez al día por persona (localStorage `adm.welcome.seen`, con try/catch); el botón «Resumen
+//        del día» del menú lo reabre.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
-import { adminFetch } from "./adminApi.js";
+import { adminGet } from "./adminApi.js";
 import { money } from "./adminOrders.js";
 import { navGroupsFor, tabsOf } from "./AdminShell.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -84,9 +92,13 @@ function useMainOffset() {
   return { left, host };
 }
 
+/**
+ * Componente React `WelcomeBriefing`. Props: me, onDone, go. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function WelcomeBriefing({ me, onDone, go }) {
   const { t, lang } = useLang();
-  const { store, stores, param } = useStoreFilter(me);
+  const { store, stores, param, storeId } = useStoreFilter(me);
   const tabs = useMemo(() => tabsOf(navGroupsFor(me)), [me]);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -95,7 +107,8 @@ export default function WelcomeBriefing({ me, onDone, go }) {
 
   useEffect(() => {
     let on = true;
-    adminFetch(`/admin/pos/start-map${param("store") ? `?${param("store")}` : ""}`)
+    // La misma lectura (misma clave) que la tira de pendientes del Ejecutivo: una sola petición.
+    adminGet("/admin/pos/start-map", { query: { store: storeId === "all" ? "" : storeId }, ttl: 30_000 })
       .then((d) => on && setData(d))
       .catch(() => on && setFailed(true));
     return () => { on = false; };
@@ -305,10 +318,25 @@ export default function WelcomeBriefing({ me, onDone, go }) {
 }
 
 /**
- * Antes: «ya se mostró en esta pestaña» (sessionStorage). El mapa sale en CADA
- * recarga del navegador, así que siempre es falso; AdminDashboard puede dejar
- * de llamarlo (`useState(() => !demo && me)`).
+ * La bienvenida sale UNA vez al día por persona (F3, 5-dic-2026). Antes salía en
+ * cada recarga y el dueño la cerraba veinte veces al día. Se recuerda en
+ * localStorage (`adm.welcome.seen`: { [persona]: "AAAA-MM-DD" } con el día LOCAL),
+ * todo con try/catch porque el navegador puede negar el almacenamiento (ventana
+ * privada, datos bloqueados): sin él, vuelve a salir — nunca se rompe nada. El
+ * botón «Resumen del día» del pie del menú la abre cuando se quiera.
  */
-export function briefingShown() {
-  return false;
+const SEEN_KEY = "adm.welcome.seen";
+const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const readSeen = () => { try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+
+/** ¿Ya se le mostró hoy a esta persona? `who`: id o correo; sin él, no se puede recordar y se muestra. */
+export function briefingShown(who = "") {
+  if (!who) return false;
+  return readSeen()[who] === dayOf();
+}
+
+/** Anota que hoy ya se le mostró. */
+export function markBriefingShown(who = "") {
+  if (!who) return;
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify({ ...readSeen(), [who]: dayOf() })); } catch { /* sin almacenamiento: volverá a salir */ }
 }

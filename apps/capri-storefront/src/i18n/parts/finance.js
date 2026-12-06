@@ -5,6 +5,15 @@
 // `adm.err.fin.<reason>` y la ayuda `adm.help.fin.*` (HelpTip lee
 // `adm.help.<tema>.title/short/what/how/why/example`). Español primero; inglés
 // con las mismas claves (scripts/check-i18n.mjs falla si falta una).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 546 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.fin.* (507), fin.st.* (13), fin.acc.* (7), fin.kpi.* (3), fin.monthly.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: AccountingGuide.jsx, pricing/CostsSection.jsx, finance/rulesXlsx.js, finance/RulesIO.jsx,
+//          pricing/CommissionsSection.jsx, pricing/RulesView.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 
 const TAX_ES = {
   cost_of_goods: "Costo de mercancía",
@@ -426,6 +435,8 @@ const es = {
   "adm.fin.rules.storeHint": "Elige una tienda arriba para decidir si cada regla se cobra en ella.",
   "adm.fin.rules.inStore": "En tienda",
   "adm.fin.rules.inStoreLong": "Se cobra en cada venta de esta tienda",
+  "adm.fin.frameCost.name": "Costo de la montura",
+  "adm.fin.frameCost.help": "Apágalo si las monturas las pone el cliente o la clínica, como en Fry Family",
   "adm.fin.rules.ofSale": "% de cada venta",
   "adm.fin.rules.perPayment": "por cobro",
   "adm.fin.rules.estHint": "Estimado del mes: fijo por venta × ventas del mes. Los % y los fijos por cobro se calculan venta a venta.",
@@ -952,6 +963,8 @@ const en = {
   "adm.fin.rules.storeHint": "Choose a store above to decide whether each rule is charged there.",
   "adm.fin.rules.inStore": "In store",
   "adm.fin.rules.inStoreLong": "Charged on each sale of this store",
+  "adm.fin.frameCost.name": "Frame cost",
+  "adm.fin.frameCost.help": "Switch it off if the frames are supplied by the customer or the clinic, as in Fry Family",
   "adm.fin.rules.ofSale": "% of each sale",
   "adm.fin.rules.perPayment": "per payment",
   "adm.fin.rules.estHint": "Month estimate: fixed per sale × sales of the month. % and per-payment fixed fees are computed sale by sale.",

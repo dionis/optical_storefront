@@ -11,6 +11,9 @@
 // del doctor. Es dato de salud: nunca sale en recibos, correos, laboratorio ni
 // en la hoja. Debajo, los recordatorios clínicos que tocan (p. ej. diabetes →
 // fondo de ojo dilatado cada año).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: clinicalHistory.js, icons.jsx, i18n/LanguageContext.jsx
+// Estilos: clinical-history.css
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { FAMILY_CONDITIONS, HISTORY_TEXT_MAX, historyAlerts, isEmptyHistory, OCULAR_CONDITIONS, SYSTEMIC_CONDITIONS } from "./clinicalHistory.js";
@@ -24,6 +27,10 @@ const GROUPS = [
 
 const label = (t, key, code) => t(key === "family" ? `adm.ch.fam.${code}` : `adm.ch.c.${code}`);
 
+/**
+ * Componente React `HistoryAlerts`. Props: history. El contexto, los datos y las reglas están en la cabecera
+ * de este archivo.
+ */
 export function HistoryAlerts({ history }) {
   const { t } = useLang();
   const alerts = historyAlerts(history);
@@ -35,6 +42,10 @@ export function HistoryAlerts({ history }) {
   );
 }
 
+/**
+ * Componente React `ClinicalHistoryCard`. Props: value, onChange, disabled, idp, previous, onUsePrevious. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function ClinicalHistoryCard({ value, onChange, disabled = false, idp = "ch", previous = null, onUsePrevious = null }) {
   const { t } = useLang();
   const h = value;

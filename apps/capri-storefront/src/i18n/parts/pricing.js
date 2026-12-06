@@ -5,6 +5,15 @@
 // con su interruptor por tienda, y las fichas por pedido. Español primero,
 // inglés con las mismas claves (scripts/check-i18n.mjs falla si una falta en el
 // otro idioma).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 184 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.price.* (159), adm.err.* (24), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: pricing/FramesSection.jsx, pricing/RulesView.jsx, pricing/lensShared.jsx, PricingPanel.jsx,
+//          pricing/matrix/FrameDialog.jsx, pricing/PriceMatrix.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 
 const es = {
   "adm.tab.pricing": "Precios y costos",
@@ -43,7 +52,6 @@ const es = {
 
   // ── Monturas y estuches ──
   "adm.price.frames.title": "Monturas y estuches",
-  "adm.price.frames.sub": "Una regla para todas, y los modelos a los que les pusiste precio propio.",
   "adm.price.frames.ruleFrames": "Regla para todas las monturas",
   "adm.price.frames.ruleCases": "Regla para todos los estuches",
   "adm.price.frames.rulePercent": "{v} % sobre el precio base",
@@ -56,7 +64,6 @@ const es = {
   "adm.price.frames.search": "Buscar montura o estuche…",
   "adm.price.frames.searchHint": "Escribe al menos dos letras del modelo. Al elegirlo, pones su precio y queda en «Modificados».",
   "adm.price.frames.searchEmpty": "Ningún modelo con ese nombre.",
-  "adm.price.frames.pick": "Elegir",
   "adm.price.frames.picked": "Elegido: {name}",
   "adm.price.frames.exactPrice": "Precio de este modelo",
   "adm.price.frames.modified": "Modificados",
@@ -74,7 +81,6 @@ const es = {
   "adm.price.frames.kind.case": "Estuche",
   "adm.price.frames.pills.frames": "monturas",
   "adm.price.frames.pills.cases": "estuches",
-  "adm.price.frames.needStore": "Elige una tienda arriba para ponerle a esta montura un precio solo de esa tienda.",
 
   // ── Costo del proveedor (GET /admin/pricing/frames/costs) ──
   // Va junto al precio y al margen: son las tres cifras de las que vive la
@@ -174,8 +180,6 @@ const es = {
   "adm.price.frames.band.offline": "El servidor no dio el suelo y el techo: ahora no se pueden ver ni editar.",
 
   // ── Lentes ──
-  "adm.price.lenses.title": "Lentes",
-  "adm.price.lenses.sub": "La matriz diseño × material, por tipo de diseño: elige el tipo y ves solo sus precios.",
   "adm.price.lenses.matrix": "Matriz: diseño × material",
   "adm.price.lenses.design": "Diseño",
   "adm.price.lenses.photo": "Fotocromáticos y Transitions",
@@ -186,76 +190,35 @@ const es = {
   "adm.price.lenses.cat.sv": "Visión sencilla",
   "adm.price.lenses.cat.bifocal": "Bifocal",
   "adm.price.lenses.cat.prog": "Progresivo",
-  "adm.price.lenses.na": "No se ofrece",
   "adm.price.lenses.adjust": "% sobre el maestro",
   "adm.price.lenses.adjustHint":
     "Un solo porcentaje para todos los lentes de esta tienda. Si a una casilla le pones precio exacto, ese precio manda sobre el porcentaje.",
   "adm.price.lenses.adjustNow": "Ahora: {v} % sobre el maestro",
   "adm.price.lenses.adjustNone": "Ahora: el maestro, sin cambios",
   "adm.price.lenses.cellsChanged": "{n} casillas con precio propio",
-  "adm.price.lenses.cellsOwn": "con precio propio",
-  "adm.price.lenses.pills.designs": "diseños",
-  "adm.price.lenses.pills.materials": "materiales",
-  "adm.price.lenses.masterIs": "Maestro: {v}",
-  "adm.price.lenses.editCell": "Precio de {design} en {material}",
-  "adm.price.lenses.catNav": "Tipo de diseño",
-  "adm.price.lenses.catCount": "{n} diseños",
-  "adm.price.lenses.catEmpty": "Ningún diseño de ese tipo con esa gama.",
-  "adm.price.lenses.tier": "Gama",
-  "adm.price.lenses.tierAll": "Todas las gamas",
-  "adm.price.lenses.tierNone": "Sin gama",
 
   // ── Tratamientos (fotocromáticos y antirreflejos) ──
-  "adm.price.treat.sub": "Lo que se le añade al lente: fotocromáticos y antirreflejos, con su precio por tipo de diseño.",
-  "adm.price.treat.photoCol": "Tratamiento",
-  "adm.price.treat.empty": "Sin tratamientos en la lista.",
-  "adm.price.treat.pills.photo": "fotocromáticos",
-  "adm.price.treat.pills.ar": "antirreflejos",
 
   // ── Comisiones ──
   "adm.price.comm.title": "Comisiones",
-  "adm.price.comm.sub": "Lo que se lleva quien vende. Es un costo real de cada venta: cambiarlo recalcula también el pasado.",
-  "adm.price.comm.default": "Comisión por defecto",
-  "adm.price.comm.defaultHint": "Con la que arranca quien vende si no se le pone otra.",
   "adm.price.comm.seller": "Vendedor",
   "adm.price.comm.code": "Código",
   "adm.price.comm.pct": "%",
-  "adm.price.comm.inactive": "Inactivo",
-  "adm.price.comm.empty": "Todavía no hay vendedores.",
   "adm.price.comm.pills.sellers": "vendedores",
-  "adm.price.comm.saveAll": "Guardar comisiones",
 
   // ── Costos ──
   "adm.price.costs.title": "Costos",
-  "adm.price.costs.sub": "Lo que te cuesta cada venta y lo que te cuesta el mes. Cada tienda puede apagar los que no paga.",
-  "adm.price.costs.group.frames": "Monturas",
-  "adm.price.costs.group.lenses": "Lentes",
-  "adm.price.costs.group.order": "Por pedido",
-  "adm.price.costs.group.percent": "Porcentajes del pedido",
-  "adm.price.costs.fixed": "Costos fijos de la tienda",
-  "adm.price.costs.variable": "Costos variables de la tienda",
-  "adm.price.costs.shared": "Compartido",
   "adm.price.costs.on": "Se cobra",
   "adm.price.costs.off": "Apagado en esta tienda",
-  "adm.price.costs.toggleHint": "Elige una tienda arriba para apagar un costo solo en ella.",
   "adm.price.costs.col.label": "Concepto",
   "adm.price.costs.col.value": "Importe",
   "adm.price.costs.col.on": "Activo",
-  "adm.price.costs.empty": "Sin costos registrados.",
-  "adm.price.costs.editIn": "Los importes se editan en «Costos y precios» → Fichas de costo.",
   "adm.price.costs.tax": "Impuesto de monturas sin receta",
   "adm.price.costs.taxHint":
     "Solo se cobra cuando la compra no lleva receta: los lentes recetados están exentos. Es el mismo valor que usa el punto de venta y la tienda web.",
   "adm.price.costs.taxEnv": "Valor del entorno (todavía no guardado en la base)",
-  "adm.price.costs.target": "Ganancia objetivo",
-  "adm.price.costs.perSale": "Costos de cada venta",
-  "adm.price.costs.perStore": "Costos e impuesto de la tienda",
-  "adm.price.costs.pills.rules": "reglas",
-  "adm.price.costs.pills.off": "apagados",
 
   // ── Fichas por pedido ──
-  "adm.price.sheets.title": "Fichas de costo por pedido",
-  "adm.price.sheets.sub": "Lo que dejó cada venta, con su ficha editable.",
 
   // ── Errores del servidor (adm.err.pricing.<reason>) ──
   "adm.err.pricing.bad_scope": "Ese ámbito no existe (monturas, estuches o todo).",
@@ -319,7 +282,6 @@ const en = {
     "What the person who sells takes and what the sale and the month cost you. Each store can switch off the costs it does not pay.",
 
   "adm.price.frames.title": "Frames and cases",
-  "adm.price.frames.sub": "One rule for all of them, and the models you gave a price of their own.",
   "adm.price.frames.ruleFrames": "Rule for every frame",
   "adm.price.frames.ruleCases": "Rule for every case",
   "adm.price.frames.rulePercent": "{v} % over the base price",
@@ -332,7 +294,6 @@ const en = {
   "adm.price.frames.search": "Search a frame or case…",
   "adm.price.frames.searchHint": "Type at least two letters of the model. Pick it, set its price, and it joins \"Changed\".",
   "adm.price.frames.searchEmpty": "No model with that name.",
-  "adm.price.frames.pick": "Pick",
   "adm.price.frames.picked": "Picked: {name}",
   "adm.price.frames.exactPrice": "Price of this model",
   "adm.price.frames.modified": "Changed",
@@ -350,7 +311,6 @@ const en = {
   "adm.price.frames.kind.case": "Case",
   "adm.price.frames.pills.frames": "frames",
   "adm.price.frames.pills.cases": "cases",
-  "adm.price.frames.needStore": "Pick a store above to give this frame a price for that store only.",
 
   "adm.price.frames.cost.title": "Supplier cost",
   "adm.price.frames.cost.sub": "What each model costs you. Change it by hand and that model stops following the supplier list.",
@@ -437,8 +397,6 @@ const en = {
   "adm.price.frames.band.discard": "Discard the changes",
   "adm.price.frames.band.offline": "The server did not return the floor and ceiling: they cannot be seen or edited now.",
 
-  "adm.price.lenses.title": "Lenses",
-  "adm.price.lenses.sub": "The design × material matrix, by design type: pick the type and you see only its prices.",
   "adm.price.lenses.matrix": "Matrix: design × material",
   "adm.price.lenses.design": "Design",
   "adm.price.lenses.photo": "Photochromic and Transitions",
@@ -449,72 +407,31 @@ const en = {
   "adm.price.lenses.cat.sv": "Single vision",
   "adm.price.lenses.cat.bifocal": "Bifocal",
   "adm.price.lenses.cat.prog": "Progressive",
-  "adm.price.lenses.na": "Not offered",
   "adm.price.lenses.adjust": "% over the master",
   "adm.price.lenses.adjustHint":
     "One percentage for every lens of this store. Give a cell an exact price and that price wins over the percentage.",
   "adm.price.lenses.adjustNow": "Now: {v} % over the master",
   "adm.price.lenses.adjustNone": "Now: the master, unchanged",
   "adm.price.lenses.cellsChanged": "{n} cells with their own price",
-  "adm.price.lenses.cellsOwn": "with their own price",
-  "adm.price.lenses.pills.designs": "designs",
-  "adm.price.lenses.pills.materials": "materials",
-  "adm.price.lenses.masterIs": "Master: {v}",
-  "adm.price.lenses.editCell": "Price of {design} in {material}",
-  "adm.price.lenses.catNav": "Design type",
-  "adm.price.lenses.catCount": "{n} designs",
-  "adm.price.lenses.catEmpty": "No design of that type in that tier.",
-  "adm.price.lenses.tier": "Tier",
-  "adm.price.lenses.tierAll": "Every tier",
-  "adm.price.lenses.tierNone": "No tier",
 
-  "adm.price.treat.sub": "What is added to the lens: photochromics and anti-reflective coatings, priced by design type.",
-  "adm.price.treat.photoCol": "Treatment",
-  "adm.price.treat.empty": "No treatments in the list.",
-  "adm.price.treat.pills.photo": "photochromics",
-  "adm.price.treat.pills.ar": "anti-reflective",
 
   "adm.price.comm.title": "Commissions",
-  "adm.price.comm.sub": "What the person who sells takes. It is a real cost of every sale: changing it re-computes the past too.",
-  "adm.price.comm.default": "Default commission",
-  "adm.price.comm.defaultHint": "What a new seller starts with unless they are given another.",
   "adm.price.comm.seller": "Seller",
   "adm.price.comm.code": "Code",
   "adm.price.comm.pct": "%",
-  "adm.price.comm.inactive": "Inactive",
-  "adm.price.comm.empty": "No sellers yet.",
   "adm.price.comm.pills.sellers": "sellers",
-  "adm.price.comm.saveAll": "Save commissions",
 
   "adm.price.costs.title": "Costs",
-  "adm.price.costs.sub": "What every sale costs you and what the month costs you. Each store can switch off the ones it does not pay.",
-  "adm.price.costs.group.frames": "Frames",
-  "adm.price.costs.group.lenses": "Lenses",
-  "adm.price.costs.group.order": "Per order",
-  "adm.price.costs.group.percent": "Percentages of the order",
-  "adm.price.costs.fixed": "The store's fixed costs",
-  "adm.price.costs.variable": "The store's variable costs",
-  "adm.price.costs.shared": "Shared",
   "adm.price.costs.on": "Charged",
   "adm.price.costs.off": "Off in this store",
-  "adm.price.costs.toggleHint": "Pick a store above to switch a cost off in that store only.",
   "adm.price.costs.col.label": "Item",
   "adm.price.costs.col.value": "Amount",
   "adm.price.costs.col.on": "Active",
-  "adm.price.costs.empty": "No costs recorded.",
-  "adm.price.costs.editIn": "The amounts are edited in \"Costs and prices\" → Cost sheets.",
   "adm.price.costs.tax": "Tax on frames without a prescription",
   "adm.price.costs.taxHint":
     "Charged only when the purchase carries no prescription: prescription lenses are exempt. It is the same value the point of sale and the web store use.",
   "adm.price.costs.taxEnv": "Value from the environment (not saved in the database yet)",
-  "adm.price.costs.target": "Target profit",
-  "adm.price.costs.perSale": "What every sale costs",
-  "adm.price.costs.perStore": "The store's costs and tax",
-  "adm.price.costs.pills.rules": "rules",
-  "adm.price.costs.pills.off": "switched off",
 
-  "adm.price.sheets.title": "Cost sheet per order",
-  "adm.price.sheets.sub": "What each sale left, with its editable sheet.",
 
   "adm.err.pricing.bad_scope": "That scope does not exist (frames, cases or everything).",
   "adm.err.pricing.bad_band": "Check the floor and ceiling figures: they have to be amounts above zero.",

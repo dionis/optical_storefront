@@ -48,6 +48,10 @@ export const AUDIT_ACTIONS = [
   "cash.open",
   "cash.close",
   "cash.approve",
+  // Bank deposits of the cash a closed register counted (lib/cash-deposit.ts).
+  "cash.deposit",
+  "cash.deposit_edit",
+  "cash.deposit_void",
   "settings.change",
   "alert.rule",
   "assortment.change",

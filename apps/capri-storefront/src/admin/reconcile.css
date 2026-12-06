@@ -1,0 +1,25 @@
+/* Cuadre (Reconcile.jsx): la franja del Ejecutivo y la pestaña. Solo tokens --adm-*
+   (claro y oscuro salen solos). Nada de anchos fijos: a 390 px las tablas pasan a
+   tarjetas con `responsive` (tables.css) y la franja envuelve. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: Reconcile.jsx
+*/
+.rc-band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 var(--adm-sp-3, 12px); padding: 6px 12px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); background: var(--adm-surface-2, var(--adm-surface)); font-size: var(--adm-fs-sm, 13px); min-height: 34px; }
+.rc-band.bad { border-color: var(--adm-red); }
+.rc-band-txt { min-width: 0; flex: 1 1 160px; }
+.rc-link { border: 0; background: none; padding: 2px 4px; color: var(--adm-accent-ink, var(--adm-accent)); font: 700 var(--adm-fs-sm, 13px) var(--adm-font); text-decoration: underline; cursor: pointer; }
+.rc-link.strong { color: var(--adm-red-dark); }
+.rc-link:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; border-radius: 4px; }
+.rc-meta { font-size: var(--adm-fs-sm, 13px); color: var(--adm-muted); }
+.rc-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rc-verdict p { margin: 0; flex: 1 1 260px; }
+.rc-note { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: var(--adm-fs-sm, 13px); color: var(--adm-muted); }
+.rc-note .adm-ico { flex: 0 0 auto; margin-top: 2px; }
+.rc-explain { margin-top: 10px; font-size: var(--adm-fs-sm, 13px); }
+.rc-explain summary { cursor: pointer; font-weight: 700; }
+.rc-explain ul { margin: 8px 0; padding-left: 18px; }
+.rc-table tr.strong td { font-weight: 700; }
+.rc-table tr.sub td:first-child { padding-left: 22px; color: var(--adm-muted); }
+.rc-table tr.bad td { background: color-mix(in srgb, var(--adm-red) 8%, transparent); }
+.rc-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--adm-fs-sm, 13px); }
+.rc-warn { color: var(--adm-gold-dark, #8a5a0c); font-weight: 700; }

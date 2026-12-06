@@ -3,6 +3,12 @@
 // El servidor decide qué se puede borrar o desactivar (lib/pos.ts
 // terminalDeleteProblem / terminalDeactivateProblem); aquí solo se anticipa
 // para no ofrecer un botón que va a fallar.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/terminals (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/pos/terminals/:id, POST /admin/pos/terminals, POST /admin/pos/terminals/:id (toda escritura
+//          invalida la caché por prefijo)
+// Usa: icons.jsx, posApi.js, components/Feedback.jsx, i18n/LanguageContext.jsx
+// Lo usan: Stores.jsx
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -15,6 +21,10 @@ const LOCALES = ["es", "en"];
 
 const usedFor = (u) => (u ? u.sales + u.cash_sessions + u.approvals : 0);
 
+/**
+ * Componente React `StoreTerminals`. Props: store, disabled. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function StoreTerminals({ store, disabled = false }) {
   const { t } = useLang();
   const { toast, confirm } = useFeedback();

@@ -10,6 +10,12 @@
 // el diccionario era el 63 % del JS descargado en la portada.
 // Si añades una parte nueva y la usa la tienda, ponla aquí; si es solo del
 // panel, en parts/admin.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 0 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales: .
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 import posRx from "./pos-rx.js";
 import password from "./password.js";
 import materialChooser from "./material-chooser.js";

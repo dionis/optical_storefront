@@ -5,6 +5,9 @@
 //
 // Las URL llegan absolutas del servidor (v2); un logo sembrado puede venir
 // relativo («/brands/logo-di-caprio.png»), que sirve el mismo origen del panel.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, pricing/matrix/model.js
+// Lo usan: pricing/PriceMatrix.jsx, pricing/matrix/BrandDialog.jsx, pricing/matrix/ImageInput.jsx
 import { useEffect, useState } from "react";
 import Icon from "../../icons.jsx";
 import { monogram, monogramTone } from "./model.js";

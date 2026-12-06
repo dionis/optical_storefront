@@ -11,6 +11,9 @@
 // solo lectura (Grupo, Mensual, Schedule C) no se importan. La columna oculta
 // `id` une cada fila con la partida guardada; una fila sin id es una partida
 // NUEVA. Nada se borra al importar: para retirar algo, «Activo = No».
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: exportXlsx.js, finance/model.js, i18n/translations.js
+// Lo usan: finance/RulesIO.jsx
 import { T } from "../../i18n/translations.js";
 import { buildStyledXlsx, readXlsx } from "../exportXlsx.js";
 import { FREQUENCIES, groupOf, monthlyOf, SCHEDULE_C, TAX_CATEGORIES, taxOf } from "./model.js";

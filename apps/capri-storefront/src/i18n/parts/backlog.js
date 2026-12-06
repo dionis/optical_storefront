@@ -7,6 +7,14 @@
 // pinta el mismo HelpTip.jsx (los pasos y los errores frecuentes van en una
 // sola cadena separada por \n: HelpTip los lista). Español primero; inglés con
 // las MISMAS claves.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 45 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.bl.* (31), adm.help.* (14).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: BacklogStrip.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     // ── La franja ──────────────────────────────────────────────────────────

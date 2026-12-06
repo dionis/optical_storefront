@@ -7,6 +7,10 @@
 // la marca se reconoce por su LOGO y los colores se ven como MUESTRAS, no como
 // el texto "3 colores". Los datos, su origen, el cierre y la accesibilidad son
 // los mismos de antes: esto es solo cómo se ve.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, frameMeasureIcons.jsx, icons.jsx, config/features.js, data/brands.js, data/imageUrl.js,
+//      i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx, StorePricing.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

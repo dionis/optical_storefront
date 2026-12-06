@@ -3,6 +3,23 @@
 // y ventas/comisión por vendedor. Backend: /admin/sellers*. La tienda y el
 // período (ventas y comisión del ranking) son los globales de la barra de
 // filtros del panel; el ranking se exporta desde esa misma barra.
+// F7 (6-dic-2026): tarjeta compacta por vendedor (datos, tienda, % y cifras del período; enlaces y redes plegados; acciones secundarias en «⋯»).
+// Mismas llamadas: GET /admin/sellers, /admin/sellers/stats, /admin/establishments, /admin/pos/terminals; PATCH/POST/DELETE /admin/sellers[/:id].
+// Columnas de dinero con los nombres de siempre (Ventas, Comisión); aquí no hay «ganancia» de la cascada.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11 (parte 0 pendiente): activar/desactivar un vendedor es optimista (ui/useOptimisticToggle: cambia en el mismo fotograma, vuelve atrás con «Reintentar»
+//      si falla); la escritura y su cuerpo son los de siempre.
+// Pantalla: pestaña `sellers` (Vendedores) · grupo Comercial · dueño y superadmin
+// Lee: GET /admin/establishments, /admin/pos/terminals, /admin/sellers, /admin/sellers/stats (rutas detectadas en el
+//      código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/sellers/:id, PATCH /admin/sellers/:id, POST /admin/sellers, POST /admin/sellers/:id/rotate-link
+//          (toda escritura invalida la caché por prefijo)
+// Usa: AddressChoice.jsx, AddressInput.jsx, GlobalFilterBar.jsx, SellerPanel.jsx, StoreFilter.jsx, adminAuth.js,
+//      adminOrders.js, adminSellers.js, adminStores.js y 14 más
+// Estilos: screens.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Comisión por defecto del dueño; cada vendedor puede tener la suya; un enlace por red social atribuye la venta
+//        al vendedor y a la red.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -19,6 +36,7 @@ import Icon from "./icons.jsx";
 import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import { SellerChannels, useSellerPanel } from "./SellerPanel.jsx";
 import { Card } from "./ui.jsx";
+import { ActionMenu, Badge, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -26,6 +44,7 @@ import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import useDefaultCommission from "./finance/useDefaultCommission.js";
 import "./screens.css";
+import { tPlural } from "./ui/format.js";
 
 // commission_pct "" = la comisión por defecto del dueño (useDefaultCommission; el servidor aplica la misma).
 const EMPTY = { name: "", email: "", phone: "", address: "", code: "", commission_pct: "", notes: "", active: true, establishment_id: "", terminal_id: "", social: { instagram: "", facebook: "", tiktok: "", whatsapp: "" } };
@@ -111,18 +130,27 @@ function SellerForm({ initial = EMPTY, stores, terminals, onSubmit, onCancel, bu
   );
 }
 
+// F7 «Comercial»: tarjeta COMPACTA. A la vista: quién es, su tienda, su % de comisión y sus cifras del período (pedidos · ventas · comisión).
+// Plegado en «Enlaces y redes»: el enlace de referido, las 8 redes con su contador y el enlace a su panel (antes ocupaban 3 veces la altura).
+// Una acción principal (Editar) y el resto en el menú «⋯» (activar/desactivar, nuevo enlace, eliminar). Mismos manejadores y mismas llamadas.
 function SellerCard({ s, stat, lang, store, terminal, onEdit, onToggle, onDelete, onRotate, onOpen }) {
   const { t } = useLang();
   const { toast } = useFeedback();
   const text = t("adm.sel.shareText", { name: TENANT.name });
   const copy = async (v, label) => { toast({ tone: (await copyText(v)) ? "success" : "error", title: label }); };
   return (
-    <div className={`sel-card ${s.active ? "" : "off"}`}>
+    <div className={`sel-card sel-compact ${s.active ? "" : "off"}`}>
       <div className="sel-head">
         <span className="sel-avatar">{initials(s.name)}</span>
         <div className="sel-name"><b>{s.name}</b><small>{[s.email, s.phone].filter(Boolean).join(" · ") || t("adm.sel.noContact")}</small></div>
         <span className="sel-code" title={t("adm.sel.codeTitle")}>{s.code}</span>
       </div>
+      <div className="sel-tags">
+        {s.user_id && <Badge tone="neutral" icon="user" title={t("adm.sel.counterUserHint")}>{t("adm.sel.counterUser")}</Badge>}
+        {!s.active && <Badge tone="bad" icon="alert">{t(s.user_id ? "adm.sel.inactiveCounter" : "adm.sel.inactive")}</Badge>}
+        <Badge tone="info" icon="percent" title={t("adm.f7.sel.pctTitle")}>{t("adm.f7.sel.pct", { pct: s.commission_pct })}</Badge>
+      </div>
+      <small className="muted sel-store"><Icon name="store" size={12} /> {store ? `${store.code} · ${store.name}` : t("adm.sel.storeNone")}{terminal ? ` — ${termLabel(terminal)}` : s.establishment_id ? ` — ${t("adm.sel.terminalNone")}` : ""}</small>
       {/* Las cifras abren el panel del vendedor (su resumen de inicio) delante de la lista. */}
       <div className={`sel-stats ${onOpen ? "sp-rowlink" : ""}`} onClick={onOpen ? () => onOpen(s) : undefined} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined} title={onOpen ? t("adm.sp.open") : undefined}
         onKeyDown={onOpen ? (e) => { if (e.key === "Enter") onOpen(s); } : undefined}>
@@ -130,23 +158,25 @@ function SellerCard({ s, stat, lang, store, terminal, onEdit, onToggle, onDelete
         <div className="sel-stat"><small>{t("adm.sel.sales")}</small><b>{fmtMoney(stat?.revenue ?? 0, "usd", lang)}</b></div>
         <div className="sel-stat"><small>{t("adm.sel.commissionShort", { pct: s.commission_pct })}</small><b>{fmtMoney(stat?.commission ?? 0, "usd", lang)}</b></div>
       </div>
-      {stat?.by_source?.some((x) => x.orders > 0) && <SellerChannels by_source={stat.by_source} compact />}
-      <small className="muted"><Icon name="store" size={12} /> {store ? `${store.code} · ${store.name}` : t("adm.sel.storeNone")}{terminal ? ` — ${termLabel(terminal)}` : s.establishment_id ? ` — ${t("adm.sel.terminalNone")}` : ""}</small>
-      {s.user_id && <span className="adm-chip neutral" title={t("adm.sel.counterUserHint")}><Icon name="user" size={12} />{t("adm.sel.counterUser")}</span>}
-      {!s.active && <span className="adm-chip bad"><Icon name="alert" size={12} />{t(s.user_id ? "adm.sel.inactiveCounter" : "adm.sel.inactive")}</span>}
-      <div className="sel-link" title={s.referral_url}><Icon name="link" size={14} /><code>{s.referral_url}</code><button type="button" className="btn-xs" onClick={() => copy(s.referral_url, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button></div>
-      <SocialLinks seller={s} text={text} stat={stat} onCopy={copy} />
-      <div className="sel-link" title={s.dashboard_url}><Icon name="dashboard" size={14} /><code>{t("adm.sel.dashboardLink")}</code>
-        <button type="button" className="btn-xs" onClick={() => copy(s.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
-        <a className="btn-xs" href={s.dashboard_url} target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} /></a>
-      </div>
+      <details className="sel-more">
+        <summary>{t("adm.f7.sel.links")}</summary>
+        {stat?.by_source?.some((x) => x.orders > 0) && <SellerChannels by_source={stat.by_source} compact />}
+        <div className="sel-link" title={s.referral_url}><Icon name="link" size={14} /><code>{s.referral_url}</code><button type="button" className="btn-xs" onClick={() => copy(s.referral_url, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button></div>
+        <SocialLinks seller={s} text={text} stat={stat} onCopy={copy} />
+        <div className="sel-link" title={s.dashboard_url}><Icon name="dashboard" size={14} /><code>{t("adm.sel.dashboardLink")}</code>
+          <button type="button" className="btn-xs" onClick={() => copy(s.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
+          <a className="btn-xs" href={s.dashboard_url} target="_blank" rel="noopener noreferrer" aria-label={t("adm.sp.open")}><Icon name="external" size={13} /></a>
+        </div>
+      </details>
       <div className="sel-actions">
         <button type="button" className="btn-xs" onClick={() => onEdit(s)}><Icon name="edit" size={13} />{t("adm.sel.edit")}</button>
-        <button type="button" className="btn-xs" onClick={() => onToggle(s)}><Icon name={s.active ? "lock" : "check"} size={13} />{s.active ? t("adm.sel.deactivate") : t("adm.sel.activate")}</button>
-        <button type="button" className="btn-xs" onClick={() => onRotate(s)} title={t("adm.sel.rotateHint")}><Icon name="rotate" size={13} />{t("adm.sel.rotate")}</button>
-        <button type="button" className="btn-xs warn" onClick={() => onDelete(s)}><Icon name="trash" size={13} />{t("adm.sel.delete")}</button>
+        <ActionMenu label={t("adm.f7.moreActions")} items={[
+          { key: "toggle", icon: s.active ? "lock" : "check", label: s.active ? t("adm.sel.deactivate") : t("adm.sel.activate"), onSelect: () => onToggle(s) },
+          { key: "rotate", icon: "rotate", label: t("adm.sel.rotate"), onSelect: () => onRotate(s) },
+          { key: "delete", icon: "trash", label: t("adm.sel.delete"), tone: "danger", onSelect: () => onDelete(s) },
+        ]} />
+        {stat?.last_order_at && <small className="muted sel-last">{t("adm.sel.lastOrder", { date: shortDate(stat.last_order_at, lang) })}</small>}
       </div>
-      {stat?.last_order_at && <small className="muted">{t("adm.sel.lastOrder", { date: shortDate(stat.last_order_at, lang) })}</small>}
     </div>
   );
 }
@@ -172,6 +202,8 @@ export default function Sellers({ onChanged, go, me, params = null }) {
   const [editing, setEditing] = useState(null);
   const [addressConflict, setAddressConflict] = useState(null);
   const [busy, setBusy] = useState(false);
+  const failToast = useToastRetry();
+  const toggles = useToggleQueue({ onIdle: () => { load(true); onChanged?.(); } });
   const [q, setQ] = useState("");
   // El panel del vendedor: su resumen de inicio delante de la lista, con el mismo rango.
   const sp = useSellerPanel({ go, me });
@@ -181,13 +213,13 @@ export default function Sellers({ onChanged, go, me, params = null }) {
   // Solo la última petición pinta: al cambiar de período deprisa (o releer tras
   // guardar), la respuesta lenta de la anterior se descarta.
   const loadSeq = useRef(0);
-  const load = () => {
+  const load = (silent = false) => {
     const seq = ++loadSeq.current;
     if (demo) { setState("demo"); return; }
-    setState("loading");
+    if (silent !== true) setState("loading"); // F11: tras un interruptor la relectura va en segundo plano (sin atenuar la pantalla)
     Promise.all([fetchSellers({ kind: "counter" }), fetchSellerStats({ from, to, kind: "counter" })])
       .then(([a, b]) => { if (seq !== loadSeq.current) return; setSellers((a.sellers || []).map(onThisOrigin)); setStats(b); setState("ok"); })
-      .catch(() => { if (seq === loadSeq.current) setState("error"); });
+      .catch(() => { if (seq === loadSeq.current) { setStats(null); setSellers([]); setState("error"); } });
   };
   useEffect(load, [from, to, demo]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -205,7 +237,17 @@ export default function Sellers({ onChanged, go, me, params = null }) {
       openEditor({ ...x, active: true });
       return;
     }
-    run(() => updateSeller(x.id, { active: !x.active }), x.active ? "adm.sel.deactivated" : "adm.sel.activated");
+    // F11 · 0.A: el estado cambia en el mismo fotograma; updateSeller (la misma escritura) va por detrás y la relectura va después, en
+    // segundo plano. Si falla, vuelve y ofrece «Reintentar».
+    const put = (v) => setSellers((l) => l.map((y) => (y.id === x.id ? { ...y, active: v } : y)));
+    toggles.run(`seller:${x.id}`, !x.active, {
+      base: Boolean(x.active),
+      apply: put,
+      revert: put,
+      send: (v) => updateSeller(x.id, { active: v }),
+      onSaved: (v) => { toast({ tone: "success", title: t(v ? "adm.sel.activated" : "adm.sel.deactivated") }); setAddressConflict(null); setCreating(false); setEditing(null); },
+      onFail: (e, retry) => failToast(stageErrorText(t, e, "adm.err.sel.saveFailed"), retry),
+    });
   };
   const statBy = useMemo(() => Object.fromEntries((stats?.sellers || []).map((s) => [s.id, s])), [stats]);
   const list = sellers.filter((s) => (!storeOnly || s.establishment_id === storeOnly) && (!q || `${s.name} ${s.code} ${s.email || ""}`.toLowerCase().includes(q.toLowerCase())));
@@ -270,10 +312,10 @@ export default function Sellers({ onChanged, go, me, params = null }) {
       </div>
       <p className="adm-sub" style={{ marginTop: -8 }}>{t("adm.sel.intro")}</p>
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.sel.loadFailed")}</div>}
+      {state === "error" && <div className="adm-login-err" role="alert">{t("adm.err.sel.loadFailed")} <button type="button" className="btn-sm" onClick={() => load()}>{t("adm.ss.retry")}</button></div>}
 
       {stats && (
-        <div className="cost-kpi-row">
+        <div className={`cost-kpi-row ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined}>
           <button type="button" className="cost-kpi" onClick={() => setCreating(true)}><small><Icon name="sellers" size={13} />{t("adm.sel.active")}</small><b>{sellers.filter((s) => s.active && (!storeOnly || s.establishment_id === storeOnly)).length}</b>{storeOnly && <em>{t("adm.scr.sellersIn", { n: list.length })}</em>}</button>
           <button type="button" className="cost-kpi" onClick={() => go?.("orders", { preset: "all" })}><small><Icon name="orders" size={13} />{t("adm.sel.attributed")}</small><b>{totals.orders}</b><em>{t("adm.sel.unattributed", { n: stats.unattributed?.orders ?? 0 })}</em></button>
           <button type="button" className="cost-kpi" onClick={() => go?.("exec", { sub: "sales" })}><small><Icon name="dollar" size={13} />{t("adm.sel.sales")}</small><b>{fmtMoney(totals.revenue, "usd", lang)}</b></button>
@@ -285,10 +327,11 @@ export default function Sellers({ onChanged, go, me, params = null }) {
       {editing && <div style={{ marginBottom: 16 }}><SellerForm key={`${editing.id}-${editing.active}`} initial={editing} stores={stores} terminals={terminals} busy={busy} addressConflict={addressConflict} onCancel={() => { setAddressConflict(null); setEditing(null); }} onSubmit={(body) => run(() => updateSeller(editing.id, body), "adm.sel.updated")} /></div>}
 
       {state === "loading" && !sellers.length ? <div className="adm-skel-rows"><div className="adm-skel" style={{ height: 160 }} /></div>
+        : state === "error" ? null
         : !demo && list.length === 0 ? (
           <div className="adm-card"><div className="adm-empty"><Icon name="sellers" size={40} /><b>{t("adm.sel.empty")}</b><p>{t("adm.sel.emptyHint")}</p><button className="btn-sm primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />{t("adm.sel.new")}</button></div></div>
         ) : (
-          <div className="sel-grid">
+          <div className={`sel-grid ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined}>
             {list.map((s) => (
               <SellerCard key={s.id} s={s} stat={statBy[s.id]} lang={lang} store={storeBy[s.establishment_id]} terminal={termBy[s.terminal_id]}
                 onEdit={openEditor} onToggle={onToggle} onOpen={demo ? undefined : openPanel}
@@ -317,7 +360,7 @@ export default function Sellers({ onChanged, go, me, params = null }) {
               </tbody>
             </table>
           </div>
-          {statRows.some((s) => !(s.orders > 0)) && <p className="sp-zero">{t("adm.sp.zero", { n: statRows.filter((s) => !(s.orders > 0)).length })}</p>}
+          {statRows.some((s) => !(s.orders > 0)) && <p className="sp-zero">{tPlural(t, "adm.sp.zero", statRows.filter((s) => !(s.orders > 0)).length)}</p>}
           {(stats.sources || []).length > 0 && (
             <div className="exec-sources" style={{ marginTop: 10 }}>
               {stats.sources.map((x) => <span className="adm-chip neutral" key={x.source}><Icon name={SOURCE_ICON[x.source] || "link"} size={12} />{t(`adm.src.${x.source}`) === `adm.src.${x.source}` ? x.source : t(`adm.src.${x.source}`)} · {x.orders} · {fmtMoney(x.revenue, "usd", lang)}</span>)}

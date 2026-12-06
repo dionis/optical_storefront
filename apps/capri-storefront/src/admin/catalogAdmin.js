@@ -5,6 +5,12 @@
 //
 // Regla del módulo: sin hook de idioma. Lo que llegue a la pantalla viaja como
 // CLAVE de diccionario y lo traduce quien pinta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/products (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/products/:id, POST /admin/products/:id/variants/:id (toda escritura invalida la caché por
+//          prefijo)
+// Usa: adminApi.js, config/tenant.js, data/imageUrl.js
+// Lo usan: Executive.jsx, pricing/PriceMatrix.jsx
 import { adminFetch } from "./adminApi.js";
 import { resolveImage } from "../data/imageUrl.js";
 import { TENANT } from "../config/tenant.js";

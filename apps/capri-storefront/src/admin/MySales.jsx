@@ -9,18 +9,32 @@
 // período de la lista son los globales de la barra de filtros del panel (las
 // tres tarjetas hoy/semana/mes también lo cambian); la lista se exporta desde
 // esa barra.
-import { useEffect, useRef, useState } from "react";
+// F5 (6-dic-2026): migrada a src/admin/ui — PageHeader, KpiRow (hoy · semana · mes, clicables), Section, DataTable con
+// totales al pie y tarjeta móvil de 3 niveles, Badge, Skeleton/ErrorState y useAdminQuery con `fresh` (nada de cobros ni
+// de caja desde la caché, regla T20). Las cifras y las llamadas son las mismas; sin respuesta se pinta «—», nunca $0.00.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `mysales` (Mi panel / Mis ventas) · grupo Mi trabajo · todos; es la de inicio del vendedor
+// Lee: GET /admin/sales-analytics/me, /admin/sales-analytics/sales (rutas detectadas en el código; las de lectura pasan
+//      por useAdminQuery/adminCache)
+// Usa: DataTable.jsx, GlobalFilterBar.jsx, PendingBalances.jsx, StoreFilter.jsx, adminOrders.js, icons.jsx,
+//      periodStore.js, ui/dates.js, ui/index.js y 1 más
+// Estilos: roles.css, screens.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Regla del dueño: el vendedor no ve el estado general de nada, solo sus ventas, lo que va a cobrar y su
+//        comisión.
+import { useRef } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { money, shortDate } from "./adminOrders.js";
-import { adminFetch } from "./adminApi.js";
-import Accordion from "./Accordion.jsx";
+import DataTable from "./DataTable.jsx";
+import { Badge, ErrorState, KpiRow, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
 import PendingBalances from "./PendingBalances.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import "./screens.css";
 import "./roles.css";
+import { ymdIn } from "./ui/dates.js";
 
 const PERIODS = ["today", "week", "month"];
 const ZERO = { total: 0, count: 0, avg_ticket: 0 };
@@ -28,29 +42,17 @@ const ZERO = { total: 0, count: 0, avg_ticket: 0 };
 /** Las ventas propias del período: número, fecha, cliente, artículos, total, cobrado, saldo y comisión. */
 function MySalesList({ me, range, storeParam, openSale }) {
   const { t, lang } = useLang();
-  const [rows, setRows] = useState(null);
-  const [state, setState] = useState("loading");
   const bodyRef = useRef(null);
   const m = (v) => money(v, "usd", lang);
-  useEffect(() => {
-    // Solo la última petición pinta: al cambiar de tienda o período deprisa, la respuesta lenta de la anterior se descarta.
-    let alive = true;
-    setState("loading");
-    const p = new URLSearchParams({ from: range.from, to: range.to });
-    // El servidor ya fuerza «solo las mías» a un vendedor; para los demás roles se pide explícitamente.
-    if (me?.id) p.set("sellers", me.id);
-    if (storeParam) p.set("stores", storeParam);
-    adminFetch(`/admin/sales-analytics/sales?${p.toString()}`)
-      .then((r) => { if (!alive) return; setRows((r.sales || []).filter((s) => s.sale_id)); setState("ok"); })
-      .catch(() => { if (alive) setState("error"); });
-    return () => { alive = false; };
-  }, [range.from, range.to, storeParam, me?.id]);
+  // El servidor ya fuerza «solo las mías» a un vendedor; para los demás roles se pide explícitamente.
+  const q = useAdminQuery("/admin/sales-analytics/sales", { params: { from: range.from, to: range.to, sellers: me?.id, stores: storeParam }, fresh: true });
+  const rows = q.data ? (q.data.sales || []).filter((s) => s.sale_id) : null;
   const list = rows || [];
   const sum = (k) => Math.round(list.reduce((a, r) => a + (Number(r[k]) || 0), 0) * 100) / 100;
   const hasCommission = list.some((r) => r.commission != null);
   const cols = [
     { header: t("adm.pb.number"), key: "number" },
-    { header: t("adm.pb.date"), get: (r) => r.sold_at.slice(0, 10), type: "date" },
+    { header: t("adm.pb.date"), get: (r) => ymdIn(r.sold_at), type: "date" },
     { header: t("adm.pb.customer"), key: "customer" },
     { header: t("adm.my.items"), key: "items" },
     { header: t("adm.pb.total"), key: "total", type: "money" },
@@ -65,83 +67,52 @@ function MySalesList({ me, range, storeParam, openSale }) {
   const csv = { cols: cols.map((c) => [c.header, c.get || c.key]), rows: list };
   // PDF · Excel · CSV desde la barra global del panel.
   useRegisterExport(rows ? menuHandlers({ targetRef: bodyRef, title: `${t("adm.my.list")} · ${range.from} – ${range.to}`, name: "mis-ventas", csv, xlsx }) : null);
-  const summary = [
-    { label: t("adm.my.sales"), value: list.length },
-    { label: t("adm.pb.total"), value: m(sum("total")), strong: true },
-    { label: t("adm.pb.balance"), value: m(sum("balance")), tone: sum("balance") > 0 ? "warn" : "good" },
-    ...(hasCommission ? [{ label: t("adm.my.commissionCol"), value: m(sum("commission")) }] : []),
+  const noFigures = !rows; // sin respuesta (carga o fallo) no hay cifras: «—», nunca 0 ni $0.00
+  const tcols = [
+    { key: "number", header: t("adm.pb.number"), essential: true, width: 12, level: 3, render: (r) => (<span className="pb-num">{openSale && r.sale_id ? <button type="button" onClick={(e) => { e.stopPropagation(); openSale(r.sale_id); }} title={t("adm.pb.open", { n: r.number })}>{r.number}</button> : r.number}{r.status === "voided" && <> <Badge tone="bad">{t("adm.my.voided")}</Badge></>}</span>) },
+    { key: "sold_at", header: t("adm.pb.date"), type: "date", get: (r) => ymdIn(r.sold_at), essential: true, width: 11, level: 3 },
+    { key: "customer", header: t("adm.pb.customer"), essential: true, width: 22, level: 1, render: (r) => r.customer || "—" },
+    { key: "items", header: t("adm.my.items"), essential: true, width: 30, level: 0, render: (r) => <small>{r.items}</small> },
+    { key: "total", header: t("adm.pb.total"), type: "money", essential: true, width: 11, level: 3 },
+    { key: "paid", header: t("adm.pb.paid"), type: "money", essential: true, width: 11, level: 3 },
+    { key: "balance", header: t("adm.pb.balance"), type: "money", essential: true, width: 11, level: 2, render: (r) => (r.balance > 0 ? <b>{m(r.balance)}</b> : m(r.balance)) },
+    ...(hasCommission ? [{ key: "commission", header: t("adm.my.commissionCol"), type: "money", essential: true, width: 11, level: 3, render: (r) => (r.commission == null ? "—" : m(r.commission)) }] : []),
   ];
+  const totals = list.length ? { total: sum("total"), paid: sum("paid"), balance: sum("balance"), ...(hasCommission ? { commission: sum("commission") } : {}) } : undefined;
   return (
-    <Accordion id="my-sales-list" icon="receipt" title={t("adm.my.list")} subtitle={`${t("adm.my.listSub")} · ${range.from} – ${range.to}`} summary={summary} defaultOpen>
-      <div ref={bodyRef}>
-        {state === "loading" && !rows ? <div className="adm-src-note loading">{t("adm.my.listLoading")}</div>
-          : state === "error" ? <div className="adm-demo-banner">{t("adm.err.pos.generic")}</div>
-          : !list.length ? <div className="adm-nodata">{t("adm.my.listEmpty")}</div> : (
-          <table className="adm-table responsive pb-table">
-            <thead>
-              <tr>
-                <th>{t("adm.pb.number")}</th><th>{t("adm.pb.date")}</th><th>{t("adm.pb.customer")}</th><th>{t("adm.my.items")}</th>
-                <th className="r">{t("adm.pb.total")}</th><th className="r">{t("adm.pb.paid")}</th><th className="r">{t("adm.pb.balance")}</th>
-                {hasCommission && <th className="r">{t("adm.my.commissionCol")}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((r) => (
-                <tr key={r.order_id}>
-                  <td data-label={t("adm.pb.number")} className="pb-num">
-                    {openSale && r.sale_id ? <button type="button" onClick={() => openSale(r.sale_id)} title={t("adm.pb.open", { n: r.number })}>{r.number}</button> : r.number}
-                    {r.status === "voided" && <span className="adm-chip bad"> {t("adm.my.voided")}</span>}
-                  </td>
-                  <td data-label={t("adm.pb.date")}>{shortDate(r.sold_at, lang)}</td>
-                  <td data-label={t("adm.pb.customer")}>{r.customer || "—"}</td>
-                  <td data-label={t("adm.my.items")}><small>{r.items}</small></td>
-                  <td data-label={t("adm.pb.total")} className="r num">{m(r.total)}</td>
-                  <td data-label={t("adm.pb.paid")} className="r num">{m(r.paid)}</td>
-                  <td data-label={t("adm.pb.balance")} className="r num">{r.balance > 0 ? <b>{m(r.balance)}</b> : m(r.balance)}</td>
-                  {hasCommission && <td data-label={t("adm.my.commissionCol")} className="r num">{r.commission == null ? "—" : m(r.commission)}</td>}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={4}>{t("adm.my.totalRow")} · {list.length} {t("adm.my.sales")}</td>
-                <td className="r num">{m(sum("total"))}</td>
-                <td className="r num">{m(sum("paid"))}</td>
-                <td className="r num"><b>{m(sum("balance"))}</b></td>
-                {hasCommission && <td className="r num"><b>{m(sum("commission"))}</b></td>}
-              </tr>
-            </tfoot>
-          </table>
+    <div data-acc="my-sales-list"><Section title={t("adm.my.list")} subtitle={`${t("adm.my.listSub")} · ${range.from} – ${range.to}`} icon="receipt" level={3}
+      summary={<>
+        <Badge tone="neutral">{t("adm.my.sales")}: {noFigures ? "—" : list.length}</Badge>
+        <Badge tone="accent">{t("adm.pb.total")}: {noFigures ? "—" : m(sum("total"))}</Badge>
+        <Badge tone={noFigures ? "neutral" : sum("balance") > 0 ? "warn" : "ok"}>{t("adm.pb.balance")}: {noFigures ? "—" : m(sum("balance"))}</Badge>
+      </>}>
+      <div ref={bodyRef} aria-busy={q.loading || undefined}>
+        {q.status === "error" ? <ErrorState error={q.error} onRetry={q.retry} /> : (
+          <>
+            {q.stale && <ErrorState stale compact error={q.error} onRetry={q.retry} />}
+            <DataTable id="my-sales-list" cols={tcols} rows={list} rowKey="order_id" cards dense skeleton loading={q.loading} refreshing={q.dim}
+              totals={totals} totalsLabel={`${t("adm.my.totalRow")}${list.length ? ` · ${list.length} ${t("adm.my.sales")}` : ""}`} defaultSort={{ key: "sold_at", dir: "desc" }} emptyText={t("adm.my.listEmpty")} emptyIcon="receipt" />
+          </>
         )}
       </div>
-    </Accordion>
+    </Section></div>
   );
 }
 
 /** Props: `go` (navegación), `me` (GET /admin/team/me; el filtro de tienda solo sale si vende en varias) y `openSale(id)` (ficha de una venta). */
 export default function MySales({ go, me, openSale }) {
   const { t, lang } = useLang();
-  const [d, setD] = useState(null);
-  const [state, setState] = useState("loading");
   const { period, range, setPeriod } = usePeriodFilter();
   const { storeId, stores, isAll, isWeb } = useStoreFilter(me);
   // Solo con varias tiendas tiene sentido elegir; la online no tiene mostrador.
   const multi = Boolean(me) && stores.length > 1;
   const storeParam = multi && !isAll && !isWeb ? storeId : "";
   const seller = me?.role === "seller";
-  // Solo la última petición pinta: al cambiar de tienda deprisa, la respuesta lenta de la anterior se descarta.
-  const loadSeq = useRef(0);
-  const load = () => {
-    const seq = ++loadSeq.current;
-    setState("loading");
-    adminFetch(`/admin/sales-analytics/me${storeParam ? `?store=${encodeURIComponent(storeParam)}` : ""}`)
-      .then((r) => { if (seq !== loadSeq.current) return; setD(r); setState("ok"); })
-      .catch(() => { if (seq === loadSeq.current) setState("error"); });
-  };
-  useEffect(load, [storeParam]); // eslint-disable-line react-hooks/exhaustive-deps
+  const q = useAdminQuery("/admin/sales-analytics/me", { params: { store: storeParam }, fresh: true });
+  const d = q.data || null;
   const m = (v) => money(v, "usd", lang);
-  if (state === "loading" && !d) return <div className="adm-section"><div className="adm-src-note loading">{t("adm.ord.loading")}</div></div>;
-  if (state === "error" || !d) return <div className="adm-section"><div className="adm-demo-banner">{t("adm.err.pos.generic")}</div></div>;
+  if (q.loading) return <div className="adm-section"><Skeleton kind="kpi" count={3} /></div>;
+  if (q.status === "error" || !d) return <div className="adm-section"><ErrorState error={q.error} onRetry={q.retry} /></div>;
 
   const pct = d.goal ? Math.min(100, Math.round((d.goal.done / (d.goal.amount || 1)) * 100)) : 0;
   const wp = d.workplace;
@@ -153,27 +124,21 @@ export default function MySales({ go, me, openSale }) {
   const seeSales = () => (seller ? document.querySelector('[data-acc="my-sales-list"]')?.scrollIntoView({ behavior: "smooth", block: "start" }) : go?.("possales"));
 
   return (
-    <div className="adm-section pos my-dash">
-      <div className="adm-head-row">
-        <div>
-          <h2>{t("adm.tab.mysales")}</h2>
-          {wp && (
-            <p className="adm-sub my-where">
-              <Icon name="store" size={14} /> {wp.store.code} · {wp.store.name}
-              {tillName && <> · <Icon name="receipt" size={14} /> {tillName}</>}
-            </p>
-          )}
-        </div>
-        <div className="my-head-tags">
+    <div className={`adm-section pos my-dash ${q.dim ? "adm-revalidating" : ""}`.trim()} aria-busy={q.refreshing || undefined}>
+      <PageHeader
+        title={t("adm.tab.mysales")}
+        icon="receipt"
+        subtitle={wp ? <span className="my-where"><Icon name="store" size={14} /> {wp.store.code} · {wp.store.name}{tillName && <> · <Icon name="receipt" size={14} /> {tillName}</>}</span> : undefined}
+        actions={<span className="my-head-tags">
           {wp && (
             <button type="button" className={`adm-chip ${wp.cash_open ? "ok" : "neutral"}`} onClick={() => go?.("cash")} title={t("adm.my.cashHint")}>
               <Icon name="wallet" size={12} /> {t(wp.cash_open ? "adm.my.cashOpen" : "adm.my.cashClosed")}
             </button>
           )}
           {d.seller_code && <span className="adm-team-tag code">{d.seller_code}</span>}
-          <button type="button" className="btn-xs" onClick={load} disabled={state === "loading"} aria-label={t("adm.my.refresh")} title={t("adm.my.refresh")}><Icon name="refresh" size={13} /></button>
-        </div>
-      </div>
+          <button type="button" className="btn-xs" onClick={() => q.refresh()} disabled={q.refreshing} aria-label={t("adm.my.refresh")} title={t("adm.my.refresh")}><Icon name="refresh" size={13} /></button>
+        </span>}
+      />
 
       {go && (
         <div className="my-actions">
@@ -188,18 +153,10 @@ export default function MySales({ go, me, openSale }) {
         </div>
       )}
 
-      <div className="my-periods">
-        {PERIODS.map((k) => {
-          const s = d[k] || ZERO;
-          return (
-            <button type="button" key={k} className={`my-period ${k === "today" ? "hero" : ""} ${seller && k === period ? "active" : ""}`} onClick={() => { setPeriod(k); seeSales(); }} aria-pressed={seller ? k === period : undefined}>
-              <small>{t(`adm.my.${k}`)}</small>
-              <b>{m(s.total)}</b>
-              <span className="muted">{t("adm.my.periodSub", { n: s.count, avg: m(s.avg_ticket) })}</span>
-            </button>
-          );
-        })}
-      </div>
+      <KpiRow more={false} dim={q.dim} label={t("adm.tab.mysales")} items={PERIODS.map((k) => {
+        const p = d[k] || ZERO;
+        return { key: k, label: t(`adm.my.${k}`), value: m(p.total), hint: t("adm.my.periodSub", { n: p.count, avg: m(p.avg_ticket) }), size: k === "today" ? "lg" : "md", tone: seller && k === period ? "accent" : "none", onClick: () => { setPeriod(k); seeSales(); } };
+      })} />
 
       <div className="my-grid">
         {st && (

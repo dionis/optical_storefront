@@ -3,19 +3,41 @@
 // documento acordado: cliente → montura → receta → lentes → precio y
 // descuento → pago → confirmación. Todos los importes los calcula el servidor
 // (POST /admin/pos/quote y /sales): esta pantalla solo elige y enseña.
+//
+// F6 (6-dic-2026): el archivo se partió SIN tocar la lógica. Aquí queda el ESTADO, los efectos, las
+// validaciones (stepIssues), la cotización y el alta de la venta (los mismos estados, las mismas llamadas
+// con los mismos cuerpos, el mismo orden de pasos). Lo que se pinta vive en src/admin/pos/, movido tal cual:
+//   PosHead · PosStepper · PosNav      cabecera, pasos con el total en curso y barra Atrás/Siguiente
+//   StepCustomer · StepFrame · StepRx · StepLenses · StepPrice · StepPayment · StepDone   un archivo por paso
+//   LensPicker · OpticalChange         piezas de los pasos Lentes y Precio
+//   posSaleRules.js · useKeyboardInset.js   constantes y funciones puras
+// Documentación del flujo y de las llamadas al servidor: docs-panel/VENTA-Y-PEDIDOS.md.
+// F10 (6-dic-2026) «Mes abierto y ticket atrasado»: LOS MESES NO SE CONGELAN (dueño, 6-dic-2026). Nueva venta acepta `params.late`
+// ({ date, store, month, from }) que le manda el botón «Agregar ticket atrasado» de los informes del mes: abre con la fecha ya
+// puesta (un solo estado `soldOn`), muestra la franja fija pos/PosDateStrip.jsx en todos los pasos y, al registrar, dice a qué
+// mes entró y ofrece volver a la pantalla de origen con ese mes. El cuerpo de POST /admin/pos/sales es el de siempre.
+// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
+// Pantalla: pestaña `pos` (Nueva venta) · grupo Mi trabajo · todos los roles
+// Lee: GET /admin/pos/context, /admin/pos/customers, /admin/pos/customers/:id, /admin/pos/discount-approvals/:id,
+//      /admin/pos/sales/:id (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/discount-approvals, POST /admin/pos/prescriptions/ocr, POST /admin/pos/quote, POST
+//          /admin/pos/sales, POST /admin/pos/sales/:id/wearing-photo (toda escritura invalida la caché por prefijo)
+// Usa: AdminFrameCard.jsx, PosFrameCard.jsx, SaleDateCard.jsx, SaleDetailPanel.jsx, adminOrders.js, icons.jsx,
+//      pos/LensPicker.jsx, pos/PosHead.jsx, pos/PosNav.jsx y 20 más
+// Estilos: pos-frame-modes.css, pos-tablet.css, pos.css, pricing/promo.css, promotions.css
+// Lo usan: AdminDashboard.jsx
+// Regla: El servidor es la única verdad de importes (POST /admin/pos/quote); un descuento por encima del límite del rol
+//        devuelve `needs_approval`. La venta se crea con `idempotency_key`.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
-import { defaultFinishFor, useAdminLensCatalog } from "../data/lensCatalog.js";
-import { FRAME_ONLY, PHOTO_COLORS, arGroupFor } from "../data/lensPricing.js";
-import AddressInput from "./AddressInput.jsx";
+import { useAdminLensCatalog } from "../data/lensCatalog.js";
 import Icon from "./icons.jsx";
 import { money } from "./adminOrders.js";
 import {
   createSale,
   fetchApproval,
   fetchCustomer,
-  methodName,
   newIdempotencyKey,
   ocrPrescription,
   photoDataUrl,
@@ -26,331 +48,52 @@ import {
   setWearingPhoto,
   fetchSale,
 } from "./posApi.js";
-import SaleDocuments from "./SaleDocuments.jsx";
-import PosFrameSearch from "./PosFrameSearch.jsx";
-import PosFramePhoto from "./PosFramePhoto.jsx";
-import { WearingCaptureCard } from "./WearingPhoto.jsx";
 import "./pos-frame-modes.css";
-import PosCapture from "./PosCapture.jsx";
 import PosFrameCard, { frameLineFields } from "./PosFrameCard.jsx";
 import { setActiveStore } from "./useStoreTheme.js";
 import AdminFrameCard from "./AdminFrameCard.jsx";
 import { useCatalog } from "../data/catalogStore.js";
-import FieldError from "../components/FieldError.jsx";
-import PosSaleSummary, { PosRunningTotal } from "./PosSaleSummary.jsx";
-import { birthMax, customerProblems, emailProblem, LIMITS, paymentProblem, phoneProblem, typedEmail, typedPhone, typedZip } from "../data/fieldRules.js";
+import { customerProblems, emailProblem, paymentProblem } from "../data/fieldRules.js";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
-import MissingData from "./MissingData.jsx";
-import VisualAcuityCard from "./VisualAcuityCard.jsx";
 import { clinicalBody, clinicalProblem, EMPTY_CLINICAL } from "./visualAcuity.js";
-import SaleDateCard, { EMPTY_SOLD_ON, soldOnBody, soldOnDeliveredProblem, soldOnProblem, todayIn } from "./SaleDateCard.jsx";
+import { EMPTY_SOLD_ON, soldOnBody, soldOnDeliveredProblem, soldOnProblem, todayIn } from "./SaleDateCard.jsx";
 import "./pos.css";
 import "./pos-tablet.css";
-import RxForm from "./PosRx.jsx";
-import HelpTip from "./HelpTip.jsx";
-import { EMPTY_RX, fromRx, hasRxErrors, inferType, toRx, validateRx } from "./rxRules.js";
-import { promoOf } from "./pricing/promo.js";
+import { EMPTY_RX, fromRx, hasRxErrors, toRx, validateRx } from "./rxRules.js";
 import "./pricing/promo.css";
 import { hoursStatus } from "./storeHours.js";
-import { promoEffect } from "./adminPromotions.js";
 import "./promotions.css";
+import {
+  EMPTY_CUSTOMER, EMPTY_OWN, EMPTY_PAYMENT, EMPTY_WORN_FRAME, OWN_SIZE, QUOTE_FROM, RX_FROM, STEPS,
+  emailKey, finishFor, isMulti, maxPower, num, ownSizeBad, ownTitle, phoneComplete, phoneKey,
+  read, rxFilled, storeCostBad, storePriceBad, withSuggestedAmounts, write,
+} from "./pos/posSaleRules.js";
+import { useKeyboardInset } from "./pos/useKeyboardInset.js";
+import PosHead from "./pos/PosHead.jsx";
+import PosStepper from "./pos/PosStepper.jsx";
+import PosNav from "./pos/PosNav.jsx";
+import StepCustomer from "./pos/StepCustomer.jsx";
+import StepFrame from "./pos/StepFrame.jsx";
+import StepRx from "./pos/StepRx.jsx";
+import StepLenses from "./pos/StepLenses.jsx";
+import StepPrice from "./pos/StepPrice.jsx";
+import StepPayment from "./pos/StepPayment.jsx";
+import StepDone from "./pos/StepDone.jsx";
+import PosDateStrip from "./pos/PosDateStrip.jsx";
+import { canOpenTab } from "./lateTicketAccess.js";
+import { lateSoldOn, monthOfYmd } from "./lateTicket.js";
+import { setPeriodState } from "./periodStore.js";
+import { monthEndYmd } from "./ui/dates.js";
 
-const STEPS = ["customer", "frame", "rx", "lenses", "price", "payment", "done"];
-// Tema de ayuda (HelpTip) de cada paso; la receta tiene los suyos en la cuadrícula.
-const STEP_HELP = { customer: "pos.step.customer", frame: "pos.step.frame", rx: "pos.rx.howToRead", lenses: "pos.step.lenses", price: "pos.step.price", payment: "pos.step.payment" };
-/**
- * Edad cumplida a partir de la fecha de nacimiento ("YYYY-MM-DD"), o null si
- * falta, no se entiende o es futura. Se pinta al lado del campo porque quien
- * atiende razona en años, no en fechas: la edad decide si una graduación es
- * verosímil (presbicia a partir de los 40) y si la montura es de niño.
- */
-export function ageFrom(birth, today = new Date()) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(birth || ""))) return null;
-  const d = new Date(`${birth}T00:00:00`);
-  if (Number.isNaN(d.getTime()) || d > today) return null;
-  let age = today.getFullYear() - d.getFullYear();
-  const beforeBirthday = today.getMonth() < d.getMonth() || (today.getMonth() === d.getMonth() && today.getDate() < d.getDate());
-  if (beforeBirthday) age -= 1;
-  return age >= 0 && age < 130 ? age : null;
-}
-
-const EMPTY_CUSTOMER = { first_name: "", last_name: "", email: "", phone: "", birth_date: "", address_1: "", city: "", province: "", postal_code: "" };
-const EMPTY_WORN_FRAME = { lens_width: "", bridge: "", temple: "", lens_height: "", total_width: "", condition: "good" };
-const EMPTY_OWN = { brand: "", model: "", color: "", eye_size: "", bridge: "", temple: "", description: "", photo: null, price: "", cost: "" };
-/**
- * De dónde sale la montura (decisión del dueño, 9-nov-2026):
- *  - `catalog`: del catálogo (se busca) → se cobra al precio de la lista;
- *  - `store`:   de la tienda pero fuera del catálogo → se describe y se cobra al precio que se escribe;
- *  - `own`:     la trae el paciente → se describe y NO se cobra.
- */
-const FRAME_MODES = [
-  { key: "catalog", icon: "barcode" },
-  { key: "store", icon: "store" },
-  { key: "own", icon: "user" },
-];
-/** Mismos límites de precio que el servidor (STORE_FRAME_PRICE en lib/pos.ts). */
-const STORE_PRICE_MAX = 5000;
-const storePriceBad = (v) => { const s = String(v ?? "").trim(); if (!s) return false; const n = Number(s.replace(/[$,\s]/g, "")); return !Number.isFinite(n) || n <= 0 || n > STORE_PRICE_MAX; };
-/**
- * Costo de la montura de la tienda (T09): lo que la óptica pagó por ella. Obligatorio; el 0 escrito a propósito vale
- * (regalada o ya amortizada); mismo tope que el precio (STORE_FRAME_COST en lib/pos.ts). Nunca sale en el recibo.
- */
-const STORE_COST_MAX = STORE_PRICE_MAX;
-const storeCostBad = (v) => { const s = String(v ?? "").trim(); if (!s) return false; const n = Number(s.replace(/[$,\s]/g, "")); return !Number.isFinite(n) || n < 0 || n > STORE_COST_MAX; };
-/** Medidas impresas en la varilla (mm): ancho del lente – puente – largo de la varilla. Mismos límites que el servidor (OWN_FRAME_RANGES). */
-const OWN_SIZE = { eye_size: [30, 75, "52"], bridge: [10, 30, "18"], temple: [100, 165, "140"] };
-const ownSizeBad = (k, v) => { if (String(v ?? "").trim() === "") return false; const n = Number(String(v).replace(",", ".")); return !Number.isFinite(n) || n < OWN_SIZE[k][0] || n > OWN_SIZE[k][1]; };
-/** «Ray-Ban RB5154 · Negro · 51-21-145 — nota», como lo resume el servidor (ownFrameSummary). */
-const ownTitle = (o) => {
-  const size = String(o.eye_size || "").trim() ? [o.eye_size, o.bridge, o.temple].map((v) => String(v || "").trim()).filter(Boolean).join("-") : "";
-  const auto = [[o.brand, o.model].map((v) => v.trim()).filter(Boolean).join(" "), o.color.trim(), size].filter(Boolean).join(" · ");
-  const note = o.description.trim();
-  return auto && note ? `${auto} — ${note}` : auto || note;
-};
-/**
- * Teclado en pantalla (tablet): mide cuánto tapa el teclado con visualViewport
- * y lo publica como `--pos-kb` en la raíz del POS, más la clase `kb-open`. La
- * barra Atrás/Siguiente, pegada abajo, sube por encima del teclado (iOS Safari
- * y Android Chrome no encogen el viewport de diseño al abrirlo) y la cabecera
- * pegajosa se compacta para dejar sitio a la cuadrícula de la receta.
- */
-function useKeyboardInset(ref) {
-  useEffect(() => {
-    const el = ref.current;
-    const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    if (!el || !vv) return undefined;
-    let raf = 0;
-    const apply = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-        el.style.setProperty("--pos-kb", `${kb}px`);
-        el.classList.toggle("kb-open", kb > 120);
-      });
-    };
-    apply();
-    vv.addEventListener("resize", apply);
-    vv.addEventListener("scroll", apply);
-    return () => { cancelAnimationFrame(raf); vv.removeEventListener("resize", apply); vv.removeEventListener("scroll", apply); };
-  }, [ref]);
-}
-const EMPTY_PAYMENT = { method_code: "", amount: null, details: {} };
-const toCents = (v) => Math.round((Number(v) || 0) * 100);
-const centsText = (c) => (c > 0 ? (c / 100).toFixed(2) : "");
+// Los dos nombres que este módulo exportaba antes de partirse siguen disponibles desde aquí.
+export { ageFrom } from "./pos/posSaleRules.js";
+export { lensPresets } from "./pos/LensPicker.jsx";
 
 /**
- * `amount: null` = nadie lo ha tocado: la primera fila así propone lo que falta
- * por cobrar del total del servidor. Lo que se escribe a mano se respeta.
+ * Pantalla de pestaña `pos` (Nueva venta). Props: me. El contexto, los datos y las reglas están en la cabecera
+ * de este archivo. F10: `params.late` y `go` (ver la cabecera).
  */
-function withSuggestedAmounts(payments, total) {
-  let rest = toCents(total) - payments.reduce((sum, p) => sum + (p.amount === null ? 0 : toCents(p.amount)), 0);
-  return payments.map((p) => {
-    if (p.amount !== null) return { ...p, suggested: false };
-    const amount = centsText(rest);
-    rest = 0;
-    return { ...p, amount, suggested: true };
-  });
-}
-const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* noop */ } };
-const num = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
-/** Solo los dígitos de un teléfono; los últimos 10 identifican el número con o sin «+1» (misma regla que el servidor). */
-const phoneKey = (v) => String(v ?? "").replace(/\D/g, "").slice(-10);
-const emailKey = (v) => String(v ?? "").trim().toLowerCase();
-/** Un teléfono se busca cuando ya tiene forma de número completo: 10 dígitos o más y pasa la validación del campo. */
-const phoneComplete = (v) => phoneProblem(v) === null && String(v ?? "").replace(/\D/g, "").length >= 10;
-/** La cotización se vuelve a pedir desde el paso Montura; la receta se manda desde Lentes, cuando ya está cerrada. */
-const QUOTE_FROM = STEPS.indexOf("frame");
-const RX_FROM = STEPS.indexOf("lenses");
-
-const rxFilled = (f) => num(f.od.sph) !== null && num(f.os.sph) !== null;
-const maxPower = (f) => Math.max(...["od", "os"].flatMap((e) => [Math.abs(num(f[e].sph) || 0), Math.abs(num(f[e].cyl) || 0)]));
-const isMulti = (f) => (f.type || inferType(f)) === "multifocal";
-
-/** Cambio por ojo (solo pantalla: nunca va en recibos, correos ni la hoja). */
-function OpticalChange({ change }) {
-  const { t } = useLang();
-  if (!change) return null;
-  const fmt = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${Number(v).toFixed(2)}`);
-  return (
-    <div className={`pos-change ${change.significant ? "warn" : ""}`}>
-      <b>{t("adm.pos.change.title")}</b>
-      <table>
-        <thead><tr><th />{["sph", "cyl", "axis", "add", "se"].map((k) => <th key={k}>{t(`adm.pos.change.${k}`)}</th>)}</tr></thead>
-        <tbody>
-          {["od", "os"].map((eye) => (
-            <tr key={eye} className={change[eye].significant ? "sig" : ""}>
-              <th scope="row">{t(`adm.pos.rx.${eye}`)}</th>
-              <td>{fmt(change[eye].sph)}</td><td>{fmt(change[eye].cyl)}</td>
-              <td>{change[eye].axis == null ? "—" : `${change[eye].axis}°`}</td>
-              <td>{fmt(change[eye].add)}</td><td>{fmt(change[eye].se)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <small>
-        {change.months_since_worn == null ? t("adm.pos.change.noDate") : t("adm.pos.change.months", { n: change.months_since_worn })}
-        {" · "}{change.significant ? t("adm.pos.change.significant") : t("adm.pos.change.small")}
-      </small>
-    </div>
-  );
-}
-
-/** Acabado con el que arranca una línea: stock salvo en progresivos, que son siempre digitales (lib/lens-finish.ts en el servidor). */
-const finishFor = (catalog, designId) => (designId === "frame-only" ? null : defaultFinishFor(catalog.DESIGNS.find((d) => d.id === designId)?.cat));
-
-/**
- * Combinaciones de un toque para la montura que trae el cliente (línea
- * `own_frame`): se derivan del catálogo cargado y solo se ofrecen las que
- * encajan con el tipo de receta (misma regla que el selector: monofocal →
- * visión sencilla; multifocal → bifocal o progresivo) y tienen precio en su
- * acabado por defecto. Rellenan `selection`; el selector de abajo sigue
- * editable. No calculan importes: el total lo da el servidor.
- */
-export function lensPresets(catalog, rxForm) {
-  const { DESIGNS, MATERIALS, PHOTO, AR, FINISHES } = catalog;
-  const multi = isMulti(rxForm);
-  const power = maxPower(rxForm);
-  const recommended = MATERIALS.find((m) => power <= m.maxAbs) || MATERIALS[MATERIALS.length - 1];
-  const firstOf = (cat) => DESIGNS.find((d) => d.cat === cat) || null;
-  const priced = (design, material) => Boolean(design && material && FINISHES?.[design.id]?.[material.id]?.[defaultFinishFor(design.cat)] != null);
-  // El material recomendado; si ese diseño no lo tiene con precio, el primero que sí (de más fino a más grueso no: en orden de lista).
-  const materialFor = (design) => (priced(design, recommended) ? recommended : MATERIALS.find((m) => priced(design, m)) || null);
-  const build = (id, design, extra = {}) => {
-    const material = materialFor(design);
-    if (!design || !material) return null;
-    return { id, selection: { design_code: design.id, material_code: material.id, photo_code: null, ar_code: null, finish: defaultFinishFor(design.cat), ...extra } };
-  };
-  const sv = firstOf("sv"); const bif = firstOf("bifocal"); const prog = firstOf("prog");
-  const arSv = (AR[arGroupFor(sv)] || [])[0]; const arProg = (AR[arGroupFor(prog)] || [])[0];
-  const photoSv = PHOTO.find((p) => p.price && p.price.sv != null);
-  const list = multi
-    ? [build("bifocal", bif), build("prog", prog), arProg && build("prog_ar", prog, { ar_code: arProg.id })]
-    : [build("sv_basic", sv), arSv && build("sv_ar", sv, { ar_code: arSv.id }), photoSv && build("sv_photo", sv, { photo_code: photoSv.id })];
-  return list.filter(Boolean);
-}
-
-function LensPresets({ line, onChange, catalog, rxForm }) {
-  const { t } = useLang();
-  const presets = lensPresets(catalog, rxForm);
-  if (!presets.length) return null;
-  const sel = line.selection;
-  const active = (p) => ["design_code", "material_code", "photo_code", "ar_code"].every((k) => (sel[k] || null) === (p.selection[k] || null)) && (sel.finish || finishFor(catalog, sel.design_code)) === p.selection.finish;
-  return (
-    <div className="pos-presets" role="group" aria-label={t("adm.pos.preset.title")}>
-      <span className="pos-presets-ttl"><Icon name="sparkles" size={14} /> {t("adm.pos.preset.title")}</span>
-      <div className="pos-presets-row">
-        {presets.map((p) => (
-          <button key={p.id} type="button" className={active(p) ? "on" : ""} aria-pressed={active(p)} onClick={() => onChange({ ...line, touched: true, selection: { ...sel, ...p.selection } })}>
-            {t(`adm.pos.preset.${p.id}`)}
-          </button>
-        ))}
-      </div>
-      <small className="muted">{t("adm.pos.preset.hint")}</small>
-    </div>
-  );
-}
-
-/** Diseño, material y tratamientos de una línea, con las mismas reglas que el asistente web. */
-function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = false }) {
-  const { t, lang } = useLang();
-  const { DESIGNS, MATERIALS, BASE_MATERIALS, PHOTO, AR, FINISHES } = catalog;
-  const L = (o) => (o ? o[lang] ?? o.es : "");
-  const sel = line.selection;
-  const design = sel.design_code === "frame-only" ? FRAME_ONLY : DESIGNS.find((d) => d.id === sel.design_code) || null;
-  const cat = design?.cat;
-  const allowedMatSet = sel.design_code && sel.design_code !== "frame-only" && BASE_MATERIALS?.[sel.design_code] ? new Set(BASE_MATERIALS[sel.design_code]) : null;
-  const availMaterials = allowedMatSet ? MATERIALS.filter((m) => allowedMatSet.has(m.id)) : MATERIALS;
-  const power = maxPower(rxForm);
-  const recommended = availMaterials.find((m) => power <= m.maxAbs) || availMaterials[availMaterials.length - 1];
-  const photos = PHOTO.filter((p) => cat && p.price && p.price[cat] != null);
-  const ars = design && sel.design_code !== "frame-only" ? AR[arGroupFor(design)] || [] : [];
-  const set = (patch) => onChange({ ...line, selection: { ...sel, ...patch } });
-  // Filtro por tipo de receta: monofocal → solo visión sencilla; multifocal → bifocal o progresivo.
-  // Con la graduación pendiente todavía no se sabe si es monofocal o multifocal: se ofrecen todos.
-  const designs = noRx ? [] : rxPending ? DESIGNS : DESIGNS.filter((d) => (isMulti(rxForm) ? d.cat !== "sv" : d.cat === "sv"));
-  // Stock o tallado digital: solo donde el diseño admite los dos (visión
-  // sencilla y bifocal). Un acabado sin precio en la lista se ve pero no se
-  // elige: el servidor lo rechazaría con `finish_unavailable`.
-  const priced = (sel.material_code && FINISHES?.[sel.design_code]?.[sel.material_code]) || { stock: null, digital: null };
-  const finishOptions = cat && cat !== "prog" ? ["stock", "digital"] : [];
-  const finish = sel.finish || finishFor(catalog, sel.design_code);
-  return (
-    <div className="pos-lens">
-      <label>
-        <span>{t("adm.pos.lens.design")}<HelpTip topic="pos.step.lenses" /></span>
-        <select value={sel.design_code} onChange={(e) => set({ design_code: e.target.value, material_code: e.target.value === "frame-only" ? null : sel.material_code || recommended?.id, photo_code: null, ar_code: null, finish: finishFor(catalog, e.target.value) })}>
-          {line.kind !== "own_frame" && <option value="frame-only">{t("adm.pos.lens.frameOnly")}</option>}
-          {designs.map((d) => <option key={d.id} value={d.id}>{L(d.label)}</option>)}
-        </select>
-      </label>
-      {sel.design_code !== "frame-only" && (
-        <>
-          <label>
-            <span>{t("adm.pos.lens.material")}<HelpTip topic="pos.step.lenses" /></span>
-            <select
-              value={sel.material_code || ""}
-              onChange={(e) => {
-                const material_code = e.target.value || null;
-                // Un material sin precio para el acabado elegido vuelve a stock, que es lo que la lista siempre tiene.
-                const cell = material_code && FINISHES?.[sel.design_code]?.[material_code];
-                const keep = !cell || finishOptions.length === 0 || cell[finish] != null;
-                set({ material_code, ...(keep ? {} : { finish: "stock" }) });
-              }}
-            >
-              <option value="">—</option>
-              {availMaterials.map((m) => <option key={m.id} value={m.id}>{L(m.label)}{m.id === recommended?.id ? " ★" : ""}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>{t("adm.pos.lens.finish")}<HelpTip topic="pos.step.lenses" /></span>
-            {finishOptions.length ? (
-              <div className="pos-rx-type" role="radiogroup" aria-label={t("adm.pos.lens.finish")}>
-                {finishOptions.map((f) => {
-                  const unpriced = sel.material_code ? priced[f] == null : false;
-                  return (
-                    <button
-                      key={f}
-                      type="button"
-                      role="radio"
-                      aria-checked={finish === f}
-                      className={finish === f ? "on" : ""}
-                      disabled={unpriced}
-                      title={unpriced ? t("adm.pos.lens.finishUnpriced") : undefined}
-                      onClick={() => set({ finish: f })}
-                    >
-                      {t(`adm.pos.lens.finish.${f}`)}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <span className="pos-picked" title={t("adm.pos.lens.finishProg")}>{t("adm.pos.lens.finish.digital")}</span>
-            )}
-          </label>
-          {/* Fotocromático elegido = recuadro con color (dueño, 15-nov-2026: «se me olvida si tiene foto»). */}
-          <label className={`pos-lens-photo ${sel.photo_code ? "on" : ""}`}>
-            <span>{t("adm.pos.lens.photo")}<HelpTip topic="pos.step.lenses" />{sel.photo_code && <b className="pos-photo-flag">{t("adm.pos.lens.photoOn")}</b>}</span>
-            <select value={sel.photo_code || ""} onChange={(e) => set({ photo_code: e.target.value || null })}>
-              <option value="">{t("adm.pos.lens.none")}</option>
-              {photos.map((p) => <option key={p.id} value={p.id}>{L(p.label)} · {p.colors.map((c) => PHOTO_COLORS[c]?.[lang] || c).join("/")}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>{t("adm.pos.lens.ar")}<HelpTip topic="pos.step.lenses" /></span>
-            <select value={sel.ar_code || ""} onChange={(e) => set({ ar_code: e.target.value || null })}>
-              <option value="">{t("adm.pos.lens.none")}</option>
-              {ars.map((a) => <option key={a.id} value={a.id}>{L(a.label)}</option>)}
-            </select>
-          </label>
-        </>
-      )}
-      {sel.design_code !== "frame-only" && recommended && <small className="muted">{t("adm.pos.lens.recommended", { m: L(recommended.label) })}</small>}
-    </div>
-  );
-}
-
-export default function PosSale({ me }) {
+export default function PosSale({ me, params = null, go = null }) {
   const { t, lang } = useLang();
   const { toast, dialog, confirm } = useFeedback();
   const [ctx, setCtx] = useState(null);
@@ -452,10 +195,14 @@ export default function PosSale({ me }) {
         setCtx(c);
         // The store picked in the panel's global filter wins over the last one
         // sold in: opening the POS must not move the global picker back.
-        const picked = read("adm_active_store");
+        const late = params?.late || null;
+        const picked = (late?.store && c.stores.some((x) => x.id === late.store) ? late.store : "") || read("adm_active_store");
         const saved = read("pos_store");
         const s = c.stores.find((x) => x.id === picked) || c.stores.find((x) => x.id === saved) || c.stores[0];
         if (s) setStoreId(s.id);
+        // F10: el botón «Agregar ticket atrasado» trae el día; con hoy (o futuro) no hay atraso y la venta es normal.
+        const so = late?.date ? lateSoldOn(late.date, todayIn(c.timezone)) : null;
+        if (so) setSoldOn(so);
       })
       .catch((e) => setCtxError(e.message));
   }, []);
@@ -970,6 +717,17 @@ export default function PosSale({ me }) {
     } finally { setBusy(false); }
   };
 
+  // F10: tras un ticket atrasado, «Ver el estado de ese mes»: el período global pasa a ese mes y se vuelve a la pantalla de origen
+  // (la de donde salió el botón; por defecto el Estado de cuenta, vista mensual). Sin esa pantalla en el menú no se ofrece.
+  const origin = params?.late?.from?.tab ? params.late.from : { tab: "statement" };
+  const viewMonth = go && canOpenTab(me, origin.tab) ? (date) => {
+    const first = `${monthOfYmd(date)}-01`;
+    setPeriodState({ period: "range", from: first, to: monthEndYmd(first) }, { explicit: true });
+    if (storeId) setActiveStore(storeId);
+    if (origin.tab === "statement") { try { localStorage.setItem("adm_statement_view", "month"); } catch { /* sin almacenamiento */ } }
+    go(origin.tab, origin.sub ? { sub: origin.sub } : {});
+  } : null;
+
   const reset = () => {
     idem.current = null;
     acked.current.clear();
@@ -995,501 +753,45 @@ export default function PosSale({ me }) {
   };
   const stepName = STEPS[step];
 
+
   return (
     <div className="adm-section pos" ref={rootRef}>
-      <div className="adm-head-row pos-head">
-        <h2>{t("adm.tab.pos")}</h2>
-        <div className="pos-where">
-          {/* Un vendedor tiene tienda y punto de venta fijos: se muestran, no se eligen. */}
-          {ctx.stores.length > 1 ? (
-            <select value={storeId} onChange={(e) => setStoreId(e.target.value)} disabled={step > 0 && stepName !== "done"} aria-label={t("adm.pos.store")} title={t("adm.pos.store")}>
-              {ctx.stores.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
-            </select>
-          ) : store && <span className="adm-team-tag" title={t("adm.pos.store")}><Icon name="store" size={12} /> {store.code} · {store.name}</span>}
-          {(store?.terminals.length || 0) > 1 ? (
-            <select value={terminalId} onChange={(e) => setTerminalId(e.target.value)} aria-label={t("adm.pos.terminal")} title={t("adm.pos.terminal")}>
-              {store?.terminals.map((x) => <option key={x.id} value={x.id}>{x.code}{x.name ? ` · ${x.name}` : ""}</option>)}
-            </select>
-          ) : terminal && <span className="adm-team-tag" title={t("adm.pos.terminal")}><Icon name="receipt" size={12} /> {terminal.code}{terminal.name ? ` · ${terminal.name}` : ""}</span>}
-          {ctx.seller_code && <span className="adm-team-tag code" title={t("adm.profile.f.seller_code")}>{ctx.seller_code}</span>}
-        </div>
-      </div>
+      <PosHead ctx={ctx} storeId={storeId} setStoreId={setStoreId} step={step} stepName={stepName} store={store} terminalId={terminalId} setTerminalId={setTerminalId} terminal={terminal} afterHours={afterHours} />
 
-      {/* Fuera del horario de la tienda (Tiendas → Horario): se avisa, nunca se bloquea la venta. */}
-      {afterHours && stepName !== "done" && (
-        <div className="pos-hours-warn" role="status"><Icon name="clock" size={14} />{afterHours.next_open ? t(afterHours.next_open.today ? "adm.hours.pos.closedToday" : "adm.hours.pos.closed", { time: afterHours.next_open.time, date: new Date(`${afterHours.next_open.date}T12:00:00`).toLocaleDateString(lang === "en" ? "en-US" : "es-ES", { weekday: "long", day: "numeric", month: "short" }) }) : t("adm.hours.pos.closedNoNext")}</div>
-      )}
-
-      {/* Cabecera pegajosa: pasos + total en curso, siempre a la vista (también con el teclado abierto, compactada). */}
-      {stepName !== "done" && (
-        <div className="pos-sticky">
-          <ol className="pos-steps" aria-label={t("adm.pos.steps.label")} style={{ "--pos-steps": STEPS.length - 1 }}>
-            {STEPS.slice(0, -1).map((s, i) => (
-              <li key={s} className={i === step ? "on" : i < step || (i <= maxStep && canPass(s)) ? "ok" : i <= maxStep ? "todo" : ""}>
-                <button type="button" className="pos-step-btn" disabled={i > maxStep || busy} onClick={() => jumpTo(i)} aria-current={i === step ? "step" : undefined}
-                  aria-label={`${t("adm.pos.steps.of", { n: i + 1, total: STEPS.length - 1 })}: ${t(`adm.pos.step.${s}`)}`}>
-                  <span className="pos-step-n" aria-hidden="true">{i < step ? <Icon name="check" size={13} /> : i + 1}</span>
-                  <span className="pos-step-txt">{t(`adm.pos.step.${s}`)}</span>
-                </button>
-                {i === step && STEP_HELP[s] && <HelpTip topic={STEP_HELP[s]} size={16} />}
-              </li>
-            ))}
-          </ol>
-          {step >= QUOTE_FROM && (
-            <PosRunningTotal quote={q?.quote || null} status={qStatus} lines={lines} catalog={catalog} money={m} beforeLenses={step < RX_FROM} />
-          )}
-        </div>
-      )}
+      <PosStepper stepName={stepName} step={step} maxStep={maxStep} busy={busy} canPass={canPass} jumpTo={jumpTo} q={q} qStatus={qStatus} lines={lines} catalog={catalog} m={m}
+        strip={<PosDateStrip soldOn={soldOn} setSoldOn={setSoldOn} timeZone={ctx?.timezone} maxDays={ctx?.backdate_max_days ?? 366} balance={payState.balance} busy={busy} />} />
 
       <div className={`adm-card pos-card ${frameListOpen ? "ac-open" : ""}`}>
         {stepName === "customer" && (
-          <>
-            <div className="pos-cust-grid">
-            <div className="pos-cust-main">
-            <label className="pos-search">
-              <Icon name="search" size={16} />
-              <input type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={80} value={custQ} onChange={(e) => setCustQ(e.target.value)} placeholder={t("adm.pos.cust.search")} aria-label={t("adm.pos.cust.search")} />
-            </label>
-            {custHits.length > 0 && (
-              <ul className="pos-hits">
-                {custHits.map((c) => (
-                  <li key={c.id}><button type="button" onClick={() => pickCustomer(c)}>
-                    <b>{[c.first_name, c.last_name].filter(Boolean).join(" ") || c.email}</b>
-                    <small className="muted">{[c.phone, c.email].filter(Boolean).join(" · ")}</small>
-                  </button></li>
-                ))}
-              </ul>
-            )}
-            {!customerId && dupNotices.map((k) => {
-              const c = dup[k].hit;
-              const name = [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email || c.phone || "";
-              return (
-                <div key={k} className="pos-dup" role="status">
-                  <Icon name="info" size={15} />
-                  <span>{t(`adm.pos.dup.${k}`, { name })}<small className="muted">{[k === "phone" ? c.email : c.phone].filter(Boolean).join("")}</small></span>
-                  <span className="pos-dup-actions">
-                    <button type="button" className="btn-xs primary" onClick={() => pickCustomer(c)}><Icon name="user" size={12} /> {t("adm.pos.dup.use")}</button>
-                    <button type="button" className="btn-xs" onClick={() => dismissDup(k)}>{t("adm.pos.dup.other")}</button>
-                  </span>
-                </div>
-              );
-            })}
-            <div className="pos-form">
-              <label>{t("adm.pos.cust.first")}<input maxLength={LIMITS.name} value={customer.first_name} onChange={setC("first_name")} autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="next" {...custField("first_name").props} /><FieldError error={custField("first_name").problem} /></label>
-              <label>{t("adm.pos.cust.last")}<input maxLength={LIMITS.name} value={customer.last_name} onChange={setC("last_name")} autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="next" {...custField("last_name").props} /><FieldError error={custField("last_name").problem} /></label>
-              <label><span>{t("adm.pos.cust.email")}{!requireEmail && <small className="pos-opt"> · {t("adm.pos.cust.optional")}</small>}</span><input type="email" inputMode="email" maxLength={LIMITS.email} value={customer.email} onChange={setC("email", typedEmail)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" {...custField("email").props} /><FieldError error={custField("email").problem} /></label>
-              <label>{t("adm.pos.cust.phone")}<input type="tel" inputMode="tel" maxLength={LIMITS.phone} value={customer.phone} onChange={setC("phone", typedPhone)} autoComplete="off" enterKeyHint="next" {...custField("phone").props} /><FieldError error={custField("phone").problem} /></label>
-              <label>
-                <span className="pos-birth-lbl">
-                  {t("adm.pos.cust.birth")}
-                  {/* La edad ya calculada, al lado: el dato con el que de verdad se trabaja. */}
-                  {ageFrom(customer.birth_date) !== null && <b className="pos-age">{t("adm.pos.cust.age", { n: ageFrom(customer.birth_date) })}</b>}
-                </span>
-                <input type="date" autoComplete="off" max={birthMax()} value={customer.birth_date} onChange={setC("birth_date")} {...custField("birth_date").props} />
-                <FieldError error={custField("birth_date").problem} />
-              </label>
-            </div>
-            </div>
-            <div className="pos-cust-side">
-              {customerId && (
-                <div className="pos-picked">
-                  <Icon name="user" size={14} /> {t("adm.pos.cust.existing")}
-                  {/* Historial de compras (backend lib/patient-purchases.ts): todas las tiendas y la web. */}
-                  {custInfo?.purchase_summary?.purchases ? (
-                    <span className={`pos-repeat tier-${custInfo.purchase_summary.tier}`} title={t("adm.pos.repeat.hint")}>
-                      {t(`adm.pos.repeat.tier.${custInfo.purchase_summary.tier}`)} · {t("adm.pos.repeat.count", { n: custInfo.purchase_summary.purchases })}
-                      {custInfo.purchase_summary.last_at ? ` · ${t("adm.pos.repeat.last", { date: String(custInfo.purchase_summary.last_at).slice(0, 10) })}` : ""}
-                      {` · ${t("adm.pos.repeat.total", { v: m(custInfo.purchase_summary.total) })}`}
-                    </span>
-                  ) : custInfo?.sales?.length ? ` · ${t("adm.pos.cust.purchases", { n: custInfo.sales.length })}` : ` · ${t("adm.pos.repeat.first")}`}
-                  <button type="button" className="btn-xs" onClick={newCustomer}>{t("adm.pos.cust.new")}</button>
-                </div>
-              )}
-            <details className="pos-address" ref={addressRef}>
-              <summary>{t("adm.pos.cust.address")}</summary>
-              <div className="pos-form">
-                <label>{t("adm.pos.cust.address1")}<AddressInput maxLength={LIMITS.street} value={customer.address_1} onChange={setC("address_1")} {...custField("address_1").props} onPick={(p) => setCustomer((c) => ({ ...c, address_1: p.area ? "" : p.address_1 || c.address_1, city: p.city || c.city, province: p.state || c.province, postal_code: p.postal_code || c.postal_code }))} /><FieldError error={custField("address_1").problem} /></label>
-                <label>{t("adm.pos.cust.city")}<input maxLength={LIMITS.city} value={customer.city} onChange={setC("city")} autoComplete="off" autoCapitalize="words" enterKeyHint="next" {...custField("city").props} /><FieldError error={custField("city").problem} /></label>
-                <label>{t("adm.pos.cust.state")}<input maxLength={LIMITS.state} value={customer.province} onChange={setC("province")} autoComplete="off" autoCapitalize="characters" enterKeyHint="next" {...custField("province").props} /><FieldError error={custField("province").problem} /></label>
-                <label>{t("adm.pos.cust.zip")}<AddressInput mode="zip" inputMode="numeric" maxLength={LIMITS.zip} value={customer.postal_code} onChange={setC("postal_code", typedZip)} {...custField("postal_code").props} onPick={(p) => setCustomer((c) => ({ ...c, city: p.city || c.city, province: p.state || c.province, postal_code: p.postal_code || c.postal_code }))} /><FieldError error={custField("postal_code").problem} /></label>
-              </div>
-            </details>
-            <fieldset className="pos-wears">
-              <legend>{t("adm.pos.cust.wears")}</legend>
-              <label><input type="radio" checked={wears === true} onChange={() => setWears(true)} /> {t("adm.pos.yes")}</label>
-              <label><input type="radio" checked={wears === false} onChange={() => setWears(false)} /> {t("adm.pos.no")}</label>
-              <FieldError error={showCustErrors && wears === null ? "val.wears" : null} />
-            </fieldset>
-            </div>
-            </div>
-            {/* Usa espejuelos: se mide lo que usa hoy aquí mismo, para compararlo con la receta nueva
-                y ver si la vista ha empeorado (aviso de cambio óptico en Precio y en el recibo). */}
-            {wears && (
-              <div className="pos-worn-now">
-                <p className="adm-sub">{t("adm.pos.worn.hint")}</p>
-                <h3>{t("adm.pos.rx.worn")}<HelpTip topic="pos.rx.worn" /></h3>
-                {custInfo?.last_prescription && <small className="muted">{t("adm.pos.rx.proposed")}</small>}
-                {/* Misma cuadrícula que la receta nueva; aquí la altura no es obligatoria (el lensómetro no la da). */}
-                <RxForm mode="worn" idp="worn" value={rxWorn} onChange={setRxWorn} type={rxWorn.type} errors={wornCheck.errors} warnings={wornCheck.warnings}
-                  showErrors={showCustErrors || rxFilled(rxWorn)} showMissingDate={showCustErrors} worn={worn} onWornChange={setWorn} wornFrame={wornFrame} onWornFrameChange={setWornFrame} history={custInfo?.history || []} />
-              </div>
-            )}
-          </>
+          <StepCustomer custQ={custQ} setCustQ={setCustQ} custHits={custHits} pickCustomer={pickCustomer} customerId={customerId} dupNotices={dupNotices} dup={dup} dismissDup={dismissDup} customer={customer} setCustomer={setCustomer} setC={setC} custField={custField} requireEmail={requireEmail} custInfo={custInfo} m={m} newCustomer={newCustomer} addressRef={addressRef} wears={wears} setWears={setWears} showCustErrors={showCustErrors} rxWorn={rxWorn} setRxWorn={setRxWorn} wornCheck={wornCheck} worn={worn} setWorn={setWorn} wornFrame={wornFrame} setWornFrame={setWornFrame} />
         )}
 
         {stepName === "frame" && (
-          <>
-            {/* Una sola montura por venta: del inventario o la del cliente. Elegida una, las dos vías se cierran hasta quitarla. */}
-            {lines.length === 0 ? (
-              <>
-                {/* ¿De dónde sale la montura? Tres formas, una sola montura por venta. */}
-                <p className="pos-frame-mode-title">{t("adm.pos.fm.label")}<HelpTip topic="pos.ownFrame" /></p>
-                <div className="pos-frame-mode" role="radiogroup" aria-label={t("adm.pos.fm.label")}>
-                  {FRAME_MODES.map((fm) => (
-                    <button key={fm.key} type="button" role="radio" aria-checked={frameMode === fm.key} className={frameMode === fm.key ? "on" : ""} onClick={() => { setFrameMode(fm.key); setOwnTried(false); }}>
-                      <Icon name={fm.icon} size={18} />
-                      <span><b>{t(`adm.pos.fm.${fm.key}`)}</b><small>{t(`adm.pos.fm.${fm.key}.hint`)}</small></span>
-                    </button>
-                  ))}
-                </div>
-                {frameMode === "catalog" && ownTried && <div className="pos-frame-missing" role="alert"><Icon name="alert" size={15} /> {t("adm.pos.fm.pickFirst")}</div>}
-                {frameMode === "catalog" && <PosFrameSearch storeId={store?.id} money={m} onAdd={addFrame} onOpenChange={setFrameListOpen} onView={viewFrame} />}
-                {frameMode !== "catalog" && (
-                  <div className={`pos-own ${frameMode === "store" ? "is-store" : ""}`}>
-                    {/* Marca, modelo, color y las 3 medidas de la varilla (ancho del lente – puente – varilla) para el laboratorio. */}
-                    <div className="pos-own-grid">
-                      <label className={nameBad ? "err" : ""}><span>{t("adm.pos.own.brand")}{frameMode === "store" && <i className="pos-req"> *</i>}</span><input maxLength={60} aria-invalid={nameBad || undefined} value={own.brand} onChange={(e) => setOwn((o) => ({ ...o, brand: e.target.value }))} placeholder={t("adm.pos.own.brandPh")} autoCapitalize="words" enterKeyHint="next" /></label>
-                      <label className={nameBad ? "err" : ""}>{t("adm.pos.own.model")}<input maxLength={60} aria-invalid={nameBad || undefined} value={own.model} onChange={(e) => setOwn((o) => ({ ...o, model: e.target.value }))} placeholder={t("adm.pos.own.modelPh")} autoCapitalize="characters" enterKeyHint="next" /></label>
-                      <label>{t("adm.pos.own.color")}<input maxLength={40} value={own.color} onChange={(e) => setOwn((o) => ({ ...o, color: e.target.value }))} placeholder={t("adm.pos.own.colorPh")} autoCapitalize="sentences" enterKeyHint="next" /></label>
-                    </div>
-                    {nameBad && <small className="field-err pos-own-err" role="alert">{t(frameMode === "store" ? "adm.err.pos.store_frame_needs_name" : "adm.pos.own.needDescription")}</small>}
-                    <fieldset className="pos-own-size">
-                      <legend>{t("adm.pos.own.size")} <small className="muted">{t("adm.pos.own.sizeHint")}</small></legend>
-                      {Object.keys(OWN_SIZE).map((k) => (
-                        <label key={k} className={ownSizeBad(k, own[k]) ? "err" : ""}>
-                          {t(`adm.pos.own.${k}`)}
-                          <span className="pos-own-mm">
-                            <input inputMode="decimal" maxLength={5} value={own[k]} placeholder={OWN_SIZE[k][2]} aria-invalid={ownSizeBad(k, own[k]) || undefined}
-                              onChange={(e) => setOwn((o) => ({ ...o, [k]: e.target.value.replace(/[^\d.,]/g, "") }))} enterKeyHint="next" />
-                            <small>mm</small>
-                          </span>
-                          {ownSizeBad(k, own[k]) && <small className="field-err" role="alert">{t("adm.pos.own.range", { min: OWN_SIZE[k][0], max: OWN_SIZE[k][1] })}</small>}
-                        </label>
-                      ))}
-                    </fieldset>
-                    {frameMode === "store" && (
-                      <label className={`pos-store-price ${priceBad ? "err" : ""}`}>
-                        <span>{t("adm.pos.store.price")}<i className="pos-req"> *</i></span>
-                        <span className="pos-money-in"><b>$</b>
-                          <input inputMode="decimal" maxLength={9} value={own.price} placeholder="0.00" aria-invalid={priceBad || undefined}
-                            onChange={(e) => setOwn((o) => ({ ...o, price: e.target.value.replace(/[^\d.]/g, "") }))} enterKeyHint="done" />
-                        </span>
-                        {storePriceBad(own.price) ? <small className="field-err" role="alert">{t("adm.pos.store.priceRange", { max: STORE_PRICE_MAX })}</small> : priceBad ? <small className="field-err" role="alert">{t("adm.pos.store.priceMissing")}</small> : <small className="muted">{t("adm.pos.store.priceHint")}</small>}
-                      </label>
-                    )}
-                    {/* Costo de la montura (T09): lo que pagó la óptica. Obligatorio, el 0 vale; no sale en el recibo. */}
-                    {frameMode === "store" && (
-                      <label className={`pos-store-price pos-store-cost ${costBad ? "err" : ""}`}>
-                        <span>{t("adm.pos.store.cost")}<i className="pos-req"> *</i></span>
-                        <span className="pos-money-in"><b>$</b>
-                          <input inputMode="decimal" maxLength={9} value={own.cost} placeholder="0.00" aria-invalid={costBad || undefined}
-                            onChange={(e) => setOwn((o) => ({ ...o, cost: e.target.value.replace(/[^\d.]/g, "") }))} enterKeyHint="done" />
-                        </span>
-                        {storeCostBad(own.cost) ? <small className="field-err" role="alert">{t("adm.pos.store.costRange", { max: STORE_COST_MAX })}</small> : costBad ? <small className="field-err" role="alert">{t("adm.pos.store.costMissing")}</small> : <small className="muted">{t("adm.pos.store.costHint")}</small>}
-                      </label>
-                    )}
-                    <label>{t("adm.pos.own.notes")}<input maxLength={160} value={own.description} onChange={(e) => setOwn((o) => ({ ...o, description: e.target.value }))} placeholder={t(frameMode === "store" ? "adm.pos.store.notesPh" : "adm.pos.own.placeholder")} autoCapitalize="sentences" enterKeyHint="done" /></label>
-                    {/* Cámara trasera o galería; vista previa con «Repetir foto». La foto se reduce en photoDataUrl (imagePrep). */}
-                    {frameMode === "store" && <span className="pos-store-photo-title">{t("adm.pos.store.photoTitle")}</span>}
-                    <PosCapture onFile={onOwnPhoto} preview={own.photo} cameraLabel={t("adm.pos.own.photo")} fileLabel={t("adm.pos.own.file")}
-                      onClear={() => setOwn((o) => ({ ...o, photo: null }))} previewAlt={t("adm.pos.own.tag")} />
-                    <small className="muted">{t(frameMode === "store" ? "adm.pos.store.hint" : "adm.pos.own.hint")}</small>
-                    <button type="button" className="btn-sm primary" onClick={addOwn}>{t(frameMode === "store" ? "adm.pos.store.save" : "adm.pos.own.save")}</button>
-                  </div>
-                )}
-              </>
-            ) : <small className="muted">{t("adm.pos.frame.onlyOne")}</small>}
-            <ul className="pos-lines">
-              {lines.map((l) => l.kind === "frame" ? (
-                <li key={l.key} className="pos-line-card">
-                  <PosFrameCard frame={l} money={m} onRemove={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                    onChangeColor={(v) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, variant_id: v.id, variant_title: v.title, color: v.color ?? v.title, sku: v.sku ?? null, barcode: v.barcode ?? null, image: v.image || x.images?.[0] || null } : x)))} />
-                </li>
-              ) : (
-                <li key={l.key} className={l.kind === "store_frame" ? "is-store" : ""}>
-                  <PosFramePhoto line={l} />
-                  <span>
-                    <b>{t(l.kind === "store_frame" ? "adm.pos.store.tag" : "adm.pos.own.tag")}</b> <small className="muted">{l.title || l.description}</small>
-                    <small className={`pos-frame-charge ${l.kind === "store_frame" ? "paid" : "free"}`}>{l.kind === "store_frame" ? t("adm.pos.store.charged", { v: m(l.store_price) }) : t("adm.pos.own.notCharged")}</small>
-                  </span>
-                  <button type="button" className="btn-xs warn" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={t("adm.pos.remove")} title={t("adm.pos.remove")}><Icon name="trash" size={12} /></button>
-                </li>
-              ))}
-            </ul>
-          </>
+          <StepFrame lines={lines} setLines={setLines} frameMode={frameMode} setFrameMode={setFrameMode} ownTried={ownTried} setOwnTried={setOwnTried} store={store} m={m} addFrame={addFrame} setFrameListOpen={setFrameListOpen} viewFrame={viewFrame} own={own} setOwn={setOwn} nameBad={nameBad} priceBad={priceBad} costBad={costBad} addOwn={addOwn} onOwnPhoto={onOwnPhoto} />
         )}
 
         {stepName === "rx" && (
-          <>
-            {frameCards}
-            <div className="pos-rx-choices">
-              <label className={`pos-check pos-rx-pending ${rxPending ? "on" : ""}`}>
-                <input type="checkbox" checked={rxPending} onChange={(e) => { setRxPending(e.target.checked); if (e.target.checked) setNoRx(false); }} />
-                <span><b>{t("adm.pos.rx.pending")}</b><small>{t("adm.pos.rx.pendingHint")}</small></span>
-              </label>
-              <label className="pos-check">
-                <input type="checkbox" checked={noRx} onChange={(e) => { setNoRx(e.target.checked); if (e.target.checked) setRxPending(false); }} /> {t("adm.pos.rx.none")}
-              </label>
-            </div>
-            {noRx && lines.some((l) => l.kind === "own_frame") && <div className="adm-demo-banner">{t("adm.err.pos.own_frame_needs_lenses")}</div>}
-            {rxPending && <p className="pos-rx-pending-note" role="note"><Icon name="clock" size={14} /> {t("adm.pos.rx.pendingNote")}</p>}
-            {!noRx && !rxPending && (
-              <div className="pos-rx-layout">
-                {/* Apaisada: la receta a la izquierda y la foto (con su vista previa) a la derecha; vertical: la foto primero. */}
-                <aside className="pos-rx-aside">
-                  <div className="pos-rx-ocr">
-                    {/* Dos entradas: la cámara de la tablet o una foto/PDF ya guardado (galería o archivos). */}
-                    <PosCapture onFile={onOcr} accept="image/*,application/pdf" busy={ocr.status === "loading"} busyLabel={t("adm.pos.rx.reading")}
-                      cameraLabel={t("adm.pos.rx.takePhoto")} fileLabel={t("adm.pos.rx.upload")} previewAlt={t("adm.pos.cap.preview")} />
-                    <HelpTip topic="pos.rx.ocr" size={16} />
-                  </div>
-                  {wears && (
-                    <div className="pos-worn-summary">
-                      <span><b>{t("adm.pos.rx.worn")}</b> · {t("adm.pos.worn.takenInStep1")}</span>
-                      <small className="muted">{wornSummary}</small>
-                      <button type="button" className="btn-xs" onClick={() => setStep(0)}><Icon name="edit" size={12} /> {t("adm.pos.worn.edit")}</button>
-                    </div>
-                  )}
-                </aside>
-                <div className="pos-rx-main">
-                  <div className="pos-rx-head">
-                    <h3>{t("adm.pos.rx.new")}</h3>
-                  </div>
-                  {ocr.status === "done" && !ocr.confirmed && (
-                    <div className="pos-ocr">
-                      {t("adm.pos.rx.review")}
-                      <button type="button" className="btn-xs primary" onClick={() => setOcr((o) => ({ ...o, confirmed: true }))}>{t("adm.pos.rx.confirm")}</button>
-                    </div>
-                  )}
-                  <RxForm mode="new" idp="new" value={rxNew} onChange={setRxNew} type={rxNew.type} errors={rxCheck.errors} warnings={rxCheck.warnings}
-                    showErrors={rxFilled(rxNew)} source={ocr.status === "done" ? "ocr" : "manual"} disabled={ocr.status === "loading"} />
-                  <VisualAcuityCard value={clinical} onChange={setClinical} disabled={ocr.status === "loading"} idp="new-va" />
-                </div>
-              </div>
-            )}
-          </>
+          <StepRx frameCards={frameCards} rxPending={rxPending} setRxPending={setRxPending} noRx={noRx} setNoRx={setNoRx} lines={lines} ocr={ocr} setOcr={setOcr} onOcr={onOcr} wears={wears} wornSummary={wornSummary} setStep={setStep} rxNew={rxNew} setRxNew={setRxNew} rxCheck={rxCheck} clinical={clinical} setClinical={setClinical} />
         )}
 
         {stepName === "lenses" && (
-          <>
-          <ul className="pos-lens-lines">
-            {lines.map((l) => (
-              <li key={l.key}>
-                <div className="pos-lens-head">
-                  <PosFramePhoto line={l} size="md" />
-                  <b>{l.kind === "frame" ? `${l.title} · ${l.variant_title || ""}` : `${t(l.kind === "store_frame" ? "adm.pos.store.tag" : "adm.pos.own.tag")} · ${l.title || l.description}`}</b>
-                </div>
-                {l.kind === "own_frame" && !noRx && <LensPresets line={l} catalog={catalog} rxForm={rxNew} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />}
-                <LensPicker line={l} catalog={catalog} rxForm={rxNew} noRx={noRx} rxPending={pendingRx} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />
-              </li>
-            ))}
-            {!noRx && !pendingRx && isMulti(rxNew) && num(rxNew.seg_height) === null && <div className="adm-demo-banner">{t("adm.pos.lens.needSeg")}</div>}
-          </ul>
-          {!catalog.live && <small className="muted pos-lens-offline" title={t("adm.pos.lens.offlineListHint")}>{t("adm.pos.lens.offlineList")}</small>}
-          </>
+          <StepLenses lines={lines} setLines={setLines} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} />
         )}
 
         {stepName === "price" && (
-          <>
-            {frameCards}
-            {!q && <div className={`adm-src-note ${qStatus === "error" ? "" : "loading"}`}>{t(qStatus === "error" ? "adm.pos.flow.pending" : "adm.ord.loading")}</div>}
-            {q && qStatus === "error" && <div className="adm-demo-banner"><Icon name="alert" size={14} /> {t("adm.pos.flow.stale")}</div>}
-            {q && (
-              <>
-                <table className="adm-table responsive pos-quote">
-                  <thead><tr><th>{t("adm.pos.price.item")}</th><th>{t("adm.pos.price.list")}</th><th>{t("adm.pos.price.tax")}</th><th>{t("adm.pos.price.total")}</th></tr></thead>
-                  <tbody>
-                    {q.quote.lines.map((l, i) => (
-                      <tr key={i} className={l.below_minimum ? "warn" : ""}>
-                        <td data-label={t("adm.pos.price.item")}>{l.kind === "own_frame" ? t("adm.pos.own.tag") : l.kind === "store_frame" ? `${t("adm.pos.store.tag")} · ${l.title}` : l.title}{l.variant_title ? ` · ${l.variant_title}` : ""}{l.below_minimum && <small className="pos-flag"> {t("adm.pos.price.belowMin")}</small>}{promoOf(l) && <small className="pos-sum-promo pos-promo-line">{t("adm.pm.promoBefore")} <s>{m(promoOf(l).before)}</s> · {t("adm.pm.promoTag", { pct: promoOf(l).pct })}</small>}</td>
-                        <td data-label={t("adm.pos.price.list")}>{m(l.list)}</td>
-                        <td data-label={t("adm.pos.price.tax")}>{l.tax_amount ? m(l.tax_amount) : "—"}</td>
-                        <td data-label={t("adm.pos.price.total")}><b>{m(l.unit_price)}</b></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {(store?.promotions || []).length > 0 && (
-                  <div className="pos-promo">
-                    <label><span><Icon name="tag" size={12} /> {t("adm.promo.pos.label")}</span>
-                      <select value={promoId} onChange={(e) => { setPromoId(e.target.value); setPromoRef(""); }}>
-                        <option value="">{t("adm.promo.pos.none")}</option>
-                        {store.promotions.map((p) => {
-                          // «Desde la N.ª compra»: esta venta sería la compra n.º (compras previas + 1).
-                          const nth = (custInfo?.purchase_summary?.purchases || 0) + 1;
-                          const short = p.min_purchases && nth < p.min_purchases;
-                          return <option key={p.id} value={p.id} disabled={short}>{p.name}{p.min_purchases ? ` (${t("adm.promo.fromNth", { n: p.min_purchases })})` : ""}{short ? ` — ${t("adm.promo.pos.notYet")}` : ""}</option>;
-                        })}
-                      </select>
-                    </label>
-                    {promo && <span className="pos-promo-note"><Icon name="info" size={12} />{promoEffect(promo, t, m)}{promo.min_total ? ` · ${t("adm.promo.minShort", { value: m(promo.min_total) })}` : ""}{promo.description ? ` — ${promo.description}` : ""}</span>}
-                    {promo?.kind === "bogo" && (
-                      <label><span>{t("adm.promo.pos.ref", { n: promo.buy_qty })}</span>
-                        <input maxLength={120} value={promoRef} onChange={(e) => setPromoRef(e.target.value)} placeholder={t("adm.promo.pos.refPh")} autoComplete="off" />
-                      </label>
-                    )}
-                    {promoWaitsRef && <span className="pos-promo-note warn"><Icon name="alert" size={12} />{t("adm.promo.pos.refNeeded")}</span>}
-                    {promo && q?.promotion && !q.promotion.priced && q.promotion.pct ? <span className="pos-promo-note warn"><Icon name="alert" size={12} />{t("adm.promo.pos.discountWins", { d: q.quote.discount_pct, p: q.promotion.pct })}</span> : null}
-                  </div>
-                )}
-                <div className="pos-discount">
-                  <label><span>{t("adm.pos.price.discount")}<HelpTip topic="pos.step.price" /></span><input inputMode="decimal" enterKeyHint="done" autoComplete="off" maxLength={5} value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" /></label>
-                  <small className="muted">{ctx.discount_limit_pct == null ? t("adm.pos.price.noLimit") : t("adm.pos.price.limit", { n: ctx.discount_limit_pct })}</small>
-                </div>
-                <dl className="pos-totals">
-                  <dt>{t("adm.pos.price.listTotal")}</dt><dd>{m(q.quote.list_cents / 100)}</dd>
-                  {q.quote.discount_cents > 0 && <><dt>{q.discount_source === "promotion" && q.promotion ? t("adm.promo.pos.line", { name: q.promotion.name, n: q.quote.discount_pct }) : t("adm.pos.price.discountAmt", { n: q.quote.discount_pct })}</dt><dd>−{m(q.quote.discount_cents / 100)}</dd></>}
-                  {q.promotion && !q.promotion.pct && <><dt>{t("adm.promo.pos.included", { name: q.promotion.name })}</dt><dd>{q.promotion.value_cents ? m(q.promotion.value_cents / 100) : "✓"}</dd></>}
-                  {q.quote.tax_cents > 0 && <><dt>{t("adm.pos.price.tax")}</dt><dd>{m(q.quote.tax_cents / 100)}</dd></>}
-                  <dt className="big">{t("adm.pos.price.total")}</dt><dd className="big">{m(q.quote.total)}</dd>
-                </dl>
-                {q.rx_check?.fulfillable === false && <div className="adm-demo-banner">{t("adm.err.pos.invalid_prescription")}</div>}
-                <OpticalChange change={q.optical_change} />
-                {q.needs_approval && (
-                  <div className="pos-approval">
-                    <b><Icon name="lock" size={14} /> {q.quote.below_minimum ? t("adm.pos.approval.belowMin") : t("adm.pos.approval.needed")}</b>
-                    {!approval && (
-                      <>
-                        <input maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("adm.pos.approval.reason")} aria-label={t("adm.pos.approval.reason")} autoCapitalize="sentences" enterKeyHint="send" />
-                        <button type="button" className="btn-sm primary" disabled={busy} onClick={askApproval}>{t("adm.pos.approval.ask")}</button>
-                      </>
-                    )}
-                    {approval && <span className={`pos-appr ${approval.status}`}>{t(`adm.pos.approval.status.${approval.status}`)}</span>}
-                  </div>
-                )}
-              </>
-            )}
-          </>
+          <StepPrice frameCards={frameCards} q={q} qStatus={qStatus} store={store} promoId={promoId} setPromoId={setPromoId} promoRef={promoRef} setPromoRef={setPromoRef} promo={promo} promoWaitsRef={promoWaitsRef} custInfo={custInfo} discount={discount} setDiscount={setDiscount} ctx={ctx} m={m} busy={busy} askApproval={askApproval} approval={approval} reason={reason} setReason={setReason} />
         )}
 
         {stepName === "payment" && q && (
-          <>
-            <PosSaleSummary customer={customer} customerId={customerId} quote={q.quote} lines={lines} catalog={catalog} rx={rxNew} noRx={noRx} rxPending={pendingRx} approval={approval} delivery={delivery} notifyEmail={notifyEmail && hasEmail} notifySms={notifySms} receiptDetail={receiptDetail} store={store} terminal={terminal} sellerCode={ctx.seller_code} money={m} onEdit={(s) => setStep(STEPS.indexOf(s))} />
-            <dl className="pos-totals">
-              <dt className="big">{t("adm.pos.price.total")}</dt><dd className="big">{m(total)}</dd>
-            </dl>
-            {payRows.map((p, i) => {
-              const meth = methods.find((x) => x.code === p.method_code);
-              const othersCents = payRows.reduce((sum, x, j) => sum + (j === i || x.suggested ? 0 : toCents(x.amount)), 0);
-              const set = (patch) => setPayments((ps) => ps.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-              const tendered = Number(p.details.tendered) || 0;
-              return (
-                <div key={i} className="pos-pay">
-                  <select value={p.method_code} onChange={(e) => set({ method_code: e.target.value, details: {} })} aria-label={t("adm.pos.pay.method")} title={t("adm.pos.pay.method")}>
-                    <option value="">{t("adm.pos.pay.method")}</option>
-                    {methods.map((x) => <option key={x.code} value={x.code}>{methodName(x, t, lang)}</option>)}
-                  </select>
-                  <input inputMode="decimal" autoComplete="off" enterKeyHint="done" maxLength={LIMITS.amount} value={p.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder={t("adm.pos.pay.amount")} aria-label={t("adm.pos.pay.amount")} />
-                  <button type="button" className="btn-xs" onClick={() => set({ amount: centsText(toCents(total) - othersCents) })}>{t("adm.pos.pay.rest")}</button>
-                  {meth?.reference_fields?.map((f) => (
-                    <input key={f.key} maxLength={f.key === "last4" ? 4 : 80} inputMode={f.key === "last4" ? "numeric" : undefined} autoComplete="off" autoCorrect="off" spellCheck={false} value={p.details[f.key] || ""} onChange={(e) => set({ details: { ...p.details, [f.key]: f.key === "last4" ? e.target.value.replace(/\D/g, "") : e.target.value } })}
-                      placeholder={`${meth.builtin ? t(`adm.pos.ref.${f.key}`) : (lang === "en" && f.label_en) || f.label || f.key}${f.required ? " *" : ""}`}
-                      aria-label={meth.builtin ? t(`adm.pos.ref.${f.key}`) : f.label || f.key} />
-                  ))}
-                  {meth?.counts_as_cash && (
-                    <>
-                      <input inputMode="decimal" autoComplete="off" enterKeyHint="done" maxLength={LIMITS.amount} value={p.details.tendered || ""} onChange={(e) => set({ details: { ...p.details, tendered: e.target.value.replace(/[^\d.]/g, "") } })} placeholder={t("adm.pos.pay.tendered")} aria-label={t("adm.pos.pay.tendered")} />
-                      {tendered > 0 && <small className="pos-change-due">{t("adm.pos.pay.change", { v: m(Math.max(0, tendered - (Number(p.amount) || 0))) })}</small>}
-                    </>
-                  )}
-                  <FieldError error={rowProblem(p)} />
-                  {p.suggested && p.amount && <small className="muted pos-pay-note">{t("adm.pos.pay.suggested")}</small>}
-                  {payments.length > 1 && <button type="button" className="btn-xs warn" onClick={() => setPayments((ps) => ps.filter((_, j) => j !== i))} aria-label={t("adm.pos.remove")} title={t("adm.pos.remove")}><Icon name="trash" size={12} /></button>}
-                </div>
-              );
-            })}
-            {payments.length < 6 && <button type="button" className="btn-sm" onClick={() => setPayments((ps) => [...ps, EMPTY_PAYMENT])}><Icon name="plus" size={14} /> {t("adm.pos.pay.another")}</button>}
-            <dl className="pos-totals">
-              <dt>{t("adm.pos.pay.paid")}</dt><dd>{m(payState.paid)}</dd>
-              {payState.ins > 0 && <><dt>{t("adm.pos.pay.insurance")}</dt><dd>{m(payState.ins)}</dd></>}
-              <dt className="big">{t("adm.pos.pay.balance")}<HelpTip topic="pos.step.payment" /></dt><dd className={`big ${payState.balance < 0 ? "neg" : ""}`}>{m(payState.balance)}</dd>
-            </dl>
-            {payState.balance < 0 && <div className="adm-demo-banner">{t("adm.err.pos.overpaid")}</div>}
-            <fieldset className="pos-wears">
-              <legend>{t("adm.pos.pay.delivery")}</legend>
-              <label><input type="radio" checked={delivery === "pickup"} onChange={() => setDelivery("pickup")} /> {t("adm.pos.pay.pickup")}</label>
-              <label><input type="radio" checked={delivery === "ship"} onChange={() => setDelivery("ship")} /> {t("adm.pos.pay.ship")}</label>
-            </fieldset>
-            {delivery === "ship" && !(customer.address_1 && customer.city && customer.postal_code) && <div className="adm-demo-banner">{t("adm.err.pos.address_required_to_ship")}</div>}
-            <SaleDateCard value={soldOn} onChange={setSoldOn} timeZone={ctx?.timezone} maxDays={ctx?.backdate_max_days ?? 366} disabled={busy} balance={payState.balance} />
-            <WearingCaptureCard value={wear} onChange={setWear} busy={busy} />
-            {/* Avisos al paciente: un interruptor por canal, para no saturar su correo ni su teléfono. */}
-            <fieldset className="pos-notify">
-              <legend>{t("adm.pos.pay.notifyTitle")}</legend>
-              <label className={`pos-switch ${hasEmail ? "" : "is-off"}`}>
-                <input type="checkbox" role="switch" checked={notifyEmail && hasEmail} disabled={!hasEmail} onChange={(e) => setNotifyEmail(e.target.checked)} />
-                <span className="pos-switch-t"><b><Icon name="mail" size={15} /> {t("adm.pos.pay.notify")}</b><small>{hasEmail ? customer.email.trim() : t("adm.pos.pay.notifyNoEmail")}</small></span>
-              </label>
-              {notifyEmail && hasEmail && (
-                <div className="pos-receipt-detail">
-                  <label className="pos-check"><input type="checkbox" checked={receiptDetail} onChange={(e) => setReceiptDetail(e.target.checked)} /> {t("adm.pos.pay.notifyDetail")}</label>
-                  <small className="muted">{t(receiptDetail ? "adm.pos.pay.notifyDetailOn" : "adm.pos.pay.notifySimple")}</small>
-                </div>
-              )}
-              <label className="pos-switch">
-                <input type="checkbox" role="switch" checked={notifySms} onChange={(e) => setNotifySms(e.target.checked)} />
-                <span className="pos-switch-t"><b><Icon name="phone" size={15} /> {t("adm.pos.pay.notifySms")}</b><small>{customer.phone.trim() || "—"} · {t("adm.pos.pay.notifySmsHint")}</small></span>
-              </label>
-            </fieldset>
-          </>
+          <StepPayment customer={customer} customerId={customerId} q={q} lines={lines} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} approval={approval} delivery={delivery} setDelivery={setDelivery} notifyEmail={notifyEmail} setNotifyEmail={setNotifyEmail} hasEmail={hasEmail} notifySms={notifySms} setNotifySms={setNotifySms} receiptDetail={receiptDetail} setReceiptDetail={setReceiptDetail} store={store} terminal={terminal} ctx={ctx} m={m} setStep={setStep} total={total} payRows={payRows} methods={methods} payments={payments} setPayments={setPayments} rowProblem={rowProblem} payState={payState} soldOn={soldOn} setSoldOn={setSoldOn} busy={busy} wear={wear} setWear={setWear} />
         )}
 
         {stepName === "done" && result && (
-          <div className="pos-done">
-            <Icon name="checkCircle" size={40} />
-            <h3>{t("adm.pos.done.title", { n: result.number })}</h3>
-            {result.sold_on && <p className="pos-wear-status"><Icon name="calendar" size={14} /> {t("adm.sdt.doneAs", { date: result.sold_on })}{result.delivered_at ? ` · ${t("adm.sdt.doneDelivered")}` : ""}</p>}
-            <dl className="pos-totals">
-              <dt>{t("adm.pos.price.total")}</dt><dd>{m(result.total)}</dd>
-              <dt>{t("adm.pos.pay.paid")}</dt><dd>{m(result.paid)}</dd>
-              {result.insurance > 0 && <><dt>{t("adm.pos.pay.insurance")}</dt><dd>{m(result.insurance)}</dd></>}
-              <dt className="big">{t("adm.pos.pay.balance")}</dt><dd className="big">{m(result.balance)}</dd>
-              {result.tray && <><dt>{t("adm.pos.done.tray")}</dt><dd><b>{result.tray}</b></dd></>}
-              {result.rx_number && <><dt>{t("adm.pos.done.rx")}</dt><dd>{result.rx_number}</dd></>}
-              {result.promised_on && <><dt>{t("adm.pos.done.promised")}</dt><dd>{result.promised_on}</dd></>}
-            </dl>
-            {wearSaved && (
-              <p className={`pos-wear-status ${wearSaved}`}>
-                <Icon name={wearSaved === "failed" ? "alert" : wearSaved === "saved" ? "camera" : "clock"} size={14} />{" "}
-                {t(wearSaved === "failed" ? "adm.wear.saleNoPhoto" : wearSaved === "saved" ? "adm.wear.saved" : "adm.wear.saving")}
-              </p>
-            )}
-            {result.frame_photo_failed && (
-              <p className="pos-wear-status failed">
-                <Icon name="alert" size={14} /> {t("adm.pos.own.photoNotSaved")}
-              </p>
-            )}
-            {/* Registrada con datos pendientes: qué falta, cómo completarlo, y el botón para hacerlo ya. */}
-            <MissingData missing={result.missing} onComplete={() => salePanel.open(result.id)} />
-            <OpticalChange change={result.optical_change} />
-            <SaleDocuments saleId={result.id} printer={terminal?.printer} localPhotos={result.frame_photos} rxPending={result.rx_pending === true} />
-            <button type="button" className="btn-sm primary" onClick={reset}><Icon name="plus" size={14} /> {t("adm.pos.done.new")}</button>
-          </div>
+          <StepDone result={result} wearSaved={wearSaved} terminal={terminal} salePanel={salePanel} m={m} reset={reset} onViewMonth={viewMonth} />
         )}
       </div>
 
-      {stepName !== "done" && (
-        <div className="pos-nav pos-nav-sticky">
-          <button type="button" className="btn-sm" disabled={step === 0 || busy} onClick={() => setStep((s) => s - 1)}><Icon name="chevronLeft" size={14} /> {t("adm.pos.back")}</button>
-          {stepName === "payment" ? (
-            <button type="button" className={`btn-sm primary big ${canNext() ? "" : "is-blocked"}`} disabled={busy} onClick={tryConfirm}>
-              {busy ? t("adm.pos.confirming") : t("adm.pos.confirm", { total: m(total) })}
-            </button>
-          ) : (
-            <button type="button" className={`btn-sm primary ${canNext() ? "" : "is-blocked"}`} disabled={busy} onClick={next}>{t("adm.pos.next")} <Icon name="chevronRight" size={14} /></button>
-          )}
-        </div>
-      )}
+      <PosNav stepName={stepName} step={step} busy={busy} setStep={setStep} canNext={canNext} tryConfirm={tryConfirm} next={next} total={total} m={m} />
       {terminal && <p className="muted pos-foot">{terminal.code} · {me?.email || ""}</p>}
       {cardProduct && <AdminFrameCard product={cardProduct} onClose={() => setCardProduct(null)} />}
       {salePanel.panel}

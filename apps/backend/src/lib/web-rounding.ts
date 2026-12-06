@@ -17,6 +17,15 @@
  *
  * Everything here is pure.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: redondeo de los precios de la TIENDA EN LÍNEA a .00 o .50 (decisión del dueño, 5-dic-2026): cada precio se redondea al múltiplo más
+ *   cercano de WEB_ROUND_STEP_CENTS (50 centavos; el empate sube). Se redondea cada parte por separado (armazón, celda, fotocromático,
+ *   antirreflejo) y nunca el total con impuesto, para que las partes sumen el total.
+ * Alcance: SOLO la web (lib/web-pricing.ts y las rutas /store/carts y /store/lens-config). Las cajas de las tiendas físicas (quoteSale,
+ *   lib/pos*.ts, price-matrix*) no lo importan: conservan los centavos exactos.
+ * Prueba: tests/web-rounding.test.ts, tests/web-photo-matrix.test.ts.
+ */
 
 /** The step in cents from the environment: default 50; 0, negative or NaN = no rounding (0). */
 export function webRoundStepFromEnv(raw: string | undefined = process.env["WEB_PRICE_ROUND_CENTS"]): number {

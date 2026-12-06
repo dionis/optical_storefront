@@ -4,6 +4,14 @@
 // «Ventas vs costo por día» y las guías de ayuda `adm.help.cost.*` (HelpTip),
 // escritas para quien nunca ha leído un estado de resultados. Español primero;
 // inglés con las mismas claves. Se registra en parts/index.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 68 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ecost.* (50), adm.chart.* (5), adm.help.* (1), cost.paid.* (1), cost.net.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: ExecutiveCosts.jsx, HelpTip.jsx, charts.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 
 const UI = {
   es: {
@@ -51,7 +59,6 @@ const UI = {
     "adm.ecost.col.pct": "%",
     // Vendedores
     "adm.ecost.sellers.title": "Ventas por vendedor",
-    "adm.ecost.sellers.hint": "Total vendido por cada vendedor en el período y por qué red llegó cada venta. Clic en el vendedor: su panel.",
     "adm.ecost.sellers.open": "Abrir el panel de {name}",
     "adm.ecost.sellers.none": "Ninguna venta con vendedor en este período.",
     "adm.ecost.sellers.unassigned": "{n} sin vendedor · {v}",
@@ -60,7 +67,6 @@ const UI = {
     "adm.ecost.sellers.channels": "Ventas por red",
     // Ventas vs costo
     "adm.ecost.cmp.title": "Ventas vs costo por día",
-    "adm.ecost.cmp.hint": "Cada día, lo vendido junto a lo que costó; el % sobre cada par es el margen del día (ganancia ÷ ventas).",
     "adm.ecost.cmp.name": "ventas-vs-costo",
     "adm.ecost.cmp.sheet": "Por día",
     "adm.chart.sales": "Ventas",
@@ -113,7 +119,6 @@ const UI = {
     "adm.ecost.col.amount": "Amount",
     "adm.ecost.col.pct": "%",
     "adm.ecost.sellers.title": "Sales by seller",
-    "adm.ecost.sellers.hint": "Total sold by each seller in the period and which network each sale came through. Click a seller: their panel.",
     "adm.ecost.sellers.open": "Open {name}'s panel",
     "adm.ecost.sellers.none": "No sales with a seller in this period.",
     "adm.ecost.sellers.unassigned": "{n} without seller · {v}",
@@ -121,7 +126,6 @@ const UI = {
     "adm.ecost.sellers.via": "{n} via {net}",
     "adm.ecost.sellers.channels": "Sales by network",
     "adm.ecost.cmp.title": "Sales vs cost by day",
-    "adm.ecost.cmp.hint": "Each day, what was sold next to what it cost; the % over each pair is the day's margin (profit ÷ sales).",
     "adm.ecost.cmp.name": "sales-vs-cost",
     "adm.ecost.cmp.sheet": "By day",
     "adm.chart.sales": "Sales",

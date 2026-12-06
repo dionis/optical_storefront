@@ -26,6 +26,11 @@
 //   <HelpButton topic="exec.overview" />        botón de texto «Ayuda» para cabeceras
 //   openHelp("cash.session")                    abre la guía desde código
 //   openHelp({ title, body, formula }, el)      ídem con texto propio
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Estilos: help-modal.css, help.css
+// Lo usan: BacklogStrip.jsx, CashClosePanel.jsx, CashMovementPanel.jsx, CashReport.jsx, ExecutiveCosts.jsx,
+//          ExecutiveHub.jsx, FinancialStatement.jsx, PosCash.jsx y 22 más
 import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -58,8 +63,14 @@ const GROUP_OF = {};
 for (const [g, list] of Object.entries(HELP_GROUPS)) for (const topic of list) GROUP_OF[topic] = g;
 for (const [variant, base] of Object.entries(VARIANT_OF)) GROUP_OF[variant] = GROUP_OF[base];
 
+/**
+ * Lista de temas de ayuda (claves del glosario) que existen, para que el panel y los tests comprueben que
+ * ningún `HelpTip` apunta a un tema inexistente.
+ */
 export const HELP_TOPICS = Object.keys(GROUP_OF);
+/** Grupo del glosario al que pertenece un tema de ayuda, o null si el tema no existe. */
 export const helpGroupOf = (topic) => GROUP_OF[topic] || null;
+/** True si el tema de ayuda existe en el glosario. */
 export const hasHelpTopic = (topic) => Boolean(GROUP_OF[topic]);
 
 /* ───────────────────── Estado compartido (sin provider) ───────────────────── */
@@ -94,6 +105,7 @@ export function openHelp(what, focusBack) {
   openEntry = entry;
   notify();
 }
+/** Cierra el globo de ayuda abierto (solo hay uno a la vez); no hace nada si no hay ninguno. */
 export function closeHelp() {
   if (openEntry == null) return;
   openEntry = null;

@@ -10,6 +10,9 @@
 // Tras elegir, vista previa con «Repetir foto». La reducción de tamaño antes de
 // subir la hacen los caminos de siempre (posApi.js → lib/imagePrep.js
 // preparePrescriptionFile): aquí no se toca el archivo, solo se enseña.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: SaleDetailPanel.jsx, WearingPhoto.jsx, pos/StepFrame.jsx, pos/StepRx.jsx
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

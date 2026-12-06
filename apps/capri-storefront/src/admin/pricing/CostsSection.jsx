@@ -13,6 +13,14 @@
 // tienda marcadas «se cobra en cada venta» (importe × ventas del mes) y las
 // reglas de la ficha de costo (laboratorio, empaque, comisión del cobro…), con
 // su «Se cobra» por tienda cuando hay una tienda elegida arriba.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 · 0: «Activo» y «Se cobra» inmediatos (ui/Toggle + useToggleQueue; error → vuelve y «Reintentar»); la fila «Costo de la montura» pasó a la tarjeta de arriba (FrameCostCard).
+// Escribe: DELETE /admin/costing/rules/:id, DELETE /admin/store-costs/:id, POST /admin/pricing/costs/toggle, POST
+//          /admin/pricing/taxes, PUT /admin/costing/rules (toda escritura invalida la caché por prefijo)
+// Usa: CostNameInput.jsx, HelpTip.jsx, adminOrders.js, finance/Accordion.jsx, finance/explain.js, finance/financeApi.js,
+//      finance/model.js, icons.jsx, components/Feedback.jsx y 1 más
+// Estilos: pnl-breakdown.css
+// Lo usan: pricing/RulesView.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { useFeedback } from "../../components/Feedback.jsx";
@@ -22,6 +30,9 @@ import Icon from "../icons.jsx";
 import FinAcc from "../finance/Accordion.jsx";
 import CostNameInput from "../CostNameInput.jsx";
 import "../pnl-breakdown.css";
+import Toggle from "../ui/Toggle.jsx";
+import { useToggleQueue } from "../ui/useOptimisticToggle.js";
+import { useToastRetry } from "../ui/toastRetry.jsx";
 import { deleteCostItem, deleteCostRule, saveCostItem, saveCostRule, saveSalesTax, toggleRuleInStore } from "../finance/financeApi.js";
 import { cadenceOf, landsOf, percentSharesOf, whoOf } from "../finance/explain.js";
 import { blankItem, FREQUENCIES, groupOf, monthlyOf, round2, RULE_KINDS, slugOf, sumBy, TAX_CATEGORIES, TAX_DEFAULT_CATEGORY, taxOf } from "../finance/model.js";
@@ -50,19 +61,11 @@ const editable = (it) => ({
   allocation: it.allocation ?? (it.establishment_id ? null : { method: "sales" }),
 });
 
-function Toggle({ on, label, disabled, onChange, className = "" }) {
-  return (
-    <label className={`fin-tog ${on ? "on" : ""} ${className}`} title={label}>
-      <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
-      <span aria-hidden="true" />
-    </label>
-  );
-}
-
 /** Una partida de costo, editable en su fila. */
 function CostRow({ item, group, stores, allItems = [], activeCount = 0, salesCount, chainSales, canShare, onSaved, onError, onCancelNew }) {
   const { t, lang } = useLang();
   const { confirm } = useFeedback();
+  const failToast = useToastRetry();
   const start = useMemo(() => editable(item), [item]);
   const [row, setRow] = useState(start);
   const [more, setMore] = useState(!item.id);
@@ -114,7 +117,7 @@ function CostRow({ item, group, stores, allItems = [], activeCount = 0, salesCou
   const monthly = monthlyOf(row, sales);
 
   /** Guarda `next`. `loud`: lo pidió la persona (Enter, ✓): un importe vacío se avisa. */
-  const persist = async (next, { loud = false } = {}) => {
+  const persist = async (next, { loud = false, onFail = null } = {}) => {
     if (!valid(next)) { if (loud) onError("adm.err.fin.bad_amount"); return; }
     if (saving.current) {
       // Una fila nueva no se encola: el segundo intento crearía otra partida.
@@ -129,9 +132,15 @@ function CostRow({ item, group, stores, allItems = [], activeCount = 0, salesCou
       if (alive.current) setStatus("saved");
       onSaved({ quiet: !loud });
     } catch (e) {
-      // Lo escrito se queda: se marca y se puede reintentar.
-      if (alive.current) setStatus("error");
-      onError(e.message);
+      if (onFail) {
+        // Un interruptor (Activo / Se cobra en cada venta): vuelve a donde estaba y el aviso ofrece «Reintentar».
+        if (alive.current) setStatus(null);
+        onFail(e);
+      } else {
+        // Lo escrito se queda: se marca y se puede reintentar.
+        if (alive.current) setStatus("error");
+        onError(e.message);
+      }
     } finally {
       saving.current = false;
       if (alive.current) setBusy(false);
@@ -171,7 +180,14 @@ function CostRow({ item, group, stores, allItems = [], activeCount = 0, salesCou
     setRow(next);
     if (item.id) persist(next);
   };
-  const flip = (k, v) => pick({ [k]: v });
+  // F11 · 0.A: el interruptor ya se movía al instante (la fila se guarda sola); ahora, si el servidor dice que no, vuelve atrás
+  // y el aviso ofrece «Reintentar» (lo ESCRITO en otras casillas sigue sin pisarse).
+  const flip = (k, v) => {
+    const prev = rowRef.current[k];
+    const next = { ...rowRef.current, [k]: v };
+    setRow(next);
+    if (item.id) persist(next, { onFail: (e) => { setRow((r) => ({ ...r, [k]: prev })); failToast(t(e.message || "adm.err.fin.save_failed"), () => flip(k, v)); } });
+  };
   // Salir de la fila la guarda; y si quedó limpia, toma la versión del servidor.
   const onBlur = (e) => {
     if (e.currentTarget.contains(e.relatedTarget)) return;
@@ -259,10 +275,10 @@ function CostRow({ item, group, stores, allItems = [], activeCount = 0, salesCou
         {m(monthly)}
       </span>
       <span className="fin-c flag" role="cell" data-label={t("adm.fin.col.perSale")}>
-        <Toggle on={row.per_sale} label={t("adm.fin.col.perSaleLong")} disabled={busy} onChange={(v) => flip("per_sale", v)} className="sq" />
+        <Toggle on={row.per_sale} label={t("adm.fin.col.perSaleLong")} disabled={busy} saving={status === "saving"} onChange={(v) => flip("per_sale", v)} className="sq" />
       </span>
       <span className="fin-c flag" role="cell" data-label={t("adm.fin.col.active")}>
-        <Toggle on={row.active} label={row.active ? t("adm.fin.on") : t("adm.fin.off")} disabled={busy} onChange={(v) => flip("active", v)} />
+        <Toggle on={row.active} label={row.active ? t("adm.fin.on") : t("adm.fin.off")} disabled={busy} saving={status === "saving"} onChange={(v) => flip("active", v)} />
       </span>
       <span className="fin-c acts" role="cell">
         <button type="button" className={`fin-ib ${more ? "on" : ""}`} onClick={() => setMore((v) => !v)} aria-expanded={more} title={t("adm.fin.more")} aria-label={t("adm.fin.more")}><Icon name="moreH" size={13} /></button>
@@ -389,6 +405,26 @@ function RuleTable({ rules, store, isStore, salesCount, onSaved, onError }) {
   const busy = { has: (k) => busySet.has(k) };
   const [draft, setDraft] = useState(null);
   const [edits, setEdits] = useState({});
+  // F11 · 0.A — «Activo» y «Se cobra» de cada regla se mueven en el mismo fotograma del clic: `ov` guarda lo que la
+  // persona acaba de poner (por regla) hasta que llega la relectura; la escritura es la de siempre y va por detrás.
+  const [ov, setOv] = useState({});
+  const failToast = useToastRetry();
+  const toggles = useToggleQueue({ onIdle: ({ wrote }) => { if (wrote) onSaved({ quiet: true }); } });
+  const rulesView = useMemo(() => rules.map((r) => (ov[r.id] ? { ...r, ...ov[r.id] } : r)), [rules, ov]);
+  // La relectura trajo datos nuevos y no queda nada en camino: el servidor vuelve a mandar.
+  useEffect(() => { if (!toggles.busy()) setOv({}); }, [rules]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flipRule = (r, field, next) => {
+    const put = (v) => setOv((x) => ({ ...x, [r.id]: { ...x[r.id], [field]: v } }));
+    toggles.run(`${field}:${r.id}`, next, {
+      base: !next,
+      apply: put,
+      revert: put,
+      send: (v) => (field === "active"
+        ? saveCostRule({ id: r.id, kind: r.kind, match_key: r.match_key, label: r.label, amount: r.amount, unit: r.unit, active: v, sort_order: r.sort_order ?? 0, notes: r.notes ?? null })
+        : toggleRuleInStore({ refId: r.id, store, enabled: v })),
+      onFail: (e, retry) => failToast(t(e.message || "adm.err.fin.save_failed"), retry),
+    });
+  };
   const m = (v) => money(Number(v) || 0, "usd", lang);
   const run = async (key, fn, opts) => {
     if (busySet.has(key)) return;
@@ -434,7 +470,7 @@ function RuleTable({ rules, store, isStore, salesCount, onSaved, onError }) {
           </span>
         </div>
       )}
-      {rules.map((r) => {
+      {rulesView.filter((r) => r.kind !== "frame_cost").map((r) => {
         const val = edits[r.id] ?? String(r.amount);
         const changed = val !== String(r.amount);
         return (
@@ -451,11 +487,11 @@ function RuleTable({ rules, store, isStore, salesCount, onSaved, onError }) {
               {r.kind === "order_fixed" ? m(isStore && r.enabled === false ? 0 : round2(r.amount * totalSales)) : r.unit === "percent" ? t("adm.fin.rules.ofSale") : t("adm.fin.rules.perPayment")}
             </span>
             <span className="fin-c flag" data-label={t("adm.fin.col.active")}>
-              <Toggle on={r.active} label={r.active ? t("adm.fin.on") : t("adm.fin.off")} disabled={busy.has(r.id)} onChange={(v) => save(r, { active: v })} />
+              <Toggle on={r.active} label={r.active ? t("adm.fin.on") : t("adm.fin.off")} saving={toggles.isPending(`active:${r.id}`)} onChange={(v) => flipRule(r, "active", v)} />
             </span>
             <span className="fin-c flag" data-label={t("adm.fin.rules.inStore")}>
               {isStore ? (
-                <Toggle on={r.enabled} label={t("adm.fin.rules.inStoreLong")} disabled={busy.has(r.id) || !r.active} className="sq" onChange={(v) => run(r.id, () => toggleRuleInStore({ refId: r.id, store, enabled: v }))} />
+                <Toggle on={r.enabled} label={t("adm.fin.rules.inStoreLong")} disabled={!r.active} saving={toggles.isPending(`enabled:${r.id}`)} className="sq" testId={`rule-charge-${r.id}`} onChange={(v) => flipRule(r, "enabled", v)} />
               ) : <span className="muted">—</span>}
             </span>
             <span className="fin-c acts">
@@ -580,7 +616,7 @@ export default function CostsAccordions({ data, scopeStore, open, onToggle, onSa
           {body(g)}
         </FinAcc>
       ))}
-      <FinAcc id="perSale" icon={ICONS.perSale} title={t("adm.fin.acc.perSale")} help="fin.acc.perSale" count={byGroup.perSale.length + rules.length}
+      <FinAcc id="perSale" icon={ICONS.perSale} title={t("adm.fin.acc.perSale")} help="fin.acc.perSale" count={byGroup.perSale.length + rules.filter((r) => r.kind !== "frame_cost").length}
         total={round2(totalOf(byGroup.perSale) + perSaleRulesTotal)} totalHelp="fin.perSaleCost" split={splitOf(byGroup.perSale, "perSale")}
         open={open.has("perSale")} onToggle={onToggle} actions={addBtn("perSale")}>
         <p className="fin-note"><Icon name="info" size={12} /> {t("adm.fin.perSaleNote", { n: scopeStore ? data.sales_count?.[scopeStore] ?? 0 : chainSales, fees: money(pnlShown("payment_fees"), "usd", lang) })}</p>

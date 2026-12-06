@@ -8,6 +8,12 @@
 // ni toca precios. La vista previa usa la MISMA función que la tienda
 // (data/showcase.js) sobre el número de modelos de cada marca.
 // Datos: GET/POST /admin/web-showcase (solo dueño y superadmin).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/web-showcase (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/web-showcase (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js, icons.jsx, data/showcase.js, i18n/LanguageContext.jsx
+// Estilos: web-showcase.css
+// Lo usan: Stores.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -20,6 +26,10 @@ const PREVIEW = 12;
 // Los `reason` de POST /admin/web-showcase con texto propio (adm.wsc.err.*); el resto, el genérico.
 const ERR_REASONS = new Set(["bad_mode", "bad_brands", "too_many_brands", "unknown_brand", "brands_required", "forbidden_role", "load_failed", "save_failed", "offline"]);
 
+/**
+ * Componente React `WebShowcaseCard`. Props: demo. El contexto, los datos y las reglas están en la cabecera de
+ * este archivo.
+ */
 export default function WebShowcaseCard({ demo = false }) {
   const { t } = useLang();
   const [data, setData] = useState(null);

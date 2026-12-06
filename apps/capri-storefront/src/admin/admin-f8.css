@@ -1,0 +1,76 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   admin-f8.css — estilos de F8 «Administración» (6-dic-2026).
+   Dónde se usa: Setup, Security, AiUsage, Team, CatalogSync, AlertRules, Logbook/AuditLog y la cabecera de «Mi perfil».
+   Solo usa los tokens del sistema (ui/tokens.css), así que cambia solo en oscuro. El botón «Guardar» con estado vive en ui/ui.css.
+   ───────────────────────────────────────────────────────────────────────────── */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: AdminDashboard.jsx, AiUsage.jsx, AlertRules.jsx, AuditLog.jsx, CatalogSync.jsx, Logbook.jsx,
+                Security.jsx, Setup.jsx y 1 más
+*/
+.f8-page { display: grid; gap: var(--adm-sp-5); align-content: start; }
+.f8-page { min-width: 0; max-width: 100%; }
+.f8-page > * { margin: 0; min-width: 0; max-width: 100%; }
+.f8-form { display: grid; gap: var(--adm-sp-4); }
+.f8-h4 { margin: var(--adm-sp-5) 0 var(--adm-sp-2); font-size: var(--adm-fs-md); font-weight: var(--adm-fw-bold); color: var(--adm-ink); }
+.f8-h4:first-child { margin-top: 0; }
+.f8-help { margin: 0 0 var(--adm-sp-3); font-size: var(--adm-fs-xs); color: var(--adm-muted); line-height: var(--adm-lh-base); }
+.f8-grid { margin-bottom: var(--adm-sp-3); }
+.f8-check { display: inline-flex; align-items: center; gap: var(--adm-sp-2); margin: var(--adm-sp-2) 0; font-size: var(--adm-fs-sm); color: var(--adm-ink); cursor: pointer; }
+.f8-check input { width: 18px; height: 18px; accent-color: var(--adm-accent); }
+.f8-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-3); margin-top: var(--adm-sp-4); }
+.f8-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-3); }
+.f8-inline { display: inline-flex; align-items: center; gap: var(--adm-sp-2); }
+
+/* Lista de puntos con su insignia (Primeros pasos, Seguridad) */
+.f8-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.f8-checks li { display: flex; align-items: flex-start; gap: var(--adm-sp-3); padding: var(--adm-sp-3) 0; border-top: 1px solid var(--adm-line); }
+.f8-checks li:first-child { border-top: 0; }
+.f8-checks .ux-badge { flex: none; min-width: 84px; justify-content: center; }
+.f8-checks-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; font-size: var(--adm-fs-sm); }
+.f8-checks-main small { font-size: var(--adm-fs-xs); }
+.f8-hint { color: var(--adm-muted); line-height: var(--adm-lh-base); }
+.f8-checks li.fail .f8-hint { color: var(--adm-neg); }
+.f8-checks li > .ux-btn { flex: none; }
+
+/* Hechos (Estado de la sincronización) */
+.f8-facts { list-style: none; margin: 0 0 var(--adm-sp-3); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--adm-sp-4); }
+.f8-facts li { display: grid; gap: 2px; }
+.f8-facts span { font-size: var(--adm-fs-xs); color: var(--adm-muted); text-transform: uppercase; letter-spacing: .04em; }
+.f8-facts b { font-size: var(--adm-fs-sm); color: var(--adm-ink); font-weight: var(--adm-fw-medium); }
+.cs-reason { display: flex; align-items: flex-start; gap: var(--adm-sp-2); margin: var(--adm-sp-2) 0; padding: var(--adm-sp-3); border: 1px solid var(--adm-neg-line); border-radius: var(--adm-r-md); background: var(--adm-neg-soft); color: var(--adm-neg); font-size: var(--adm-fs-sm); }
+.ux-btn.is-warn { border-color: var(--adm-warn-line); color: var(--adm-warn); }
+.ux-btn.is-warn:hover:not(:disabled) { background: var(--adm-warn-soft); }
+
+/* Equipo */
+.f8-person { display: flex; align-items: center; gap: var(--adm-sp-3); min-width: 0; }
+.f8-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-2); }
+tr.f8-off td { opacity: .72; }
+.ux-drawer .ux-menu-pop { z-index: calc(var(--adm-z-drawer, 60) + 5); }
+
+/* Bitácora */
+.f8-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--adm-sp-3); align-items: end; margin-bottom: var(--adm-sp-4); }
+.f8-filters-clear { display: flex; align-items: end; }
+.f8-diff { width: 100%; }
+.f8-diff th[scope="row"] { text-align: left; font-weight: var(--adm-fw-medium); white-space: nowrap; }
+.f8-diff th[scope="row"] .ux-badge { margin-left: var(--adm-sp-2); }
+.f8-diff tr.chg td:last-child code { color: var(--adm-pos); }
+.f8-diff tr.chg td:nth-child(2) code { color: var(--adm-neg); text-decoration: line-through; text-decoration-thickness: 1px; }
+.f8-diff code { white-space: pre-wrap; word-break: break-word; }
+
+.f8-danger { border-color: var(--adm-neg-line); }
+
+@media (max-width: 640px) {
+  .f8-checks li { flex-wrap: wrap; }
+  .f8-checks li > .ux-btn { width: 100%; }
+  .f8-foot .ux-btn, .f8-foot .ux-save { width: 100%; }
+  .f8-foot .ux-save .ux-btn { width: 100%; justify-content: center; }
+}
+
+/* Equipo: en el cajón la lista de tiendas se despliega en su sitio (no flotante, que el cajón la recortaría). */
+.ux-drawer .adm-team-stores { display: block; }
+.ux-drawer .adm-team-stores-menu { position: static; margin-top: var(--adm-sp-2); box-shadow: none; min-width: 0; width: 100%; }
+
+/* Menú «⋯» en el pie de un cajón: se abre hacia arriba (hacia abajo se saldría de la pantalla). */
+@media (min-width: 641px) { .ux-panel-foot .ux-menu-pop { top: auto; bottom: calc(100% + 6px); } }
+
+.f8-page .ux-form-grid { align-items: start; }

@@ -19,19 +19,40 @@
 // sin esperar a nada. La segunda llamada, GET /admin/sales-analytics/sales
 // (useSaleDetails), queda SOLO para la economía de la venta: costo, comisión,
 // ganancia y margen, que viven en la analítica y solo las ve quien puede.
+//
+// F5 (6-dic-2026): migrada a src/admin/ui — PageHeader, KpiRow (ventas · total · por cobrar · anuladas), Section, DataTable
+// en tarjeta móvil de 3 niveles (cliente · saldo · nº/fecha/estado), Badge de estado, Skeleton/ErrorState y useAdminQuery
+// con `fresh`: la lista de ventas NO se sirve de la caché (regla T20, cobrar o anular la cambia al instante). Mismas
+// columnas, mismos filtros, misma exportación y mismas llamadas; sin respuesta se pinta «—», nunca ceros.
+// F10 (6-dic-2026): con el período global en un mes o rango PASADO, la cabecera lleva «Agregar ticket atrasado»
+// (AddLateTicketButton.jsx): abre Nueva venta con el último día de ese mes. Ojo: esta lista NO filtra por el período global (pide
+// las ventas más recientes de la tienda); el botón solo usa ese período para saber a qué mes agregar. Los meses no se congelan.
+// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
+// Pantalla: pestaña `possales` (Ventas de tienda) · grupo Mi trabajo · todos los roles
+// Lee: GET /admin/pos/context, /admin/pos/customers, /admin/pos/sales, /admin/sales-analytics/sales (rutas detectadas en
+//      el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/sales/:id/restore (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, SaleDetailPanel.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js, icons.jsx, posApi.js, ui.jsx,
+//      ui/index.js y 3 más
+// Estilos: sale-date.css, screens.css
+// Lo usan: AdminDashboard.jsx, PendingBalances.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import "./sale-date.css";
 import { adminFetch } from "./adminApi.js";
 import { money } from "./adminOrders.js";
-import { listDeletedSales, listSales, posContext, restoreSale, searchCustomers } from "./posApi.js";
+import { listDeletedSales, posContext, restoreSale, searchCustomers } from "./posApi.js";
 import { useFeedback } from "../components/Feedback.jsx";
-import Accordion from "./Accordion.jsx";
+import { Badge, ErrorState, KpiRow, PageHeader, Section, useAdminQuery } from "./ui/index.js";
 import DataTable, { tableSpecFrom } from "./DataTable.jsx";
 import { useColumns } from "./useColumns.js";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
+import { usePeriodFilter } from "./periodStore.js";
+import AddLateTicketButton from "./AddLateTicketButton.jsx";
+import { periodMonth } from "./lateTicket.js";
+import { todayYmd } from "./ui/dates.js";
 import { ExportMenu } from "./ui.jsx";
 import "./screens.css";
 
@@ -91,6 +112,10 @@ export function useSaleDetails(sales, { store = "", enabled = true } = {}) {
 /** Lo que la venta tiene pendiente de completar, sin el anticipo (el saldo ya tiene su columna). */
 const pendingOf = (s) => (s.status === "voided" ? [] : (s.missing || []).filter((k) => k !== "deposit"));
 
+/**
+ * Mezcla una fila de la lista de ventas con el detalle ya cargado de esa venta: lo que la lista trae manda y
+ * el detalle completa lo que falta, para que el panel lateral abra sin parpadeo.
+ */
 export function mergeSaleDetails(s, d) {
   const pick = (mine, theirs) => (mine === undefined || mine === null ? theirs ?? null : mine);
   const row = {
@@ -109,7 +134,8 @@ export function mergeSaleDetails(s, d) {
   if (!d) return row;
   return {
     ...row,
-    cost: d.cost == null ? null : (Number(d.cost) || 0) + (Number(d.fee) || 0),
+    // T18: «Costo» = solo materiales; la comisión del cobro ya no se suma.
+    cost: d.waterfall ? d.waterfall.cogs : d.cost == null ? null : Number(d.cost) || 0,
     commission: d.commission ?? null,
     profit: d.profit ?? null,
     margin_pct: d.margin_pct ?? null,
@@ -178,26 +204,29 @@ function DeletedSales({ store, storeById, onRestored }) {
 /** Props: `me` (GET /admin/team/me) para el filtro de tienda global; sin él se deduce del contexto del POS.
  *  `params.number` (de la URL, `?tab=possales&number=Op2-000147`) precarga el filtro por número y abre esa
  *  venta: es el enlace que llevan los avisos por correo (p. ej. «anulación solicitada»). */
-export default function PosSales({ me, params }) {
+export default function PosSales({ me, params, go = null }) {
   const { t, lang } = useLang();
   const [ctx, setCtx] = useState(null);
-  const [sales, setSales] = useState([]);
-  const [state, setState] = useState("loading");
+  const [ctxFailed, setCtxFailed] = useState(false);
   const linkedNumber = String(params?.number || "").trim();
   const [f, setF] = useState({ terminal: "", with_balance: false, status: "", number: linkedNumber });
   // La tienda la decide el filtro global del panel (StoreFilter); la online no tiene ventas de mostrador.
   const who = me || (ctx ? { is_admin: ctx.is_admin, role: ctx.role } : undefined);
   const { storeId, isAll, isWeb } = useStoreFilter(who);
   const store = isAll || isWeb ? "" : storeId;
+  const per = usePeriodFilter();
+  const pastMonth = periodMonth(per.period, per.from, per.to);
   const [custQ, setCustQ] = useState("");
   const [custHits, setCustHits] = useState([]);
   const [customer, setCustomer] = useState(null);
-  const [tick, setTick] = useState(0);
   // Dueño y superadmin: ver las ventas eliminadas para restaurarlas.
   const [showDeleted, setShowDeleted] = useState(false);
   const isAdmin = Boolean(ctx?.is_admin);
+  const q = useAdminQuery("/admin/pos/sales", { params: { store, terminal: f.terminal, with_balance: f.with_balance ? 1 : "", status: f.status, number: f.number.trim(), customer: customer?.id }, enabled: Boolean(ctx), fresh: true });
+  const sales = useMemo(() => q.data?.sales || [], [q.data]);
+  const noData = !q.data; // sin respuesta (carga o fallo): «—», nunca ceros
   // La ficha de la venta (cajón lateral): abrirla no cambia la lista; cobrar/entregar/anular la refresca.
-  const sp = useSalePanel({ me: who, ctx, onChanged: () => setTick((n) => n + 1) });
+  const sp = useSalePanel({ me: who, ctx, onChanged: () => q.refresh() });
   // Llegó por enlace con número: en cuanto la lista trae esa venta, se abre su ficha (una sola vez).
   const openedLink = useRef("");
   useEffect(() => {
@@ -206,16 +235,7 @@ export default function PosSales({ me, params }) {
     if (hit) { openedLink.current = linkedNumber; sp.open(hit.id); }
   }, [linkedNumber, sales, sp]);
 
-  useEffect(() => { posContext().then(setCtx).catch(() => setState("error")); }, []);
-  useEffect(() => {
-    if (!ctx) return undefined;
-    let on = true;
-    setState("loading");
-    listSales({ store, terminal: f.terminal, with_balance: f.with_balance ? 1 : "", status: f.status, number: f.number.trim(), customer: customer?.id })
-      .then((r) => { if (on) { setSales(r.sales || []); setState("ok"); } })
-      .catch(() => on && setState("error"));
-    return () => { on = false; };
-  }, [ctx, f, store, customer, tick]);
+  useEffect(() => { posContext().then(setCtx).catch(() => setCtxFailed(true)); }, []);
   // Cambiar de tienda suelta el punto de venta: el anterior es de otra tienda.
   useEffect(() => { setF((x) => (x.terminal ? { ...x, terminal: "" } : x)); }, [store]);
   useEffect(() => {
@@ -250,18 +270,11 @@ export default function PosSales({ me, params }) {
       commission: hasCommission ? sum("commission") : null,
     };
   }, [rows, hasEcon, hasCommission]);
-  const summary = [
-    { label: t("adm.scr.count"), value: sums.n },
-    { label: t("adm.scr.total"), value: money(sums.total, "usd", lang), strong: true },
-    sums.balance > 0 ? { label: t("adm.scr.balance"), value: money(sums.balance, "usd", lang), tone: "warn" } : null,
-    sums.voided > 0 ? { label: t("adm.scr.voided"), value: sums.voided, tone: "muted" } : null,
-  ];
-
   const fmtWhen = (v) => (v ? new Date(v).toLocaleString(lang === "en" ? "en-US" : "es-US", { dateStyle: "short", timeStyle: "short" }) : "");
   const statusText = (s) => (s.status === "voided" ? t("adm.pos.sales.st.voided") : s.delivered_at ? t("adm.pos.sales.st.delivered") : t("adm.pos.sales.st.completed"));
   const storeCode = (s) => storeById.get(s.establishment_id)?.code || "";
   // Todas las columnas de una venta; `essential` es lo de serie, el resto se enciende en «Columnas».
-  const cols = useMemo(() => [
+  const baseCols = useMemo(() => [
     { key: "number", header: t("adm.pos.sales.number"), essential: true, width: 12, render: (s) => <b>{s.number}</b> },
     { key: "created_at", header: t("adm.pos.sales.when"), type: "datetime", essential: true, width: 16 },
     // Cuándo se escribió en el sistema (dueño, 19-nov-2026): «venta del día» o «actualización» (registrada después con la fecha de la venta).
@@ -305,7 +318,7 @@ export default function PosSales({ me, params }) {
       tone: (s) => (s.status === "voided" ? "bad" : s.delivered_at ? "ok" : "neutral"),
       render: (s) => (
         <>
-          <span className={`adm-chip ${s.status === "voided" ? "bad" : s.delivered_at ? "ok" : "neutral"}`}>{statusText(s)}</span>
+          <Badge tone={s.status === "voided" ? "bad" : s.delivered_at ? "ok" : "neutral"} dot>{statusText(s)}</Badge>
           {s.void_requested_at && s.status !== "voided" ? <small className="pos-flag"> {t("adm.pos.sales.st.voidAsked")}</small> : null}
           {/* Registrada con datos pendientes (sin contar el saldo, que tiene su columna). */}
           {pendingOf(s).length ? <small className="pos-flag pos-flag-missing" title={pendingOf(s).map((k) => t(`adm.pos.missing.${k}`)).join(" · ")}> {t("adm.pos.missing.flag", { n: pendingOf(s).length })}</small> : null}
@@ -316,6 +329,9 @@ export default function PosSales({ me, params }) {
       text: (s) => `${statusText(s)}${s.void_requested_at && s.status !== "voided" ? ` · ${t("adm.pos.sales.st.voidAsked")}` : ""}${pendingOf(s).length ? ` · ${t("adm.pos.missing.flag", { n: pendingOf(s).length })}` : ""}`,
     },
   ], [t, lang, isAll, termById, storeById, hasEcon, hasCommission]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Tarjeta móvil de 3 niveles: título = cliente, cifra clave = saldo, el resto es meta.
+  const LEVEL = { customer: 1, balance: 2 };
+  const cols = useMemo(() => baseCols.map((c) => ({ ...c, level: LEVEL[c.key] ?? 3 })), [baseCols]); // eslint-disable-line react-hooks/exhaustive-deps
   const columns = useColumns("pos-sales", cols);
   const totals = { total: sums.total, discount: sums.discount || null, paid: sums.paid, balance: sums.balance || null, cost: sums.cost, profit: sums.profit, margin_pct: sums.margin_pct, commission: sums.commission };
 
@@ -344,12 +360,20 @@ export default function PosSales({ me, params }) {
     };
   };
 
-  if (state === "error" && !ctx) return <div className="adm-section"><div className="adm-demo-banner">{t("adm.err.pos.generic")}</div></div>;
+  if (ctxFailed && !ctx) return <div className="adm-section"><ErrorState error={new Error("adm.err.pos.generic")} onRetry={() => { setCtxFailed(false); posContext().then(setCtx).catch(() => setCtxFailed(true)); }} /></div>;
 
   return (
     <div className="adm-section pos">
-      <div className="adm-head-row"><h2>{t("adm.tab.possales")}</h2></div>
-      <p className="adm-sub">{ctx && !ctx.is_admin && ctx.role === "seller" ? t("adm.pos.sales.subSeller") : t("adm.pos.sales.sub")}</p>
+      <PageHeader title={t("adm.tab.possales")} icon="receipt" subtitle={ctx && !ctx.is_admin && ctx.role === "seller" ? t("adm.pos.sales.subSeller") : t("adm.pos.sales.sub")}
+        actions={pastMonth && pastMonth < todayYmd().slice(0, 7) ? <AddLateTicketButton me={who} go={go} month={pastMonth} storeId={store} from={{ tab: "possales" }} /> : null} />
+      <KpiRow loading={!ctx || q.loading} dim={q.dim} more={false} label={t("adm.tab.possales")} items={[
+        { key: "n", label: t("adm.scr.count"), value: noData ? "—" : sums.n },
+        { key: "t", label: t("adm.scr.total"), value: noData ? "—" : money(sums.total, "usd", lang), size: "lg" },
+        { key: "b", label: t("adm.scr.balance"), value: noData ? "—" : money(sums.balance, "usd", lang), tone: !noData && sums.balance > 0 ? "warn" : "none" },
+        { key: "v", label: t("adm.scr.voided"), value: noData ? "—" : sums.voided },
+      ]} />
+      {q.status === "error" && <ErrorState error={q.error} onRetry={q.retry} />}
+      {q.stale && <ErrorState stale compact error={q.error} onRetry={q.retry} />}
       <div className="adm-card pos-filters">
         {/* Filtrar por punto de venta solo tiene sentido si hay más de uno (un vendedor tiene el suyo fijo). */}
         {terminals.length > 1 && (
@@ -384,22 +408,22 @@ export default function PosSales({ me, params }) {
         </div>
       </div>
       {isAdmin && showDeleted && (
-        <Accordion id="possales-deleted" icon="trash" title={t("adm.pos.sales.showDeleted")} defaultOpen>
-          <DeletedSales store={store} storeById={storeById} onRestored={() => setTick((n) => n + 1)} />
-        </Accordion>
+        <Section title={t("adm.pos.sales.showDeleted")} icon="trash" level={3}>
+          <DeletedSales store={store} storeById={storeById} onRestored={() => q.refresh()} />
+        </Section>
       )}
-      <Accordion id="possales" icon="receipt" title={t("adm.scr.sales")} summary={summary} defaultOpen bodyClassName="scr-acc-table">
+      <Section title={t("adm.scr.sales")} icon="receipt" level={3} flush>
         <DataTable
           id="pos-sales" cols={cols} columns={columns} rows={rows} rowKey="id" totals={totals} totalsLabel={t("adm.tbl.total")}
-          defaultSort={{ key: "created_at", dir: "desc" }} loading={state === "loading"} emptyText={t("adm.pos.sales.empty")} emptyIcon="receipt"
+          defaultSort={{ key: "created_at", dir: "desc" }} loading={q.loading} skeleton refreshing={q.dim} cards emptyText={t("adm.pos.sales.empty")} emptyIcon="receipt"
           onRowClick={(s) => sp.open(s.id)} rowTitle={t("adm.sd.openHint")} activeKey={sp.saleId} rowClass={(s) => (s.status === "voided" ? "muted" : "")}
-          maxHeight="62vh" dense
+          dense pageSize={25} pageSizes={[25, 50, 100]}
           right={<ExportMenu title={t("adm.tab.possales")} name="ventas-tienda" report={report} />}
         >
           {econVisible && details.status === "loading" && <span className="dt-loading">{t("adm.tbl.completing")}</span>}
           {econVisible && (details.status === "partial" || details.status === "error") && <span className="dt-loading" title={t("adm.tbl.partial")}>{t("adm.tbl.partial")}</span>}
         </DataTable>
-      </Accordion>
+      </Section>
       {sp.panel}
     </div>
   );

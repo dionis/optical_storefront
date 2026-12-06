@@ -1,3 +1,9 @@
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Qué es: Gráficas SVG del panel, sin librerías: barras, líneas/tendencia, dona, cascada y tarjetas KPI con animación de
+//         entrada y tooltips. Colores desde --adm-chart-* (claro/oscuro). Las usan Ejecutivo, Panel de ventas y el panel
+//         del vendedor.
+// Usa: i18n/LanguageContext.jsx
+// Lo usan: AiUsage.jsx, CashReport.jsx, Executive.jsx, ExecutiveCosts.jsx, ExecutiveHub.jsx, SalesBoard.jsx
 import { useEffect, useState, useRef, useId } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 
@@ -39,7 +45,7 @@ const PALETTE = [
 
 const FONT = 'var(--adm-font, "Manrope", system-ui, sans-serif)';
 const DISPLAY = 'var(--adm-display, "Fraunces", Georgia, serif)';
-const AXIS_FS = 11;           // axis / label text, never below 11 px
+const AXIS_FS = 12;           // axis / label text, never below 12 px
 const LINE_W = 1.5;           // series stroke
 const BAR_FRAC = 0.6;         // bar width as a fraction of its slot
 const HAIR = { strokeWidth: 1, vectorEffect: "non-scaling-stroke" }; // gridlines stay 1 px whatever the scale
@@ -201,6 +207,10 @@ export function kpiDelta(cur, prev, { kind = "count", invert = false, lang = "es
   return { value, pct, good, zero, text };
 }
 
+/**
+ * Componente React `KpiCard`. Props: label, value, delta, deltaGood, icon, sub, onClick, hint. El contexto,
+ * los datos y las reglas están en la cabecera de este archivo.
+ */
 export function KpiCard({ label, value, delta, deltaGood, icon, sub, onClick, hint }) {
   // `delta` puede ser el objeto de kpiDelta() o, como antes, un texto con `deltaGood`.
   const obj = delta && typeof delta === "object" ? delta : null;
@@ -243,7 +253,7 @@ export function KpiCard({ label, value, delta, deltaGood, icon, sub, onClick, hi
         <span
           className="cx-kpi-label"
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 800,
             letterSpacing: "0.06em",
             textTransform: "uppercase",
@@ -282,7 +292,7 @@ export function KpiCard({ label, value, delta, deltaGood, icon, sub, onClick, hi
               display: "inline-flex",
               alignItems: "center",
               gap: 3,
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: 700,
               padding: "1px 7px",
               borderRadius: 999,
@@ -296,7 +306,7 @@ export function KpiCard({ label, value, delta, deltaGood, icon, sub, onClick, hi
           </span>
         ) : null}
         {sub ? (
-          <span style={{ fontSize: 11.5, color: BRAND.muted }}>{sub}</span>
+          <span style={{ fontSize: 12, color: BRAND.muted }}>{sub}</span>
         ) : null}
       </div>
     </div>
@@ -316,6 +326,10 @@ function barPath(x, y0, y1, w, r) {
   return `M${x},${y0} V${y1 + s * c} Q${x},${y1} ${x + c},${y1} H${x + w - c} Q${x + w},${y1} ${x + w},${y1 + s * c} V${y0} Z`;
 }
 
+/**
+ * Componente React `TrendChart`. Props: labels, series, height, format, axisFormat, tipExtra, forceLines. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export function TrendChart({ labels, series, height = 260, format = fmt, axisFormat, tipExtra, forceLines = false }) {
   const { t } = useLang();
   const wrap = useRef(null);
@@ -365,12 +379,12 @@ export function TrendChart({ labels, series, height = 260, format = fmt, axisFor
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={padL} x2={W - padR} y1={yAt(v)} y2={yAt(v)} stroke={v === 0 ? "var(--adm-faint, #c9cdd4)" : BRAND.line} {...HAIR} />
-                <text x={padL - 8} y={yAt(v) + 4} textAnchor="end" fontSize="11" fill={BRAND.muted}>{axis(v)}</text>
+                <text x={padL - 8} y={yAt(v) + 4} textAnchor="end" fontSize="12" fill={BRAND.muted}>{axis(v)}</text>
               </g>
             ))}
             {hover !== null && <rect x={padL + band * hover} y={padT} width={band} height={plotH} fill={BRAND.soft} />}
             {labels.map((l, i) => (i % step === 0 ? (
-              <text key={i} x={xAt(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={BRAND.muted}>{l}</text>
+              <text key={i} x={xAt(i)} y={H - 8} textAnchor="middle" fontSize="12" fill={BRAND.muted}>{l}</text>
             ) : null))}
             {bars && labels.map((_, i) => {
               const groupW = Math.min(band * BAR_FRAC, series.length * 30);
@@ -720,7 +734,7 @@ export function DonutChart({ data, height = 220, size = 180, iconByLabel, onSele
               x={cx}
               y={cy - S * 0.11}
               textAnchor="middle"
-              fontSize="11"
+              fontSize="12"
               fontWeight="600"
               fill={BRAND.muted}
               style={{ textTransform: "uppercase", letterSpacing: "0.04em" }}
@@ -743,7 +757,7 @@ export function DonutChart({ data, height = 220, size = 180, iconByLabel, onSele
               x={cx}
               y={cy + S * 0.15}
               textAnchor="middle"
-              fontSize="11"
+              fontSize="12"
               fontWeight="600"
               fill={BRAND.muted}
             >
@@ -766,7 +780,7 @@ export function DonutChart({ data, height = 220, size = 180, iconByLabel, onSele
               x={cx}
               y={cy + S * 0.12}
               textAnchor="middle"
-              fontSize="11"
+              fontSize="12"
               fill={BRAND.muted}
             >
               Total
@@ -1010,13 +1024,13 @@ export function Funnel({ steps, height, rowHeight }) {
                 }}
               >
                 {wpct >= 14 ? (
-                  <span style={{ color: "#fff", fontSize: 11, fontWeight: 700, textShadow: "0 1px 1px rgba(0,0,0,.25)" }}>
+                  <span style={{ color: "#fff", fontSize: 12, fontWeight: 700, textShadow: "0 1px 1px rgba(0,0,0,.25)" }}>
                     {fmt(r.value)}
                   </span>
                 ) : null}
               </div>
               {wpct < 14 ? (
-                <span style={{ position: "absolute", left: `calc(${wpct}% + 6px)`, top: "50%", transform: "translateY(-50%)", fontSize: 11, fontWeight: 700, color: BRAND.ink, pointerEvents: "none" }}>
+                <span style={{ position: "absolute", left: `calc(${wpct}% + 6px)`, top: "50%", transform: "translateY(-50%)", fontSize: 12, fontWeight: 700, color: BRAND.ink, pointerEvents: "none" }}>
                   {fmt(r.value)}
                 </span>
               ) : null}
@@ -1027,7 +1041,7 @@ export function Funnel({ steps, height, rowHeight }) {
                     right: 8,
                     top: "50%",
                     transform: "translateY(-50%)",
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     color: "var(--adm-red-dark, #b02a37)",
                     background: "var(--adm-surface, rgba(255,255,255,0.9))",
@@ -1191,7 +1205,7 @@ export function WeekdayChart({ data, height = 230 }) {
                 <rect x={cx + 1} y={y(d.orders)} width={bw} height={PT + ih - y(d.orders)} rx={Math.min(3, bw / 2)}
                   fill={BRAND.accent} opacity={hi < 0 || hovered ? 0.85 : 0.5}
                   style={{ transformBox: "fill-box", transformOrigin: "bottom", transition: "opacity .15s ease", animation: `cxGrowUp .7s cubic-bezier(.2,.85,.25,1) ${i * 45 + 60}ms both` }} />
-                {isBest && <text x={cx} y={Math.min(y(d.access), y(d.orders)) - 4} textAnchor="middle" fontSize="11" fill="var(--adm-gold-dark, #8a5a0c)">★</text>}
+                {isBest && <text x={cx} y={Math.min(y(d.access), y(d.orders)) - 4} textAnchor="middle" fontSize="12" fill="var(--adm-gold-dark, #8a5a0c)">★</text>}
                 <text x={cx} y={H - 20} textAnchor="middle" fontSize={AXIS_FS} fill={hovered || isBest ? BRAND.ink : BRAND.muted} fontWeight={hovered || isBest ? "700" : "600"}>{d.label}</text>
                 <text x={cx} y={H - 6} textAnchor="middle" fontSize={AXIS_FS} fill={BRAND.muted}>{convOf(d)}</text>
               </g>
@@ -1289,7 +1303,7 @@ export function CompareBarChart({ data, height = 220, format = (v) => `$${fmt(v)
                   {r.cost > 0 && <path d={barPath(x1, y(0), y(r.cost), bw, 3)} fill={cCost} opacity={hi < 0 || hovered ? 0.92 : 0.5}
                     style={{ transition: "opacity .15s ease", animation: `cxGrowUp .7s cubic-bezier(.2,.85,.25,1) ${i * 25 + 50}ms both`, transformBox: "fill-box", transformOrigin: "bottom" }} />}
                   {showP && (r.sales > 0 || r.cost > 0) && (
-                    <text x={cx(i)} y={Math.max(9, top - 4)} textAnchor="middle" fontSize="10" fontWeight={hovered ? "800" : "700"} fill={neg ? "var(--adm-red-dark, #b02a37)" : hovered ? BRAND.ink : BRAND.muted} style={{ fontVariantNumeric: "tabular-nums" }}>{pctText(r.pct)}</text>
+                    <text x={cx(i)} y={Math.max(9, top - 4)} textAnchor="middle" fontSize="12" fontWeight={hovered ? "800" : "700"} fill={neg ? "var(--adm-red-dark, #b02a37)" : hovered ? BRAND.ink : BRAND.muted} style={{ fontVariantNumeric: "tabular-nums" }}>{pctText(r.pct)}</text>
                   )}
                   {showAxis(i) && <text x={cx(i)} y={H - 6} textAnchor={i === n - 1 && n > 1 ? "end" : i === 0 ? "start" : "middle"} fontSize={AXIS_FS} fill={hovered ? BRAND.ink : BRAND.muted} fontWeight={hovered ? "700" : "400"}>{r.label}</text>}
                 </g>

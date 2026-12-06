@@ -24,28 +24,32 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     const [all, methods, settings] = await Promise.all([listEstablishments(req.scope), listPaymentMethods(req.scope), getPosSettings(req.scope)]);
     const counter = scope.role === "seller" && !scope.is_admin ? scope.seller ?? null : null;
     const sellerBlock = sellerTillProblem(scope, counter?.establishment_id ?? null, counter?.terminal_id ?? null);
-    const stores = [];
-    for (const s of sellerBlock ? [] : sellableStores(scope, all)) {
-      if (counter && s.id !== counter.establishment_id) continue;
-      const terminals = (await ensureTerminal(req.scope, s, actorId)).filter((t) => t.is_active && (!counter || t.id === counter.terminal_id));
-      stores.push({
-        id: s.id,
-        code: s.code,
-        name: s.name,
-        color: s.color,
-        // "online" = THE online store: the only one whose sales need the patient's email.
-        kind: s.kind,
-        terminals,
-        payment_methods: methods.filter((m) => acceptedAt(m, s.id)).map((m) => m.code),
-        // Opening hours (lib/store-hours.ts): the till warns when a sale is rung up outside them.
-        hours: s.hours,
-        // The promotions running in this store today (lib/promotions.ts): the seller picks one for the sale.
-        promotions: (await livePromotions(req.scope, s.id)).map((p) => ({
-          id: p.id, name: p.name, description: p.description, kind: p.kind, pct: p.pct, buy_qty: p.buy_qty, get_qty: p.get_qty,
-          min_total: p.min_total_cents === null ? null : p.min_total_cents / 100, min_purchases: p.min_purchases, value: p.value_cents === null ? null : p.value_cents / 100, ends_on: p.ends_on,
-        })),
-      });
-    }
+    // T20: every store's tills and running promotions are read together (they were awaited one store at a time,
+    // and within a store one after the other). Same stores, same order, same content.
+    const visible = (sellerBlock ? [] : sellableStores(scope, all)).filter((s) => !counter || s.id === counter.establishment_id);
+    const stores = await Promise.all(
+      visible.map(async (s) => {
+        const [allTerminals, promos] = await Promise.all([ensureTerminal(req.scope, s, actorId), livePromotions(req.scope, s.id)]);
+        const terminals = allTerminals.filter((t) => t.is_active && (!counter || t.id === counter.terminal_id));
+        return {
+          id: s.id,
+          code: s.code,
+          name: s.name,
+          color: s.color,
+          // "online" = THE online store: the only one whose sales need the patient's email.
+          kind: s.kind,
+          terminals,
+          payment_methods: methods.filter((m) => acceptedAt(m, s.id)).map((m) => m.code),
+          // Opening hours (lib/store-hours.ts): the till warns when a sale is rung up outside them.
+          hours: s.hours,
+          // The promotions running in this store today (lib/promotions.ts): the seller picks one for the sale.
+          promotions: promos.map((p) => ({
+            id: p.id, name: p.name, description: p.description, kind: p.kind, pct: p.pct, buy_qty: p.buy_qty, get_qty: p.get_qty,
+            min_total: p.min_total_cents === null ? null : p.min_total_cents / 100, min_purchases: p.min_purchases, value: p.value_cents === null ? null : p.value_cents / 100, ends_on: p.ends_on,
+          })),
+        };
+      })
+    );
     res.json({
       role: scope.role,
       is_admin: scope.is_admin,

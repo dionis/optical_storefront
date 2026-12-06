@@ -1,6 +1,9 @@
 // Demo seed data for the admin dashboard, so charts are populated from day 1.
 // Clearly labelled as demo; the owner can clear it from the panel once real data flows.
 // Data model matches analytics.js: daily funnel buckets + individual order records.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: data/cases.js, data/products.js
+// Lo usan: analytics.js
 import { PRODUCTS } from "../data/products.js";
 import { CASES } from "../data/cases.js";
 
@@ -17,6 +20,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 const NAMES = [["María", "González"], ["Juan", "Pérez"], ["Ana", "Rodríguez"], ["Luis", "Martínez"], ["Carla", "Sánchez"], ["Pedro", "Ramírez"], ["Sofía", "Torres"], ["Diego", "Flores"], ["Elena", "Díaz"], ["Jorge", "Cruz"], ["Rosa", "Morales"], ["Iván", "Reyes"]];
 const CITIES = [["Katy, TX", "Fry Rd", "us", "USPS/UPS"], ["Houston, TX", "Main St", "us", "USPS/UPS"], ["Miami, FL", "Ocean Dr", "us-exp", "FedEx"], ["La Habana", "Calle 23", "cuba", "Consignataria"], ["CDMX", "Reforma", "mx", "DHL"], ["Bogotá", "Cra 7", "latam", "DHL/FedEx"]];
 
+/** Genera pedidos y contadores de demostración (determinista: la misma semilla da los mismos datos). */
 export function generateDemo(days = 90) {
   const rnd = mulberry32(20260722);
   const frames = PRODUCTS.slice(0, 120);

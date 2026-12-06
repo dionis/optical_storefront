@@ -1,5 +1,13 @@
 // Receta del punto de venta (PosRx.jsx, rxRules.js): tipo de receta, cuadrícula
 // compacta OD/OI, reglas optométricas y la graduación que el paciente usa hoy.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 55 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pos.* (52), rx.warn.* (3).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: rxRules.js, PosRx.jsx, pos/StepRx.jsx, PosSale.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.pos.rx.type": "Tipo de receta",
