@@ -1370,3 +1370,9 @@ adm.wsc.err.offline
 - La vista Reglas y comisiones de Productos y precios no se pinta con el simulador (falta `commissions`), así que el cambio de `FramesSection` solo está verificado por compilación.
 - `PosNav` no se tocó (21/21 visible).
 - A 1280x720 (no es objetivo) quedan sobre 1,6: statement 1,97, costs 2,00, profile 2,03, storestatus 1,93, salesboard 1,91, reconcile 1,88.
+
+## F13. Lo que queda
+- Pantallas con cifras que aún NO abren la ventana común: Caja, Cobros pendientes y Antigüedad, Costos por tienda, Mi panel del vendedor, Rentabilidad, Vendedores, Referidos y Promociones (el registro y `useDetail` ya están; falta engancharlas una a una). Estado de cuenta (documento imprimible) queda fuera por diseño.
+- Desplazamiento (C1/C2): Bitácora, Seguridad y Mi panel del vendedor en teléfono, y las ocho pantallas a 1280×720, no se tocaron en F13.
+- Paginación de las listas de «Ahora mismo» con más de 50 filas: lógica escrita, no ejercitada con el simulador (sus listas son de 21 filas como máximo).
+- Con el servidor desplegado: repetir «Ahora mismo» contra la ruta real (hoy solo el simulador) y comprobar el Panel de ventas con `waterfall` real.

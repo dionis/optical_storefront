@@ -159,3 +159,13 @@ Componentes y reglas nuevos (todos en `src/admin/ui/`, estilos con tokens; regla
 **Otras pantallas:** `<DetailModal open onClose icon title figure delta context how exportReport full>` + bloques; sin registro si es una sola ventana.
 
 Verificado con `harness/panel-mock/f12-ejecutivo.mjs` (sin desplazamiento, cifra = total, teclado, peticiones, recarga con `d`).
+
+
+## F13. Ventana de detalle común: «toda cifra se abre»
+
+- **Un solo estándar.** `ui/DetailModal` (cabecera con cifra + «tienda · período (hora de Texas)» + «Cómo se calcula» + exportar; cuerpo con desplazamiento propio; pie fijo con «Abrir en pantalla completa») y un **registro común** `src/admin/detail/`: `registry.jsx` (entradas declarativas: 12 KPI, 6 secciones, «Ahora mismo», cuadre), `useDetailContext.jsx` (las lecturas del Ejecutivo, con `scope` {from, to, storeId, label} opcional), `DetailHost.jsx` (`useDetail`: `dt.card(spec)` + `dt.render()`) y `bodies/*` (los cuerpos, cargados al abrir). La misma cifra abre la misma ventana desde cualquier pantalla.
+- **Cómo la usa una pantalla** (3 líneas): `const dt = useDetail({ me, go })`; a cada tarjeta `...dt.card({ id, key, figure, raw, scope, how, why, full })`; `{dt.render()}` al final. `key` = entrada del registro (sales, net, cost, profit, margin, contribution, paid, balance, cashNet, count, units, ticket); sin `key` ni `Body` la ventana dice por qué no hay desglose (`why`).
+- **Regla de exactitud.** El cuerpo solo se pinta si su cifra, con la tienda y el período de la tarjeta, es la de la tarjeta al centavo (`raw`); si no, `DetailNoExact` (cifra + cómo se calcula + pantalla completa). Nunca un desglose aproximado. Una pantalla con filtros propios (vendedor, producto, método de pago…) pasa sin `key`.
+- **Piezas nuevas:** `DetailTable` (tabla estándar de la ventana; `total` opcional: se omite solo con lista parcial; `total.inline` para «N ventas · $X»), `exactly(parts, figure)`. Listas largas: paginadas de 50 en 50 (Anterior/Siguiente), con el Total del conjunto completo.
+- **«Ahora mismo»** (seis casillas con lista): `GET /admin/pos/start-map/detail` (`count` y `amount_cents` del conjunto completo = la cifra de la casilla); `partial:true` → aviso y sin Total; 404 (servidor sin la ruta) → «sin desglose», sin error. La ruta es MEMORY_ONLY (pacientes).
+- **Ganancia:** cuando la respuesta de `/admin/sales-analytics/insights` trae `waterfall` en total, serie y filas, el Panel de ventas rotula «Ganancia bruta» (cascada) y usa el costo de la cascada; si falta en algún punto queda el rótulo «antes de reserva».

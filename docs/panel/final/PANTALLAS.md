@@ -68,6 +68,9 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 ---
 
 <a id="reconcile"></a>
+
+- **Ahora mismo (F13):** las seis casillas listan sus filas exactas con la ruta `start-map/detail` (paginadas, Total = cifra); sin la ruta (404) muestran cifra + cómo se calcula.
+
 ## Cuadre (`reconcile`)
 
 - **Archivo:** `src/admin/Reconcile.jsx` · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin
@@ -151,6 +154,9 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 ---
 
 <a id="salesboard"></a>
+
+- **Detalle (F13):** las ocho tarjetas se abren en la ventana común. Hoy, Esta semana (lunes → hoy) y Este mes abren «Ventas» de esa tienda y ese tramo; Saldos por cobrar, Aprobaciones y Listos para entregar abren su lista exacta; Anulaciones y Aseguradoras explican por qué no hay desglose.
+
 ## Panel de ventas (`salesboard`)
 
 - **Archivo:** `src/admin/SalesBoard.jsx` · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin, supervisor, encargado
@@ -168,6 +174,9 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 ---
 
 <a id="pos"></a>
+
+- **Detalle (F13):** cada cifra abre la ventana común (Ventas, N.º de ventas, Ticket, Unidades, Costo y, con `waterfall`, Ganancia bruta y su %). Con un filtro propio (vendedor, producto, método de pago, categoría o receta) no hay desglose aproximado. Descuentos, Comisión, Por cobrar y Aseguradoras explican por qué no lo hay. Con cascada del servidor la ganancia se rotula «Ganancia bruta».
+
 ## Nueva venta (`pos`)
 
 - **Archivo:** `src/admin/PosSale.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin, supervisor, encargado, vendedor
@@ -312,6 +321,9 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 ---
 
 <a id="statement"></a>
+
+- **Detalle (F13):** sus cinco cifras abren la ventana común; Ingresos y Costo solo muestran desglose si coinciden con las del Ejecutivo; Gastos, Utilidad e Impuesto explican por qué no lo hay.
+
 ## Estado de cuenta (`statement`)
 
 - **Archivo:** `src/admin/StoreStatement.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin, supervisor, encargado
