@@ -164,7 +164,7 @@ export function lateCandidatesQuery(pg: Knex, args: { from: string; to: string; 
 }
 
 /** Names for «who recorded it»: the name the person gave in «Mi perfil», else the account's, else a seller's. */
-async function staffNames(container: MedusaContainer, pg: Knex, ids: string[]): Promise<Map<string, string>> {
+export async function staffNames(container: MedusaContainer, pg: Knex, ids: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!ids.length) return out;
   const profiles = await profilesByUser(container, ids).catch(() => new Map());

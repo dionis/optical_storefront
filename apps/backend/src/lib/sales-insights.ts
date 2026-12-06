@@ -10,6 +10,16 @@
  *   `allocateCents` reparte por mayor resto.
  * Quién lo usa: /admin/sales-analytics/{sales,insights}, /admin/sellers/stats, /admin/referrals/stats, /admin/pos/cash-report,
  *   /admin/finance/{receivables-aging,reconcile}, start-map.ts y store-pnl.ts.
+ * F14 (6-dic-2026) — cascada por fila: CADA fila de CADA dimensión (`rows`, `breakdowns[dim].rows`), cada punto de la serie
+ *   (`series[].waterfall`) y el total llevan `waterfall` (lib/finance-waterfall.ts: Venta bruta − impuesto = Ingreso neto − Costo de
+ *   lo vendido = Ganancia bruta − Gastos variables = Margen de contribución; los gastos fijos NO se reparten por fila). La cascada de
+ *   una fila es la SUMA, en centavos enteros, de las partes de sus líneas; los redondeos (comisión por línea, cuota de pedido, reglas
+ *   de %, tarifa, envío, costo manual, artículos «por venta») ya se repartieron entre las líneas de cada pedido por MAYOR RESTO
+ *   (`allocate`, orden de índice como desempate: determinista) ANTES de agrupar. Por eso agrupar no redondea nada y se cumple:
+ *     Σ filas de una dimensión (+ `rest`, las filas que pasan de MAX_ROWS) = cascada total = suma de la serie, al centavo.
+ *   `payment_method` NO es una partición (una venta pagada de dos maneras cuenta en ambos métodos): `partition: false`.
+ *   `rowsWaterfall` hace esa suma; /admin/finance/reconcile la compara con el total (camino `insights_by_seller`).
+ * Pruebas: tests/sales-insights-waterfall.test.ts.
  */
 import { commissionResolverOf } from "./commission-pct";
 import { loadDefaultCommissionPct } from "./store-cost-toggle";
@@ -27,7 +37,7 @@ import { applyFilter, previousPeriod, type AnalyticsFilter, type Breakdown, type
 import { hasPrivilege } from "./staff-profile";
 import { loadCostOverrides } from "./finance-waterfall-data";
 import { loadShippingByOrder } from "./financial-statement";
-import { commissionCents, gatewayFeeCents, gatewayOf, percentRuleCents, percentRulesOf, addParts, emptyParts, redactWaterfall, waterfallDollars, allocate, type PercentRulePart, type Waterfall, type WaterfallParts } from "./finance-waterfall";
+import { commissionCents, gatewayFeeCents, gatewayOf, percentRuleCents, percentRulesOf, addParts, emptyParts, redactWaterfall, sumWaterfalls, waterfallDollars, allocate, type PercentRulePart, type Waterfall, type WaterfallParts } from "./finance-waterfall";
 import { profilesByUser } from "./staff-profile-data";
 import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
 import { tenant } from "./tenant";
@@ -547,6 +557,36 @@ function add(t: Tally, l: InsightLine, e: LineEconomics): void {
   t.orders.add(l.order_id);
 }
 
+/** Adds tally `b` into `a` (F14: the groups beyond MAX_ROWS become one `rest`). Orders join as a set; every sum is plain integer cents. */
+function mergeTally(a: Tally, b: Tally): void {
+  a.sales += b.sales;
+  a.net += b.net;
+  a.tax += b.tax;
+  a.cost += b.cost;
+  a.fee += b.fee;
+  a.commission += b.commission;
+  a.profit += b.profit;
+  a.paid += b.paid;
+  a.balance += b.balance;
+  a.units += b.units;
+  a.wf.gross += b.wf.gross;
+  a.wf.tax += b.wf.tax;
+  a.wf.cogs += b.wf.cogs;
+  a.wf.commission += b.wf.commission;
+  a.wf.fee += b.wf.fee;
+  a.wf.perSale += b.wf.perSale;
+  a.wf.exOwn += b.wf.exOwn;
+  a.wf.exNo += b.wf.exNo;
+  a.wf.frameSk += b.wf.frameSk;
+  a.wf.frameSkSales += b.wf.frameSkSales;
+  for (const r of b.wf.rules.values()) {
+    const cur = a.wf.rules.get(r.key);
+    if (cur) cur.cents += r.cents;
+    else a.wf.rules.set(r.key, { ...r });
+  }
+  for (const o of b.orders) a.orders.add(o);
+}
+
 function figures(t: Tally): Figures {
   const d = (v: number) => v / 100;
   const count = t.orders.size;
@@ -617,6 +657,8 @@ export interface InsightPoint {
   commission: number;
   count: number;
   units: number;
+  /** F14: the cascade of the bucket (same lines, same rules as `rows`); redacted like the rest. */
+  waterfall: Waterfall;
 }
 
 export interface CompareSeries {
@@ -626,12 +668,30 @@ export interface CompareSeries {
   sales: number[];
   profit: number[];
   commission: number[];
+  /** F14: gross profit (cascade line 5) and contribution margin (line 7) per bucket, aligned with `series`; zeros without profit access. */
+  gross_profit: number[];
+  contribution: number[];
+}
+
+/** F14: the groups of a dimension beyond `MAX_ROWS` (not listed as rows), added up so the rows still sum to the total. */
+export interface InsightRest {
+  groups: number;
+  sales: number;
+  count: number;
+  waterfall: Waterfall;
 }
 
 export interface InsightBreakdown {
   rows: InsightRow[];
   /** The leaders of the dimension over time, aligned with `series`. */
   compare: CompareSeries[];
+  /**
+   * F14: whether the rows PARTITION the lines (each line in exactly one row). False for `payment_method`: a sale paid two ways is
+   * in both methods, so its rows add up to more than the total. When true, Σ `rows[].waterfall` + `rest.waterfall` = `totals.waterfall`.
+   */
+  partition: boolean;
+  /** F14: what the groups past MAX_ROWS add up to; null when every group is a row. */
+  rest: InsightRest | null;
 }
 
 export interface Insights {
@@ -692,7 +752,7 @@ export function buildInsights(input: {
   const order = bucketsOf(input.from, input.to, grain, buckets.keys());
   const series = order.map((bucket) => {
     const f = figures(buckets.get(bucket) ?? newTally());
-    return { bucket, ...(grain === "week" ? { start: weekStart(bucket) } : {}), sales: f.sales, profit: f.profit, commission: f.commission, count: f.count, units: f.units };
+    return { bucket, ...(grain === "week" ? { start: weekStart(bucket) } : {}), sales: f.sales, profit: f.profit, commission: f.commission, count: f.count, units: f.units, waterfall: f.waterfall as Waterfall };
   });
 
   const breakdownOf = (dim: Breakdown, groups: Map<string | null, Group>): InsightBreakdown => {
@@ -705,6 +765,14 @@ export function buildInsights(input: {
     };
     const sumSales = [...groups.values()].reduce((s, g) => s + g.tally.sales, 0) || 1;
     const ranked = [...groups.entries()].sort((a, b) => b[1].tally.sales - a[1].tally.sales);
+    // F14: the groups past MAX_ROWS are not rows but still part of the total: they travel together as `rest`.
+    let rest: InsightRest | null = null;
+    if (ranked.length > MAX_ROWS) {
+      const t = newTally();
+      for (const [, g] of ranked.slice(MAX_ROWS)) mergeTally(t, g.tally);
+      const f = figures(t);
+      rest = { groups: ranked.length - MAX_ROWS, sales: f.sales, count: f.count, waterfall: f.waterfall as Waterfall };
+    }
     const rows = ranked.slice(0, MAX_ROWS).map(([key, g]) => ({
       ...figures(g.tally),
       key,
@@ -722,9 +790,11 @@ export function buildInsights(input: {
           sales: points.map((p) => p.sales),
           profit: points.map((p) => p.profit),
           commission: points.map((p) => p.commission),
+          gross_profit: points.map((p) => p.waterfall?.gross_profit ?? 0),
+          contribution: points.map((p) => p.waterfall?.contribution ?? 0),
         };
       });
-    return { rows, compare };
+    return { rows, compare, partition: dim !== "payment_method", rest };
   };
   const breakdowns: Partial<Record<Breakdown, InsightBreakdown>> = {};
   for (const dim of dims) breakdowns[dim] = breakdownOf(dim, groupsOf.get(dim)!);
@@ -744,6 +814,22 @@ export function buildInsights(input: {
     cost_rules_missing: input.costRulesMissing,
     truncated: input.truncated,
   };
+}
+
+/**
+ * F14: the cascade the rows of a dimension add up to — Σ `rows[].waterfall` plus `rest` — in integer cents. When the dimension
+ * partitions the lines (`partition`) it IS the period's total cascade (`totals.waterfall`), to the cent; for `payment_method` it is
+ * larger (a sale paid two ways is in both rows). /admin/finance/reconcile compares it with the total (`insights_by_seller`). Pure.
+ */
+export function rowsWaterfall(b: Pick<InsightBreakdown, "rows" | "rest">): Waterfall {
+  const list = b.rows.map((r) => r.waterfall).filter((w): w is Waterfall => Boolean(w));
+  if (b.rest) list.push(b.rest.waterfall);
+  return sumWaterfalls(list, { manualIncluded: false, source: "sale_fact" });
+}
+
+/** F14: the cascade the buckets of the series add up to (Σ `series[].waterfall`); equals `totals.waterfall`. Pure. */
+export function seriesWaterfall(series: ReadonlyArray<Pick<InsightPoint, "waterfall">>): Waterfall {
+  return sumWaterfalls(series.map((p) => p.waterfall), { manualIncluded: false, source: "sale_fact" });
 }
 
 export interface InsightAccess {
@@ -780,15 +866,18 @@ export function redactInsights(data: Insights, access: InsightAccess): Insights 
     ...(f.waterfall ? { waterfall: redactWaterfall(f.waterfall, access) } : {}),
   });
   const zeros = (v: number[], allowed: boolean) => (allowed ? v : v.map(() => 0));
-  const compare = (list: CompareSeries[]) => list.map((c) => ({ ...c, profit: zeros(c.profit, access.profit), commission: zeros(c.commission, access.commission) }));
+  const compare = (list: CompareSeries[]) =>
+    list.map((c) => ({ ...c, profit: zeros(c.profit, access.profit), commission: zeros(c.commission, access.commission), gross_profit: zeros(c.gross_profit ?? [], access.profit), contribution: zeros(c.contribution ?? [], access.profit) }));
   const breakdowns: Partial<Record<Breakdown, InsightBreakdown>> = {};
-  for (const [dim, b] of Object.entries(data.breakdowns ?? {}) as Array<[Breakdown, InsightBreakdown]>) breakdowns[dim] = { rows: b.rows.map(figure), compare: compare(b.compare) };
+  for (const [dim, b] of Object.entries(data.breakdowns ?? {}) as Array<[Breakdown, InsightBreakdown]>) {
+    breakdowns[dim] = { ...b, rows: b.rows.map(figure), compare: compare(b.compare), rest: b.rest ? { ...b.rest, waterfall: redactWaterfall(b.rest.waterfall, access) } : null };
+  }
   return {
     ...data,
     totals: figure(data.totals),
     previous: figure(data.previous),
     rows: data.rows.map(figure),
-    series: data.series.map((p) => ({ ...p, profit: access.profit ? p.profit : 0, commission: access.commission ? p.commission : 0 })),
+    series: data.series.map((p) => ({ ...p, profit: access.profit ? p.profit : 0, commission: access.commission ? p.commission : 0, ...(p.waterfall ? { waterfall: redactWaterfall(p.waterfall, access) } : {}) })),
     compare: compare(data.compare),
     breakdowns,
     missing_cost_lines: access.profit ? data.missing_cost_lines : 0,

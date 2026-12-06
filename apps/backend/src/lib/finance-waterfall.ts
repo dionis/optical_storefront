@@ -10,6 +10,7 @@
  *   del vendedor sale de commission-pct.ts (perfil → ficha del vendedor → % por defecto del dueño); la del cobro, de los pagos
  *   registrados; las reglas de % del dueño se aplican sobre el ingreso neto. `allocate` reparte un total entre partes por MAYOR RESTO
  *   para que la suma de las partes sea exactamente el total, al centavo.
+ * Suma de cascadas: `sumWaterfalls` (F14) suma cascadas ya hechas sin perder un centavo (las filas de un informe suman el total).
  * Quién lo usa: finance-waterfall-data.ts (carga los hechos y arma el contexto), financial-statement.ts, store-pnl.ts,
  *   store-month-statement.ts, pnl-breakdown.ts, sales-insights.ts, store-period.ts y las rutas /admin/costing/summary y
  *   /admin/finance/reconcile (el «juez» que compara Ejecutivo, pedidos y libro).
@@ -247,6 +248,39 @@ export function waterfallDollars(p: WaterfallParts, opts: { manualIncluded?: boo
     manual_included: opts.manualIncluded ?? false,
     ...(opts.source ? { source: opts.source } : {}),
   };
+}
+
+/** The cents of a dollar figure of a Waterfall (they were cents / 100, so this is exact). */
+const cents = (v: number): number => Math.round(v * 100);
+
+/**
+ * The parts (cents) a `Waterfall` was made of: the inverse of `waterfallDollars`. Exact, because every dollar figure of a
+ * Waterfall is a whole number of cents divided by 100. Used to add finished cascades (F14: the rows of a report) without drift. Pure.
+ */
+export function partsOfWaterfall(w: Waterfall): WaterfallParts {
+  return {
+    gross: cents(w.gross),
+    tax: cents(w.tax),
+    cogs: cents(w.cogs),
+    seller_commission: cents(w.variable.seller_commission),
+    payment_fee: cents(w.variable.payment_fee),
+    percent_rules: w.variable.percent_rules.map((r) => ({ key: r.key, label: r.label, cents: cents(r.amount) })),
+    manual: cents(w.variable.manual),
+    fixed: w.fixed === null ? null : cents(w.fixed),
+    per_sale: cents(w.per_sale_total),
+    exempt_own_frame: w.per_sale_exempt_own_frame,
+    exempt_no_frame: w.per_sale_exempt_no_frame,
+    frame_skipped: cents(w.frame_cost_skipped),
+    frame_skipped_sales: w.frame_cost_skipped_sales,
+  };
+}
+
+/**
+ * The cascade that is the SUM of several cascades, to the cent: their parts added in integer cents (percent rules merged by key)
+ * and the derived lines recomputed — never a sum of rounded percentages. `[]` gives the all-zero cascade. Pure.
+ */
+export function sumWaterfalls(list: readonly Waterfall[], opts: { manualIncluded?: boolean; source?: Waterfall["source"] } = {}): Waterfall {
+  return waterfallDollars(sumParts(list.map(partsOfWaterfall)), { manualIncluded: opts.manualIncluded ?? (list.length > 0 && list.every((w) => w.manual_included)), source: opts.source ?? list[0]?.source });
 }
 
 /** What a viewer without profit access may see of a waterfall: the top three lines (and the commission when allowed). */

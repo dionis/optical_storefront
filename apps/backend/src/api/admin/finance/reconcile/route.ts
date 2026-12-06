@@ -7,7 +7,7 @@ import { entityWaterfall, loadLedger, monthsBetween, lastDayOf } from "../../../
 import { matchesStore, scanBoardWindow } from "../../../../lib/order-board";
 import { PosError } from "../../../../lib/pos-data";
 import { posHandler } from "../../../../lib/pos-route";
-import { salesInsights } from "../../../../lib/sales-insights";
+import { rowsWaterfall, salesInsights } from "../../../../lib/sales-insights";
 import { itemsOffByStore } from "../../../../lib/store-per-sale";
 import { costScope } from "../../../../lib/store-costs-route";
 
@@ -18,6 +18,8 @@ import { costScope } from "../../../../lib/store-costs-route";
  *   - `orders`    the cost sheet of each order of the board (Rentabilidad / Pedidos / POS ficha), summed
  *   - `insights`  Ejecutivo (sale_fact lines)
  *   - `ledger`    estado de resultados (only when the period is whole local months)
+ *   - `insights_by_seller`  (F14) the Executive's seller rows added up: Σ of the cascade of every seller row
+ *     (lib/sales-insights.ts rowsWaterfall), compared with the total like every other path
  * Each path is a `Waterfall` (lib/finance-waterfall.ts); `differences` is `path − insights` per figure, in dollars, and
  * `ok` is true only when every difference is zero to the cent. `sets` lists the orders that only one family counts
  * (terminal orders, orders never projected to sale_fact) — the usual reason a period does not match.
@@ -86,8 +88,12 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     const paths: Record<string, Waterfall> = { orders: waterfallDollars(parts, { source: "sale_fact" }) };
 
     // B. Ejecutivo
-    const ins = await salesInsights(req.scope, { from, to, stores: view && view.length ? view : null }, "day", "establishment");
+    const ins = await salesInsights(req.scope, { from, to, stores: view && view.length ? view : null }, "day", "establishment", ["seller"]);
     paths.insights = ins.totals.waterfall as Waterfall;
+    // F14: the rows of the report add up to the total. `insights_by_seller` = Σ the cascade of every seller row (the seller dimension
+    // partitions the lines: a line with no seller is the `null` row). It must equal `insights` to the cent; a difference here means
+    // a row lost or invented money.
+    if (ins.breakdowns.seller) paths.insights_by_seller = rowsWaterfall(ins.breakdowns.seller);
     const byStore: Record<string, Record<string, StoreCut>> = {
       orders: Object.fromEntries([...partsByStore].map(([k, v]) => [k, cut(waterfallDollars(v.parts, { source: "sale_fact" }), v.sales)])),
       insights: Object.fromEntries(ins.rows.filter((r) => r.waterfall).map((r) => [String(r.key ?? "none"), cut(r.waterfall as Waterfall, r.count)])),
