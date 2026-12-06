@@ -1,9 +1,9 @@
 /* Ejecutivo de una pantalla (ExecutiveHub.jsx) y Pedidos de la tienda
-   (StoreOrders.jsx): barra de filtros fija, tira de KPI densa y acordeones con
-   resumen en la cabecera. Tokens --adm-* (admin.css) y --st-* (tema de tienda,
-   admin-theme.css). Nada de aquí se aplica fuera de .ex-root. */
-/* ── Mapa del módulo (FD · 6-dic-2026) ──
-   Lo importan: ExecutiveHub.jsx, StageBar.jsx, StoreOrders.jsx
+   (StoreOrders.jsx). F12: la cabecera de una línea y los cuerpos de las ventanas de detalle (los de los antiguos acordeones, en
+   exec/SectionBodies.jsx); las tarjetas y la ventana viven en ui/ (ui.css, detail-modal.css). Tokens --adm-* (admin.css) y --st-*
+   (tema de tienda, admin-theme.css). Nada de aquí se aplica fuera de .ex-root. */
+/* ── Mapa del módulo (F12 · 6-dic-2026) ──
+   Lo importan: ExecutiveHub.jsx, StageBar.jsx, StoreOrders.jsx, exec/SectionBodies.jsx
 */
 
 /* ── Cabecera: título legible en claro y oscuro (tinta del modo, nunca navy) ─ */
@@ -12,26 +12,9 @@
 .ex-root .ex-head h2::after { display: none; }
 .ex-root .ex-head p { margin: 0; color: var(--adm-muted); font-size: var(--adm-fs-sm, 13px); max-width: 72ch; }
 
-/* ── Barra de filtros: una fila. Izquierda = tienda · período segmentado ·
-   rango; derecha = exportar en grupo. En el móvil se parte en dos filas. ──── */
-.ex-bar {
-  position: sticky; top: var(--ex-top, var(--adm-top-h)); z-index: 30;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
-  min-height: 48px; padding: 7px 0; margin: 0 0 10px;
-  background: var(--st-bg, var(--adm-bg)); border-bottom: 1px solid var(--adm-line);
-}
-.ex-bar-item { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.ex-bar-item .adm-help-btn { flex: 0 0 auto; }
-
-/* Control segmentado: un contenedor redondeado; el activo va relleno con el
-   acento y su tinta (botón, no texto: siempre con borde y fondo). */
-.ex-seg { display: inline-flex; align-items: stretch; padding: 3px; gap: 2px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); box-shadow: var(--adm-shadow-card); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.ex-seg::-webkit-scrollbar { display: none; }
-.ex-seg button { flex: 0 0 auto; border: 1px solid transparent; background: transparent; border-radius: 999px; padding: 4px 11px; min-height: 26px; font: 700 var(--adm-fs-xs, 12px) var(--adm-font); color: var(--adm-muted); cursor: pointer; line-height: 1.3; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
-.ex-seg button:hover { color: var(--adm-ink); background: var(--adm-surface-2); border-color: var(--adm-line); }
-.ex-seg button.on { background: var(--adm-accent); color: var(--st-ink, #fff); border-color: var(--adm-accent-deep, var(--adm-accent)); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .12); }
-.ex-seg button.on:hover { color: var(--st-ink, #fff); background: var(--adm-accent-deep, var(--adm-accent)); }
-.ex-seg button:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 1px; }
+/* ── Cabecera de una línea del Ejecutivo (F12): título, «?» y el distintivo de cuadre a la derecha. ── */
+.ex-root .ex-h1 { margin: 0 0 8px; padding: 0 0 6px; border-bottom: 1px solid var(--adm-line); align-items: center; flex-wrap: nowrap; }
+.ex-root .ex-h1 .ux-ph-main { display: flex; align-items: center; }
 
 /* Chips sueltos y fechas de la lista en solitario (PeriodBar en StoreOrders.jsx). */
 
@@ -40,42 +23,16 @@
 
 /* Exportar: PDF · Excel · CSV como un solo grupo segmentado, a la derecha. */
 
-/* ── Tira de KPI: diez cifras en una fila de escritorio, cada una con su
-   variación contra el período anterior (misma línea, mismo contrato). ──── */
-.ex-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: 6px; margin: 0 0 8px; }
-.ex-kpi { min-height: 62px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 7px 10px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); background: var(--adm-surface); min-width: 0; text-align: left; font-family: var(--adm-font); cursor: default; position: relative; overflow: hidden; box-shadow: var(--adm-shadow-card); }
-.ex-kpi::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--adm-accent); opacity: .6; }
-.ex-kpi.click { cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
-.ex-kpi.click:hover { border-color: var(--adm-accent-line); background: var(--adm-accent-soft); box-shadow: var(--adm-shadow-hover); }
-.ex-kpi.click:focus-within { border-color: var(--adm-accent); box-shadow: var(--adm-shadow-glow); }
-.ex-kpi small { display: flex; align-items: center; gap: 6px; font-size: var(--adm-fs-xs, 12px); text-transform: uppercase; letter-spacing: .05em; color: var(--adm-muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ex-kpi b { font-size: var(--adm-fs-lg, 16px); line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--adm-accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* En oscuro la cifra va en la tinta del modo: el acento aclarado del neutro (gris) quedaba por debajo de la etiqueta. */
-.adm-shell[data-mode="dark"] .ex-kpi b { color: var(--adm-ink); }
-.ex-kpi b.neg, .adm-shell[data-mode="dark"] .ex-kpi b.neg { color: var(--adm-red-dark); }
-.ex-kpi i { font-style: normal; font-size: var(--adm-fs-xs, 12px); color: var(--adm-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* La variación: cifra en negrita y, si no cabe al lado, «vs. …» en su propia línea. */
-.ex-kpi i.good { color: var(--adm-green-dark, #116633); }
-.ex-kpi i.bad { color: var(--adm-red-dark); }
-.ex-kpi i.warn { color: var(--adm-amber-dark, #92400e); }
-.ex-kpi.skel b { color: transparent; background: var(--adm-surface-2); border-radius: var(--adm-r-sm, 6px); }
 
-/* Escritorio: las diez tarjetas en UNA fila (1366 px: ~105 px cada una), para
-   que barra + KPI + cabeceras de los acordeones quepan sin desplazar la página. */
-@media (min-width: 1200px) {
-  .ex-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100px, 100%), 1fr)); gap: 5px; }
-  .ex-kpi { padding: 6px 8px; min-height: 58px; }
-  .ex-kpi b { font-size: var(--adm-fs-lg, 16px); }
-  .ex-kpi small { font-size: var(--adm-fs-xs, 12px); letter-spacing: .03em; }
-  .ex-kpi i { font-size: var(--adm-fs-xs, 12px); }
-}
 /* Pantalla baja (portátil 768 px): el subtítulo de la cabecera sobra. */
 @media (max-height: 820px) and (min-width: 900px) {
   .ex-root .ex-head p { display: none; }
   .ex-root .ex-head { margin-bottom: 4px; }
 }
 
-/* ── Acordeones del Ejecutivo ───────────────────────────────────────────── */
+/* ── Cuerpos de las ventanas del Ejecutivo (antes acordeones) ───────────────────────────────────────────── */
 .ex-root .adm-acc > summary { min-height: 46px; padding: 6px 12px; }
 .ex-root .acc-body { padding-top: 8px; }
 .ex-root .adm-acc .adm-exec { gap: 8px; }
@@ -172,10 +129,6 @@
   .ex-root .exec-grid.cols-1-2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .ex-kpis { grid-template-columns: 1fr 1fr; gap: 6px; }
-  .ex-bar { position: static; gap: 8px; }
-  .ex-seg { max-width: 100%; flex-wrap: wrap; overflow: visible; border-radius: 16px; }
-  .ex-seg button { padding: 4px 9px; }
   .so-wrap, .so-wrap.compact { max-height: none; overflow: visible; }
   .ex-catalog .exec-mini-kpis { grid-template-columns: 1fr 1fr; }
   .so-search { margin-left: 0; flex-basis: 100%; }
@@ -185,12 +138,8 @@
   .ex-trends .adm-fit-row.cols-1 > .adm-card { max-width: none; }
 }
 @media print {
-  .ex-bar, .so-chips, .so-search, .so-adv { display: none; }
+  .so-chips, .so-search, .so-adv { display: none; }
   .so-wrap, .so-wrap.compact { max-height: none; overflow: visible; }
-  .ex-kpis { grid-template-columns: repeat(5, 1fr); }
 }
 
-/* F3: las secciones del Ejecutivo (ui/Section) van en una columna con aire entre ellas. */
-.ex-secs { display: grid; gap: var(--adm-sp-4, 16px); margin-top: var(--adm-sp-4, 16px); }
-.ex-secs > div { min-width: 0; }
 .ux-kpi-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--adm-gold-ink, var(--adm-muted)); font-weight: 700; }

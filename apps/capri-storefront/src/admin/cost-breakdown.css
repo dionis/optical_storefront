@@ -33,3 +33,4 @@
 .cb-skipped { margin-top: 12px; font-size: var(--adm-fs-sm, 13px); }
 .cb-skipped summary { cursor: pointer; }
 .cb-skipped ul { margin: 6px 0 0; padding-left: 18px; }
+.cb-back { margin: 0 0 8px; }

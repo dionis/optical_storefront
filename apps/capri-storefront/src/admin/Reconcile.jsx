@@ -32,6 +32,8 @@
 //   <ReconcileBand me={me} go={go} over={{ from, to, store }} />   // F4: la misma franja sobre la ventana de OTRA pantalla
 //                                          (Resultado por tienda, Rentabilidad, Estado mensual)
 //   <Reconcile me={me} />                  // la pestaña
+//   F12: <ReconcileBadge me={me} onOpen={…} /> (distintivo de la cabecera del Ejecutivo) y <ReconcileSummary me={me} /> (cuerpo de su
+//   ventana de detalle); <FiguresTable d q /> es la tabla «cifra por cifra» de la pestaña, compartida.
 // ─────────────────────────────────────────────────────────────────────────────
 // F11b (6-dic-2026): «Cifra por cifra», «Por tienda» y lo exento son secciones plegables; en teléfono nacen cerradas (el veredicto «Cuadra» queda en la cabecera) y en escritorio abiertas.
 // ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
@@ -40,7 +42,7 @@
 // Lee: GET /admin/finance/reconcile (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Usa: StoreFilter.jsx, icons.jsx, periodStore.js, ui/format.js, ui/index.js, i18n/LanguageContext.jsx
 // Estilos: reconcile.css
-// Lo usan: AdminDashboard.jsx, Costs.jsx, ExecutiveHub.jsx, StoreCosts.jsx, StoreMonthStatement.jsx
+// Lo usan: AdminDashboard.jsx, Costs.jsx, ExecutiveHub.jsx, exec/ExecBodies.jsx, StoreCosts.jsx, StoreMonthStatement.jsx
 // Regla: Juez de la cascada: GET /admin/finance/reconcile compara Ejecutivo, pedidos y libro al centavo. Solo dueño y
 //        superadmin.
 import { useMemo } from "react";
@@ -149,6 +151,113 @@ const PATHS = [
   { id: "ledger", name: "adm.rec.p.ledger", hint: "adm.rec.p.ledgerHint" },
 ];
 
+/**
+ * «Cifra por cifra»: cada cifra de la cascada por los tres caminos (ficha por pedido, analítica, libro) y sus diferencias contra la
+ * analítica. La usan la pestaña «Cuadre» y la ventana de detalle del Ejecutivo (F12): una sola tabla.
+ * `d` = respuesta de /admin/finance/reconcile; `q` = el resultado de useReconcile (solo para atenuar con `q.dim`).
+ */
+export function FiguresTable({ d, q }) {
+  const { t } = useLang();
+  const rows = useMemo(() => [...FIGURES.slice(0, 9), ...ruleRows(d.paths).map((r) => ({ ...r, label: null })), ...FIGURES.slice(9)], [d]);
+  const hasLedger = Boolean(d.paths?.ledger);
+  const diffOf = (path, key) => Number(d.differences?.[path]?.[key] || 0);
+  const cell = (path, row) => {
+    const w = d.paths?.[path];
+    if (!w) return <span className="muted">—</span>;
+    return <Money v={row.pick(w)} dim={q.dim} />;
+  };
+  const diffCell = (path, row) => {
+    if (!d.paths?.[path]) return <span className="muted">—</span>;
+    const v = diffOf(path, row.key);
+    return <Money v={v} sign tone={v === 0 ? "muted" : "neg"} dim={q.dim} />;
+  };
+  return (
+    <>
+      <div className="adm-table-wrap">
+        <table className="adm-table dense responsive rc-table">
+          <thead>
+            <tr>
+              <th>{t("adm.rec.col.figure")}</th>
+              {PATHS.map((p) => <th key={p.id} className="r" title={t(p.hint)}>{t(p.name)}</th>)}
+              <th className="r">{t("adm.rec.col.diffOrders")}</th>
+              <th className="r">{t("adm.rec.col.diffLedger")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const bad = Boolean(diffOf("orders", row.key) || diffOf("ledger", row.key));
+              return (
+                <tr key={row.key} className={`${row.strong ? "strong" : ""} ${row.sub ? "sub" : ""} ${bad ? "bad" : ""}`}>
+                  <td data-label={t("adm.rec.col.figure")}>{row.label ? t(row.label) : row.text}{row.sub && <small className="muted"> · {t("adm.rec.insideCost")}</small>}</td>
+                  {PATHS.map((p) => <td key={p.id} data-label={t(p.name)} className="r num">{cell(p.id, row)}</td>)}
+                  <td data-label={t("adm.rec.col.diffOrders")} className="r num">{diffCell("orders", row)}</td>
+                  <td data-label={t("adm.rec.col.diffLedger")} className="r num">{hasLedger ? diffCell("ledger", row) : <span className="muted" title={t("adm.rec.noLedger")}>—</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {!hasLedger && <p className="rc-note"><Icon name="info" size={14} /> {t("adm.rec.noLedger")}</p>}
+    </>
+  );
+}
+
+/**
+ * F12 · El distintivo «Cuadra ✔ / No cuadra ✖» de la cabecera del Ejecutivo: una píldora (la franja de una fila desaparece) que abre
+ * la ventana de detalle de cuadre (`onOpen`). Mismos datos y misma lectura que <ReconcileBand> (useReconcile). Solo dueño y superadmin.
+ */
+export function ReconcileBadge({ me, onOpen }) {
+  const { t } = useLang();
+  const q = useReconcile(me);
+  if (!canSeeReconcile(me)) return null;
+  const d = q.data;
+  const n = d ? Object.values(d.differences || {}).reduce((a, o) => a + Object.keys(o || {}).length, 0) : 0;
+  const label = q.loading ? t("adm.rec.band.checking") : q.status === "error" ? t("adm.rec.band.failed") : d ? (d.ok ? t("adm.rec.ok") : t("adm.rec.notOk")) : "…";
+  const tone = d ? (d.ok ? "ok" : "bad") : "neutral";
+  return (
+    <button type="button" className={`rc-badge ux-openable ${tone} ${q.dim ? "ux-dim" : ""} adm-noprint`} onClick={onOpen} aria-haspopup="dialog" data-testid="rc-badge" title={d ? (d.ok ? t(d.whole_months ? "adm.rec.band.okWhole" : "adm.rec.band.okPartial") : t("adm.rec.band.diffs", { n })) : undefined}>
+      <Icon name={d ? (d.ok ? "checkCircle" : "alert") : "clock"} size={14} />
+      <span>{label}</span>
+      <span className="ux-open-hint" aria-hidden="true"><Icon name="arrowUpRight" size={12} /></span>
+    </button>
+  );
+}
+
+/**
+ * F12 · El cuerpo de la ventana de cuadre del Ejecutivo: el veredicto, la explicación y «cifra por cifra» (rutas comparadas y
+ * diferencias) de la pestaña «Cuadre». Misma lectura que el distintivo (una sola petición).
+ */
+export function ReconcileSummary({ me }) {
+  const { t } = useLang();
+  const q = useReconcile(me);
+  const d = q.data;
+  if (q.loading) return <Skeleton kind="row" rows={6} />;
+  if (q.status === "error") return <ErrorState error={q.error} onRetry={q.retry} title={t("adm.rec.failed")} />;
+  if (!d) return null;
+  return (
+    <div className={q.dim ? "ux-dim" : undefined}>
+      <div className={`rc-verdict ${d.ok ? "ok" : "bad"}`}>
+        <Badge tone={d.ok ? "ok" : "bad"} icon={d.ok ? "checkCircle" : "alert"}>{d.ok ? t("adm.rec.ok") : t("adm.rec.notOk")}</Badge>
+        <p>{d.ok ? t("adm.rec.verdictOk") : t("adm.rec.verdictBad")}</p>
+      </div>
+      {!d.whole_months && <p className="rc-note"><Icon name="info" size={14} /> {t("adm.rec.partial")}</p>}
+      <h4 className="rc-sub">{t("adm.rec.figures")}</h4>
+      <FiguresTable d={d} q={q} />
+      <details className="rc-explain">
+        <summary>{t("adm.rec.explainTitle")}</summary>
+        <ul>
+          <li><b>{t("adm.rec.p.orders")}</b>: {t("adm.rec.p.ordersHint")}</li>
+          <li><b>{t("adm.rec.p.insights")}</b>: {t("adm.rec.p.insightsHint")}</li>
+          <li><b>{t("adm.rec.p.ledger")}</b>: {t("adm.rec.p.ledgerHint")}</li>
+        </ul>
+        <p>{t("adm.rec.explainDiff")}</p>
+        <p>{t("adm.rec.explainContribution")}</p>
+      </details>
+    </div>
+  );
+}
+
 /** La pestaña «Cuadre». */
 export default function Reconcile({ me }) {
   const { t, lang } = useLang();
@@ -156,25 +265,10 @@ export default function Reconcile({ me }) {
   const q = useReconcile(me);
   const nameOf = useStoreName();
   const d = q.data;
-  const rows = useMemo(() => (d ? [...FIGURES.slice(0, 9), ...ruleRows(d.paths).map((r) => ({ ...r, label: null })), ...FIGURES.slice(9)] : []), [d]);
-  const hasLedger = Boolean(d?.paths?.ledger);
 
   if (!canSeeReconcile(me)) return <EmptyState icon="lock" title={t("adm.rec.noAccess")} hint={t("adm.rec.noAccessHint")} />;
 
   const meta = <span className="rc-meta">{fmtDay(q.from, { lang })} → {fmtDay(q.to, { lang })} · {q.sf.isAll ? t("adm.theme.allStores") : nameOf(q.sf.storeId)}</span>;
-
-  const diffOf = (path, key) => Number(d?.differences?.[path]?.[key] || 0);
-  const cell = (path, row) => {
-    const w = d?.paths?.[path];
-    if (!w) return <span className="muted">—</span>;
-    const v = row.pick(w);
-    return <Money v={v} dim={q.dim} />;
-  };
-  const diffCell = (path, row) => {
-    if (!d?.paths?.[path]) return <span className="muted">—</span>;
-    const v = diffOf(path, row.key);
-    return <Money v={v} sign tone={v === 0 ? "muted" : "neg"} dim={q.dim} />;
-  };
 
   return (
     <div className="adm-section rc-root">
@@ -205,32 +299,7 @@ export default function Reconcile({ me }) {
           </Section>
 
           <Section title={t("adm.rec.figures")} subtitle={t("adm.rec.figuresSub")} icon="layers" flush collapsible defaultOpen={!phone} rememberAs="reconcile.figures" summary={<Badge tone={d.ok ? "ok" : "bad"} icon={d.ok ? "checkCircle" : "alert"}>{d.ok ? t("adm.rec.ok") : t("adm.rec.notOk")}</Badge>}>
-            <div className="adm-table-wrap">
-              <table className="adm-table dense responsive rc-table">
-                <thead>
-                  <tr>
-                    <th>{t("adm.rec.col.figure")}</th>
-                    {PATHS.map((p) => <th key={p.id} className="r" title={t(p.hint)}>{t(p.name)}</th>)}
-                    <th className="r">{t("adm.rec.col.diffOrders")}</th>
-                    <th className="r">{t("adm.rec.col.diffLedger")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const bad = Boolean(diffOf("orders", row.key) || diffOf("ledger", row.key));
-                    return (
-                      <tr key={row.key} className={`${row.strong ? "strong" : ""} ${row.sub ? "sub" : ""} ${bad ? "bad" : ""}`}>
-                        <td data-label={t("adm.rec.col.figure")}>{row.label ? t(row.label) : row.text}{row.sub && <small className="muted"> · {t("adm.rec.insideCost")}</small>}</td>
-                        {PATHS.map((p) => <td key={p.id} data-label={t(p.name)} className="r num">{cell(p.id, row)}</td>)}
-                        <td data-label={t("adm.rec.col.diffOrders")} className="r num">{diffCell("orders", row)}</td>
-                        <td data-label={t("adm.rec.col.diffLedger")} className="r num">{hasLedger ? diffCell("ledger", row) : <span className="muted" title={t("adm.rec.noLedger")}>—</span>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {!hasLedger && <p className="rc-note"><Icon name="info" size={14} /> {t("adm.rec.noLedger")}</p>}
+            <FiguresTable d={d} q={q} />
           </Section>
 
           <ByStore d={d} nameOf={nameOf} q={q} />

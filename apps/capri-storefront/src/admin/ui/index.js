@@ -1,4 +1,5 @@
 // F8: exporta SaveButton y useSaveStatus.
+// F12: exporta DetailModal (+ DetailBlock, DetailHow, DetailNoExact, exactly) y SectionCard/SectionCards (ventana de detalle estándar).
 // F11: exporta ActionBar (barra de acciones pegada abajo).
 // F11 (parte 0): exporta Toggle, useOptimisticToggle / useToggleQueue (interruptores que cambian en el mismo fotograma) y useToastRetry.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,6 +24,8 @@ export { default as PageHeader } from "./PageHeader.jsx";
 export { default as Section } from "./Section.jsx";
 export { default as KpiCard } from "./KpiCard.jsx";
 export { default as KpiRow } from "./KpiRow.jsx";
+export { default as SectionCard, SectionCards } from "./SectionCard.jsx";
+export { default as DetailModal, DetailBlock, DetailHow, DetailNoExact, exactly } from "./DetailModal.jsx";
 export { default as Badge } from "./Badge.jsx";
 export { default as Chip } from "./Chip.jsx";
 export { default as EmptyState } from "./EmptyState.jsx";

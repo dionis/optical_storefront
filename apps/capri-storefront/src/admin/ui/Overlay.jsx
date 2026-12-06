@@ -21,6 +21,9 @@ import "./ui.css";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** F12: las ventanas abiertas, de la más antigua a la de arriba. */
+const OPEN_STACK = [];
+
 /** Dónde se monta: el armazón del panel (para heredar tokens y tema) o, si no existe, el body. */
 function host() {
   if (typeof document === "undefined") return null;
@@ -39,21 +42,29 @@ function host() {
  * @param {string|number} [props.width] Ancho del panel (px o CSS).
  * @param {"sm"|"md"|"lg"} [props.size="md"] Solo modal.
  * @param {boolean} [props.dismissible=true] false = ni Esc ni clic fuera cierran (un formulario con cambios sin guardar).
+ * @param {React.ReactNode} [props.icon] (F12) Icono (nodo) delante del título; lo usa <DetailModal>.
+ * @param {React.ReactNode} [props.headBody] (F12) Bloque bajo el título dentro de la cabecera fija (cifra, contexto…).
+ * @param {React.ReactNode} [props.headActions] (F12) Acciones entre los títulos y la «×» (p. ej. exportar).
+ * @param {string} [props.scrimClass] (F12) Clase extra del fondo (cambia la capa o el ancho de una ventana concreta).
  * @param {string} [props.className]
  * @param {React.ReactNode} props.children
  * @returns {JSX.Element|null}
  */
-export default function Overlay({ open, onClose, kind, side = "right", title, subtitle, footer, width, size = "md", dismissible = true, className, children }) {
+export default function Overlay({ open, onClose, kind, side = "right", title, subtitle, footer, width, size = "md", dismissible = true, icon, headBody, headActions, scrimClass, className, children }) {
   const { t } = useUiLang();
   const uid = useId();
   const panelRef = useRef(null);
   const openerRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const tokenRef = useRef({});
 
   useEffect(() => {
     if (!open) return undefined;
     openerRef.current = document.activeElement;
+    // F12: ventanas apiladas (una ficha de venta sobre una ventana de detalle): solo la de arriba atiende Esc y Tab.
+    const token = tokenRef.current;
+    OPEN_STACK.push(token);
     const page = document.documentElement;
     const prevOverflow = page.style.overflow;
     page.style.overflow = "hidden"; // la página de detrás no se desplaza
@@ -62,6 +73,7 @@ export default function Overlay({ open, onClose, kind, side = "right", title, su
     const first = panelRef.current?.querySelector("[data-autofocus]") || body?.querySelector(FOCUSABLE) || panelRef.current;
     first?.focus?.({ preventScroll: true });
     const onKey = (e) => {
+      if (OPEN_STACK[OPEN_STACK.length - 1] !== token) return;
       if (e.key === "Escape" && dismissible) { e.stopPropagation(); onCloseRef.current?.(); return; }
       if (e.key !== "Tab" || !panelRef.current) return;
       const nodes = [...panelRef.current.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null || n === document.activeElement);
@@ -73,6 +85,8 @@ export default function Overlay({ open, onClose, kind, side = "right", title, su
     document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("keydown", onKey, true);
+      const at = OPEN_STACK.indexOf(token);
+      if (at >= 0) OPEN_STACK.splice(at, 1);
       page.style.overflow = prevOverflow;
       const back = openerRef.current;
       if (back && typeof back.focus === "function" && document.contains(back)) back.focus({ preventScroll: true });
@@ -85,13 +99,16 @@ export default function Overlay({ open, onClose, kind, side = "right", title, su
   if (!open || !mount) return null;
   const style = width != null ? { "--ux-w": typeof width === "number" ? `${width}px` : width } : undefined;
   return createPortal(
-    <div className={cx("ux-scrim", kindClass, kind === "drawer" && side)} onMouseDown={(e) => { if (dismissible && e.target === e.currentTarget) onClose?.(); }}>
+    <div className={cx("ux-scrim", kindClass, kind === "drawer" && side, scrimClass)} onMouseDown={(e) => { if (dismissible && e.target === e.currentTarget) onClose?.(); }}>
       <div ref={panelRef} className={cx("ux-panel", kindClass, kind === "modal" && size !== "md" && size, className)} style={style} role="dialog" aria-modal="true" aria-labelledby={title ? `${uid}-t` : undefined} tabIndex={-1}>
         <div className="ux-panel-head">
+          {icon ? <span className="ux-panel-ico" aria-hidden="true">{icon}</span> : null}
           <div className="ux-panel-titles">
             {title ? <h2 className="ux-panel-title" id={`${uid}-t`}>{title}</h2> : null}
             {subtitle ? <p className="ux-panel-sub">{subtitle}</p> : null}
+            {headBody}
           </div>
+          {headActions ? <div className="ux-panel-hact">{headActions}</div> : null}
           <button type="button" className="ux-panel-x" onClick={onClose} aria-label={t("adm.ux.close")} title={t("adm.ux.close")}><Icon name="close" size={18} /></button>
         </div>
         <div className="ux-panel-body">{children}</div>

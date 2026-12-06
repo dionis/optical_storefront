@@ -92,3 +92,7 @@ Solo presentación: ningún cálculo, permiso ni cuerpo de escritura cambió. Nu
 ## F11b (6-dic-2026). Menos desplazamiento, cierre
 
 Solo presentación. Nuevo `ui/FilterFold`; `DataTable` pagina de a 15 con selector y encabezado pegado; `PageHeader` manda el subtítulo a un «?» en teléfono; detalles plegados en Estado mensual y Reporte financiero; `pricing/FramesSection` sin cajas de 46vh. A 1440 todas las pantallas del simulador quedan en 1,57 ventanas o menos y a 390 en 3,09 o menos. Ver `INFORME-F11b.md`.
+
+## F12 · Ejecutivo sin desplazamiento (6-dic-2026)
+El Ejecutivo se ve **entero, sin barra de desplazamiento**, con todo cerrado: cabecera de una línea con el distintivo «Cuadra», «Ahora mismo» en una franja de ≤ 64 px, las doce cifras del período en rejilla compacta (sin «Ver N más») y seis tarjetas de sección en lugar de los acordeones. **Toda tarjeta se abre** en una ventana de detalle estándar (`ui/DetailModal`) con el desglose exacto de esa cifra para la misma tienda y período; la ventana abierta vive en la dirección (`?d=…`). Los cuerpos de los acordeones (pedidos y etapas, cobros y caja, vendedores, costos, tendencias, catálogo) son los de siempre, ahora leídos AL ABRIR: el Ejecutivo cerrado ya no lee la lista de vendedores. **Sin cambios** de cifras, fórmulas, permisos ni escrituras. Detalle, tablas y lo que no se verificó: `../INFORME-F12.md`.
+

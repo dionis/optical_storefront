@@ -31,23 +31,24 @@ import "./ui.css";
  * @param {Array<object>} props.items Props de <KpiCard> de cada tarjeta, más `key` opcional (por defecto el índice).
  * @param {number} [props.max=5] Cuántas se ven sin pulsar «Ver más».
  * @param {boolean} [props.more=true] false = mostrar todas, sin botón.
+ * @param {boolean} [props.dense=false] (F12) Rejilla compacta con TODAS visibles, sin «Ver más»: 6 por fila a ≥ 1280 px (4 si son 8 o menos), 4 de 1024 a 1279, 3 hasta 1023, 2 en teléfono. Pasa `dense` a cada tarjeta.
  * @param {boolean} [props.loading=false] Todas las tarjetas en carga (nunca ceros).
  * @param {boolean} [props.dim=false] Todas atenuadas (dato anterior).
  * @param {string} [props.label] Nombre accesible del grupo.
  * @param {string} [props.className]
  * @returns {JSX.Element}
  */
-export default function KpiRow({ items, max = 5, more = true, loading = false, dim = false, label, className }) {
+export default function KpiRow({ items, max = 5, more = true, dense = false, loading = false, dim = false, label, className }) {
   const { t } = useUiLang();
   const uid = useId();
   const [open, setOpen] = useState(false);
   const list = Array.isArray(items) ? items.filter(Boolean) : [];
-  const fold = more && list.length > max;
+  const fold = !dense && more && list.length > max;
   const shown = fold && !open ? list.slice(0, max) : list;
   return (
     <div className={className}>
-      <div className={cx("ux-kpis", loading && "is-loading")} role="group" aria-label={label} id={`${uid}-g`}>
-        {shown.map((it, i) => <KpiCard key={it.key ?? i} loading={loading} dim={dim} {...it} />)}
+      <div className={cx("ux-kpis", dense && "dense", loading && "is-loading")} role="group" aria-label={label} id={`${uid}-g`} style={dense ? { "--ux-kw": list.length > 8 ? 6 : 4 } : undefined}>
+        {shown.map((it, i) => <KpiCard key={it.key ?? i} loading={loading} dim={dim} dense={dense} {...it} />)}
       </div>
       {fold && (
         <div className="ux-kpis-more">

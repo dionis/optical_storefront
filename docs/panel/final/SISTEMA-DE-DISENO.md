@@ -86,10 +86,10 @@ Importar siempre del barril `ui/index.js`.
 
 | Grupo | Componentes | Nota |
 |---|---|---|
-| Cifras | `Money`, `Pct`, `Delta`, `KpiCard`, `KpiRow` | `KpiRow` muestra como máximo 5 y «Ver más». |
+| Cifras | `Money`, `Pct`, `Delta`, `KpiCard`, `KpiRow` | `KpiRow` muestra como máximo 5 y «Ver más»; con `dense` muestra todas en rejilla compacta (≤ 84 px). `KpiCard` con `onOpen` se abre en una ventana de detalle. |
 | Estructura | `PageHeader`, `Section`, `Tabs`/`TabPanel`/`useTabState`, `FormRow` | `useTabState` guarda la pestaña en `?sub=`. |
 | Estados | `Badge`, `Chip`, `EmptyState`, `Skeleton`, `ErrorState` | `ErrorState` siempre trae «Reintentar»; con `stale` deja el dato viejo debajo en ámbar. |
-| Capas | `Drawer`, `Modal` (sobre `Overlay`: trampa de foco, Esc, devuelve el foco, bloquea el scroll) | La clase es `ux-drawer` (la tienda pública ya usa `.drawer`). |
+| Capas | `Drawer`, `Modal` (sobre `Overlay`: trampa de foco, Esc, devuelve el foco, bloquea el scroll; con varias capas abiertas solo la de arriba atiende Esc y Tab), `DetailModal` |  La clase es `ux-drawer` (la tienda pública ya usa `.drawer`). |
 | Barras y menús | `FilterBar`, `ExportMenu`, `ActionMenu` («⋯») | |
 | Cuenta | `Waterfall`, `StatementTable` (+ `waterfallModel.js`) | Subtotal con una raya, total con raya doble, negativos entre paréntesis. |
 | Tabla | `DataTable` (fuera de `ui/`): orden, columnas plegables, totales, tarjeta móvil de 3 niveles | Props opt-in `pageSize`, `pageSizes`, `densityToggle`, `cards`. |
@@ -142,3 +142,20 @@ Componentes y reglas nuevos (todos en `src/admin/ui/`, estilos con tokens; regla
 - Regla verificada con `harness/panel-mock/f11-primera-ventana.mjs`: en los 11 informes los filtros y la fila de cifras clave quedan completos dentro de la primera ventana a 1440x900 y 1280x720.
 - Teclado de `Tabs` (flechas, Inicio, Fin, `tabindex` itinerante, `role` tablist/tab/tabpanel) verificado con `harness/panel-mock/f11-tabs-teclado.mjs`.
 
+## F12. Ventana de detalle: toda tarjeta se abre
+
+**Regla:** una tarjeta de cifra no salta de pantalla ni se expande en la página: se abre en una ventana con el desglose exacto de ESA cifra, para la misma tienda y el mismo período. Una sola pieza para todo el panel.
+
+**Piezas** (`src/admin/ui/`, exportadas por el barril):
+
+- **`DetailModal`** (sobre `Modal`): cabecera fija (icono, título, cifra grande tal como se ve en la tarjeta, variación, línea de contexto «Op1 · Fry Family Clinic · Semana · 30 nov – 6 dic 2026 (hora de Texas)», `ExportMenu` y «×»); cuerpo con desplazamiento propio (`DetailHow` «Cómo se calcula» y luego los bloques); pie fijo con «Abrir en pantalla completa» y «Cerrar». Tamaño `min(1100px, 94vw) × min(86vh, 900px)`; en teléfono, pantalla completa. Foco atrapado, Esc, el foco vuelve a la tarjeta, `aria-labelledby`.
+- **`DetailBlock`** (un bloque del cuerpo), **`DetailHow`**, **`DetailNoExact`** (aviso estándar cuando una cifra no se puede desglosar al centavo) y **`exactly(partes, cifra)`** (¿suman las partes la cifra, al centavo?).
+- **`KpiCard onOpen`** y **`SectionCard`/`SectionCards`**: las dos formas de tarjeta clicable; las dos llevan el mismo indicio (flecha en la esquina, `.ux-open-hint`) y `aria-haspopup="dialog"`. Sección: alto ≤ 76 px, 3 columnas a ≥ 1280 px, 2 de 768 a 1279, 1 en teléfono.
+
+**Regla de exactitud (contable):** el total del desglose es la cifra de la tarjeta al centavo (`exactly`). Si no cuadra, o la lista quedó truncada, NO se pinta un desglose aproximado: la cifra, «Cómo se calcula» y «Abrir en pantalla completa» (`DetailNoExact`). Las ventanas se alimentan de lecturas que ya existen; ninguna cifra se calcula en la ventana.
+
+**Receta para añadir una tarjeta (Ejecutivo):** una entrada en `exec/details.jsx` (`KPI_DEFS` o `SECTION_DEFS`: `id`, `slug`, `icon`, `label`, `how`, `Body`, `value`, `delta`, `full`…) y su cuerpo en `exec/ExecBodies.jsx` o `exec/SectionBodies.jsx`; las dos claves de texto en `i18n/parts/f12-detail.js`. La tarjeta y la cabecera de su ventana salen de la MISMA entrada (`describe`), así que la cifra no puede diferir. La ventana abierta vive en la dirección (`?d=<slug>`).
+
+**Otras pantallas:** `<DetailModal open onClose icon title figure delta context how exportReport full>` + bloques; sin registro si es una sola ventana.
+
+Verificado con `harness/panel-mock/f12-ejecutivo.mjs` (sin desplazamiento, cifra = total, teclado, peticiones, recarga con `d`).

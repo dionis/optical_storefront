@@ -4,6 +4,7 @@
 //     dónde sale, cant.×unitario, importe), subtotal «Costo de lo vendido» y la cascada.
 //   · agregado (from/to/store): GET /admin/costing/summary → composición por tipo
 //     (montura, lente, fotocromático, AR, laboratorio, otros) y cada pedido.
+// F12: `CostBreakdownBody` es el cuerpo sin ventana (lo reutiliza la ventana de detalle del Ejecutivo, con `strict` = sin desglose si no suma).
 // Aquí no se calcula nada contable: se presentan las partes que manda el servidor
 // (`waterfall`, `cogs_by_type`) y se avisa si no suman lo que la pantalla muestra.
 // F4: la cascada es la ÚNICA del panel (ui/Waterfall.jsx, nombres `adm.wf.*`): la misma que ven Estado mensual,
@@ -13,7 +14,7 @@
 //      useAdminQuery/adminCache)
 // Usa: adminCosting.js, adminOrders.js, ui/index.js, i18n/LanguageContext.jsx
 // Estilos: cost-breakdown.css
-// Lo usan: Costs.jsx, ExecutiveCosts.jsx, ExecutiveHub.jsx, OrdersTab.jsx, SaleDetailPanel.jsx, SalesBoard.jsx,
+// Lo usan: Costs.jsx, ExecutiveCosts.jsx, ExecutiveHub.jsx, exec/ExecBodies.jsx, OrdersTab.jsx, SaleDetailPanel.jsx, SalesBoard.jsx,
 //          StoreAccounts.jsx, StoreCosts.jsx y 2 más
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -80,7 +81,7 @@ function OrderBody({ d, m, t, onDefine, expected }) {
   );
 }
 
-function AggBody({ d, m, t, onOrder, expected }) {
+function AggBody({ d, m, t, onOrder, expected, strict = false }) {
   // The server sends [{type, amount}]; a keyed object is accepted too.
   const raw = d.cogs_by_type || {};
   const byType = Array.isArray(raw) ? Object.fromEntries(raw.map((r) => [r.type, r.amount])) : raw;
@@ -88,6 +89,9 @@ function AggBody({ d, m, t, onOrder, expected }) {
   const sumTypes = r2(TYPES.reduce((a, k) => a + (Number(byType[k]) || 0), 0));
   const off = expected != null && Math.abs(r2(expected) - total) > 0.005;
   const orders = (d.orders || []).filter((o) => Number(o.cogs) > 0 || o.cogs === 0);
+  // F12 (regla de exactitud): con `strict`, si el costo de la ventana no es el de la tarjeta (o las partes no lo suman) NO se pinta
+  // un desglose aproximado: el aviso dice las dos cifras y la pantalla completa sigue disponible.
+  if (strict && (off || Math.abs(sumTypes - total) > 0.005)) return <p className="cb-warn" role="alert" data-testid="cb-inexact">{off ? t("adm.cb.mismatch", { shown: m(expected), real: m(total) }) : t("adm.cb.typesGap", { v: m(total - sumTypes) })}</p>;
   return (
     <>
       <table className="cb-table" data-testid="cb-types">
@@ -110,10 +114,12 @@ function AggBody({ d, m, t, onOrder, expected }) {
 }
 
 /**
- * Componente React `CostBreakdownModal`. Props: orderId, from, to, store, seller, expected, title, onClose,
- * onDefine. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ * El CUERPO del desglose (sin ventana): lo usan `CostBreakdownModal` y la ventana de detalle del Ejecutivo (ui/DetailModal).
+ * Props: orderId (un pedido) o from/to/store/seller (la ventana entera), expected (la cifra de la tarjeta: si no coincide con
+ * la del servidor, aviso; con `strict`, sin desglose), onDefine, onTitle(display_id|null) (para que la ventana rotule el pedido).
+ * Con la ventana entera, pulsar un pedido lo abre y «Volver» regresa.
  */
-export function CostBreakdownModal({ orderId, from, to, store, seller, expected, title, onClose, onDefine }) {
+export function CostBreakdownBody({ orderId, from, to, store, seller, expected, strict = false, onDefine, onTitle }) {
   const { t, lang } = useLang();
   const m = (v) => money(Number(v) || 0, "usd", lang);
   const [sel, setSel] = useState(orderId || null);
@@ -125,28 +131,43 @@ export function CostBreakdownModal({ orderId, from, to, store, seller, expected,
     p.then((d) => on && setSt({ s: "ok", d })).catch(() => on && setSt({ s: "error" }));
     return () => { on = false; };
   }, [sel, from, to, store, seller]);
+  useEffect(() => { if (onTitle) onTitle(sel && st.d?.display_id ? st.d.display_id : null); }, [sel, st, onTitle]);
+  const exp = sel === orderId ? expected : null;
+  return (
+    <>
+      {sel && !orderId && <button type="button" className="adm-btn ghost cb-back" onClick={() => setSel(null)}>{t("adm.cb.back")}</button>}
+      {st.s === "loading" && <p>{t("adm.brk.loading")}</p>}
+      {st.s === "error" && <p className="cb-warn">{t("adm.brk.loadFailed")}</p>}
+      {st.s === "ok" && (sel ? <OrderBody d={st.d} m={m} t={t} onDefine={onDefine} expected={exp} /> : <AggBody d={st.d} m={m} t={t} onOrder={setSel} expected={expected} strict={strict} />)}
+    </>
+  );
+}
+
+/**
+ * Componente React `CostBreakdownModal`. Props: orderId, from, to, store, seller, expected, title, onClose,
+ * onDefine. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
+export function CostBreakdownModal({ orderId, from, to, store, seller, expected, title, onClose, onDefine }) {
+  const { t } = useLang();
+  const [shown, setShown] = useState(null);
   useEffect(() => {
     const k = (e) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [onClose]);
-  const exp = sel === orderId ? expected : null;
   return createPortal(
     <div className="cb-wrap">
       <div className="cb-backdrop" onClick={onClose} />
       <div className="cb-panel" role="dialog" aria-modal="true" aria-label={title || t("adm.cb.title")} data-testid="cost-breakdown">
         <header className="cb-head">
-          <div><h3>{title || t("adm.cb.title")}{sel && st.d?.display_id ? ` · #${st.d.display_id}` : ""}</h3><small>{t("adm.cb.sub")}</small></div>
+          <div><h3>{title || t("adm.cb.title")}{shown ? ` · #${shown}` : ""}</h3><small>{t("adm.cb.sub")}</small></div>
           <div className="cb-actions">
-            {sel && !orderId && <button type="button" className="adm-btn ghost" onClick={() => setSel(null)}>{t("adm.cb.back")}</button>}
             <button type="button" className="adm-btn ghost" onClick={() => window.print()}>{t("adm.cb.print")}</button>
             <button type="button" className="adm-btn ghost" onClick={onClose} aria-label={t("adm.brk.close")}>×</button>
           </div>
         </header>
         <div className="cb-body">
-          {st.s === "loading" && <p>{t("adm.brk.loading")}</p>}
-          {st.s === "error" && <p className="cb-warn">{t("adm.brk.loadFailed")}</p>}
-          {st.s === "ok" && (sel ? <OrderBody d={st.d} m={m} t={t} onDefine={onDefine} expected={exp} /> : <AggBody d={st.d} m={m} t={t} onOrder={setSel} expected={expected} />)}
+          <CostBreakdownBody orderId={orderId} from={from} to={to} store={store} seller={seller} expected={expected} onDefine={onDefine} onTitle={setShown} />
         </div>
       </div>
     </div>,

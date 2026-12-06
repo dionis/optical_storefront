@@ -19,12 +19,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // ── Mapa del módulo (FD · 6-dic-2026) ──
 // Usa: HelpTip.jsx, icons.jsx, ui/useUiLang.js
-// Estilos: ui/ui.css
+// Estilos: ui/ui.css, ui/detail-modal.css
 // Lo usan: ui/KpiRow.jsx, ui/index.js
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";
+import "./detail-modal.css";
 
 /**
  * @param {object} props
@@ -38,19 +39,24 @@ import "./ui.css";
  * @param {boolean} [props.loading=false] Sin dato todavía: pinta carga, no ceros.
  * @param {boolean} [props.dim=false] Atenuar (dato del período anterior).
  * @param {() => void} [props.onClick] Hace la tarjeta clicable (abre la pantalla que explica la cifra).
+ * @param {() => void} [props.onOpen] (F12) La tarjeta se abre en una ventana de detalle (<DetailModal>): botón con el indicio
+ *   «ver detalle» (flecha en la esquina), igual en todas las tarjetas, y `aria-haspopup="dialog"`. Gana sobre `onClick`.
+ * @param {boolean} [props.dense=false] (F12) Compacta (≤ 84 px): etiqueta, cifra y variación en una línea; sin ayuda «?» (la explicación está en la ventana).
  * @param {"sm"|"md"|"lg"} [props.size="md"]
  * @param {string} [props.className]
  * @returns {JSX.Element}
  */
-export default function KpiCard({ label, value, delta, tone = "none", hint, help, icon, loading = false, dim = false, onClick, size = "md", className }) {
+export default function KpiCard({ label, value, delta, tone = "none", hint, help, icon, loading = false, dim = false, onClick, onOpen, dense = false, size = "md", className }) {
   const { t } = useUiLang();
-  const cls = cx("ux-kpi", size !== "md" && size, tone !== "none" && `tone-${tone}`, loading && "loading", dim && "ux-dim", className);
+  const open = typeof onOpen === "function";
+  const act = open ? onOpen : onClick;
+  const cls = cx("ux-kpi", size !== "md" && size, dense && "dense", open && "ux-openable", tone !== "none" && `tone-${tone}`, loading && "loading", dim && "ux-dim", className);
   const body = (
     <>
       <span className="ux-kpi-label">
         {icon ? <Icon name={icon} size={13} /> : null}
-        <span>{label}</span>
-        {help ? <span className="ux-kpi-help" onClick={(e) => e.stopPropagation()}><HelpTip variant="info" {...help} /></span> : null}
+        <span title={dense && typeof label === "string" ? label : undefined}>{label}</span>
+        {help && !dense ? <span className="ux-kpi-help" onClick={(e) => e.stopPropagation()}><HelpTip variant="info" {...help} /></span> : null}
       </span>
       {loading ? (
         <span className="ux-kpi-skel" role="status" aria-label={t("adm.ux.loading")}>
@@ -64,7 +70,12 @@ export default function KpiCard({ label, value, delta, tone = "none", hint, help
       )}
     </>
   );
-  return typeof onClick === "function"
-    ? <button type="button" className={cls} onClick={onClick} aria-busy={loading || undefined}>{body}</button>
+  return typeof act === "function"
+    ? (
+      <button type="button" className={cls} onClick={act} aria-busy={loading || undefined} aria-haspopup={open ? "dialog" : undefined} data-open-key={open ? "1" : undefined}>
+        {body}
+        {open ? <span className="ux-open-hint" aria-hidden="true"><Icon name="arrowUpRight" size={12} /></span> : null}
+      </button>
+    )
     : <div className={cls} aria-busy={loading || undefined}>{body}</div>;
 }

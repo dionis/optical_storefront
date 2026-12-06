@@ -4,6 +4,14 @@ Al cierre de F9 + FD + F10 (6-dic-2026). Ordenado por quién tiene que actuar.
 
 > **Decidido (dueño, 6-dic-2026): los meses no se congelan.** Ya no es una decisión pendiente. Un ticket atrasado entra en el mes de su fecha aunque ese mes ya se haya mirado; el estado del mes se ve «abierto» y la sección «Entradas posteriores al mes» (F10) dice qué ventas se agregaron después. Ver `CONTABILIDAD.md`.
 
+## 0. F12 (Ejecutivo sin desplazamiento + ventana de detalle): lo que quedó fuera
+
+- **«Ahora mismo»: seis celdas sin lista exacta.** En laboratorio, por entregar, atrasados, dinero en la calle, por aprobar y cajas abiertas abren la ventana con cifra + «Cómo se calcula» + aviso estándar de «sin desglose exacto» + «Abrir en pantalla completa». Solo ayer y hoy traen la lista de ventas cuadrada al centavo. Motivo: las definiciones del servidor de `start-map` no están en el repositorio y las listas de aprobaciones y cajas no se pueden verificar contra el simulador. Para completarlas hace falta confirmar con el servidor qué filas suman cada cifra.
+- **R5 (menos peticiones con el Ejecutivo cerrado) no se cumplió:** 17 antes y 17 después. `/admin/sellers` también lo pide `AdminDashboard` y la precarga, de modo que cargarlo bajo demanda no ahorra nada. El único recorte real sería pedir `/admin/order-board` solo al abrir «Pedidos», pero cambiaría las pastillas de etapa y la columna de etapa de las exportaciones; queda como decisión.
+- **Costo en el simulador:** el simulador no trae `cogs_by_type`, así que la ventana de «Costo» muestra el aviso estricto y la lista de costos faltantes en lugar del desglose. Con datos reales debería cuadrar; no se vio.
+- **`help.css`** conserva selectores `.ex-kpi` ya sin uso; no se tocaron.
+- **Paginación y `series` con datos reales:** el simulador siempre devuelve días; no se comprobó el grano semanal/mensual del servidor ni listas de más de una página.
+
 ## 1. Decisiones que solo puede tomar el dueño
 
 Nada de esto se construyó: cambia dinero o reglas del negocio. Cada punto dice qué se necesita saber.

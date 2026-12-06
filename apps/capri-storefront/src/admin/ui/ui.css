@@ -314,3 +314,19 @@ button.ux-chip:focus-visible { outline: none; box-shadow: var(--adm-ring); }
 .ux-spin { animation: ux-spin 1s linear infinite; }
 @keyframes ux-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ux-spin { animation: none; } }
+
+/* ── F12: KpiRow/KpiCard compactos (todas las cifras del Ejecutivo a la vez) ── */
+.ux-kpis.dense { grid-template-columns: repeat(var(--ux-kw, 6), minmax(0, 1fr)); gap: var(--adm-sp-2); }
+@media (max-width: 1279px) { .ux-kpis.dense { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1023px) { .ux-kpis.dense { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ux-kpi.dense { gap: 2px; min-height: 0; max-height: 84px; padding: var(--adm-sp-2) var(--adm-sp-5) var(--adm-sp-2) var(--adm-sp-3); border-radius: var(--adm-r-md); justify-content: center; }
+.ux-kpi.dense .ux-kpi-label > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ux-kpi.dense .ux-kpi-value { font-size: clamp(16px, 11cqw, var(--adm-fs-xl)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ux-kpi.dense .ux-kpi-foot { flex-wrap: nowrap; min-height: 0; gap: var(--adm-sp-2); min-width: 0; }
+.ux-kpi.dense .ux-kpi-hint { display: none; }
+.ux-kpi.dense .ux-kpi-hint:has(.ux-kpi-warn) { display: inline-flex; }
+.ux-kpi.dense .ux-kpi-skel { gap: 4px; padding: 0; }
+.ux-kpi.dense .ux-kpi-skel .ux-skel { height: 20px; }
+.ux-kpi.dense .ux-kpi-skel .ux-skel.s { height: 12px; }
+/* Teléfono (al final: gana a las reglas base de la tarjeta compacta): tres por fila, cifra a 14 px, etiqueta en hasta dos líneas. */
+@media (max-width: 520px) { .ux-kpis.dense { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--adm-sp-1); } .ux-kpi.dense { padding-inline: var(--adm-sp-2) var(--adm-sp-4); } .ux-kpi.dense .ux-kpi-value { font-size: var(--adm-fs-md); } .ux-kpi.dense .ux-kpi-label > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; } }

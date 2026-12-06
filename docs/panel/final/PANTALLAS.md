@@ -49,13 +49,17 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 <a id="exec"></a>
 ## Ejecutivo (`exec`)
 
-- **Archivo:** `src/admin/ExecutiveHub.jsx` · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin, supervisor, encargado
+- **Archivo:** `src/admin/ExecutiveHub.jsx` (+ `exec/details.jsx`, `exec/ExecBodies.jsx`, `exec/SectionBodies.jsx`) · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin, supervisor, encargado
 - **Ficha:** grupo Resumen · dueño y superadmin; supervisor y encargado (sobre sus tiendas)
-- **Lee:** `/admin/sales-analytics/summary`, `/admin/sellers`
-- **Escribe:** ninguna (solo lectura)
+- **Cómo se ve (F12):** una pantalla SIN desplazamiento. Cabecera de una línea («Ejecutivo», «?» y, solo dueño/superadmin, el distintivo «Cuadra ✔ / No cuadra ✖») → «Ahora mismo» (ocho casillas, ≤ 64 px) → todas las cifras del período en rejilla (6×2, 4×3 de 1024 a 1279 px) → seis tarjetas de sección (3/2/1 columnas). Nada se expande en la página.
+- **Toda tarjeta se abre:** cada casilla de «Ahora mismo», cada cifra, cada sección y el distintivo de cuadre abren una **ventana de detalle** (`ui/DetailModal`) con el desglose de esa cifra para la misma tienda y el mismo período. La ventana abierta vive en la dirección (`?d=ventas`, `?d=pedidos`, `?d=ahora-inLab`, `?d=cuadre`…); recargar la reabre. Ver «Ventana de detalle» en `SISTEMA-DE-DISENO.md`.
+- **Lee (cerrado):** `/admin/sales-analytics/insights` (+ período anterior), `/admin/pos/cash-report` (+ período anterior), `/admin/sales-analytics/sales`, `/admin/order-board`, `/admin/pos/start-map`, `/admin/finance/reconcile` (solo dueño). **Solo al abrir una ventana:** `/admin/sellers` (Vendedores, Tendencias, Costos), el desglose de costo (`/admin/costing/summary`), las ventas de ayer u hoy.
+- **Escribe:** ninguna desde las cifras; las fichas que se abren encima (venta, vendedor) conservan sus acciones de siempre.
 - **Reglas del negocio:**
   - Cascada Ventas → Costo → Ganancia bruta → Margen; «Resultado» necesita fijos mensuales y NO sale aquí (está en Resultado por tienda y Estado mensual).
-- **Módulos relacionados:** `AdminShell.jsx`, `BacklogStrip.jsx`, `CostBreakdown.jsx`, `EmptyPeriod.jsx`, `Executive.jsx`, `ExecutiveCosts.jsx`, `GlobalFilterBar.jsx`, `HelpTip.jsx`
+  - **Exactitud:** el total de cada desglose es la cifra de su tarjeta al centavo; si no cuadra no se pinta un desglose aproximado (aviso estándar + «Abrir en pantalla completa»).
+  - «Ahora mismo» no depende del período (lo dice la línea de contexto de su ventana).
+- **Módulos relacionados:** `AdminShell.jsx`, `BacklogStrip.jsx`, `CostBreakdown.jsx`, `EmptyPeriod.jsx`, `Executive.jsx`, `ExecutiveCosts.jsx`, `GlobalFilterBar.jsx`, `HelpTip.jsx`, `Reconcile.jsx`
 
 ![Ejecutivo a 1440 px](capturas/exec-1440.jpg)
 

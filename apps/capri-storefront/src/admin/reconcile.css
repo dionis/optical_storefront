@@ -23,3 +23,12 @@
 .rc-table tr.bad td { background: color-mix(in srgb, var(--adm-red) 8%, transparent); }
 .rc-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--adm-fs-sm, 13px); }
 .rc-warn { color: var(--adm-gold-dark, #8a5a0c); font-weight: 700; }
+
+/* F12: distintivo «Cuadra / No cuadra» de la cabecera del Ejecutivo (abre su ventana de detalle) y subtítulo de la ventana. */
+.rc-badge { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 26px 4px 10px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-pill); background: var(--adm-surface); color: var(--adm-ink); font: var(--adm-fw-bold) var(--adm-fs-sm)/1 var(--adm-font); cursor: pointer; white-space: nowrap; }
+.rc-badge.ok { border-color: var(--adm-pos-line); background: var(--adm-pos-soft); color: var(--adm-pos); }
+.rc-badge.bad { border-color: var(--adm-neg-line); background: var(--adm-neg-soft); color: var(--adm-neg); }
+.rc-badge:hover { box-shadow: var(--adm-shadow-hover); }
+.rc-badge:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.rc-badge .ux-open-hint { right: 6px; top: 50%; margin-top: -9px; }
+.rc-sub { margin: var(--adm-sp-4) 0 var(--adm-sp-2); color: var(--adm-muted); font: var(--adm-fw-bold) var(--adm-fs-xs)/1.2 var(--adm-font); text-transform: uppercase; letter-spacing: .06em; }

@@ -2,8 +2,8 @@
 // la cabina de una pantalla del dueño. Claves adm.ex.*; las de serie del
 // Ejecutivo antiguo (adm.exec.*, adm.kpi.*) siguen en translations.js.
 // ── Mapa del módulo (FD · 6-dic-2026) ──
-// Contenido: 205 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
-//            adm.ex.* (205).
+// Contenido: 199 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ex.* (199).
 // Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
 //           su propio diccionario en i18n/translations.js).
 // Lo usan: ExecutiveHub.jsx, StoreOrders.jsx, Executive.jsx, SellerPanel.jsx, StageBar.jsx, GlobalFilterBar.jsx
@@ -12,8 +12,8 @@
 export default {
   es: {
     "adm.ex.title": "Ejecutivo",
-    "adm.ex.sub": "Ventas, cobros, caja y margen de la tienda elegida, en el período elegido. Cada acordeón resume antes de abrirse.",
-    "adm.ex.subPlain": "Ventas, cobros y caja de la tienda elegida, en el período elegido. Cada acordeón resume antes de abrirse.",
+    "adm.ex.sub": "Ventas, cobros, caja y margen de la tienda elegida, en el período elegido. Toca cualquier tarjeta para ver su detalle.",
+    "adm.ex.subPlain": "Ventas, cobros y caja de la tienda elegida, en el período elegido. Toca cualquier tarjeta para ver su detalle.",
     "adm.ex.period.today": "Hoy",
     "adm.ex.period.yesterday": "Ayer",
     "adm.ex.period.week": "Esta semana",
@@ -76,15 +76,11 @@ export default {
     "adm.ex.acc.orders": "Pedidos de la tienda",
     "adm.ex.acc.ordersSub": "Todo lo vendido en el período, con su costo, ganancia y lo cobrado",
     "adm.ex.acc.cash": "Cobros y caja",
-    "adm.ex.acc.cashSub": "Por método de pago, entradas y salidas de efectivo",
     "adm.ex.acc.sellers": "Vendedores",
-    "adm.ex.acc.sellersSub": "Quién vendió qué, con su ganancia y comisión",
     "adm.ex.acc.costs": "Costos y margen",
-    "adm.ex.acc.costsSub": "Reparto del ingreso, costo por día y por marca",
     "adm.ex.acc.web": "Pedidos web",
     "adm.ex.acc.webSub": "La tienda online: etapas, pipeline y últimos pedidos",
     "adm.ex.acc.catalog": "Catálogo",
-    "adm.ex.acc.catalogSub": "Monturas activas, estuches, marcas y descatalogadas",
     "adm.ex.acc.overview": "Resumen",
     "adm.ex.acc.overviewSub": "Embudo, accesos y días de la semana",
     "adm.ex.acc.detail": "Ventas en detalle",
@@ -186,9 +182,7 @@ export default {
     "adm.ex.export.cash": "Caja",
     // Pedidos y etapas (acordeón + lista en solitario): etapas, filtros y avance
     "adm.ex.acc.stages": "Pedidos y etapas",
-    "adm.ex.acc.stagesSub": "Todo lo vendido en el período con su etapa: cambia el estado desde la lista o desde la ficha",
     "adm.ex.acc.trends": "Tendencias",
-    "adm.ex.acc.trendsSub": "Ventas y pedidos por día, por marca y por vendedor",
     "adm.ex.pill.pending": "pendientes",
     "adm.ex.pill.delivered": "entregados",
     "adm.ex.stg.title": "Pedidos por etapa",
@@ -228,8 +222,8 @@ export default {
   },
   en: {
     "adm.ex.title": "Executive",
-    "adm.ex.sub": "Sales, collections, cash and margin of the chosen store over the chosen period. Each section sums itself up before opening.",
-    "adm.ex.subPlain": "Sales, collections and cash of the chosen store over the chosen period. Each section sums itself up before opening.",
+    "adm.ex.sub": "Sales, collections, cash and margin of the chosen store over the chosen period. Tap any card to see its detail.",
+    "adm.ex.subPlain": "Sales, collections and cash of the chosen store over the chosen period. Tap any card to see its detail.",
     "adm.ex.period.today": "Today",
     "adm.ex.period.yesterday": "Yesterday",
     "adm.ex.period.week": "This week",
@@ -288,15 +282,11 @@ export default {
     "adm.ex.acc.orders": "Store orders",
     "adm.ex.acc.ordersSub": "Everything sold in the period, with its cost, profit and what was collected",
     "adm.ex.acc.cash": "Collections and cash",
-    "adm.ex.acc.cashSub": "By payment method, cash in and out",
     "adm.ex.acc.sellers": "Sellers",
-    "adm.ex.acc.sellersSub": "Who sold what, with profit and commission",
     "adm.ex.acc.costs": "Costs and margin",
-    "adm.ex.acc.costsSub": "Where the revenue goes, cost by day and by brand",
     "adm.ex.acc.web": "Web orders",
     "adm.ex.acc.webSub": "The online store: stages, pipeline and latest orders",
     "adm.ex.acc.catalog": "Catalog",
-    "adm.ex.acc.catalogSub": "Active frames, cases, brands and discontinued",
     "adm.ex.acc.overview": "Overview",
     "adm.ex.acc.overviewSub": "Funnel, visits and weekdays",
     "adm.ex.acc.detail": "Sales in detail",
@@ -393,9 +383,7 @@ export default {
     "adm.ex.export.sellers": "Sellers",
     "adm.ex.export.cash": "Cash",
     "adm.ex.acc.stages": "Orders & stages",
-    "adm.ex.acc.stagesSub": "Everything sold in the period with its stage: change the status from the list or from the sheet",
     "adm.ex.acc.trends": "Trends",
-    "adm.ex.acc.trendsSub": "Sales and orders per day, by brand and by seller",
     "adm.ex.pill.pending": "pending",
     "adm.ex.pill.delivered": "delivered",
     "adm.ex.stg.title": "Orders by stage",
