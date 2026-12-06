@@ -27,10 +27,11 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
-import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
+import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtRangeLabel, tPlural, useAdminQuery, usePhone } from "./ui/index.js";
 import "./f4-reports.css";
 
-const SHOW = 50; // F9: 200 líneas medían ~47 000 px en el teléfono; «Ver más» añade otras 50 (el CSV exporta todas)
+const SHOW = 25; // F9: 200 líneas medían ~47 000 px en el teléfono; F11: primera página de 25 (12 en teléfono); «Ver más» añade otras tantas (el CSV exporta todas)
+const SHOW_PHONE = 12;
 const errText = (e) => String(e?.reason || e?.message || e || "");
 const CHECK_KEYS = ["net_sales", "cogs", "variable", "fixed", "result"];
 
@@ -42,7 +43,10 @@ export default function Journal({ me }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);
   const per = usePeriodFilter();
-  const [shown, setShown] = useState(SHOW);
+  const phone = usePhone();
+  const step = phone ? SHOW_PHONE : SHOW;
+  const [shown, setShown] = useState(0); // 0 = la primera página (el tamaño depende de la ventana)
+  const showN = shown || step;
   const store = sf.isAll ? "all" : sf.establishmentId || "all";
   const from = String(per.from || "").slice(0, 7);
   const to = String(per.to || "").slice(0, 7);
@@ -184,7 +188,7 @@ export default function Journal({ me }) {
                     <th>{t("adm.f4.jr.col.desc")}</th><th className="r">{t("adm.f4.jr.col.debit")}</th><th className="r">{t("adm.f4.jr.col.credit")}</th>
                   </tr></thead>
                   <tbody>
-                    {d.lines.slice(0, shown).map((l, i) => (
+                    {d.lines.slice(0, showN).map((l, i) => (
                       <tr key={i} className={l.kind === "adjustment" ? "warn" : undefined}>
                         <td data-label={t("adm.f4.jr.col.date")}>{l.date}</td>
                         <td data-label={t("adm.f4.jr.col.account")}>{l.code} · {accName(l)}{l.kind === "adjustment" ? <small><Badge tone="warn">{t("adm.f4.jr.kind.adjustment")}</Badge></small> : null}</td>
@@ -200,7 +204,7 @@ export default function Journal({ me }) {
                 </table>
               </div>
             )}
-            {d.lines.length > shown && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setShown((n) => n + SHOW)}>{t("adm.f4.jr.more", { n: Math.min(SHOW, d.lines.length - shown) })}</button></p>}
+            {d.lines.length > showN && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setShown(showN + step)}>{t("adm.f4.jr.more", { n: Math.min(step, d.lines.length - showN) })}</button></p>}
           </Section>
         </div>
       )}

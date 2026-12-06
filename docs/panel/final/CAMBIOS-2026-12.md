@@ -84,3 +84,8 @@ Build de producción final, API simulada, **las 35 pestañas** con los cuatro ro
 - **Prueba de que solo son comentarios:** se quitan los comentarios con esbuild (`minify`, sin `legalComments`) y se compara cada archivo antes/después: panel **367 de 367 idénticos**, servidor **193 de 193 idénticos** (18 con texto distinto). Build final igual en tamaño y contenido al de F9 salvo hashes de nombre y `build_id`. CRLF intacto (41 archivos con CRLF, ninguno mezclado).
 - Dos tropiezos que las pruebas detectaron y se corrigieron (solo comentarios): una prueba del servidor (`web-photo-guard`) lee el texto de los módulos y falló porque una cabecera nombraba `web-photo-rule`; `check-i18n` falló porque un comentario de ejemplo se leyó como una familia dinámica vacía.
 - Esta carpeta (`docs-final/`).
+
+## F11 (6-dic-2026). Sin desplazamiento innecesario
+
+Solo presentación: ningún cálculo, permiso ni cuerpo de escritura cambió. Nuevos: `ui/ActionBar`, `ui/usePhone`, `Section rememberAs`, `TabPanel keep`, `DataTable` compacto en teléfono. Interruptores de un clic optimistas en Tiendas, Vendedores, Referidos y Configuración del punto de venta (mismo `useOptimisticToggle`). Ver `INFORME-F11.md` en la raíz.
+

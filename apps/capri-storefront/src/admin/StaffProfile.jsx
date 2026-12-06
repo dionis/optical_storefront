@@ -1,6 +1,7 @@
 // Dónde se usa: pestaña «Mi perfil» de /admin (cualquier rol) y el editor de
 // perfil de cada persona en la pestaña Equipo (dueño y superadmin).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 (6-dic-2026): «Guardar perfil» en una barra pegada abajo (siempre visible); el envío del formulario es el mismo.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Pantalla: pestaña `profile` (Mi perfil) · todos los roles (en el menú del dueño va oculta: se abre desde la cabecera)
 //           y editor de perfil de cada persona en Equipo
 // Lee: GET /admin/team/:id/profile, /admin/team/me/profile (rutas detectadas en el código; las de lectura pasan por
@@ -22,7 +23,7 @@ import { signOutToLogin } from "./adminAuth.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import PasswordInput from "../components/PasswordInput.jsx";
-import { ErrorState } from "./ui/index.js"; // F9: error con «Reintentar»
+import { ActionBar, ErrorState } from "./ui/index.js"; // F9: error con «Reintentar»
 
 /* ── Photo helpers ─────────────────────────────────────────────── */
 const MAX_PHOTO_BYTES = 200_000; // 200 KB of base64 text
@@ -399,10 +400,10 @@ export default function StaffProfile({ mode = "self", userId = null, onSaved }) 
         </fieldset>
       )}
 
-      <div className="adm-profile-actions">
-        <button className="btn-sm primary" disabled={busy || fieldsWithProblems.length > 0}><Icon name="save" size={14} /> {busy ? "…" : t("adm.profile.save")}</button>
-        {!isAdmin && <small className="muted">{t("adm.profile.selfHint")}</small>}
-      </div>
+      {/* F11: «Guardar perfil» pegado abajo, siempre a la vista (mismo envío del formulario). */}
+      <ActionBar summary={!isAdmin ? <span>{t("adm.profile.selfHint")}</span> : null} label={t("adm.profile.save")}>
+        <button className="ux-btn primary" disabled={busy || fieldsWithProblems.length > 0}><Icon name="save" size={14} /> {busy ? "…" : t("adm.profile.save")}</button>
+      </ActionBar>
     </form>
     {!isAdmin && <OwnPassword />}
     </>

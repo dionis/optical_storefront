@@ -20,3 +20,6 @@
 .pos-cfg-note { font-size: var(--adm-fs-xs, 12px); margin: 10px 0 8px; }
 .pos .ux-sec + .ux-sec { margin-top: 12px; }
 @media (max-width: 640px) { .pos-cfg-add > .ux-field { flex: 1 1 100%; } }
+
+/* F11 · formas de pago: la casilla de tienda es el interruptor compartido (ui/Toggle) con el código al lado. */
+.pos-cfg-stores .pos-cfg-store-tog { display: inline-flex; gap: var(--adm-sp-1); align-items: center; font-size: var(--adm-fs-sm, 13px); }

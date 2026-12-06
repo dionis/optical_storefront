@@ -33,7 +33,7 @@ import CostBreakdown, { Cascade } from "./CostBreakdown.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { ReconcileBand } from "./Reconcile.jsx";
-import { ErrorState, KpiRow, Money, Pct, Section, Skeleton, Waterfall } from "./ui/index.js";
+import { ErrorState, KpiRow, Money, Pct, Section, Skeleton, Waterfall, usePhone } from "./ui/index.js";
 
 const pct = (v) => (v == null || Number.isNaN(v) ? "—" : `${Math.round(v * 10) / 10}%`);
 const capriUrl = (sku) => `https://caprioptics.com/product/${String(sku || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}/`;
@@ -417,7 +417,10 @@ export function Profitability({ sellers, focusOrder, go }) {
   const [open, setOpen] = useState(focusOrder || "");
   const [q, setQ] = useState("");
   // F9: en el teléfono la lista de pedidos medía casi 19 000 px; se pintan 25 y «Ver más» añade 25 (la exportación CSV usa todas las filas).
-  const [more, setMore] = useState(25);
+  const phone = usePhone();
+  const PAGE = phone ? 10 : 25; // F11: 25 pedidos (10 en teléfono) y «Ver más» para el resto
+  const [moreN, setMore] = useState(0); // 0 = primera página (su tamaño depende de la ventana)
+  const more = moreN || PAGE;
   const tableRef = useRef(null);
   // Solo la última petición pinta: al cambiar de período o vendedor deprisa, la
   // respuesta lenta de la selección anterior se descarta (no se cuela como la nueva).
@@ -524,7 +527,7 @@ export function Profitability({ sellers, focusOrder, go }) {
                   })}
                 </tbody>
               </table>
-              {rows.length > more && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setMore((n) => n + 25)}>{t("adm.ux.seeMore", { n: Math.min(25, rows.length - more) })}</button></p>}
+              {rows.length > more && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setMore(more + PAGE)}>{t("adm.ux.seeMore", { n: Math.min(PAGE, rows.length - more) })}</button></p>}
             </div>
           </Card>
           <div className="adm-grid-2 tight" style={{ marginTop: 14 }}>

@@ -29,7 +29,8 @@
 //     overdue  "1" | true → solo con más de 7 días de atraso; un número → más de esos días
 //     stage    "delivered" | "undelivered" → por si la venta ya se entregó (las filas `limited` no lo saben y no se filtran)
 //     seller   código de vendedor (va al servidor cuando el rol puede filtrar por vendedor; el vendedor solo ve lo suyo)
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11: «Cobrar» abre un panel lateral (`Drawer`) con «Confirmar cobro» fijo al pie, en vez de una fila bajo la venta; la escritura es la misma.
 // Pantalla: pestaña `pendingbalances` (Cobros pendientes) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/pos/context, /admin/pos/sales (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -49,7 +50,7 @@ import { useColumns } from "./useColumns.js";
 import { mergeSaleDetails } from "./PosSales.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { ExportMenu } from "./ui.jsx";
-import { Badge, ErrorState, KpiRow, PageHeader, Section, useAdminQuery } from "./ui/index.js";
+import { Badge, Drawer, ErrorState, KpiRow, PageHeader, Section, useAdminQuery } from "./ui/index.js";
 import { daysOverdue } from "./lateness.js";
 import "./screens.css";
 import "./roles.css";
@@ -60,8 +61,12 @@ export { daysOverdue };
 const OVERDUE_DAYS = 7;
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Formulario de cobro de una fila: forma de pago de la tienda, importe (el saldo por defecto) y referencia. */
-function CollectRow({ sale, ctx, colSpan, onDone, onCancel }) {
+/**
+ * Formulario de cobro de una venta: forma de pago de la tienda, importe (el saldo por defecto) y referencia.
+ * F11: va en un `Drawer` (maestro–detalle) en vez de abrirse como una fila bajo la venta, así «Confirmar cobro» queda fijo al pie del
+ * panel, a la vista aunque la venta esté al final de la lista. Mismos campos y la misma escritura (`collectPayment`).
+ */
+function CollectDrawer({ sale, ctx, onDone, onCancel }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();
   const store = ctx.stores.find((x) => x.id === sale.establishment_id);
@@ -82,25 +87,27 @@ function CollectRow({ sale, ctx, colSpan, onDone, onCancel }) {
     }
   };
   return (
-    <tr className="pb-form adm-noprint">
-      <td colSpan={colSpan} className="full">
-        <div className="pos-pay">
-          <select value={pay.method_code} onChange={(e) => setPay({ method_code: e.target.value, amount: pay.amount, details: {} })} aria-label={t("adm.pos.pay.method")} title={t("adm.pos.pay.method")}>
-            <option value="">{t("adm.pos.pay.method")}</option>
-            {methods.map((x) => <option key={x.code} value={x.code}>{methodName(x, t, lang)}</option>)}
-          </select>
-          <input inputMode="decimal" value={pay.amount} onChange={(e) => setPay((p) => ({ ...p, amount: e.target.value.replace(/[^\d.]/g, "") }))} placeholder={t("adm.pos.pay.amount")} aria-label={t("adm.pos.pay.amount")} />
-          <button type="button" className="btn-xs" onClick={() => setPay((p) => ({ ...p, amount: String(sale.balance) }))}>{t("adm.pos.pay.rest")}</button>
-          {meth?.reference_fields?.map((f) => (
-            <input key={f.key} value={pay.details[f.key] || ""} onChange={(e) => setPay((p) => ({ ...p, details: { ...p.details, [f.key]: e.target.value } }))}
-              placeholder={`${meth.builtin ? t(`adm.pos.ref.${f.key}`) : (lang === "en" && f.label_en) || f.label || f.key}${f.required ? " *" : ""}`}
-              aria-label={meth.builtin ? t(`adm.pos.ref.${f.key}`) : f.label || f.key} />
-          ))}
-          <button type="button" className="btn-sm primary" disabled={busy || !pay.method_code || !Number(pay.amount)} onClick={submit}><Icon name="hand" size={14} /> {t("adm.pb.confirm")}</button>
-          <button type="button" className="btn-xs" disabled={busy} onClick={onCancel}>{t("adm.pb.cancel")}</button>
-        </div>
-      </td>
-    </tr>
+    <Drawer open onClose={busy ? () => {} : onCancel} title={t("adm.pb.collect")} subtitle={`${sale.number} · ${sale.customer || ""} · ${money(sale.balance, "usd", lang)}`} width={460}
+      footer={(
+        <>
+          <button type="button" className="ux-btn" disabled={busy} onClick={onCancel}>{t("adm.pb.cancel")}</button>
+          <button type="button" className="ux-btn primary" disabled={busy || !pay.method_code || !Number(pay.amount)} onClick={submit}><Icon name="hand" size={14} /> {t("adm.pb.confirm")}</button>
+        </>
+      )}>
+      <div className="pos-pay pb-form-drawer adm-noprint">
+        <select value={pay.method_code} onChange={(e) => setPay({ method_code: e.target.value, amount: pay.amount, details: {} })} aria-label={t("adm.pos.pay.method")} title={t("adm.pos.pay.method")}>
+          <option value="">{t("adm.pos.pay.method")}</option>
+          {methods.map((x) => <option key={x.code} value={x.code}>{methodName(x, t, lang)}</option>)}
+        </select>
+        <input inputMode="decimal" value={pay.amount} onChange={(e) => setPay((p) => ({ ...p, amount: e.target.value.replace(/[^\d.]/g, "") }))} placeholder={t("adm.pos.pay.amount")} aria-label={t("adm.pos.pay.amount")} />
+        <button type="button" className="btn-xs" onClick={() => setPay((p) => ({ ...p, amount: String(sale.balance) }))}>{t("adm.pos.pay.rest")}</button>
+        {meth?.reference_fields?.map((f) => (
+          <input key={f.key} value={pay.details[f.key] || ""} onChange={(e) => setPay((p) => ({ ...p, details: { ...p.details, [f.key]: e.target.value } }))}
+            placeholder={`${meth.builtin ? t(`adm.pos.ref.${f.key}`) : (lang === "en" && f.label_en) || f.label || f.key}${f.required ? " *" : ""}`}
+            aria-label={meth.builtin ? t(`adm.pos.ref.${f.key}`) : f.label || f.key} />
+        ))}
+      </div>
+    </Drawer>
   );
 }
 
@@ -149,6 +156,7 @@ export default function PendingBalances({ me, openSale, embedded = false, params
       }
       return true;
     }), [sales, filters, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const collecting = ctx && openId ? rows.find((r) => r.id === openId) || null : null; // F11: la venta que se está cobrando (panel lateral)
   const totals = useMemo(() => ({
     count: rows.length,
     total: Math.round(rows.reduce((a, r) => a + (Number(r.total) || 0), 0) * 100) / 100,
@@ -175,9 +183,9 @@ export default function PendingBalances({ me, openSale, embedded = false, params
     { key: "created_at", header: t("adm.pb.date"), type: "date", essential: true, width: 11, level: 3, render: (r) => <>{shortDate(r.created_at, lang)}{r.promised_on && <small className="muted" title={t("adm.pb.promised", { date: r.promised_on })}> · {r.promised_on}</small>}</>, text: (r) => ymdIn(r.created_at) },
     { key: "store_code", header: t("adm.pb.store"), hiddenByDefault: !(isAll && isAdmin), width: 8, level: 3 },
     { key: "customer", header: t("adm.pb.customer"), essential: true, width: 22, level: 1 },
-    { key: "customer_phone", header: t("adm.pb.phone"), essential: true, width: 14, level: 0 },
+    { key: "customer_phone", header: t("adm.pb.phone"), essential: true, hiddenByDefault: true, width: 14, level: 0 },
     { key: "seller_code", header: t("adm.pb.seller"), essential: true, width: 9, level: 0, render: (r) => <>{r.seller_code || "—"}{seller && !r.limited && <span className="adm-chip ok"> {t("adm.pb.mine")}</span>}</> },
-    { key: "frame", header: t("adm.pb.frame"), get: frameText, essential: true, width: 24, level: 0 },
+    { key: "frame", header: t("adm.pb.frame"), get: frameText, essential: true, hiddenByDefault: true, width: 24, level: 0 },
     { key: "total", header: t("adm.pb.total"), type: "money", essential: true, width: 11, level: 0 },
     { key: "paid", header: t("adm.pb.paid"), type: "money", essential: true, width: 11, level: 0 },
     { key: "balance", header: t("adm.pb.balance"), type: "money", essential: true, width: 11, level: 2, render: (r) => <b>{m(r.balance)}</b> },
@@ -234,12 +242,12 @@ export default function PendingBalances({ me, openSale, embedded = false, params
         <DataTable
           id="pending-balances" cols={cols} columns={columns} rows={rows} rowKey="id" totals={tableTotals} totalsLabel={t("adm.pb.totalRow")}
           defaultSort={{ key: "days", dir: "desc" }} loading={q.loading} skeleton refreshing={q.dim} cards emptyText={t("adm.pb.empty")} emptyIcon="hand"
-          tableClassName="pb-table" dense
-          expanded={(r) => (ctx && openId === r.id ? <CollectRow key={`${r.id}-form`} sale={r} ctx={ctx} colSpan={columns.keys.length} onDone={onCollected} onCancel={() => setOpenId(null)} /> : null)}
+          tableClassName="pb-table" dense activeKey={openId}
         >
           {activeFilter && <Badge tone="warn" title={t("adm.pb.filtered", { what: activeFilter })}>{t("adm.pb.filtered", { what: activeFilter })}</Badge>}
         </DataTable>
       </Section>
+      {collecting && <CollectDrawer key={collecting.id} sale={collecting} ctx={ctx} onDone={onCollected} onCancel={() => setOpenId(null)} />}
     </div>
   );
 }

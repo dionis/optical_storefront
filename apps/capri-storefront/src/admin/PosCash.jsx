@@ -18,7 +18,8 @@
 // cachean entre escrituras, regla T20). NINGUNA escritura cambia: abrir, registrar movimiento, cerrar y aprobar llaman
 // lo mismo con los mismos cuerpos (posApi.js). Nuevo: las cajas abiertas de DÍAS ANTERIORES salen arriba con «Cerrar
 // caja» (cashModel.js · staleOpenSessions) y el cierre muestra esperado · contado · diferencia (CashClosePanel.jsx).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 (6-dic-2026): «Abrir caja» y «Registrar» van en una barra pegada abajo; el formulario de movimiento se lleva a la vista al abrirse.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Pantalla: pestaña `cash` (Caja) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/pos/cash-sessions, /admin/pos/context (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -38,7 +39,7 @@ import { addCashMovement, emailCashDocument, openCashSession, posContext } from 
 import { SubTabs } from "./ui.jsx";
 import DataTable from "./DataTable.jsx";
 import CashDeposits from "./CashDeposits.jsx";
-import { Badge, Chip, ErrorState, KpiRow, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { ActionBar, Badge, Chip, ErrorState, KpiRow, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
 import { orDash, staleOpenSessions } from "./cashModel.js";
 import { tPlural } from "./ui/format.js";
 import CashReport from "./CashReport.jsx";
@@ -74,6 +75,8 @@ export default function PosCash({ me }) {
   const [openNote, setOpenNote] = useState("");
   const [mv, setMv] = useState(EMPTY_MV);
   const [showMv, setShowMv] = useState(false);
+  // F11: al abrir «Registrar movimiento» el formulario se lleva a la vista (su botón queda pegado abajo).
+  useEffect(() => { if (showMv) document.querySelector(".cash-mv-form")?.scrollIntoView({ block: "nearest" }); }, [showMv]);
   const [closing, setClosing] = useState(null); // { session, mode }
   const [busy, setBusy] = useState("");
   const [catFilter, setCatFilter] = useState("");
@@ -215,8 +218,10 @@ export default function PosCash({ me }) {
               <label className="sm">{t("adm.cash.opening")}<input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value.replace(/[^\d.]/g, ""))} placeholder={String(last?.counted ?? 0)} /></label>
               <label className="sm">{t("adm.cash.signature")}<input className="sig" value={openSig} onChange={(e) => setOpenSig(cleanSig(e.target.value))} placeholder="AB" maxLength={4} /></label>
               <label className="lg">{t("adm.cash.openNote")}<input value={openNote} onChange={(e) => setOpenNote(e.target.value)} placeholder={t("adm.cash.openNotePh")} /></label>
-              <button type="button" className="btn-sm primary" disabled={busy !== "" || !storeId || !SIG.test(openSig)} onClick={doOpen}><Icon name="wallet" size={14} /> {t("adm.cash.open")}</button>
             </div>
+            <ActionBar label={t("adm.cash.open")}>
+              <button type="button" className="ux-btn primary" disabled={busy !== "" || !storeId || !SIG.test(openSig)} onClick={doOpen}><Icon name="wallet" size={14} /> {t("adm.cash.open")}</button>
+            </ActionBar>
             <p className="cash-hint">{t("adm.cash.signatureHint")}</p>
           </div>
         </Section>
@@ -239,7 +244,7 @@ export default function PosCash({ me }) {
             <button type="button" className="btn-xs" disabled={busy !== ""} onClick={() => doEmail(open, "open")}><Icon name="mail" size={12} /> {t("adm.cash.emailResend")}</button>
           </div>
           {showMv && (
-            <div className="cash-form">
+            <div className="cash-form cash-mv-form">
               <div className="cash-form-row">
                 <HelpTip topic="cash.movement" />
                 <label className="sm">{t("adm.cash.movement")}
@@ -255,8 +260,10 @@ export default function PosCash({ me }) {
                   </select>
                 </label>
                 <label className="lg">{t("adm.cash.mvNote")}<input value={mv.note} onChange={(e) => setMv((x) => ({ ...x, note: e.target.value }))} placeholder={t("adm.cash.mvNote")} /></label>
-                <button type="button" className="btn-sm primary" disabled={busy !== "" || !Number(mv.amount) || !mv.category || !mv.note.trim()} onClick={doMove}>{t("adm.cash.record")}</button>
               </div>
+              <ActionBar label={t("adm.cash.record")}>
+                <button type="button" className="ux-btn primary" disabled={busy !== "" || !Number(mv.amount) || !mv.category || !mv.note.trim()} onClick={doMove}>{t("adm.cash.record")}</button>
+              </ActionBar>
             </div>
           )}
 

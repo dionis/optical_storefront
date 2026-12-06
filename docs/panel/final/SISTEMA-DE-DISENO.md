@@ -120,3 +120,15 @@ Importar siempre del barril `ui/index.js`.
 2. CSS: variables `--adm-*` y tokens; ningún `px` suelto en `font-size`, `border-radius` ni `z-index`; sin `!important` (si hace falta, es que hay un problema de especificidad con `admin.css`: ver `PENDIENTES.md`).
 3. Textos: claves `adm.*` en `i18n/parts/<tema>.js`, **las mismas en es y en** (`node scripts/check-i18n.mjs`). Plurales con `tPlural`.
 4. Probar a 390 y 1440 px, claro y oscuro, con `harness/panel-mock/f9-barrido.mjs` (ver `OPERACION.md`).
+
+## F11. Sin desplazamiento innecesario
+
+Componentes y reglas nuevos (todos en `src/admin/ui/`, estilos con tokens; reglas globales en `f9-pulido.css`):
+
+- **`ActionBar`**: barra de acciones pegada abajo (`position: sticky`, no `fixed`), respeta `env(safe-area-inset-bottom)` y el teclado del teléfono (`--pos-kb`). Uso: `<ActionBar summary label>{botones}</ActionBar>` dentro del formulario o panel. Un contenedor con `overflow: hidden` rompe el sticky: `f9-pulido.css` suelta el recorte de `.adm-card`, `.ux-section`, `.dt` que contengan una barra. El pie de un `Drawer` (`.f8-foot`) también queda pegado.
+- **`usePhone()`**: `matchMedia("(max-width: 768px)")`; sirve para páginas de 12 filas en teléfono.
+- **`Section rememberAs="clave"`**: la sección plegable recuerda abierta/cerrada en `localStorage` (`adm.sec.<clave>`, con try/catch).
+- **`TabPanel keep`**: el panel se monta al visitarlo por primera vez y luego se conserva oculto (las lecturas de una pestaña se aplazan hasta abrirla).
+- **`DataTable`**: sin `pageSize` ni `maxHeight`, pagina de 25 en escritorio y de 12 en teléfono; en teléfono cada fila son 2 líneas (título e importe, y dos datos), el resto detrás de «+n» (`phoneRank` ordena los datos). Ya no hay cajas de altura fija con desplazamiento interior (Pacientes, Ventas).
+- Regla: ninguna pantalla con formulario deja su botón principal fuera de la ventana; verificado con `harness/panel-mock/f11-accion-visible.mjs`.
+

@@ -10,7 +10,9 @@
 //     (adminF8.js): nunca aparece una clave cruda tipo «adm.sync.status.done».
 //   · Progreso con porcentaje; historial en <DataTable> (tarjetas en el teléfono); «Guardar programación» con su estado (<SaveButton>).
 // docs-panel/ADMINISTRACION.md.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 (6-dic-2026): tres pestañas (Estado y ejecución · Programación · Historial) y «Guardar programación» en una barra pegada abajo; elegir una corrida
+//      del historial vuelve a «Estado y ejecución», donde se ve su resultado.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Pantalla: pestaña `catalogsync` (Sincronización del catálogo) · grupo Administración · dueño y superadmin
 // Lee: GET /admin/catalog-sync, /admin/catalog-sync/runs/:id (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -33,7 +35,7 @@ import {
   fetchSyncRun, queueSyncRun, runPercent, saveSyncSettings, syncErrorKey,
 } from "./catalogSync.js";
 import DataTable from "./DataTable.jsx";
-import { Badge, ErrorState, FormRow, PageHeader, Section, Skeleton } from "./ui/index.js";
+import { ActionBar, Badge, ErrorState, FormRow, PageHeader, Section, Skeleton, TabPanel, Tabs } from "./ui/index.js";
 import SaveButton, { useSaveStatus } from "./ui/SaveButton.jsx";
 import { syncPhaseLabel, syncReasonLabel, syncStatusLabel, syncStatusTone, syncTriggerLabel, syncViewsNoteLabel } from "./adminF8.js";
 import "./catalog-sync.css";
@@ -176,6 +178,7 @@ export default function CatalogSync() {
   const [runOpts, setRunOpts] = useState({ full: false, collection: "", views_max_cost: "" });
   const [draft, setDraft] = useState(null);       // ajustes en edición
   const [selected, setSelected] = useState(null); // corrida elegida en el historial
+  const [tab, setTab] = useState("sync");          // F11: pestaña (Estado y ejecución · Programación · Historial)
   const sv = useSaveStatus();
 
   const load = useCallback(() => {
@@ -288,6 +291,13 @@ export default function CatalogSync() {
         )}
       />
 
+      <Tabs idBase="sync" items={[
+        { key: "sync", label: t("adm.f11.sc.sync.state"), count: active ? 1 : undefined },
+        { key: "schedule", label: t("adm.sync.scheduleTitle") },
+        { key: "history", label: t("adm.sync.history") },
+      ]} value={tab} onChange={setTab} ariaLabel={t("adm.sync.title")} />
+
+      <TabPanel idBase="sync" value="sync" current={tab} keep>
       {/* Estado de la última sincronización: lo primero que se lee */}
       <Section
         title={t("adm.f8.sync.statusTitle")}
@@ -374,7 +384,10 @@ export default function CatalogSync() {
         {shown ? <RunDetail run={shown} t={t} lang={lang} /> : <p className="adm-sub">{t("adm.sync.noRuns")}</p>}
       </Section>
 
+      </TabPanel>
+
       {/* Programación mensual */}
+      <TabPanel idBase="sync" value="schedule" current={tab} keep>
       {draft && (
         <Section title={t("adm.sync.scheduleTitle")} subtitle={t("adm.sync.scheduleSub")} icon="calendar">
           <label className="f8-check">
@@ -406,13 +419,18 @@ export default function CatalogSync() {
                    onChange={(e) => { sv.reset(); setDraft((d) => ({ ...d, schedule_full: e.target.checked })); }} /> {t("adm.sync.scheduleFull")}
           </label>
           <p className="f8-help">{t("adm.sync.opt.fullHint")}</p>
-          <div className="f8-foot">
-            <SaveButton type="button" status={sv.status} disabled={!settingsDirty || busy === "settings"} onClick={saveSettings}>{t("adm.sync.saveSettings")}</SaveButton>
-          </div>
         </Section>
       )}
+      {/* F11: «Guardar programación» pegado abajo: siempre a la vista. */}
+      {draft && (
+        <ActionBar summary={settingsDirty ? <span>{t("adm.f11.sc.unsaved")}</span> : null} label={t("adm.sync.scheduleTitle")}>
+          <SaveButton type="button" status={sv.status} disabled={!settingsDirty || busy === "settings"} onClick={saveSettings}>{t("adm.sync.saveSettings")}</SaveButton>
+        </ActionBar>
+      )}
+      </TabPanel>
 
       {/* Historial */}
+      <TabPanel idBase="sync" value="history" current={tab} keep>
       <Section title={t("adm.sync.history")} icon="history" flush>
         <DataTable
           id="catalog-sync-history"
@@ -420,12 +438,13 @@ export default function CatalogSync() {
           rows={data.runs}
           rowKey="id"
           cards
-          onRowClick={(r) => setSelected(r)}
+          onRowClick={(r) => { setSelected(r); setTab("sync"); }}
           rowClass={(r) => (shown?.id === r.id ? "on" : "")}
           emptyText={t("adm.sync.noRuns")}
           defaultSort={{ key: "when", dir: "desc" }}
         />
       </Section>
+      </TabPanel>
     </div>
   );
 }

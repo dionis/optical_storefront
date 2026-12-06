@@ -60,7 +60,7 @@
   position: relative; z-index: 1; width: min(720px, 100%); max-width: 94vw; margin: auto 0;
   display: grid; gap: 14px; padding: 20px 22px 18px;
   background: var(--adm-surface); color: var(--adm-ink); border: 1px solid var(--adm-line);
-  border-radius: var(--adm-radius); box-shadow: var(--adm-shadow-lg); overflow: hidden;
+  border-radius: var(--adm-radius); box-shadow: var(--adm-shadow-lg); overflow: clip; /* F11: clip (no hidden) para que el pie pegado funcione */
   animation: cashIn .22s var(--adm-ease, ease-out);
 }
 .cash-card.wide { width: min(860px, 100%); }
@@ -74,7 +74,7 @@
 .cash-card-close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 1px solid var(--adm-line); background: var(--adm-surface); color: var(--adm-muted); cursor: pointer; border-radius: 50%; display: grid; place-items: center; transition: background .15s, color .15s, border-color .15s; }
 .cash-card-close:hover { background: var(--adm-surface-2); color: var(--adm-ink); border-color: var(--adm-accent-line); }
 .cash-card-close:focus-visible { outline: none; border-color: var(--adm-accent); box-shadow: var(--adm-shadow-glow); }
-.cash-card-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--adm-line); padding-top: 12px; }
+.cash-card-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--adm-line); padding-top: 12px; /* F11: pie siempre a la vista */ position: sticky; bottom: 0; z-index: 2; background: var(--adm-surface); padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
 .cash-card-foot .grow { flex: 1; }
 .cash-amount-big { font-family: var(--adm-display); font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cash-amount-big.in { color: var(--adm-green-dark); } .cash-amount-big.out { color: var(--adm-red-dark); }

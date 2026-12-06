@@ -14,7 +14,8 @@
 //     <DataTable … />
 //   </Section>
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11: `rememberAs` recuerda abierta/cerrada por persona (localStorage `adm.sec.<clave>`).
 // Usa: icons.jsx, ui/useUiLang.js
 // Estilos: ui/ui.css
 // Lo usan: ui/index.js
@@ -22,6 +23,16 @@ import { useId, useState } from "react";
 import Icon from "../icons.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";
+
+const memKey = (k) => `adm.sec.${k}`;
+function readOpen(key, fallback) {
+  if (!key) return fallback;
+  try { const v = localStorage.getItem(memKey(key)); return v === "1" ? true : v === "0" ? false : fallback; } catch { return fallback; }
+}
+function writeOpen(key, open) {
+  if (!key) return;
+  try { localStorage.setItem(memKey(key), open ? "1" : "0"); } catch { /* sin almacenamiento: la preferencia solo vale en esta visita */ }
+}
 
 /**
  * @param {object} props
@@ -32,6 +43,8 @@ import "./ui.css";
  * @param {React.ReactNode} [props.actions] Botones a la derecha de la cabecera (no se pueden poner dentro si `collapsible`: van junto al botón).
  * @param {boolean} [props.collapsible=false] La cabecera pliega/despliega el cuerpo.
  * @param {boolean} [props.defaultOpen=true] Estado inicial si es `collapsible`.
+ * @param {string} [props.rememberAs] (F11) Clave para recordar, por persona y navegador, si la dejó abierta o cerrada (`localStorage`
+ *   `adm.sec.<clave>`; solo una preferencia visual, con try/catch). Sin ella la sección empieza como diga `defaultOpen`.
  * @param {boolean} [props.open] Estado controlado (con `onToggle`).
  * @param {(open: boolean) => void} [props.onToggle]
  * @param {boolean} [props.flush=false] Cuerpo sin relleno (para tablas que llegan al borde).
@@ -40,12 +53,12 @@ import "./ui.css";
  * @param {React.ReactNode} props.children
  * @returns {JSX.Element}
  */
-export default function Section({ title, subtitle, icon, summary, actions, collapsible = false, defaultOpen = true, open: openProp, onToggle, flush = false, level = 3, className, children }) {
+export default function Section({ title, subtitle, icon, summary, actions, collapsible = false, defaultOpen = true, rememberAs, open: openProp, onToggle, flush = false, level = 3, className, children }) {
   const { t } = useUiLang();
   const uid = useId();
-  const [openState, setOpenState] = useState(defaultOpen);
+  const [openState, setOpenState] = useState(() => readOpen(rememberAs, defaultOpen));
   const open = collapsible ? (openProp ?? openState) : true;
-  const toggle = () => { const next = !open; if (openProp === undefined) setOpenState(next); if (onToggle) onToggle(next); };
+  const toggle = () => { const next = !open; if (openProp === undefined) setOpenState(next); writeOpen(rememberAs, next); if (onToggle) onToggle(next); };
   const hasHead = Boolean(title || icon);
   const H = `h${level}`;
   const headInner = (

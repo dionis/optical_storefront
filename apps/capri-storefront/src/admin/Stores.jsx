@@ -2,7 +2,9 @@
 // (Op1, Op2, Op3…), cada una con su canal de venta. Backend: /admin/establishments.
 // Una de ellas puede ser LA TIENDA ONLINE (Tipo «Tienda online»): la web vende
 // a sus precios y los pedidos de la web son sus ventas (backend lib/online-store.ts).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11 (parte 0 pendiente): activar/desactivar una tienda es optimista (ui/useOptimisticToggle: cambia en el mismo fotograma, vuelve atrás con «Reintentar»
+//      si falla); la escritura y su cuerpo son los de siempre.
 // Pantalla: pestaña `stores` (Tiendas) · grupo Tiendas · dueño y superadmin
 // Lee: GET /admin/establishments (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Escribe: POST /admin/establishments, POST /admin/establishments/:id (toda escritura invalida la caché por prefijo)
@@ -10,7 +12,7 @@
 //      StoreTerminals.jsx, WebShowcaseCard.jsx, WebStoreCard.jsx y 10 más
 // Estilos: store-hours.css
 // Lo usan: AdminDashboard.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { isDemoLogin } from "./adminAuth.js";
@@ -30,7 +32,7 @@ import StoreHoursEditor from "./StoreHoursEditor.jsx";
 import { hoursStatus, weekLine, WEEKDAYS } from "./storeHours.js";
 import "./store-hours.css";
 import FieldError from "../components/FieldError.jsx";
-import { ErrorState } from "./ui/index.js"; // F9: error con «Reintentar» (antes un aviso suelto)
+import { ErrorState, useToastRetry, useToggleQueue } from "./ui/index.js"; // F9: error con «Reintentar»; F11: activar/desactivar optimista
 import { LIMITS, phoneProblem, typedPhone } from "../data/fieldRules.js";
 
 const EMPTY = { name: "", address: "", phone: "" };
@@ -137,12 +139,26 @@ export default function Stores({ go = null }) {
     if (ok) setEditing(null);
   };
 
+  // F11 · 0.A (pendiente de la parte 0): activar/desactivar una tienda cambia en el mismo fotograma (tras la confirmación de siempre) y la
+  // escritura de siempre (updateStore) va por detrás; la lista que devuelve el servidor la sustituye cuando no queda nada en camino.
+  // Si falla, la tienda vuelve a su estado y el aviso trae «Reintentar».
+  const failToast = useToastRetry();
+  const latestList = useRef(null);
+  const toggles = useToggleQueue({ onIdle: () => { if (latestList.current) { setStores(latestList.current); latestList.current = null; } } });
   const toggle = async (s) => {
     if (s.is_active) {
       const yes = await confirm({ tone: "danger", title: t("adm.stores.deactivateConfirm", { code: s.code, name: s.name }), message: t("adm.stores.deactivateBody") });
       if (!yes) return;
     }
-    await run(() => updateStore(s.id, { is_active: !s.is_active }), t(s.is_active ? "adm.stores.deactivated" : "adm.stores.activated", { code: s.code }));
+    const put = (v) => setStores((l) => l.map((x) => (x.id === s.id ? { ...x, is_active: v } : x)));
+    toggles.run(`store:${s.id}`, !s.is_active, {
+      base: Boolean(s.is_active),
+      apply: put,
+      revert: put,
+      send: async (v) => { const r = await updateStore(s.id, { is_active: v }); if (r?.establishments) latestList.current = r.establishments; },
+      onSaved: (v) => toast({ tone: "success", title: t(v ? "adm.stores.activated" : "adm.stores.deactivated", { code: s.code }) }),
+      onFail: (e, retry) => failToast(t(e.message), retry),
+    });
   };
 
   return (
@@ -223,7 +239,7 @@ export default function Stores({ go = null }) {
                   <button className={`btn-xs ${assortId === s.id ? "primary on" : ""}`} disabled={demo} aria-pressed={assortId === s.id} onClick={() => { setPricingId(null); setHoursId(null); setAssortId(assortId === s.id ? null : s.id); }}><Icon name="products" size={12} />{t("adm.stores.catalog")}</button>
                   <button className={`btn-xs ${hoursId === s.id ? "primary on" : ""}`} disabled={demo} aria-pressed={hoursId === s.id} onClick={() => { setPricingId(null); setAssortId(null); setHoursId(hoursId === s.id ? null : s.id); }}><Icon name="clock" size={12} />{t("adm.hours.button")}</button>
                   <button className="btn-xs" disabled={busy || demo} onClick={() => { setEditing(s.id); setDraft({ name: s.name, address: s.address || "", phone: s.phone || "", color: s.color || STORE_COLORS[0], kind: s.kind || "own", receipt_note: s.receipt_note || "", settlement_pct: s.settlement_pct ?? null }); }}><Icon name="edit" size={12} />{t("adm.stores.edit")}</button>
-                  <button className={`btn-xs ${s.is_active ? "warn" : ""}`} disabled={busy || demo} onClick={() => toggle(s)}><Icon name={s.is_active ? "power" : "checkCircle"} size={12} />{t(s.is_active ? "adm.stores.deactivate" : "adm.stores.activate")}</button>
+                  <button className={`btn-xs ${s.is_active ? "warn" : ""}`} disabled={demo} aria-busy={toggles.isPending(`store:${s.id}`) || undefined} onClick={() => toggle(s)}><Icon name={s.is_active ? "power" : "checkCircle"} size={12} />{t(s.is_active ? "adm.stores.deactivate" : "adm.stores.activate")}</button>
                 </>
               )}
             </div>

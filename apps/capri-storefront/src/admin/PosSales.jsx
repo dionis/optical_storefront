@@ -417,7 +417,7 @@ export default function PosSales({ me, params, go = null }) {
           id="pos-sales" cols={cols} columns={columns} rows={rows} rowKey="id" totals={totals} totalsLabel={t("adm.tbl.total")}
           defaultSort={{ key: "created_at", dir: "desc" }} loading={q.loading} skeleton refreshing={q.dim} cards emptyText={t("adm.pos.sales.empty")} emptyIcon="receipt"
           onRowClick={(s) => sp.open(s.id)} rowTitle={t("adm.sd.openHint")} activeKey={sp.saleId} rowClass={(s) => (s.status === "voided" ? "muted" : "")}
-          maxHeight="62vh" dense pageSize={25} pageSizes={[25, 50, 100]}
+          dense pageSize={25} pageSizes={[25, 50, 100]}
           right={<ExportMenu title={t("adm.tab.possales")} name="ventas-tienda" report={report} />}
         >
           {econVisible && details.status === "loading" && <span className="dt-loading">{t("adm.tbl.completing")}</span>}

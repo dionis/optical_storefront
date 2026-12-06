@@ -13,7 +13,8 @@
 // del efecto («Cliente compra 2 y lleva 1…», vigencia, tiendas) calculada con la misma `promoEffect` que usan la lista, la caja y el
 // recibo; estado y vigencia con `Badge`. Lee GET /admin/store-promotions y GET /admin/establishments; escribe POST /admin/store-promotions[/:id]
 // y DELETE /admin/store-promotions/:id con los MISMOS cuerpos de siempre (`toBody`).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 (6-dic-2026): «Guardar» del formulario de promoción en una barra pegada abajo (misma llamada).
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Pantalla: pestaña `promotions` (Promociones) · grupo Comercial · dueño y superadmin
 // Lee: GET /admin/establishments, /admin/store-promotions (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -32,7 +33,7 @@ import { isDemoLogin } from "./adminAuth.js";
 import { money } from "./adminOrders.js";
 import { fetchStores } from "./adminStores.js";
 import Icon from "./icons.jsx";
-import { Badge, ErrorState, FormRow, PageHeader, Section, useToastRetry, useToggleQueue } from "./ui/index.js";
+import { ActionBar, Badge, ErrorState, FormRow, PageHeader, Section, useToastRetry, useToggleQueue } from "./ui/index.js";
 import { createPromotion, deletePromotion, fetchPromotions, promoEffect, togglePromotion, updatePromotion } from "./adminPromotions.js";
 import "./store-hours.css";
 import "./promotions.css";
@@ -124,10 +125,10 @@ function PromoForm({ initial, stores, onCancel, onSave, busy }) {
         ))}
       </fieldset>
       <label className="pr-check pr-active"><input type="checkbox" checked={f.is_active} onChange={(e) => set({ is_active: e.target.checked })} />{t("adm.promo.f.active")}</label>
-      <div className="adm-actions">
-        <button className="btn-sm primary" disabled={busy}><Icon name="save" size={14} />{busy ? "…" : t("adm.promo.save")}</button>
-        <button type="button" className="btn-sm" disabled={busy} onClick={onCancel}><Icon name="close" size={14} />{t("adm.promo.cancel")}</button>
-      </div>
+      <ActionBar label={t("adm.promo.save")}>
+        <button type="button" className="ux-btn" disabled={busy} onClick={onCancel}><Icon name="close" size={14} />{t("adm.promo.cancel")}</button>
+        <button className="ux-btn primary" disabled={busy}><Icon name="save" size={14} />{busy ? "…" : t("adm.promo.save")}</button>
+      </ActionBar>
     </form>
   );
 }

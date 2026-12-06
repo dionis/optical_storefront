@@ -71,9 +71,9 @@ const COLOR_WEB = "#0891b2";
 // Validada (validate_palette.js): daltonismo y contraste sobre fondo claro.
 const SERIES_COLORS = ["#6366f1", "#ea580c", "#0891b2", "#a16207", "#c026d3"];
 const ROWS_PREVIEW = 12;
-const LS_OPEN = "adm.sb.open.v1";
+const LS_OPEN = "adm.sb.open.v2"; // F11: v2 = nuevos valores de serie (solo la tendencia abierta); lo que la persona ya abrió o cerró en v1 no se arrastra
 const LS_COMPARE = "adm.sb.compare.v1";
-const DEFAULT_OPEN = { series: true, store: true, seller: true, product: true, lens: false, payment: false, split: false, sales: false };
+const DEFAULT_OPEN = { series: true, store: false, seller: false, product: false, lens: false, payment: false, split: false, sales: false };
 
 const pad = (n) => String(n).padStart(2, "0");
 

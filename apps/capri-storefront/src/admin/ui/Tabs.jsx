@@ -15,7 +15,8 @@
 //   <Tabs idBase="stm" items={items} value={sub.value} onChange={sub.set} ariaLabel="Estado mensual" />
 //   <TabPanel idBase="stm" value="month" current={sub.value}><Month /></TabPanel>
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11: `TabPanel keep` mantiene montada la pestaña ya visitada (no pierde lo escrito).
 // Usa: icons.jsx, ui/useUiLang.js
 // Estilos: ui/ui.css
 // Lo usan: ui/index.js
@@ -98,15 +99,21 @@ export default function Tabs({ items, value, onChange, idBase = "ux", ariaLabel,
 }
 
 /**
- * El contenido de una pestaña. Solo pinta sus hijos cuando es la activa.
+ * El contenido de una pestaña. Solo pinta sus hijos cuando es la activa; con `keep`, una vez abierta se queda montada (oculta) para no
+ * perder lo que se escribió ni volver a pedir sus datos al volver a ella (F11: formularios con varias pestañas).
+ * Los datos de una pestaña con `keep` que NUNCA se abrió no se piden: la lectura se aplaza hasta la primera vez.
  * @param {object} props
  * @param {string} props.idBase El mismo de <Tabs>.
  * @param {string} props.value Clave de ESTA pestaña.
  * @param {string} props.current Clave de la pestaña activa.
+ * @param {boolean} [props.keep=false] Mantener montada tras la primera visita.
  * @param {React.ReactNode} props.children
  * @returns {JSX.Element|null}
  */
-export function TabPanel({ idBase = "ux", value, current, children }) {
-  if (value !== current) return null;
-  return <div className="ux-tabpanel" role="tabpanel" id={`${idBase}-panel-${value}`} aria-labelledby={`${idBase}-tab-${value}`} tabIndex={0}>{children}</div>;
+export function TabPanel({ idBase = "ux", value, current, keep = false, children }) {
+  const visited = useRef(false);
+  const active = value === current;
+  if (active) visited.current = true;
+  if (!active && !(keep && visited.current)) return null;
+  return <div className="ux-tabpanel" role="tabpanel" id={`${idBase}-panel-${value}`} aria-labelledby={`${idBase}-tab-${value}`} tabIndex={0} hidden={!active || undefined}>{children}</div>;
 }

@@ -98,11 +98,13 @@ await open("tab=team"); mark("1 equipo");
 // ═════ 2 Configuración ═════
 await open("tab=setup"); mark("2 configuración");
 {
+  await page.getByRole("tab", { name: /Perfil de la óptica/ }).first().click().catch(() => {}); await wait(400); // F11: el perfil está en su pestaña
   await page.getByLabel(/^Teléfono de atención/).first().fill("+1 713 555 0199");
   const pk = page.getByLabel(/Los pacientes pueden recoger/).first(); await pk.check(); await wait(300);
   await page.getByLabel(/^Dirección/).first().fill("1234 Calle Principal, Houston TX"); await wait(200);
   await shot("g2-config");
   await btn(/^Guardar perfil$/).first().click(); await wait(1500); mark("2a guardar perfil");
+  await page.getByRole("tab", { name: /Primeros pasos/ }).first().click().catch(() => {}); await wait(400);
   await btn(/Dar por terminada/).first().click(); await confirmDlg(); await wait(900); mark("2b puesta en marcha terminada");
 }
 // ═════ 3 Sincronización ═════
@@ -112,6 +114,7 @@ await open("tab=catalogsync"); mark("3 sincronización");
   await btn(/^Ejecutar ahora$/).first().click(); await wait(1500); mark("3a ejecutar ahora (revisión completa)");
   await shot("g3a-corriendo");
   await btn(/^Detener$/).first().click(); await confirmDlg(); mark("3b detener la corrida");
+  await page.getByRole("tab", { name: /Programación/ }).first().click().catch(() => {}); await wait(400); // F11: pestaña de la programación
   await page.getByLabel(/^Día del mes/).first().selectOption("15"); await wait(200);
   await btn(/Guardar programación/).first().click(); await wait(1200); mark("3c guardar programación (día 15)");
 }

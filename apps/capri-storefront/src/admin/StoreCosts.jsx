@@ -28,7 +28,8 @@
 // centavo. Se abre desde las cinco tarjetas (Ingreso neto, Ganancia bruta, Margen de contribución, Resultado, Punto de
 // equilibrio), desde CADA celda de la tabla (la de una tienda abre el desglose de esa tienda; la del total, el de lo
 // que se ve) y desde «Ver el desglose de…». Qué pestaña abre cada fila lo decide `tabOfRow` (pnlBreakdownModel.js).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 (6-dic-2026): la cascada de costos va plegada (se recuerda); «Guardar» del formulario de costo en una barra pegada abajo.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Pantalla: pestaña `storecosts` (Resultado por tienda) · grupo Tiendas · dueño y superadmin; cualquier rol con
 //           privilegio costs.view o costs.manage
 // Lee: GET /admin/pos/context, /admin/store-costs, /admin/store-costs/pnl (rutas detectadas en el código; las de lectura
@@ -57,7 +58,7 @@ import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
 import CostBreakdown from "./CostBreakdown.jsx";
 import { ReconcileBand, canSeeReconcile } from "./Reconcile.jsx";
-import { Chip, KpiRow, Money, PageHeader, Pct, Section, Skeleton, ErrorState, Waterfall, fmtAcc, fmtPct, cascadeRows } from "./ui/index.js";
+import { ActionBar, Chip, KpiRow, Money, PageHeader, Pct, Section, Skeleton, ErrorState, Waterfall, fmtAcc, fmtPct, cascadeRows } from "./ui/index.js";
 import PnlBreakdown from "./PnlBreakdown.jsx";
 import { BREAKDOWN_TABS, tabOfRow } from "./pnlBreakdownModel.js";
 import CostNameInput from "./CostNameInput.jsx";
@@ -187,6 +188,9 @@ export default function StoreCosts({ me, go = null }) {
     try { await adminFetch(`/admin/store-costs/${it.id}`, { method: "DELETE" }); load(); } catch (err) { toast({ tone: "error", title: t(errKey(err)) }); }
   };
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  // F11: al abrir el formulario se lleva a la vista (su «Guardar» queda pegado abajo).
+  const formOpen = Boolean(form);
+  useEffect(() => { if (formOpen) document.querySelector(".sc-items form")?.scrollIntoView({ block: "nearest" }); }, [formOpen]);
   const edit = (it) => { setAlsoIn({}); setForm({ ...EMPTY, ...it, establishment_id: it.establishment_id || "", amount: String(it.amount), amortize_months: it.amortize_months ?? "", ends_on: it.ends_on || "", allocation: it.allocation || { method: "sales", shares: {} }, attachment: null }); };
 
   // ── Costos registrados: una sola tabla con orden y selector de columnas ──
@@ -314,6 +318,9 @@ export default function StoreCosts({ me, go = null }) {
         icon="costs"
         title={t("adm.tab.storecosts")}
         subtitle={t("adm.f4.sc.sub")}
+        actions={canManage && !form ? (
+          <button type="button" className="ux-btn primary" onClick={() => { setAlsoIn({}); setForm({ ...EMPTY, establishment_id: storeOnly || (isAdmin ? "" : ctx?.stores[0]?.id || "") }); }}><Icon name="plus" size={14} /> {t("adm.costs2.add")}</button>
+        ) : null}
         meta={<>
           <Chip label={t("adm.costs2.month")} value={month} title={t("adm.scr.sc.monthly")} />
           <Chip label={t("adm.ux.store")} value={scopeLabel} />
@@ -339,7 +346,7 @@ export default function StoreCosts({ me, go = null }) {
       )}
 
       {pnl && (
-        <Section title={t("adm.f4.sc.cascade", { month })} subtitle={storeOnly ? t("adm.scr.onlyStore") : undefined} icon="layers" className={stale ? "adm-revalidating" : undefined}>
+        <Section title={t("adm.f4.sc.cascade", { month })} subtitle={storeOnly ? t("adm.scr.onlyStore") : undefined} icon="layers" collapsible defaultOpen={false} rememberAs="storecosts.cascade" className={stale ? "adm-revalidating" : undefined}>
           <Waterfall columns={cascadeCols} renderCell={renderCell} decorate={decorate} caption={t("adm.f4.sc.cascade", { month })} testid="sc-cascade" />
           {pnlStores.length === 0 && <div className="adm-nodata">{t("adm.scr.sc.noStore")}</div>}
           <p className="adm-sub sc-note"><Icon name="info" size={13} /> {t("adm.f4.sc.reserveNote")}</p>
@@ -453,10 +460,10 @@ export default function StoreCosts({ me, go = null }) {
               <input type="file" accept="image/*,application/pdf" onChange={async (e) => { const f = e.target.files?.[0]; if (f) set("attachment", await fileToDataUrl(f)); }} />
             </label>
             <label className="alr-recipients">{t("adm.costs2.notes")}<textarea rows={2} value={form.notes || ""} onChange={(e) => set("notes", e.target.value)} /></label>
-            <div className="pos-actions">
-              <button className="btn-sm primary"><Icon name="save" size={14} /> {t("adm.costs2.save")}</button>
-              <button type="button" className="btn-sm" onClick={() => setForm(null)}>{t("adm.alerts.cancel")}</button>
-            </div>
+            <ActionBar label={t("adm.costs2.save")}>
+              <button type="button" className="ux-btn" onClick={() => setForm(null)}>{t("adm.alerts.cancel")}</button>
+              <button className="ux-btn primary"><Icon name="save" size={14} /> {t("adm.costs2.save")}</button>
+            </ActionBar>
           </form>
         )}
         <DataTable
@@ -473,9 +480,6 @@ export default function StoreCosts({ me, go = null }) {
           defaultSort={{ key: "amount", dir: "desc" }}
           totals={{ amount: itemsTotal }}
           totalsLabel={t("adm.costs2.total")}
-          right={canManage && !form ? (
-            <button type="button" className="btn-xs primary" onClick={() => { setAlsoIn({}); setForm({ ...EMPTY, establishment_id: storeOnly || (isAdmin ? "" : ctx?.stores[0]?.id || "") }); }}><Icon name="plus" size={13} /> {t("adm.costs2.add")}</button>
-          ) : null}
         />
       </div>
     </div>

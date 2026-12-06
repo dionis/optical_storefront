@@ -439,19 +439,19 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
         {o.has_tryon && <span className="ord-tryon" title={t("adm.ord.tryonTitle")}><Icon name="camera" size={13} /></span>}
         {o.owner_note && <span className="ord-tryon" title={o.owner_note}><Icon name="clipboard" size={13} /></span>}
       </span>) },
-    { key: "origin", header: t("adm.ord.colOrigin"), level: 3, get: (o) => originText(o), render: (o) => (
+    { key: "origin", header: t("adm.ord.colOrigin"), level: 3, phoneRank: 3, get: (o) => originText(o), render: (o) => (
       o.channel !== "pos" ? (
         <span className="ord-origin web" title={originText(o)}><Icon name="globe" size={13} /><b>{t("adm.ord.originWeb")}</b>{(o.storefront?.name || o.storefront?.host) && <small>{o.storefront.name || o.storefront.host}</small>}</span>
       ) : (
         <span className="ord-origin" title={originText(o)}><i className="dot" style={{ background: storeById.get(o.establishment_id)?.color || "var(--adm-line)" }} /><b>{storeById.get(o.establishment_id)?.code || "—"}</b>{storeById.get(o.establishment_id)?.name && <small>{storeById.get(o.establishment_id).name}</small>}</span>
       )) },
     { key: "created_at", header: t("adm.col.date"), level: 3, get: (o) => o.created_at, render: (o) => shortDate(o.created_at, lang) },
-    { key: "customer", header: t("adm.ord.colCustomer"), level: 3, get: (o) => o.customer?.name || o.customer?.email || "", render: (o) => (
+    { key: "customer", header: t("adm.ord.colCustomer"), level: 3, phoneRank: 1, get: (o) => o.customer?.name || o.customer?.email || "", render: (o) => (
       <span><span title={o.customer.email || ""}>{o.customer.name || o.customer.email || "—"}</span>{o.seller_code && <span className="adm-chip gold ord-seller-chip">{o.seller_code}</span>}</span>) },
     { key: "delivery", header: t("adm.ord.colDelivery"), level: 3, get: (o) => o.shipping_address?.city || t("adm.ord.pickup"), render: (o) => (
       <span className="ord-deliv"><Icon name={o.shipping_address?.city ? "truck" : "store"} size={13} />{o.shipping_address?.city || t("adm.ord.pickup")}</span>) },
     { key: "total", header: t("adm.col.total"), level: 2, type: "money", get: (o) => Number(o.total) || 0, render: (o) => fmtMoney(o.total, o.currency_code, lang), totalRender: (v) => fmtMoney(v, cur, lang) },
-    { key: "stage", header: t("adm.ord.colStage"), level: 3, get: (o) => (o.terminal && o.terminal !== "payment_pending" ? t(TERMINAL_BY_KEY[o.terminal].label) : t(STAGE_BY_KEY[o.stage]?.label || o.stage)), render: (o) => <StageBadge order={o} /> },
+    { key: "stage", header: t("adm.ord.colStage"), level: 3, phoneRank: 2, get: (o) => (o.terminal && o.terminal !== "payment_pending" ? t(TERMINAL_BY_KEY[o.terminal].label) : t(STAGE_BY_KEY[o.stage]?.label || o.stage)), render: (o) => <StageBadge order={o} /> },
     { key: "advance", header: t("adm.ord.colAdvance"), level: 3, type: "action", always: true, render: (o) => ((o.next_stages || []).length ? <StageControl order={o} busy={busyId === o.id} onMove={(target, opts) => move(o, target, opts)} /> : <span className="ord-noadv" aria-hidden="true" />) },
   ], [t, lang, busyId, sf.stores, cur]); // eslint-disable-line react-hooks/exhaustive-deps
 

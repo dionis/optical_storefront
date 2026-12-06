@@ -333,7 +333,7 @@ export default function Patients({ me, openSale, params = {} }) {
       {state !== "ok" && state !== "loading" && <ErrorState error={new Error(t(state))} onRetry={load} stale={Boolean(list)} compact={Boolean(list)} />}
       <Section title={t("adm.tab.patients")} icon="user" level={3} flush>
         <DataTable
-          id="patients" cols={cols} rows={shown} rowKey="id" cards dense skeleton maxHeight="64vh"
+          id="patients" cols={cols} rows={shown} rowKey="id" cards dense skeleton
           loading={state === "loading" && !list} refreshing={state === "loading" && Boolean(list)}
           emptyText={t(tier === "exam" ? "adm.pt.noneExam" : debQ ? "adm.pt.noMatch" : "adm.pt.none")} emptyIcon="user"
           onRowClick={(p) => setSel(p.id)} rowTitle={t("adm.pt.pick")} activeKey={sel}

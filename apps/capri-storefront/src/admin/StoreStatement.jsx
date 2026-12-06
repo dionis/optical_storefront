@@ -110,7 +110,7 @@ function SalesStatement({ me }) {
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading");
   const [error, setError] = useState("");
-  const [open, setOpen] = useState({ sales: true, methods: true, sellers: false, days: false });
+  const [open, setOpen] = useState({ sales: false, methods: false, sellers: false, days: false }); // F11: todo plegado; cada franja muestra su cifra y se abre con un clic (al imprimir se abren todas)
   const [printing, setPrinting] = useState(false);
   const ref = useRef(null);
   const isAdmin = Boolean(ctx?.is_admin ?? me?.is_admin);

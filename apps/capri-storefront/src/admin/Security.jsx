@@ -4,7 +4,9 @@
 // comprobar» en un menú «⋯»). NO cambia ninguna llamada: lectura GET /admin/security-status; la «Zona de peligro» conserva su informe previo,
 // la frase exacta «BORRAR PEDIDOS» y el POST /admin/maintenance/purge-orders con el mismo cuerpo. Nunca se muestra un valor secreto: el
 // servidor solo responde pasa/no pasa. docs-panel/ADMINISTRACION.md.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 (6-dic-2026): cada grupo es una sección plegable (abierta solo si tiene puntos por resolver, recordada por persona; la cifra «En orden / Faltan n»
+//      queda en la cabecera plegada) y la zona de peligro empieza cerrada: 2.6 ventanas → ≈1. Todos los puntos siguen a un clic.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Pantalla: pestaña `security` (Seguridad) · grupo Administración · dueño y superadmin
 // Lee: GET /admin/security-status (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Escribe: POST /admin/maintenance/purge-orders (toda escritura invalida la caché por prefijo)
@@ -62,7 +64,7 @@ function DangerZone({ t, lang, demo }) {
   };
 
   return (
-    <Section title={t("adm.sec.purge.title")} subtitle={t("adm.sec.purge.intro")} icon="alert" className="adm-danger f8-danger">
+    <Section title={t("adm.sec.purge.title")} subtitle={t("adm.sec.purge.intro")} icon="alert" className="adm-danger f8-danger" collapsible defaultOpen={false} rememberAs="security.danger">
       {state === "idle" && <button className="btn-sm" disabled={demo} onClick={preview}>{t("adm.sec.purge.preview")}</button>}
       {state === "loading" && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
       {state === "error" && <div className="adm-demo-banner">{t("adm.err.security.purgeFailed")}</div>}
@@ -185,6 +187,7 @@ export default function Security() {
             return (
               <Section
                 key={group}
+                collapsible defaultOpen={bad > 0} rememberAs={`security.${group}`}
                 title={t(`adm.sec.g.${group}`)}
                 summary={<Badge tone={bad ? "bad" : "ok"} icon={bad ? "alert" : "check"}>{bad ? t("adm.sec.failing", { n: bad }) : t("adm.sec.allOk")}</Badge>}
               >

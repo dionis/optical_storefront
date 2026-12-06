@@ -23,6 +23,7 @@
 //   · «Mes abierto»: insignia junto al título con su ayuda (las cifras cambian si se agrega o anula una venta del mes).
 //   · «Entradas posteriores al mes» (LateEntriesSection.jsx): el rastro de lo que entró después de terminar el mes
 //     (`late_entries` del servidor; solo lectura e informativo: no cambia ninguna cifra de este estado).
+// F11 (6-dic-2026): los grupos de gasto del estado de resultados nacen plegados (se ve cada total; un clic abre las partidas).
 // ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
 // Lee: GET /admin/pos/context (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
 // Usa: AddLateTicketButton.jsx, LateEntriesSection.jsx, ui/useLazySalePanel.jsx, CostBreakdown.jsx, GlobalFilterBar.jsx, Reconcile.jsx, StoreAccounts.jsx, StoreFilter.jsx, adminApi.js,
@@ -199,8 +200,8 @@ export default function StoreMonthStatement({ me, go }) {
       ) : money$;
       const plain = r.kind === "item";
       const cells = { a: r.kind === "group" ? money$ : cogsBtn, p: plain ? "" : pctText(r.pct), prev: plain || r.prev === undefined ? "" : acc(r.prev, m), v: plain ? "" : varText(r, m) };
-      const open = !closed[r.key];
-      if (r.kind === "item" && closed[r.group]) return null;
+      const open = closed[r.key] === false; // F11: los grupos de gasto nacen plegados (su total se ve); «false» = el usuario lo abrió
+      if (r.kind === "item" && closed[r.group] !== false) return null;
       return {
         key: `r${i}`, kind: r.kind, label: r.label, note: r.note, bar: r.type && r.share !== undefined && r.share !== null ? r.share : null, cells,
         toggle: r.kind === "group" ? { open, onToggle: () => setClosed((c) => ({ ...c, [r.key]: open })), label: t("adm.sms.expandGroup", { g: r.label }) } : undefined,

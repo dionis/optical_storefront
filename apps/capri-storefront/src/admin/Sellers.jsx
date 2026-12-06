@@ -6,7 +6,9 @@
 // F7 (6-dic-2026): tarjeta compacta por vendedor (datos, tienda, % y cifras del período; enlaces y redes plegados; acciones secundarias en «⋯»).
 // Mismas llamadas: GET /admin/sellers, /admin/sellers/stats, /admin/establishments, /admin/pos/terminals; PATCH/POST/DELETE /admin/sellers[/:id].
 // Columnas de dinero con los nombres de siempre (Ventas, Comisión); aquí no hay «ganancia» de la cascada.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11 (parte 0 pendiente): activar/desactivar un vendedor es optimista (ui/useOptimisticToggle: cambia en el mismo fotograma, vuelve atrás con «Reintentar»
+//      si falla); la escritura y su cuerpo son los de siempre.
 // Pantalla: pestaña `sellers` (Vendedores) · grupo Comercial · dueño y superadmin
 // Lee: GET /admin/establishments, /admin/pos/terminals, /admin/sellers, /admin/sellers/stats (rutas detectadas en el
 //      código; las de lectura pasan por useAdminQuery/adminCache)
@@ -34,7 +36,7 @@ import Icon from "./icons.jsx";
 import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import { SellerChannels, useSellerPanel } from "./SellerPanel.jsx";
 import { Card } from "./ui.jsx";
-import { ActionMenu, Badge } from "./ui/index.js";
+import { ActionMenu, Badge, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -200,6 +202,8 @@ export default function Sellers({ onChanged, go, me, params = null }) {
   const [editing, setEditing] = useState(null);
   const [addressConflict, setAddressConflict] = useState(null);
   const [busy, setBusy] = useState(false);
+  const failToast = useToastRetry();
+  const toggles = useToggleQueue({ onIdle: () => { load(true); onChanged?.(); } });
   const [q, setQ] = useState("");
   // El panel del vendedor: su resumen de inicio delante de la lista, con el mismo rango.
   const sp = useSellerPanel({ go, me });
@@ -209,10 +213,10 @@ export default function Sellers({ onChanged, go, me, params = null }) {
   // Solo la última petición pinta: al cambiar de período deprisa (o releer tras
   // guardar), la respuesta lenta de la anterior se descarta.
   const loadSeq = useRef(0);
-  const load = () => {
+  const load = (silent = false) => {
     const seq = ++loadSeq.current;
     if (demo) { setState("demo"); return; }
-    setState("loading");
+    if (silent !== true) setState("loading"); // F11: tras un interruptor la relectura va en segundo plano (sin atenuar la pantalla)
     Promise.all([fetchSellers({ kind: "counter" }), fetchSellerStats({ from, to, kind: "counter" })])
       .then(([a, b]) => { if (seq !== loadSeq.current) return; setSellers((a.sellers || []).map(onThisOrigin)); setStats(b); setState("ok"); })
       .catch(() => { if (seq === loadSeq.current) { setStats(null); setSellers([]); setState("error"); } });
@@ -233,7 +237,17 @@ export default function Sellers({ onChanged, go, me, params = null }) {
       openEditor({ ...x, active: true });
       return;
     }
-    run(() => updateSeller(x.id, { active: !x.active }), x.active ? "adm.sel.deactivated" : "adm.sel.activated");
+    // F11 · 0.A: el estado cambia en el mismo fotograma; updateSeller (la misma escritura) va por detrás y la relectura va después, en
+    // segundo plano. Si falla, vuelve y ofrece «Reintentar».
+    const put = (v) => setSellers((l) => l.map((y) => (y.id === x.id ? { ...y, active: v } : y)));
+    toggles.run(`seller:${x.id}`, !x.active, {
+      base: Boolean(x.active),
+      apply: put,
+      revert: put,
+      send: (v) => updateSeller(x.id, { active: v }),
+      onSaved: (v) => { toast({ tone: "success", title: t(v ? "adm.sel.activated" : "adm.sel.deactivated") }); setAddressConflict(null); setCreating(false); setEditing(null); },
+      onFail: (e, retry) => failToast(stageErrorText(t, e, "adm.err.sel.saveFailed"), retry),
+    });
   };
   const statBy = useMemo(() => Object.fromEntries((stats?.sellers || []).map((s) => [s.id, s])), [stats]);
   const list = sellers.filter((s) => (!storeOnly || s.establishment_id === storeOnly) && (!q || `${s.name} ${s.code} ${s.email || ""}`.toLowerCase().includes(q.toLowerCase())));

@@ -30,11 +30,12 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
-import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtDay, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
+import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtDay, fmtRangeLabel, tPlural, useAdminQuery, usePhone } from "./ui/index.js";
 import "./f4-reports.css";
 
 const BUCKETS = ["d0_30", "d31_60", "d61_90", "d90_plus"];
-const SHOW = 50;
+const SHOW = 25; // F11: 25 pacientes (12 en teléfono) y «Ver más» para el resto
+const SHOW_PHONE = 12;
 const usd = (cents) => (Number(cents) || 0) / 100;
 
 /** ¿Tiene sentido pedirlo? Todos los roles que ven Cobros pendientes (el servidor decide qué tiendas). */
@@ -42,6 +43,8 @@ export default function ReceivablesAging({ me }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);
   const per = usePeriodFilter();
+  const phone = usePhone();
+  const SHOWN = phone ? SHOW_PHONE : SHOW;
   const [byPeriod, setByPeriod] = useState(false);
   const [showAll, setShowAll] = useState({});
   const store = sf.isAll ? "all" : sf.establishmentId || "all";
@@ -129,11 +132,11 @@ export default function ReceivablesAging({ me }) {
             {d.patients.rows.length === 0 ? <EmptyState compact icon="checkCircle" title={t("adm.f4.ag.empty")} /> : (
               <AgingTable
                 first={t("adm.f4.ag.col.name")} oldest
-                rows={(showAll.p ? d.patients.rows : d.patients.rows.slice(0, SHOW)).map((r) => ({ key: r.key, name: <><b>{r.name || t("adm.f4.ag.noName")}</b><small className="muted">{[r.phone, r.store_ids.map(codeOf).join(", "), r.numbers.slice(0, 3).join(", ") + (r.numbers.length > 3 ? ` +${r.numbers.length - 3}` : "")].filter(Boolean).join(" · ")}</small></>, g: r, oldest: r.oldest_days }))}
+                rows={(showAll.p ? d.patients.rows : d.patients.rows.slice(0, SHOWN)).map((r) => ({ key: r.key, name: <><b>{r.name || t("adm.f4.ag.noName")}</b><small className="muted">{[r.phone, r.store_ids.map(codeOf).join(", "), r.numbers.slice(0, 3).join(", ") + (r.numbers.length > 3 ? ` +${r.numbers.length - 3}` : "")].filter(Boolean).join(" · ")}</small></>, g: r, oldest: r.oldest_days }))}
                 total={d.patients} t={t} bucketLabel={bucketLabel} dim={q.dim} testid="ag-patients"
               />
             )}
-            {d.patients.rows.length > SHOW && !showAll.p && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setShowAll((s) => ({ ...s, p: true }))}>{t("adm.ux.seeMore", { n: d.patients.rows.length - SHOW })}</button></p>}
+            {d.patients.rows.length > SHOWN && !showAll.p && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setShowAll((s) => ({ ...s, p: true }))}>{t("adm.ux.seeMore", { n: d.patients.rows.length - SHOWN })}</button></p>}
           </Section>
 
           {d.insurers && (

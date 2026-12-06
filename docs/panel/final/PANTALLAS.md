@@ -605,3 +605,7 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 
 ![Mi perfil a 390 px](capturas/profile-390.jpg)
 
+## F11. Cambios de estructura por pantalla
+
+Estado de cuenta (mes): grupos de gasto plegados. Estado de cuenta de ventas: franjas plegadas. Configuración de la óptica: pestañas Primeros pasos, Perfil, Marca (Guardar perfil en barra pegada). Punto de venta (configuración): pestañas Terminales, Métodos, Límites y recargos, Reclamaciones. Sincronización de catálogo: pestañas Estado y ejecución, Programación, Historial. Consumo IA: pestañas Saldos y alertas, Consumo, Llamadas. Reporte financiero: categorías y reparto plegados. Seguridad: grupos plegados salvo los que tienen avisos. Costos de tienda: cascada plegada, «Añadir costo» en la cabecera. Cobros pendientes: el cobro se hace en un panel lateral. Caja, Perfil, Promociones: botón principal en barra pegada. Tablero de ventas: solo la serie abierta al inicio. Tiendas, Vendedores, Referidos, Métodos de pago: activar o desactivar se ve al instante (con «Reintentar» si falla).
+

@@ -98,3 +98,16 @@
    Solo mientras el panel está en pantalla (`body:has(.adm-shell)`): la tienda pública no
    cambia. El aviso se limita al alto visible y se desplaza por dentro. */
 body:has(.adm-shell) .dlg { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* F11: una barra de acción pegada (position: sticky) deja de funcionar si algún contenedor recorta (overflow: hidden/auto). Los contenedores
+   que la llevan dentro dejan de recortar: la barra queda siempre a la vista. */
+.adm-card:has(.ux-actionbar),
+.ux-section:has(.ux-actionbar),
+.ux-section-body:has(.ux-actionbar),
+.adm-section:has(.ux-actionbar),
+.dt:has(.ux-actionbar),
+.dt-wrap:has(.ux-actionbar),
+.dt-toolbar:has(.ux-actionbar) { overflow: visible; }
+
+/* F11: el pie de acciones de un panel lateral (Drawer) queda pegado abajo del propio panel, a la vista aunque el formulario sea largo. */
+.ux-panel-body .f8-foot { position: sticky; bottom: 0; z-index: 2; background: var(--adm-surface); padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }

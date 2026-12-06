@@ -1346,3 +1346,12 @@ adm.wsc.err.offline
 ```
 
 </details>
+
+## F11. Lo que quedó sin resolver
+
+- Pantallas que siguen por encima de 1,6 ventanas a 1440 px: ver la tabla de `INFORME-F11.md` (Costos, Libro diario, Pacientes, Ventas, Pedidos, Antigüedad de cobros, Estado de tiendas, Reconciliación, Seguridad).
+- A 390 px quedan por encima de 3,5 ventanas varias pantallas de datos (ver informe).
+- `pricing/FramesSection` conserva `maxHeight="46vh"` (desplazamiento interior del diseño F7).
+- Sin cabeceras de tabla pegadas a nivel de página.
+- `PosNav` de Nueva venta no se pasó a `ActionBar` (ya era pegado).
+

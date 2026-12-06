@@ -16,18 +16,21 @@
 // Escribe: POST /admin/pos/insurance-claims/:id, POST /admin/pos/payment-methods, POST /admin/pos/payment-methods/:id,
 //          POST /admin/pos/settings, POST /admin/pos/terminals, POST /admin/pos/terminals/:id (toda escritura invalida
 //          la caché por prefijo)
+// F11 (menos desplazamiento): cuatro pestañas (Puntos de venta · Formas de pago · Límites y recargos · Aseguradoras) y «Guardar» de los límites
+//      en una barra de acciones pegada abajo. Las lecturas de cada pestaña se aplazan hasta abrirla (INFORME-F11.md).
+// F11 (parte 0 pendiente): «Activo» y las casillas de tienda de las formas de pago son `Toggle` optimistas (ui/useOptimisticToggle).
 // Usa: HelpTip.jsx, LabSurcharges.jsx, adminOrders.js, icons.jsx, posApi.js, ui/index.js, components/Feedback.jsx,
 //      i18n/LanguageContext.jsx
 // Estilos: comercial-f7.css
 // Lo usan: AdminDashboard.jsx
 import LabSurcharges from "./LabSurcharges.jsx";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import Icon from "./icons.jsx";
 import HelpTip from "./HelpTip.jsx";
 import "./comercial-f7.css";
-import { ActionMenu, ErrorState, FormRow, PageHeader, Section, Skeleton } from "./ui/index.js";
+import { ActionBar, ActionMenu, ErrorState, FormRow, PageHeader, Section, Skeleton, TabPanel, Tabs, Toggle, useToastRetry, useToggleQueue } from "./ui/index.js";
 import { money } from "./adminOrders.js";
 import {
   createMethod,
@@ -91,13 +94,43 @@ function Methods({ stores, canEditStores }) {
   const [list, setList] = useState([]);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ label: "", label_en: "", kind: "other", fee_pct: "", fee_fixed: "", counts_as_cash: false, receivable: false, fields: [] });
-  const load = () => listMethods().then((r) => setList(r.payment_methods || [])).catch((e) => toast({ tone: "error", title: t(e.message) }));
+  const load = () => listMethods().then((r) => { srv.current = r.payment_methods || []; setList(srv.current); }).catch((e) => toast({ tone: "error", title: t(e.message) }));
   useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const run = async (fn) => { setBusy(true); try { const r = await fn(); setList(r.payment_methods || []); toast({ tone: "success", title: t("adm.pos.cfg.saved") }); } catch (e) { toast({ tone: "error", title: t(e.message) }); } finally { setBusy(false); } };
-  const toggleStore = (m, id) => {
-    const cur = m.establishment_ids || [];
-    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-    run(() => updateMethod(m.id, { establishment_ids: next.length ? next : null }));
+  // F11 · 0.A (pendiente de la parte 0): «Activo» y las casillas de tienda de cada forma de pago cambian en el mismo fotograma y la
+  // escritura de siempre (updateMethod, el mismo cuerpo) va por detrás. Las escrituras salen UNA tras otra (cadena `chain`): cada
+  // cuerpo de tiendas se calcula con lo que el servidor tiene en ese momento, como cuando el control se bloqueaba mientras guardaba.
+  // La lista del servidor sustituye a la local cuando no queda nada en camino. Si falla, el control vuelve y el aviso trae «Reintentar».
+  const failToast = useToastRetry();
+  const srv = useRef([]); // la lista tal como la tiene el servidor (última lectura o respuesta)
+  const chain = useRef(Promise.resolve());
+  const latest = useRef(null);
+  const serial = (fn) => { const p = chain.current.then(fn, fn); chain.current = p.catch(() => {}); return p; };
+  const toggles = useToggleQueue({ onIdle: () => { if (latest.current) { setList(latest.current); latest.current = null; } } });
+  const patch = (id, change) => setList((l) => l.map((x) => (x.id === id ? { ...x, ...(typeof change === "function" ? change(x) : change) } : x)));
+  const failure = (e, retry) => failToast(t(e.message), retry);
+  const store2 = (m, id) => !m.establishment_ids || m.establishment_ids.includes(id);
+  const flipActive = (m, v) => toggles.run(`pm:${m.id}:active`, v, {
+    base: Boolean(m.is_active),
+    apply: (x) => patch(m.id, { is_active: x }),
+    revert: (x) => patch(m.id, { is_active: x }),
+    send: async (x) => { const r = await serial(() => updateMethod(m.id, { is_active: x })); srv.current = r.payment_methods || []; latest.current = srv.current; },
+    onSaved: () => toast({ tone: "success", title: t("adm.pos.cfg.saved") }),
+    onFail: failure,
+  });
+  const toggleStore = (m, id, v) => {
+    const toIds = (cur, on) => { const c = cur || stores.map((x) => x.id); const next = on ? (c.includes(id) ? c : [...c, id]) : c.filter((x) => x !== id); return next.length ? next : null; };
+    toggles.run(`pm:${m.id}:s:${id}`, v, {
+      base: store2(m, id),
+      apply: (on) => patch(m.id, (x) => ({ establishment_ids: toIds(x.establishment_ids, on) })),
+      revert: (on) => patch(m.id, (x) => ({ establishment_ids: toIds(x.establishment_ids, on) })),
+      send: async (on) => {
+        const r = await serial(() => updateMethod(m.id, { establishment_ids: toIds((srv.current.find((x) => x.id === m.id) || m).establishment_ids, on) }));
+        srv.current = r.payment_methods || []; latest.current = srv.current;
+      },
+      onSaved: () => toast({ tone: "success", title: t("adm.pos.cfg.saved") }),
+      onFail: failure,
+    });
   };
   const add = (e) => {
     e.preventDefault();
@@ -127,10 +160,10 @@ function Methods({ stores, canEditStores }) {
               </td>
               <td data-label={t("adm.pos.cfg.stores")} className="pos-cfg-stores">
                 {stores.map((s) => (
-                  <label key={s.id}><input type="checkbox" disabled={busy || !canEditStores} checked={!m.establishment_ids || m.establishment_ids.includes(s.id)} onChange={() => toggleStore({ ...m, establishment_ids: m.establishment_ids || stores.map((x) => x.id) }, s.id)} /> {s.code}</label>
+                  <span key={s.id} className="pos-cfg-store-tog"><Toggle className="sq" on={store2(m, s.id)} saving={toggles.isPending(`pm:${m.id}:s:${s.id}`)} disabled={!canEditStores} label={`${s.code} · ${t("adm.pos.cfg.stores")}`} onChange={(v) => toggleStore(m, s.id, v)} /> {s.code}</span>
                 ))}
               </td>
-              <td data-label={t("adm.pos.cfg.active")}><input type="checkbox" disabled={busy} checked={m.is_active} onChange={(e) => run(() => updateMethod(m.id, { is_active: e.target.checked }))} aria-label={t("adm.pos.cfg.active")} /></td>
+              <td data-label={t("adm.pos.cfg.active")}><Toggle on={m.is_active} saving={toggles.isPending(`pm:${m.id}:active`)} label={t("adm.pos.cfg.active")} onChange={(v) => flipActive(m, v)} /></td>
             </tr>
           ))}
         </tbody>
@@ -203,9 +236,11 @@ function Limits() {
             <FormRow key={r} label={`${t(`adm.team.role.${r}`)} (${t("adm.sdt.cfg.days")})`}><input type="number" min="0" max="366" step="1" value={s.backdate_limits?.[r] ?? 366} onChange={setB(r)} /></FormRow>
           ))}
         </div>
-        <p className="muted pos-cfg-note">{t("adm.f7.pos.saveAll")}</p>
-        <button type="button" className="btn-sm primary" disabled={busy} onClick={save}><Icon name="save" size={14} /> {t("adm.pos.cfg.save")}</button>
       </Section>
+      {/* F11: «Guardar» pegado abajo (una sola escritura para los tres bloques: límites, daño óptico y fecha retroactiva). */}
+      <ActionBar summary={<span>{t("adm.f7.pos.saveAll")}</span>} label={t("adm.pos.cfg.limits")}>
+        <button type="button" className="ux-btn primary" disabled={busy} onClick={save}><Icon name="save" size={14} /> {t("adm.pos.cfg.save")}</button>
+      </ActionBar>
     </>
   );
 }
@@ -263,6 +298,7 @@ export default function PosConfig() {
   const { t } = useLang();
   const [ctx, setCtx] = useState(null);
   const [n, setN] = useState(0);
+  const [tab, setTab] = useState(null);
   // F9: si el contexto no llega, se muestra el error con «Reintentar» (antes: «Cargando pedidos…» para siempre).
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); posContext().then(setCtx).catch(() => { setCtx(null); setFailed(true); }); }, [n]);
@@ -270,16 +306,26 @@ export default function PosConfig() {
   const admin = ctx.is_admin;
   const manager = ctx.role === "manager";
   const payments = admin || (ctx.privileges || []).includes("payments.manage");
+  // F11 · menos desplazamiento: cuatro pestañas (antes siete bloques apilados, 2.7 ventanas). Cada una sale solo a quien ya veía ese bloque.
+  // Las visitadas siguen montadas (no se pierde lo escrito) y las lecturas de una pestaña (formas de pago, límites, recargos, aseguradoras)
+  // se piden al abrirla por primera vez.
+  const items = [
+    (admin || manager) && { key: "terminals", label: t("adm.pos.cfg.terminals") },
+    payments && { key: "methods", label: t("adm.pos.cfg.methods") },
+    admin && { key: "limits", label: t("adm.f11.sc.pos.limits") },
+    (admin || manager) && { key: "claims", label: t("adm.pos.claims.title") },
+  ].filter(Boolean);
+  const cur = items.some((x) => x.key === tab) ? tab : items[0]?.key;
   return (
     <div className="adm-section pos">
       <PageHeader title={t("adm.tab.posconfig")} subtitle={t("adm.f7.pos.subtitle")} />
-      {(admin || manager) && <Terminals ctx={ctx} onChanged={() => setN((x) => x + 1)} />}
+      {items.length > 1 && <Tabs idBase="posconfig" items={items} value={cur} onChange={setTab} ariaLabel={t("adm.tab.posconfig")} />}
+      {(admin || manager) && <TabPanel idBase="posconfig" value="terminals" current={cur} keep><Terminals ctx={ctx} onChanged={() => setN((x) => x + 1)} /></TabPanel>}
       {/* Las tiendas donde se acepta solo las cambia quien las ve todas: con el
           privilegio solo se ven las propias y se quitaría sin querer de las demás. */}
-      {payments && <Methods stores={ctx.stores} canEditStores={admin} />}
-      {admin && <Limits />}
-      {admin && <LabSurcharges />}
-      {(admin || manager) && <Claims stores={ctx.stores} />}
+      {payments && <TabPanel idBase="posconfig" value="methods" current={cur} keep><Methods stores={ctx.stores} canEditStores={admin} /></TabPanel>}
+      {admin && <TabPanel idBase="posconfig" value="limits" current={cur} keep><Limits /><LabSurcharges /></TabPanel>}
+      {(admin || manager) && <TabPanel idBase="posconfig" value="claims" current={cur} keep><Claims stores={ctx.stores} /></TabPanel>}
     </div>
   );
 }

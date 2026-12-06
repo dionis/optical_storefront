@@ -5,7 +5,9 @@
 // F7 (6-dic-2026): mismo patrón que Vendedores — tarjeta compacta (enlaces plegados, acciones secundarias en «⋯») y detalle en `Drawer`
 // (ReferralDetailPanel.jsx). Lee GET /admin/referrals, /admin/referrals/stats, /admin/referrals/:id/activity; escribe POST/PATCH/DELETE
 // /admin/referrals[/:id], rotate-link y liquidaciones (payouts) con los mismos cuerpos de siempre.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11 (parte 0 pendiente): activar/desactivar un promotor es optimista (ui/useOptimisticToggle: cambia en el mismo fotograma, vuelve atrás con «Reintentar»
+//      si falla); la escritura y su cuerpo son los de siempre.
 // Pantalla: pestaña `referrals` (Referidos / Promotores) · grupo Comercial · dueño y superadmin; privilegio
 //           referrals.manage
 // Lee: GET /admin/referrals, /admin/referrals/:id, /admin/referrals/stats (rutas detectadas en el código; las de lectura
@@ -41,7 +43,7 @@ import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import PayoutAccountFields, { cleanPayoutPayload, hydratePayoutAccount } from "./PayoutAccountFields.jsx";
 import ReferralDetailPanel from "./ReferralDetailPanel.jsx";
 import { Card } from "./ui.jsx";
-import { ActionMenu, Badge, ErrorState } from "./ui/index.js";
+import { ActionMenu, Badge, ErrorState, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { usePeriodFilter } from "./periodStore.js";
@@ -426,14 +428,16 @@ export default function Referrals({ onChanged, go }) {
   const [detail, setDetail] = useState(null);
   const [qrTarget, setQrTarget] = useState(null);
   const [busy, setBusy] = useState(false);
+  const failToast = useToastRetry();
+  const toggles = useToggleQueue({ onIdle: () => { load(true); onChanged?.(); } });
   const [q, setQ] = useState("");
   const rootRef = useRef(null);
 
   const loadSeq = useRef(0);
-  const load = () => {
+  const load = (silent = false) => {
     const seq = ++loadSeq.current;
     if (demo) { setState("demo"); return; }
-    setState("loading");
+    if (silent !== true) setState("loading"); // F11: tras un interruptor la relectura va en segundo plano
     Promise.all([fetchReferrals(), fetchReferralStats({ from, to })])
       .then(([a, b]) => {
         if (seq !== loadSeq.current) return;
@@ -477,6 +481,20 @@ export default function Referrals({ onChanged, go }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  // F11 · 0.A: activar/desactivar cambia en el mismo fotograma; updateReferral (la misma escritura) va por detrás y la relectura va
+  // después, en segundo plano. Si falla, vuelve y ofrece «Reintentar».
+  const flipActive = (x) => {
+    const put = (v) => setPromoters((l) => l.map((y) => (y.id === x.id ? { ...y, active: v } : y)));
+    toggles.run(`referral:${x.id}`, !x.active, {
+      base: Boolean(x.active),
+      apply: put,
+      revert: put,
+      send: (v) => updateReferral(x.id, { active: v }),
+      onSaved: (v) => { toast({ tone: "success", title: t(v ? "adm.sel.activated" : "adm.sel.deactivated") }); setCreating(false); setEditing(null); },
+      onFail: (e, retry) => failToast(stageErrorText(t, e, "adm.err.sel.saveFailed"), retry),
+    });
   };
 
   const onDelete = async (p) => {
@@ -560,7 +578,7 @@ export default function Referrals({ onChanged, go }) {
               stat={statBy[p.id]}
               lang={lang}
               onEdit={openEdit}
-              onToggle={(x) => run(() => updateReferral(x.id, { active: !x.active }), x.active ? "adm.sel.deactivated" : "adm.sel.activated")}
+              onToggle={flipActive}
               onDelete={onDelete}
               onRotate={onRotate}
               onOpen={setDetail}

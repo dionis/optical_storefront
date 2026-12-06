@@ -8,12 +8,14 @@
 //   Por qué un solo botón de guardar en el perfil: contacto, redes y recogida son UNA sola escritura (`POST /admin/tenant` con el perfil entero);
 //   partirla en botones por bloque cambiaría el cuerpo que viaja al servidor. Las llamadas, los cuerpos y la confirmación de «Dar por terminada
 //   la puesta en marcha» son EXACTAMENTE los de antes.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 (6-dic-2026): tres pestañas (Primeros pasos · Perfil · Marca) y «Guardar perfil» en una barra de acciones pegada abajo (`ActionBar`).
+//   La Marca (BrandEditor) no pide sus datos hasta que se abre su pestaña (lectura aplazada, documentada en INFORME-F11.md).
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Pantalla: pestaña `setup` (Configuración de la óptica) · grupo Administración · dueño y superadmin
 // Lee: GET /admin/tenant, /admin/tenant/setup (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
 // Escribe: POST /admin/tenant (toda escritura invalida la caché por prefijo)
-// Usa: BrandEditor.jsx, adminAuth.js, adminOrders.js, adminTenant.js, ui/SaveButton.jsx, ui/index.js,
+// Usa: BrandEditor.jsx, adminAuth.js, adminOrders.js, adminTenant.js, ui/SaveButton.jsx, ui/index.js (ActionBar, Tabs),
 //      components/Feedback.jsx, i18n/LanguageContext.jsx
 // Estilos: admin-f8.css, setup.css
 // Lo usan: AdminDashboard.jsx
@@ -24,7 +26,7 @@ import { isDemoLogin } from "./adminAuth.js";
 import { shortDate } from "./adminOrders.js";
 import { fetchSetup, fetchTenantProfile, saveTenantProfile, SOCIAL_NETWORKS } from "./adminTenant.js";
 import BrandEditor from "./BrandEditor.jsx";
-import { ActionMenu, Badge, ErrorState, FormRow, PageHeader, Section, Skeleton } from "./ui/index.js";
+import { ActionBar, ActionMenu, Badge, ErrorState, FormRow, PageHeader, Section, Skeleton, TabPanel, Tabs } from "./ui/index.js";
 import SaveButton, { useSaveStatus } from "./ui/SaveButton.jsx";
 import "./setup.css";
 import "./admin-f8.css";
@@ -143,6 +145,17 @@ export default function Setup({ go, onChanged }) {
     }
   };
 
+  // F11 · menos desplazamiento: tres pestañas (Primeros pasos · Perfil · Marca) en vez de tres bloques apilados (2.2 ventanas → 1). Empieza en
+  // «Primeros pasos» mientras queden pasos y, si no, en el perfil; lo que la persona elige manda. Las pestañas visitadas siguen montadas
+  // (no se pierde lo escrito) y la Marca no pide sus datos hasta que se abre.
+  const [pickedTab, setPickedTab] = useState(null);
+  const tabNow = pickedTab || (setup && setup.pending > 0 && !setup.completed_at ? "steps" : "profile");
+  const tabItems = [
+    { key: "steps", label: t("adm.setup.stepsTitle"), count: setup && setup.pending > 0 && !setup.completed_at ? setup.pending : undefined },
+    { key: "profile", label: t("adm.setup.profileTitle") },
+    { key: "brand", label: t("adm.brand.title") },
+  ];
+
   // Un campo que el servidor rechazó: el mensaje va bajo ese campo (antes solo se pintaba el borde).
   const bad = (name) => (badField === name ? t("adm.setup.badField", { field: name }) : undefined);
 
@@ -157,7 +170,10 @@ export default function Setup({ go, onChanged }) {
       {state === "error" && <ErrorState error={t("adm.err.tenant.load_failed")} onRetry={load} />}
       {state === "loading" && <Skeleton kind="row" rows={5} />}
 
+      {state === "ok" && <Tabs idBase="setup" items={tabItems} value={tabNow} onChange={setPickedTab} ariaLabel={t("adm.tab.setup")} />}
+
       {setup && (
+        <TabPanel idBase="setup" value="steps" current={tabNow} keep>
         <Section
           title={t("adm.setup.stepsTitle")}
           subtitle={t("adm.setup.intro")}
@@ -190,9 +206,11 @@ export default function Setup({ go, onChanged }) {
               : <button type="button" className="ux-btn primary" disabled={busy} onClick={() => finish(true)}>{t("adm.setup.finish")}</button>}
           </div>
         </Section>
+        </TabPanel>
       )}
 
       {state === "ok" && (
+        <TabPanel idBase="setup" value="profile" current={tabNow} keep>
         <form onSubmit={save} noValidate={false}>
           <Section title={t("adm.setup.profileTitle")} subtitle={t("adm.setup.profileSub", { name: effective?.name || "" })} icon="store">
             <h4 className="f8-h4">{t("adm.f8.setup.g.contact")}</h4>
@@ -244,14 +262,16 @@ export default function Setup({ go, onChanged }) {
               </div>
             )}
 
-            <div className="f8-foot">
-              <SaveButton status={sv.status} disabled={busy}>{t("adm.setup.save")}</SaveButton>
-            </div>
           </Section>
+          {/* F11: «Guardar perfil» pegado abajo: siempre a la vista, sin bajar hasta el final del formulario. */}
+          <ActionBar label={t("adm.setup.profileTitle")}>
+            <SaveButton status={sv.status} disabled={busy}>{t("adm.setup.save")}</SaveButton>
+          </ActionBar>
         </form>
+        </TabPanel>
       )}
 
-      {state === "ok" && <BrandEditor />}
+      {state === "ok" && <TabPanel idBase="setup" value="brand" current={tabNow} keep><BrandEditor /></TabPanel>}
     </div>
   );
 }

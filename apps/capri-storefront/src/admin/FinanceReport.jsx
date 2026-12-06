@@ -289,8 +289,8 @@ export default function FinanceReport({ me, go = null }) {
           <label className="frp-check"><input type="checkbox" checked={detail} onChange={(e) => setAllOpen(e.target.checked)} /> {t("adm.frp.detail")}</label>
           <label className="frp-check"><input type="checkbox" checked={showZero} onChange={(e) => setShowZero(e.target.checked)} /> {t("adm.frp.zero")}</label>
         </div>
+        <Section className="frp-catsec" title={t("adm.frp.cats")} collapsible defaultOpen={false} rememberAs="finreport.cats">
         <div className="frp-cats">
-          <span className="frp-cats-label">{t("adm.frp.cats")}</span>
           <span className="frp-quick">
             <button type="button" className={!sel ? "on" : ""} onClick={() => quick(null)}>{t("adm.frp.all")}</button>
             <button type="button" className={sel && sel.size === COSTS.length && COSTS.every((id) => sel.has(id)) ? "on" : ""} onClick={() => quick(COSTS)}>{t("adm.frp.onlyCosts")}</button>
@@ -315,6 +315,7 @@ export default function FinanceReport({ me, go = null }) {
             );
           })}
         </div>
+        </Section>
       </div>
 
       {q0.loading && <><Skeleton kind="kpi" count={5} /><Skeleton kind="row" rows={8} /></>}
@@ -335,7 +336,7 @@ export default function FinanceReport({ me, go = null }) {
           />
 
           {shares.length > 0 && (
-            <Section className="frp-shares" title={t("adm.frp.shares")} subtitle={t("adm.frp.sharesHint")} collapsible defaultOpen>
+            <Section className="frp-shares" title={t("adm.frp.shares")} subtitle={t("adm.frp.sharesHint")} collapsible defaultOpen={false} rememberAs="finreport.shares">
               <ul>
                 {shares.slice(0, 10).map((s) => (
                   <li key={s.id}>

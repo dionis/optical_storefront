@@ -41,7 +41,7 @@
 // AMPLIACIONES F2 (todas OPT-IN: sin estas props la tabla se ve y se comporta como siempre):
 //   pageSize={25} pageSizes={[10, 25, 50]}  paginación (fila «1–25 de 143» + Anterior/Siguiente); sin pageSize, todas las filas
 //   densityToggle                            botón Compacta / Cómoda en la barra (se recuerda en localStorage `adm.dt.density`)
-//   cards                                    en móvil (≤768 px) cada fila es una tarjeta de 3 NIVELES: columnas con `level: 1`
+//   cards                                    en móvil (≤768 px) cada fila es una tarjeta de 3 NIVELES (F11: `phoneRank` ordena la meta): columnas con `level: 1`
 //                                            (título), `2` (dato clave, a la derecha), `3` (meta, en línea); `level: 0` la oculta
 //   skeleton                                 con `loading` y sin filas pinta filas-esqueleto (nunca «sin datos» ni ceros mientras carga)
 //   refreshing                               atenúa las filas mientras llega el dato nuevo (dato anterior visible)
@@ -49,10 +49,17 @@
 // Ejemplo:  <DataTable id="x" cols={cols} rows={rows} loading={q.loading} refreshing={q.refreshing} skeleton
 //             error={q.error} onRetry={q.retry} pageSize={25} cards densityToggle />
 //
+// F11 (6-dic-2026 · «evitar lo más posible hacer scroll innecesario»): PAGINACIÓN DE SERIE y LISTA COMPACTA DE TELÉFONO.
+//   · Sin `pageSize`, una tabla con más de 25 filas se pagina sola de 25 en 25 (fila «1–25 de 143» + Anterior/Siguiente); `pageSize={0}`
+//     la deja entera. Con `maxHeight` (caja interior con desplazamiento) no se pagina sola: ya hace scroll dentro.
+//   · En el teléfono (≤ 768 px) la página es de 12 filas como máximo y cada fila con `cards` es una línea de título + importe y una
+//     línea de meta (las 2 primeras columnas `level: 3`, con su etiqueta, que se parten en la línea). Las demás columnas `level: 3`
+//     quedan tras un botón «+n» (solo si la fila NO abre un panel al tocarla: si lo abre, están en el panel).
+//   · La exportación sigue usando TODAS las filas (`tableSpecFrom`); nada de esto toca los datos.
 // Exportar: `tableSpecFrom(cols, visibleKeys, rows, totals, { title, totalsLabel, empty })`
 // devuelve el bloque `tables[i]` de ReportDoc con `hidden: true` en las columnas
 // apagadas, y ReportDoc las deja fuera del papel, del Excel y del CSV.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // Usa: SortTh.jsx, adminOrders.js, icons.jsx, ui/ErrorState.jsx, useColumns.js, useSortable.js, i18n/LanguageContext.jsx
 // Estilos: tables.css, ui/ui.css
 // Lo usan: AlertRules.jsx, AuditLog.jsx, CashDeposits.jsx, CatalogSync.jsx, MySales.jsx, OfflineRequests.jsx,
@@ -68,6 +75,7 @@ import { useColumns } from "./useColumns.js";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
 import ErrorState from "./ui/ErrorState.jsx";
+import usePhone from "./ui/usePhone.js";
 import "./tables.css";
 import "./ui/ui.css";
 
@@ -123,6 +131,11 @@ export function tableSpecFrom(cols, visibleKeys, rows, totals, extra = {}) {
    si no existe, al body): dentro de un acordeón (overflow: hidden) o de un <main> animado
    (transform) un `position: fixed` queda recortado o descolocado. */
 const PHONE = 768;
+/** Filas por página de serie en pantalla ancha y en teléfono (F11). */
+const AUTO_PAGE = 25;
+const PHONE_PAGE = 12;
+/** Columnas `level: 3` que se ven en la línea de meta del teléfono; el resto, tras «+n». */
+const PHONE_META = 2;
 function popHost() {
   if (typeof document === "undefined") return null;
   return document.querySelector(".adm-shell") || document.body;
@@ -229,7 +242,11 @@ export default function DataTable({
   // ── Ampliaciones opt-in (F2) ──
   const [pageIx, setPageIx] = useState(0);
   const [sizeOv, setSizeOv] = useState(null);
-  const size = pageSize ? sizeOv || pageSize : 0;
+  const phone = usePhone();
+  // F11: sin `pageSize` y sin `maxHeight`, paginación de serie (25; 12 en teléfono) solo cuando hay más filas que una página.
+  const autoPaged = pageSize === undefined && !maxHeight;
+  const basePage = pageSize === 0 ? 0 : pageSize || (autoPaged ? AUTO_PAGE : 0);
+  const size = basePage ? sizeOv || (phone ? Math.min(basePage, PHONE_PAGE) : basePage) : 0;
   const totalRows = sorted.rows.length;
   const lastPage = size ? Math.max(0, Math.ceil(totalRows / size) - 1) : 0;
   const page = Math.min(pageIx, lastPage);
@@ -241,6 +258,9 @@ export default function DataTable({
   const isDense = dense || (densityToggle && density === "compact");
   const keyOf = (r, i) => (typeof rowKey === "function" ? rowKey(r, i) : r?.[rowKey] ?? i);
   const clickable = typeof onRowClick === "function";
+  // F11 (teléfono): de las columnas `level: 3` solo las primeras PHONE_META (2) van en la línea de meta; las demás tras «+n».
+  const [openMore, setOpenMore] = useState(() => new Set());
+  const flipMore = (k) => setOpenMore((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const onKey = (r) => (e) => { if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); onRowClick(r); } };
   const colSpan = Math.max(1, visible.length);
   const cell = (c, r) => {
@@ -259,6 +279,10 @@ export default function DataTable({
   };
   const n = count ?? data.length;
 
+  // Orden de la línea de meta en el teléfono: `phoneRank` (menor primero) y, sin él, el de la columna. Las acciones (`type: "action"`) no cuentan.
+  const metaCols = cards ? visible.map((c, i) => ({ c, i })).filter(({ c }) => c.level === 3 && c.type !== "action").sort((a, b) => (a.c.phoneRank ?? 50 + a.i) - (b.c.phoneRank ?? 50 + b.i)).map(({ c }) => c) : [];
+  const extraKeys = new Set(metaCols.slice(PHONE_META).map((c) => c.key));
+  const metaOrder = new Map(metaCols.map((c, i) => [c.key, 10 + i]));
   const table = (
     <table className={`adm-table responsive dt-table ${isDense ? "dense" : ""} ${densityToggle && density === "comfortable" ? "comfortable" : ""} ${cards ? "dt-cards" : ""} ${tableClassName}`.replace(/\s+/g, " ").trim()}>
       <thead>
@@ -274,11 +298,19 @@ export default function DataTable({
         {shownRows.map((r, i) => {
           const k = keyOf(r, i);
           const extra = typeof expanded === "function" ? expanded(r) : null;
-          const cls = [clickable ? "ord-row" : "", activeKey != null && activeKey === k ? "open" : "", typeof rowClass === "function" ? rowClass(r) || "" : ""].filter(Boolean).join(" ");
+          const cls = [clickable ? "ord-row" : "", activeKey != null && activeKey === k ? "open" : "", typeof rowClass === "function" ? rowClass(r) || "" : "", extraKeys.size && openMore.has(k) ? "dt-open" : ""].filter(Boolean).join(" ");
           return (
             <Fragment key={k}>
               <tr className={cls || undefined} onClick={clickable ? () => onRowClick(r) : undefined} onKeyDown={clickable ? onKey(r) : undefined} tabIndex={clickable ? 0 : undefined} title={clickable ? rowTitle || t("adm.tbl.openRow") : undefined}>
-                {visible.map((c) => <td key={c.key} data-label={c.header} data-lvl={cards && c.level != null ? c.level : undefined} className={cellCls(c, r) || undefined}>{cell(c, r)}</td>)}
+                {visible.map((c) => <td key={c.key} data-label={c.header} data-lvl={cards && c.level != null ? c.level : undefined} data-extra={extraKeys.has(c.key) ? "1" : undefined} style={cards && c.level === 3 ? { order: metaOrder.get(c.key) ?? 40 } : undefined} className={cellCls(c, r) || undefined}>{cell(c, r)}</td>)}
+                {cards && <td className="dt-br" aria-hidden="true" />}
+                {cards && extraKeys.size > 0 && !clickable && (
+                  <td className="dt-more adm-noprint">
+                    <button type="button" className="dt-more-btn" aria-expanded={openMore.has(k)} aria-label={t("adm.f11.moreLabel", { n: extraKeys.size })} onClick={() => flipMore(k)}>
+                      {openMore.has(k) ? t("adm.f11.less") : t("adm.f11.more", { n: extraKeys.size })}
+                    </button>
+                  </td>
+                )}
               </tr>
               {extra}
             </Fragment>
@@ -298,7 +330,7 @@ export default function DataTable({
   const tools = [];
   // Estados: error sin filas → sustituye a la tabla; error con filas → aviso ámbar encima.
   const errorBlock = error ? <div className="dt-state"><ErrorState error={error} onRetry={onRetry} stale={data.length > 0} compact={data.length > 0} /></div> : null;
-  const pager = size ? (
+  const pager = size && (!autoPaged || totalRows > size) ? (
     <div className="dt-extra adm-noprint">
       <span className="dt-pager-range">{totalRows ? t("adm.ux.pageRange", { from: page * size + 1, to: Math.min(totalRows, page * size + size), total: totalRows }) : ""}</span>
       <span className="dt-pager">
