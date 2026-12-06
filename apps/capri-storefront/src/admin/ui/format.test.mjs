@@ -115,3 +115,14 @@ test("fmtRangeLabel", () => {
   assert.equal(fmtRangeLabel("2025-12-20", "2026-01-05", { lang: "en" }).replace(/\s/g, " "), "Dec 20, 2025 – Jan 5, 2026");
   assert.equal(fmtRangeLabel("x", "2026-12-05"), NA);
 });
+
+import { tPlural } from "./format.js";
+test("tPlural: «1 partida» en singular, «3 partidas» en plural, y la clave normal si no hay singular", () => {
+  const dict = { "a.parts": "{n} partidas", "a.parts.one": "{n} partida", "a.other": "{n} cosas" };
+  const t = (k, p = {}) => (dict[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (x in p ? p[x] : m));
+  assert.equal(tPlural(t, "a.parts", 1), "1 partida");
+  assert.equal(tPlural(t, "a.parts", "1"), "1 partida");
+  assert.equal(tPlural(t, "a.parts", 0), "0 partidas");
+  assert.equal(tPlural(t, "a.parts", 3), "3 partidas");
+  assert.equal(tPlural(t, "a.other", 1), "1 cosas");
+});

@@ -206,3 +206,23 @@ export function fmtRangeLabel(from, to, { lang = "es", na = NA } = {}) {
   const b = fmtDay(to, { lang, style: sameYear && thisYear ? "dayMonth" : "medium" });
   return from === to ? b : `${a} – ${b}`;
 }
+
+// ── Plurales (F4) ───────────────────────────────────────────────────────────
+
+/**
+ * Texto con contador que concuerda: «1 partida» / «3 partidas». Usa la clave `${key}.one` cuando n es 1 y existe;
+ * si no, la clave normal. (Antes salía «1 partidas», «1 ventas».)
+ * @param {(key: string, params?: object) => string} t El `t()` de useLang.
+ * @param {string} key Clave en plural (la que lleva `{n}`).
+ * @param {number|string} n
+ * @param {object} [params] Más valores para la frase.
+ * @returns {string}
+ */
+export function tPlural(t, key, n, params = {}) {
+  const p = { ...params, n: params.nText ?? n }; // nText: el número ya formateado (miles) para mostrar
+  if (Number(n) === 1) {
+    const one = t(`${key}.one`, p);
+    if (one !== `${key}.one`) return one;
+  }
+  return t(key, p);
+}

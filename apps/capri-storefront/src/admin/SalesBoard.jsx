@@ -27,7 +27,7 @@ import Icon from "./icons.jsx";
 import HelpTip from "./HelpTip.jsx";
 import { TrendChart } from "./charts.jsx";
 import { SubTabs } from "./ui.jsx";
-import { Chip, Delta, ErrorState, KpiRow, Money, PageHeader, Pct, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { Chip, Delta, ErrorState, KpiRow, Money, PageHeader, Pct, Section, Skeleton, fmtPct, tPlural, useAdminQuery } from "./ui/index.js";
 import { money } from "./adminOrders.js";
 import { ADMIN_API_URL, getSession } from "./adminApi.js";
 import { methodName, posContext } from "./posApi.js";
@@ -111,6 +111,7 @@ function bucketLabel(point, grain, lang, t) {
 
 /** ¿A dónde va lo vendido? Una sola barra que suma el total, con el importe de cada parte. */
 function MoneySplit({ totals, m, t }) {
+  const { lang } = useLang();
   const parts = [
     { key: "profit", color: COLOR_SECOND, value: totals.profit },
     { key: "cost", color: "#6366f1", value: totals.cost },
@@ -130,7 +131,7 @@ function MoneySplit({ totals, m, t }) {
           <li key={p.key}>
             <span><i style={{ background: p.color }} />{t(`adm.ins.part.${p.key}`)}</span>
             <b className={p.value < 0 ? "ins-neg" : ""}>{m(p.value)}</b>
-            <small>{Math.round((p.value / base) * 100)} %</small>
+            <small>{fmtPct(Math.round((p.value / base) * 100), { digits: 0, lang })}</small>
           </li>
         ))}
       </ul>
@@ -140,12 +141,13 @@ function MoneySplit({ totals, m, t }) {
 
 /** Tabla densa de una dimensión: nombre, ventas, (ganancia/comisión), (margen), nº, unidades, peso; totales al pie. */
 function DimTable({ by, rows, totals, label, m, t, second, showMargin, canDrill, onDrill, focusKey, colorOf, inCompare, expanded, onExpand }) {
+  const { lang } = useLang();
   // Las cabeceras ordenan (useSortable.js); sin orden elegido, como llegan (por la métrica mostrada, de mayor a menor).
   const sorted = useSortable(rows, { id: `sb-dim-${by}`, getters: { name: (r) => label(by, r) } });
   const visible = expanded ? sorted.rows : sorted.rows.slice(0, ROWS_PREVIEW);
   const dimLabel = t(`adm.board.by.${by}`);
   const H = {
-    total: t("adm.board.kpi.total"), second: second ? t(`adm.ins.metric.${second}`) : "", margin: t("adm.ins.margin"),
+    total: t("adm.board.kpi.total"), second: second === "profit" ? t("adm.wf.legacyProfitCol") : second ? t(`adm.ins.metric.${second}`) : "", margin: t("adm.wf.legacyProfitPctCol"),
     count: t("adm.board.kpi.count"), units: t("adm.board.units"), share: t("adm.board.share"),
   };
   const th = (col, text, align = "") => <SortTh col={col} sort={sorted.sort} onSort={sorted.toggle} align={align}>{text}</SortTh>;
@@ -174,10 +176,10 @@ function DimTable({ by, rows, totals, label, m, t, second, showMargin, canDrill,
                 </td>
                 <td data-label={H.total} className="r">{m(r.sales)}</td>
                 {second && <td data-label={H.second} className={`r ${r[second] < 0 ? "neg" : ""}`}>{m(r[second])}</td>}
-                {showMargin && <td data-label={H.margin} className="r">{r.margin_pct === null ? "—" : `${r.margin_pct} %`}</td>}
+                {showMargin && <td data-label={H.margin} className="r">{r.margin_pct === null ? "—" : fmtPct(r.margin_pct, { lang })}</td>}
                 <td data-label={H.count} className="r">{r.count}</td>
                 <td data-label={H.units} className="r">{r.units}</td>
-                <td data-label={H.share} className="r">{r.share} %<span className="sb-share"><i style={{ width: `${Math.min(100, r.share)}%` }} /></span></td>
+                <td data-label={H.share} className="r">{fmtPct(r.share, { lang })}<span className="sb-share"><i style={{ width: `${Math.min(100, r.share)}%` }} /></span></td>
               </tr>
             );
           })}
@@ -187,7 +189,7 @@ function DimTable({ by, rows, totals, label, m, t, second, showMargin, canDrill,
             <td data-label={dimLabel}>{t("adm.sb.total")}</td>
             <td data-label={H.total} className="r">{m(totals.sales)}</td>
             {second && <td data-label={H.second} className={`r ${totals[second] < 0 ? "neg" : ""}`}>{m(totals[second])}</td>}
-            {showMargin && <td data-label={H.margin} className="r">{totals.margin_pct === null ? "—" : `${totals.margin_pct} %`}</td>}
+            {showMargin && <td data-label={H.margin} className="r">{totals.margin_pct === null ? "—" : fmtPct(totals.margin_pct, { lang })}</td>}
             <td data-label={H.count} className="r">{totals.count}</td>
             <td data-label={H.units} className="r">{totals.units}</td>
             <td data-label={H.share} className="r">100 %</td>
@@ -365,7 +367,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
   const otherFocus = focus.filter((x) => x.by !== "establishment" && x.by !== "seller");
   // Cabecera de sección: una pista y el total, como chips (visibles aunque esté plegada).
   const secSummary = (hint, total) => <>{hint ? <Chip value={hint} /> : null}<Chip value={total} /></>;
-  const sectionTotal = (by) => (breakdowns[by] ? `${t("adm.sb.count", { n: cur?.count ?? 0 })}` : "");
+  const sectionTotal = (by) => (breakdowns[by] ? `${tPlural(t, "adm.sb.count", cur?.count ?? 0)}` : "");
   const printMeta = () => t("adm.sb.printMeta", { store: storeFocus ? storeFocus.label : t("adm.sb.allStores"), seller: sellerFocus ? sellerFocus.label : t("adm.sb.allSellers"), from: from, to: to });
   // Para el PDF se abre todo en el DOM (un <details> cerrado se clona sin cuerpo) y se cierra
   // de nuevo nada más clonar; el estado de React no cambia. Las ventas sueltas solo si ya se cargaron.
@@ -375,6 +377,12 @@ export default function SalesBoard({ go, tabs = [], me }) {
     return () => closed.forEach((d) => { d.hidden = true; });
   };
 
+  // F4: la ganancia de este panel NO es la «Ganancia bruta» de la cascada (resta comisiones y cobro): se nombra con precisión.
+  const hasWf = false; // las series y filas de insights no traen `waterfall`: mezclarlo contradiría las tablas. Pendiente: servidor.
+  const gpOf = (o) => o?.profit;
+  const gpPctOf = (o) => o?.margin_pct;
+  const gpName = t(hasWf ? "adm.wf.grossProfit" : "adm.wf.legacyProfit");
+  const gpPctName = t(hasWf ? "adm.wf.grossProfitPct" : "adm.wf.legacyProfitPct");
   // Excel: Resumen + Serie + una hoja por dimensión cargada, con sus totales.
   const xlsx = () => {
     if (!cur) return null;
@@ -387,7 +395,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
       ...(summary ? [kpi(t("adm.board.kpi.discount"), summary.current.discount, summary.previous?.discount)] : []),
       ...(access?.profit ? [kpi(t("adm.sb.kpi.cost"), cur.cost, prev.cost), kpi(t("adm.ins.part.fee"), cur.fee, prev.fee)] : []),
       ...(access?.commission ? [kpi(t("adm.sb.kpi.commission"), cur.commission, prev.commission)] : []),
-      ...(access?.profit ? [kpi(t("adm.sb.kpi.profit"), cur.profit, prev.profit), kpi(`${t("adm.sb.kpi.margin")} %`, cur.margin_pct, prev.margin_pct)] : []),
+      ...(access?.profit ? [kpi(gpName, gpOf(cur), gpOf(prev)), kpi(gpPctName, gpPctOf(cur), gpPctOf(prev))] : []),
     ];
     const numCols = (withMargin) => [
       { header: t("adm.board.kpi.total"), key: "sales", type: "money", width: 14 },
@@ -429,10 +437,10 @@ export default function SalesBoard({ go, tabs = [], me }) {
     { key: "sales", label: t("adm.board.kpi.total"), value: <Money v={cur.sales} dim={dim} />, delta: kd(cur.sales, prev.sales) },
     { key: "count", label: t("adm.board.kpi.count"), value: <span className="ux-num">{cur.count}</span>, delta: kd(cur.count, prev.count), onClick: () => setOpenOne("sales", true) },
     { key: "avg", label: t("adm.board.kpi.avg"), value: <Money v={cur.avg_ticket} dim={dim} />, delta: kd(cur.avg_ticket, prev.avg_ticket) },
-    access?.profit ? { key: "profit", label: t("adm.sb.kpi.profit"), value: <Money v={cur.profit} dim={dim} tone={cur.profit < 0 ? "neg" : "none"} />, delta: kd(cur.profit, prev.profit) }
+    access?.profit ? { key: "profit", label: gpName, value: <Money v={gpOf(cur)} dim={dim} tone={gpOf(cur) < 0 ? "neg" : "none"} />, delta: kd(gpOf(cur), gpOf(prev)) }
       : access?.commission ? { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission) }
         : { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
-    access?.profit ? { key: "margin", label: t("adm.sb.kpi.margin"), value: cur.margin_pct === null ? "—" : <Pct v={cur.margin_pct} dim={dim} />, hint: prev.margin_pct !== null && prev.margin_pct !== undefined ? t("adm.board.vsPrev", { v: `${prev.margin_pct} %` }) : undefined }
+    access?.profit ? { key: "margin", label: gpPctName, value: gpPctOf(cur) == null ? "—" : <Pct v={gpPctOf(cur)} dim={dim} />, hint: gpPctOf(prev) != null ? t("adm.board.vsPrev", { v: fmtPct(gpPctOf(prev)) }) : undefined }
       : summary ? { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint") }
         : { key: "units2", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
     (access?.profit || access?.commission) && { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },

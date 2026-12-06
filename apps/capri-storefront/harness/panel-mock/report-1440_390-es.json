@@ -2,53 +2,777 @@
  "exec-1440": {
   "sw": 1440,
   "iw": 1440,
-  "sh": 1181,
-  "text": 1911,
+  "sh": 1184,
+  "text": 1977,
   "boundary": false,
   "keys": [],
   "zero": 2,
   "calls": 15,
-  "errs": [
-   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-  ]
+  "errs": []
  },
- "reconcile-1440": {
+ "receivablesaging-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1587,
+  "text": 2681,
+  "boundary": false,
+  "keys": [],
+  "zero": 8,
+  "calls": 3,
+  "errs": []
+ },
+ "discountsvoids-1440": {
   "sw": 1440,
   "iw": 1440,
   "sh": 900,
-  "text": 639,
+  "text": 1411,
   "boundary": false,
   "keys": [],
   "zero": 0,
   "calls": 3,
-  "errs": [
-   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-  ]
+  "errs": []
+ },
+ "journal-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 6979,
+  "text": 23519,
+  "boundary": false,
+  "keys": [],
+  "zero": 5,
+  "calls": 3,
+  "errs": []
+ },
+ "storestatus-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1554,
+  "text": 1778,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "salesboard-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 2283,
+  "text": 3856,
+  "boundary": false,
+  "keys": [],
+  "zero": 10,
+  "calls": 5,
+  "errs": []
+ },
+ "pos-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 735,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "possales-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 987,
+  "text": 5207,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "cash-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1468,
+  "boundary": false,
+  "keys": [],
+  "zero": 3,
+  "calls": 3,
+  "errs": []
+ },
+ "mysales-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 926,
+  "boundary": false,
+  "keys": [],
+  "zero": 7,
+  "calls": 3,
+  "errs": []
+ },
+ "pendingbalances-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 2253,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "approvals-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 991,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "stores-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1488,
+  "text": 3268,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "storecosts-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1658,
+  "text": 2510,
+  "boundary": false,
+  "keys": [],
+  "zero": 1,
+  "calls": 6,
+  "errs": []
+ },
+ "finreport-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1654,
+  "text": 3579,
+  "boundary": false,
+  "keys": [],
+  "zero": 1,
+  "calls": 3,
+  "errs": []
+ },
+ "statement-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 2802,
+  "text": 4355,
+  "boundary": false,
+  "keys": [],
+  "zero": 4,
+  "calls": 3,
+  "errs": []
+ },
+ "posconfig-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1908,
+  "text": 2834,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "orders-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1964,
+  "text": 5229,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "offreq-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1000,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "patients-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 3027,
+  "boundary": false,
+  "keys": [],
+  "zero": 32,
+  "calls": 3,
+  "errs": []
+ },
+ "products-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1107,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "costs-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 2980,
+  "text": 6854,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "promotions-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1620,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "sellers-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1383,
+  "text": 2736,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "referrals-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1242,
+  "text": 2699,
+  "boundary": false,
+  "keys": [],
+  "zero": 4,
+  "calls": 4,
+  "errs": []
+ },
+ "setup-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1096,
+  "text": 1547,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "team-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 910,
+  "text": 1803,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "catalogsync-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1052,
+  "text": 2487,
+  "boundary": false,
+  "keys": [
+   "adm.sync.status.done",
+   "adm.sync.status.done"
+  ],
+  "zero": 1,
+  "calls": 3,
+  "errs": []
+ },
+ "alerts-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 856,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "audit-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1305,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "oplog-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1048,
+  "text": 2839,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "security-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1177,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "aiusage-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1716,
+  "text": 2460,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 3,
+  "errs": []
+ },
+ "storeorders-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1184,
+  "text": 2012,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 9,
+  "errs": []
+ },
+ "profile-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1003,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
  },
  "exec-390": {
   "sw": 390,
   "iw": 390,
-  "sh": 2275,
-  "text": 1808,
+  "sh": 2306,
+  "text": 1874,
   "boundary": false,
   "keys": [],
   "zero": 2,
   "calls": 15,
-  "errs": [
-   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-  ]
+  "errs": []
  },
- "reconcile-390": {
+ "receivablesaging-390": {
   "sw": 390,
   "iw": 390,
-  "sh": 844,
-  "text": 550,
+  "sh": 5827,
+  "text": 2324,
+  "boundary": false,
+  "keys": [],
+  "zero": 8,
+  "calls": 3,
+  "errs": []
+ },
+ "discountsvoids-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2485,
+  "text": 1214,
   "boundary": false,
   "keys": [],
   "zero": 0,
   "calls": 3,
-  "errs": [
-   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-  ]
+  "errs": []
+ },
+ "journal-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 47083,
+  "text": 23323,
+  "boundary": false,
+  "keys": [],
+  "zero": 5,
+  "calls": 3,
+  "errs": []
+ },
+ "storestatus-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2634,
+  "text": 1691,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "salesboard-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 7627,
+  "text": 3404,
+  "boundary": false,
+  "keys": [],
+  "zero": 10,
+  "calls": 5,
+  "errs": []
+ },
+ "pos-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 958,
+  "text": 583,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "possales-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 14467,
+  "text": 4925,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "cash-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1389,
+  "text": 1194,
+  "boundary": false,
+  "keys": [],
+  "zero": 3,
+  "calls": 3,
+  "errs": []
+ },
+ "mysales-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1104,
+  "text": 777,
+  "boundary": false,
+  "keys": [],
+  "zero": 7,
+  "calls": 3,
+  "errs": []
+ },
+ "pendingbalances-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 3809,
+  "text": 1954,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "approvals-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 923,
+  "text": 903,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "stores-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2947,
+  "text": 3192,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "storecosts-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 3084,
+  "text": 2198,
+  "boundary": false,
+  "keys": [],
+  "zero": 1,
+  "calls": 6,
+  "errs": []
+ },
+ "finreport-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2752,
+  "text": 3430,
+  "boundary": false,
+  "keys": [],
+  "zero": 1,
+  "calls": 3,
+  "errs": []
+ },
+ "statement-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 4094,
+  "text": 3848,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 3,
+  "errs": []
+ },
+ "posconfig-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 3812,
+  "text": 2654,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "orders-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 11541,
+  "text": 4906,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "offreq-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 983,
+  "text": 852,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "patients-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 923,
+  "text": 2847,
+  "boundary": false,
+  "keys": [],
+  "zero": 32,
+  "calls": 3,
+  "errs": []
+ },
+ "products-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 844,
+  "text": 819,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "costs-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 19218,
+  "text": 6520,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "promotions-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1302,
+  "text": 1544,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "sellers-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 3145,
+  "text": 2138,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "referrals-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 3832,
+  "text": 1862,
+  "boundary": false,
+  "keys": [],
+  "zero": 4,
+  "calls": 4,
+  "errs": []
+ },
+ "setup-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2141,
+  "text": 1471,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "team-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1708,
+  "text": 1727,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "catalogsync-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2160,
+  "text": 2359,
+  "boundary": false,
+  "keys": [
+   "adm.sync.status.done",
+   "adm.sync.status.done"
+  ],
+  "zero": 1,
+  "calls": 3,
+  "errs": []
+ },
+ "alerts-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 844,
+  "text": 707,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 5,
+  "errs": []
+ },
+ "audit-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1323,
+  "text": 1109,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 4,
+  "errs": []
+ },
+ "oplog-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1531,
+  "text": 2690,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "security-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 927,
+  "text": 1101,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
+ },
+ "aiusage-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2626,
+  "text": 2330,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 3,
+  "errs": []
+ },
+ "storeorders-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2306,
+  "text": 1863,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 9,
+  "errs": []
+ },
+ "profile-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1004,
+  "text": 927,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 3,
+  "errs": []
  }
 }

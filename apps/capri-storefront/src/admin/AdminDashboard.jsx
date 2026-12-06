@@ -63,6 +63,9 @@ const TAB_IMPORTS = {
   statement: () => import("./StoreStatement.jsx"),
   storeorders: () => import("./StoreOrders.jsx"),
   pendingbalances: () => import("./PendingBalances.jsx"),
+  receivablesaging: () => import("./ReceivablesAging.jsx"),
+  discountsvoids: () => import("./DiscountsVoids.jsx"),
+  journal: () => import("./Journal.jsx"),
   patients: () => import("./Patients.jsx"),
   costs: () => import("./Costs.jsx"),
   sellers: () => import("./Sellers.jsx"),
@@ -103,6 +106,9 @@ const FinanceReport = lazy(TAB_IMPORTS.finreport);
 const StoreStatement = lazy(TAB_IMPORTS.statement);
 const StoreOrders = lazy(TAB_IMPORTS.storeorders);
 const PendingBalances = lazy(TAB_IMPORTS.pendingbalances);
+const ReceivablesAging = lazy(TAB_IMPORTS.receivablesaging);
+const DiscountsVoids = lazy(TAB_IMPORTS.discountsvoids);
+const Journal = lazy(TAB_IMPORTS.journal);
 const Patients = lazy(TAB_IMPORTS.patients);
 const Costs = lazy(TAB_IMPORTS.costs);
 const Sellers = lazy(TAB_IMPORTS.sellers);
@@ -782,6 +788,9 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {salePanel.panel}
       {tab === "cash" && <PosCash me={me} />}
       {tab === "storecosts" && <StoreCosts me={me} go={go} />}
+      {tab === "receivablesaging" && <ReceivablesAging me={me} go={go} openSale={salePanel.open} />}
+      {tab === "discountsvoids" && <DiscountsVoids me={me} />}
+      {tab === "journal" && <Journal me={me} />}
       {tab === "finreport" && <FinanceReport me={me} />}
       {tab === "statement" && <StoreStatement me={me} go={go} />}
       {tab === "storeorders" && <StoreOrders me={me} go={go} params={nav.params} />}

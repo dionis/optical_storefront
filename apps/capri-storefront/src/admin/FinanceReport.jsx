@@ -31,6 +31,7 @@ import { fetchCategoryReport } from "./finance/financeApi.js";
 import { categoriesOf, columnsOf, costShares, rowsOf, SECTIONS } from "./finance/categoryReport.js";
 import { store as ls } from "./finance/model.js";
 import "./finance-report.css";
+import { tPlural } from "./ui/format.js";
 
 const CATS = categoriesOf();
 const COSTS = CATS.filter((c) => c.section !== "revenue").map((c) => c.id);
@@ -198,7 +199,7 @@ export default function FinanceReport({ me }) {
       store,
       period: { from: doc.from, to: doc.to },
       kpis: [
-        { label: t("adm.frp.kpi.revenue"), value: m(all.revenue.total), sub: t("adm.frp.kpi.sales", { n: all.sales_count }) },
+        { label: t("adm.frp.kpi.revenue"), value: m(all.revenue.total), sub: tPlural(t, "adm.frp.kpi.sales", all.sales_count) },
         { label: t("adm.frp.kpi.cogs"), value: m(all.cogs.total_all), sub: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.cogs.total_all / all.revenue.total) * 1000) / 10) }) : "" },
         { label: t("adm.frp.kpi.opex"), value: m(all.opex.total), sub: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : "" },
         { label: t("adm.frp.kpi.net"), value: m(all.net_income), neg: all.net_income < 0, tone: all.net_income < 0 ? "bad" : "good", sub: all.pct.net_margin == null ? "" : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) }) },
@@ -299,7 +300,7 @@ export default function FinanceReport({ me }) {
       {doc && all && (
         <div className={`frp-body ${state === "loading" ? "is-loading" : ""}`}>
           <div className="frp-kpis">
-            <div className="frp-kpi"><small>{t("adm.frp.kpi.revenue")}</small><b>{m(all.revenue.total)}</b><i>{t("adm.frp.kpi.sales", { n: all.sales_count })}</i></div>
+            <div className="frp-kpi"><small>{t("adm.frp.kpi.revenue")}</small><b>{m(all.revenue.total)}</b><i>{tPlural(t, "adm.frp.kpi.sales", all.sales_count)}</i></div>
             <div className="frp-kpi"><small>{t("adm.frp.kpi.cogs")}</small><b>{m(all.cogs.total_all)}</b><i>{all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.cogs.total_all / all.revenue.total) * 1000) / 10) }) : ""}</i></div>
             <div className="frp-kpi"><small>{t("adm.frp.kpi.opex")}</small><b>{m(all.opex.total)}</b><i>{all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : ""}</i></div>
             <div className={`frp-kpi ${all.net_income < 0 ? "bad" : "good"}`}><small>{t("adm.frp.kpi.net")}</small><b>{m(all.net_income)}</b><i>{all.pct.net_margin == null ? "" : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) })}</i></div>
@@ -352,7 +353,7 @@ export default function FinanceReport({ me }) {
                           <th scope="row" className="c">
                             {r.type === "cat" && r.expandable ? (
                               <button type="button" className="frp-toggle" aria-expanded={open} onClick={() => setOpenMap((o) => ({ ...o, [r.id]: !isOpen(r.id) }))} aria-label={t("adm.frp.toggle", { cat: r.label })}>
-                                <Icon name={open ? "chevronDown" : "chevronRight"} size={12} /> {r.label} <small>{t("adm.frp.parts", { n: r.count })}</small>
+                                <Icon name={open ? "chevronDown" : "chevronRight"} size={12} /> {r.label} <small>{tPlural(t, "adm.frp.parts", r.count)}</small>
                               </button>
                             ) : r.type === "det" ? (
                               <span className="frp-det">

@@ -26,3 +26,13 @@ servidor `/home/claude/bk/apps/backend`.
 - F3..Fn Lotes de 4–6 pantallas: migrar al sistema de diseño, limpiar duplicados, comentar el código, capturas antes/después.
 - FC Contabilidad: cerrar los huecos del mapa contable que no requieran decisión del dueño; los demás, propuestos.
 - FD Documentación: `docs/panel/` (arquitectura, pantallas, datos, contabilidad, diseño, operación) y cabeceras/JSDoc en cada módulo.
+
+## Añadido a la regla 5 (6-dic-2026)
+Antes de entregar ejecutar también, desde `/home/claude/store`: `node scripts/check-i18n.mjs` (es el mismo que corre en GitHub: falla si
+un archivo de `src` cita una clave i18n que no existe, INCLUSO dentro de un comentario o ejemplo; usar solo claves reales en los ejemplos)
+y `node scripts/check-vercel-config.mjs`.
+
+## Añadido a la regla 5 (6-dic-2026, tras un fallo en producción)
+Pasar también el control de «uso antes de declarar» (TDZ), que el build NO detecta y revienta la pantalla al pintarse:
+`npx eslint --no-config-lookup -c /tmp/claude-0/-home-claude/033d650d-3964-59e7-bbc3-968cfcd596d8/scratchpad/eslint.tdz.mjs src | grep no-use-before-define` → debe salir vacío.
+Y el recorrido de TODAS las pestañas con Playwright se repite DESPUÉS del último cambio, no antes.

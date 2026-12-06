@@ -8,6 +8,12 @@
 // se pinta al instante y se refresca por detrás; nada se pinta como cero mientras no llega el dato (esqueleto), el dato
 // anterior se atenúa mientras se pide otro y un fallo ofrece «Reintentar».
 // PDF/impresión (hoja carta con cabecera, pie y numeración) y CSV se registran en la barra global (useRegisterExport).
+//
+// F4 (5-dic-2026): el estado de resultados se pinta con la tabla ÚNICA del panel (ui/StatementTable.jsx: subtotal = una raya,
+// total = raya doble, negativos entre paréntesis, cifras tabulares) y los nombres de cada línea son los de la cascada
+// canónica (`adm.wf.*` = `adm.sms.r.*`, los mismos de Resultado por tienda y Rentabilidad). Las cifras NO cambiaron: salen
+// del documento del servidor tal cual. Un solo formato de porcentaje (ui/format.js). Debajo del estado, la banda
+// «Cuadra ✔» (ReconcileBand) sobre la misma tienda y los mismos meses.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -20,10 +26,13 @@ import { usePeriodFilter } from "./periodStore.js";
 import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import { downloadText, printHtml as printDocument, rowsToCsv } from "./exportUtils.js";
 import CostBreakdown from "./CostBreakdown.jsx";
+import { fmtPct, tPlural } from "./ui/format.js";
 import { TENANT } from "../config/tenant.js";
 import { acc, categoryLabel, csvOf, dayText, itemName, monthLabel, originalText, pctText, periodText, printDoc, resultRows, scopeName, shortDay } from "./storeMonthStatementModel.js";
 import { defaultColorForStore } from "./useStoreTheme.js";
 import StoreAccounts from "./StoreAccounts.jsx";
+import { ReconcileBand } from "./Reconcile.jsx";
+import { StatementTable } from "./ui/index.js";
 import "./store-month-statement.css";
 
 const PATH = "/admin/store-costs/statement";
@@ -44,7 +53,7 @@ function Delta({ x, t, m, bad = false, pctOnly = false, word }) {
   return (
     <span className={`sms-delta ${flat ? "flat" : good ? "good" : "bad"}`}>
       <span aria-hidden="true">{flat ? "▬" : up ? "▲" : "▼"}</span>
-      <b>{flat ? "0 %" : `${up ? "+" : "−"}${Math.abs(x.variation_pct).toFixed(1)} %`}</b>
+      <b>{flat ? fmtPct(0) : `${up ? "+" : "−"}${fmtPct(Math.abs(x.variation_pct))}`}</b>
       {!pctOnly && <i>{word || t("adm.sms.vsPrev")}</i>}
     </span>
   );
@@ -76,7 +85,7 @@ const MAX_MONTHS = 12;
 const readTab = () => { try { const v = localStorage.getItem("adm_sms_tab"); return TABS.includes(v) ? v : "state"; } catch { return "state"; } };
 const saveTab = (v) => { try { localStorage.setItem("adm_sms_tab", v); } catch { /* sin almacenamiento: la pestaña no se recuerda */ } };
 
-export default function StoreMonthStatement({ me }) {
+export default function StoreMonthStatement({ me, go }) {
   const { t, lang } = useLang();
   const m = useCallback((v) => money(Number(v) || 0, "usd", lang), [lang]);
   const [ctx, setCtx] = useState(null);
@@ -151,6 +160,26 @@ export default function StoreMonthStatement({ me }) {
 
   const head = data?.meta;
   const rows = useMemo(() => (data ? resultRows(data, t, m) : []), [data, t, m]);
+  // Las filas de la tabla única: el documento del servidor, ordenado por resultRows(); aquí solo se arman las celdas.
+  const statementRows = useMemo(() => {
+    if (!data) return [];
+    const sName = store === "all" ? "" : store;
+    return rows.map((r, i) => {
+      if (r.kind === "section") return { key: `s${i}`, kind: "section", label: r.label };
+      const money$ = r.a === undefined ? "" : acc(r.a, m);
+      const cogsBtn = r.cogs || r.type ? (
+        <CostBreakdown from={`${span.from}-01`} to={monthEnd(span.to)} store={sName} expected={r.cogs ? data.cogs.total.amount : null} title={`${t("adm.cb.title")} · ${span.from === span.to ? span.from : `${span.from} – ${span.to}`}`}>{money$}</CostBreakdown>
+      ) : money$;
+      const plain = r.kind === "item";
+      const cells = { a: r.kind === "group" ? money$ : cogsBtn, p: plain ? "" : pctText(r.pct), prev: plain || r.prev === undefined ? "" : acc(r.prev, m), v: plain ? "" : varText(r, m) };
+      const open = !closed[r.key];
+      if (r.kind === "item" && closed[r.group]) return null;
+      return {
+        key: `r${i}`, kind: r.kind, label: r.label, note: r.note, bar: r.type && r.share !== undefined && r.share !== null ? r.share : null, cells,
+        toggle: r.kind === "group" ? { open, onToggle: () => setClosed((c) => ({ ...c, [r.key]: open })), label: t("adm.sms.expandGroup", { g: r.label }) } : undefined,
+      };
+    }).filter(Boolean);
+  }, [data, rows, closed, store, span.from, span.to, m, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const prevWord = multi ? t("adm.sms.vsPrevPeriod") : t("adm.sms.vsPrev");
 
   return (
@@ -247,14 +276,14 @@ export default function StoreMonthStatement({ me }) {
 
           {tab === "state" && (<>
           <div className="sms-cards" data-testid="sms-cards">
-            <Card testid="card-net" label={t("adm.sms.card.net")} value={m(data.income.net.amount)} sub={t("adm.sms.card.sales", { n: data.income.sales_count.value })} delta={<Delta word={prevWord} x={data.income.net} t={t} m={m} />} />
-            <Card testid="card-cogs" label={t("adm.sms.card.cogs")} value={m(data.cogs.total.amount)} sub={t("adm.sms.card.ofIncome", { p: data.cogs.total.pct ?? "—" })} delta={<Delta word={prevWord} x={data.cogs.total} t={t} m={m} bad />} />
-            <Card testid="card-gross" label={t("adm.sms.card.gross")} value={acc(data.gross_profit.amount, m)} sub={t("adm.sms.card.ofIncome", { p: data.gross_profit.pct ?? "—" })} delta={<Delta word={prevWord} x={data.gross_profit} t={t} m={m} />} />
-            <Card testid="card-variable" label={t("adm.sms.card.variable")} value={m(data.variable.total.amount)} sub={t("adm.sms.card.ofIncome", { p: data.variable.total.pct ?? "—" })} delta={<Delta word={prevWord} x={data.variable.total} t={t} m={m} bad />} />
-            <Card testid="card-fixed" label={t("adm.sms.card.fixed")} value={m(data.fixed.total.amount)} sub={t("adm.sms.card.ofIncome", { p: data.fixed.total.pct ?? "—" })} delta={<Delta word={prevWord} x={data.fixed.total} t={t} m={m} bad />} />
-            <Card testid="card-total" strong tone="accent" label={t("adm.sms.card.total")} value={m(data.total_cost.amount)} sub={t("adm.sms.card.ofIncome", { p: data.total_cost.pct ?? "—" })} delta={<Delta word={prevWord} x={data.total_cost} t={t} m={m} bad />} />
-            <Card testid="card-result" strong tone={data.result.amount < 0 ? "loss" : data.result.amount > 0 ? "profit" : ""} label={t("adm.sms.card.result")} value={acc(data.result.amount, m)} sub={`${data.result.amount < 0 ? t("adm.sms.card.loss") : t("adm.sms.card.profit")} · ${t("adm.sms.card.ofIncome", { p: data.result.pct ?? "—" })}`} delta={<Delta word={prevWord} x={data.result} t={t} m={m} />} />
-            <Card testid="card-pay" label={t("adm.sms.card.pay")} value={m(data.payments.total_to_pay)} sub={t("adm.sms.card.payHint", { n: data.payments.items.filter((r) => r.to_pay > 0).length, a: m(data.payments.accrued_items) })} />
+            <Card testid="card-net" label={t("adm.sms.card.net")} value={m(data.income.net.amount)} sub={tPlural(t, "adm.sms.card.sales", data.income.sales_count.value)} delta={<Delta word={prevWord} x={data.income.net} t={t} m={m} />} />
+            <Card testid="card-cogs" label={t("adm.sms.card.cogs")} value={m(data.cogs.total.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.cogs.total.pct) })} delta={<Delta word={prevWord} x={data.cogs.total} t={t} m={m} bad />} />
+            <Card testid="card-gross" label={t("adm.sms.card.gross")} value={acc(data.gross_profit.amount, m)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.gross_profit.pct) })} delta={<Delta word={prevWord} x={data.gross_profit} t={t} m={m} />} />
+            <Card testid="card-variable" label={t("adm.sms.card.variable")} value={m(data.variable.total.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.variable.total.pct) })} delta={<Delta word={prevWord} x={data.variable.total} t={t} m={m} bad />} />
+            <Card testid="card-fixed" label={t("adm.sms.card.fixed")} value={m(data.fixed.total.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.fixed.total.pct) })} delta={<Delta word={prevWord} x={data.fixed.total} t={t} m={m} bad />} />
+            <Card testid="card-total" strong tone="accent" label={t("adm.sms.card.total")} value={m(data.total_cost.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.total_cost.pct) })} delta={<Delta word={prevWord} x={data.total_cost} t={t} m={m} bad />} />
+            <Card testid="card-result" strong tone={data.result.amount < 0 ? "loss" : data.result.amount > 0 ? "profit" : ""} label={t("adm.sms.card.result")} value={acc(data.result.amount, m)} sub={`${data.result.amount < 0 ? t("adm.sms.card.loss") : t("adm.sms.card.profit")} · ${t("adm.sms.card.ofIncome", { p: pctText(data.result.pct) })}`} delta={<Delta word={prevWord} x={data.result} t={t} m={m} />} />
+            <Card testid="card-pay" label={t("adm.sms.card.pay")} value={m(data.payments.total_to_pay)} sub={tPlural(t, "adm.sms.card.payHint", data.payments.items.filter((r) => r.to_pay > 0).length, { a: m(data.payments.accrued_items) })} />
           </div>
 
           <details className="sms-how">
@@ -269,12 +298,15 @@ export default function StoreMonthStatement({ me }) {
               <button type="button" className="adm-btn ghost sms-cols-btn" onClick={() => setWide((w) => !w)} aria-pressed={wide}>{wide ? t("adm.sms.lessCols") : t("adm.sms.moreCols")}</button>
             </div>
             {!data.income.sales_count.value && !data.fixed.groups.length && !data.variable.total.amount && <p className="sms-empty">{t("adm.sms.emptyMonth")}</p>}
-            <div className="sms-scroll">
-              <table className={`sms-t ${wide ? "wide" : ""}`} data-testid="sms-result">
-                <thead><tr><th>{t("adm.sms.col.concept")}</th><th className="n">{t("adm.sms.col.amount")}</th><th className="n sec">{t("adm.sms.col.pct")}</th><th className="n sec">{t("adm.sms.col.prev")}</th><th className="n">{t("adm.sms.col.var")}</th></tr></thead>
-                {renderBody(rows, { data, t, m, lang, closed, setClosed, store: store === "all" ? "" : store, from: span.from, to: span.to })}
-              </table>
-            </div>
+            <StatementTable
+              testid="sms-result"
+              wide={wide}
+              caption={t("adm.sms.b1.title")}
+              head={t("adm.sms.col.concept")}
+              columns={[{ key: "a", label: t("adm.sms.col.amount") }, { key: "p", label: t("adm.sms.col.pct"), sec: true }, { key: "prev", label: t("adm.sms.col.prev"), sec: true }, { key: "v", label: t("adm.sms.col.var") }]}
+              rows={statementRows}
+            />
+            <ReconcileBand me={me} go={go} over={{ from: `${span.from}-01`, to: monthEnd(span.to), store: store === "all" ? "" : store }} />
             <div className="sms-total-band" data-testid="sms-total-cost">
               <div><small>{t("adm.sms.r.totalCost")}</small><b className="num">{m(data.total_cost.amount)}</b></div>
               <p>{t("adm.sms.r.totalCostParts", { a: m(data.cogs.total.amount), b: m(data.variable.total.amount), c: m(data.fixed.total.amount) })}</p>
@@ -379,12 +411,12 @@ function PayRow({ r, t, m, lang }) {
         <span className="sms-pay-tags">
           <span className="sms-tag">{t(`adm.sms.freq.${r.frequency}`)}</span>
           {r.kind !== "regular" && <span className={`sms-tag ${r.kind}`}>{t(`adm.sms.pay.kind.${r.kind}`)}</span>}
-          {r.shared && <span className="sms-tag">{t("adm.sms.pay.shared", { p: r.shared.share_pct ?? "—" })}</span>}
+          {r.shared && <span className="sms-tag">{t("adm.sms.pay.shared", { p: pctText(r.shared.share_pct) })}</span>}
         </span>
       </div>
       <div className="sms-pay-amt">
         <b className="num">{m(r.to_pay)}</b>
-        <small>{r.occurrences > 1 ? `${t("adm.sms.pay.times", { n: r.occurrences, a: m(r.each) })} · ` : ""}{t("adm.sms.pay.accrued", { a: m(r.accrued) })} · {t("adm.sms.pay.diff", { d: `${r.difference > 0 ? "+" : r.difference < 0 ? "−" : ""}${m(Math.abs(r.difference))}` })}</small>
+        <small>{r.occurrences > 1 ? `${tPlural(t, "adm.sms.pay.times", r.occurrences, { a: m(r.each) })} · ` : ""}{t("adm.sms.pay.accrued", { a: m(r.accrued) })} · {t("adm.sms.pay.diff", { d: `${r.difference > 0 ? "+" : r.difference < 0 ? "−" : ""}${m(Math.abs(r.difference))}` })}</small>
       </div>
     </li>
   );
@@ -395,41 +427,3 @@ const varText = (r, m) => {
   if (r.variation === 0) return "—";
   return `${r.variation > 0 ? "+" : "−"}${m(Math.abs(r.variation))}`;
 };
-
-/** El cuerpo de la tabla del bloque 1: secciones, líneas, subtotales, grupos plegables y totales. */
-function renderBody(rows, { data, t, m, closed, setClosed, store, from, to }) {
-  const out = [];
-  let group = null;
-  const bar = (r) => (r.type && r.share !== undefined && r.share !== null ? <span className="sms-hbar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, r.share))}%` }} /></span> : null);
-  rows.forEach((r, i) => {
-    if (r.kind === "section") { group = null; out.push(<tbody key={i}><tr className="k-section"><th colSpan={5} scope="colgroup">{r.label}</th></tr></tbody>); return; }
-    if (r.kind === "group") { group = r.key; }
-    const hidden = r.kind === "item" && closed[r.group];
-    const money$ = r.a === undefined ? "" : acc(r.a, m);
-    const cogsBtn = r.cogs || r.type ? (
-      <CostBreakdown from={`${from}-01`} to={monthEnd(to)} store={store} expected={r.cogs ? data.cogs.total.amount : null} title={`${t("adm.cb.title")} · ${from === to ? from : `${from} – ${to}`}`}>{money$}</CostBreakdown>
-    ) : money$;
-    if (r.kind === "group") {
-      const open = !closed[r.key];
-      out.push(
-        <tbody key={i}><tr className="k-group">
-          <td><button type="button" className="sms-toggle" onClick={() => setClosed((c) => ({ ...c, [r.key]: open }))} aria-expanded={open} aria-label={t("adm.sms.expandGroup", { g: r.label })}><Icon name={open ? "chevronDown" : "chevronRight"} size={13} /> {r.label}</button></td>
-          <td className="n">{money$}</td><td className="n sec">{pctText(r.pct)}</td><td className="n sec">{acc(r.prev, m)}</td><td className="n">{varText(r, m)}</td>
-        </tr></tbody>
-      );
-      return;
-    }
-    if (hidden) return;
-    out.push(
-      <tbody key={i}><tr className={`k-${r.kind}`}>
-        <td>{r.label}{bar(r)}{r.note && <small>{r.note}</small>}</td>
-        <td className="n">{cogsBtn}</td>
-        <td className="n sec">{r.kind === "item" ? "" : pctText(r.pct)}</td>
-        <td className="n sec">{r.kind === "item" || r.prev === undefined ? "" : acc(r.prev, m)}</td>
-        <td className="n">{r.kind === "item" ? "" : varText(r, m)}</td>
-      </tr></tbody>
-    );
-  });
-  void group;
-  return out;
-}

@@ -11,7 +11,7 @@ import { useRefreshBump } from "./adminCache.js";
 import CostBreakdown from "./CostBreakdown.jsx";
 import { downloadText, printHtml as printDocument, rowsToCsv } from "./exportUtils.js";
 import { TENANT } from "../config/tenant.js";
-import { acc, dayText, monthLabel } from "./storeMonthStatementModel.js";
+import { acc, dayText, monthLabel, pctText } from "./storeMonthStatementModel.js";
 
 const PATH = "/admin/store-costs/accounts";
 const TTL = 60_000;
@@ -40,7 +40,7 @@ function Variation({ p, t, bad }) {
   if (!p || p.variation_pct === null) return <span className="sms-delta none">{t("adm.sms.noPrev")}</span>;
   const up = p.variation > 0, flat = p.variation === 0;
   const good = flat ? null : bad ? !up : up;
-  return <span className={`sms-delta ${flat ? "flat" : good ? "good" : "bad"}`}><span aria-hidden="true">{flat ? "▬" : up ? "▲" : "▼"}</span><b>{flat ? "0 %" : `${up ? "+" : "−"}${Math.abs(p.variation_pct).toFixed(1)} %`}</b></span>;
+  return <span className={`sms-delta ${flat ? "flat" : good ? "good" : "bad"}`}><span aria-hidden="true">{flat ? "▬" : up ? "▲" : "▼"}</span><b>{flat ? pctText(0) : `${up ? "+" : "−"}${pctText(Math.abs(p.variation_pct))}`}</b></span>;
 }
 
 const countText = (a, t) => {
@@ -236,7 +236,7 @@ export default function StoreAccounts({ store, from, to, stores, t, m, lang, onE
                       <span className="sms-ac-name" role="cell"><Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} /><span><b><em className="code">{a.code}</em> {nameOf(a, lang)}</b><small>{countText(a, t)}{a.units ? ` · ${t("adm.sms.ac.units", { n: a.units })}` : ""}</small></span></span>
                       <span role="cell" className="n num" data-label={t("adm.sms.ac.accrued")}>{acc(a.accrued, m)}</span>
                       <span role="cell" className="n num" data-label={t("adm.sms.ac.cashDue")}>{a.cash_due === null ? <span title={t("adm.sms.ac.noCashTip")}>—</span> : m(a.cash_due)}</span>
-                      <span role="cell" className="n sec" data-label={t("adm.sms.ac.pctCost")}>{a.pct_of_cost === null ? "" : `${a.pct_of_cost.toFixed(1)} %`}</span>
+                      <span role="cell" className="n sec" data-label={t("adm.sms.ac.pctCost")}>{a.pct_of_cost === null ? "" : pctText(a.pct_of_cost)}</span>
                       <span role="cell" className="n" data-label={t("adm.sms.ac.vsPrev")}><Variation p={a.previous} t={t} bad={a.section !== "income"} /></span>
                       <span role="cell" className="sec">{multiMonth && <Spark points={a.by_month.map((x) => x.accrued)} label={t("adm.sms.ac.trendOf", { a: nameOf(a, lang) })} />}</span>
                       {cols && a.by_store.map((s) => <span key={s.store_id} role="cell" className="n store num">{s.accrued ? acc(s.accrued, m) : "—"}</span>)}

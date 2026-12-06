@@ -33,7 +33,7 @@ export type AccountBasis = "revenue" | "consumed" | "accrued_sales" | "accrued_c
 
 export interface ChartAccount { code: number; section: AccountSection; key: string; es: string; en: string; basis: AccountBasis }
 
-const COGS_CODE: Record<CostType, number> = { frame: 5100, lens: 5200, photo: 5300, ar: 5400, lab: 5500, per_sale: 5600, other: 5900 };
+export const COGS_CODE: Record<CostType, number> = { frame: 5100, lens: 5200, photo: 5300, ar: 5400, lab: 5500, per_sale: 5600, other: 5900 };
 const COGS_NAMES: Record<CostType, [string, string]> = {
   frame: ["Armazones", "Frames"], lens: ["Lentes", "Lenses"], photo: ["Fotocromático", "Photochromic"], ar: ["Antirreflejo", "Anti-reflective"],
   lab: ["Laboratorio y taller", "Lab and workshop"], per_sale: ["Materiales por venta (estuches, paños…)", "Per-sale materials (cases, cloths…)"], other: ["Otros costos de lo vendido", "Other cost of goods"],
@@ -46,7 +46,7 @@ const CATEGORY_NAMES: Record<string, [string, string]> = {
 };
 
 // the owner's 14 categories do not fit 7100…7900 by hundreds: they take 7100 + 10 per category in the owner's order; «other» is 7900
-const FIXED_CODES: Record<string, number> = Object.fromEntries(COST_CATEGORIES.map((c, i) => [c, c === "other" ? 7900 : 7100 + i * 10]));
+export const FIXED_CODES: Record<string, number> = Object.fromEntries(COST_CATEGORIES.map((c, i) => [c, c === "other" ? 7900 : 7100 + i * 10]));
 
 /** The fixed chart of accounts. Codes never change; an unknown category falls to 7900. */
 export const CHART: readonly ChartAccount[] = [
@@ -96,7 +96,7 @@ export interface AccountsDoc {
 interface Cell { store: { id: string; code: string; name: string }; month: string; doc: StoreMonthStatement }
 
 /** The statement of one store and one month (no previous, no pnl): the unit every account is summed from. */
-function cellDoc(P: PeriodData, store: PeriodData["stores"][number], month: string): StoreMonthStatement {
+export function cellDoc(P: PeriodData, store: PeriodData["stores"][number], month: string): StoreMonthStatement {
   const t = tenant();
   const items = P.loaded.items as never;
   const cur = P.ent(store.id, month) ?? sumEntities([]);
@@ -107,11 +107,11 @@ function cellDoc(P: PeriodData, store: PeriodData["stores"][number], month: stri
   });
 }
 
-interface Cents { accrued: number; cash: number | null; units: number; n: number }
+export interface Cents { accrued: number; cash: number | null; units: number; n: number }
 const emptyCents = (cash: number | null): Cents => ({ accrued: 0, cash, units: 0, n: 0 });
 
 /** What one store-month doc puts on each account (cents). */
-function accountCents(doc: StoreMonthStatement): Map<number, Cents> {
+export function accountCents(doc: StoreMonthStatement): Map<number, Cents> {
   const out = new Map<number, Cents>();
   const put = (code: number, v: Partial<Cents>) => {
     const cur = out.get(code) ?? emptyCents(null);
@@ -232,7 +232,7 @@ export interface AccountDetail {
   sales_reconciles: boolean | null;
 }
 
-const saleAmount = (code: number, o: OrderAcct): number => {
+export const saleAmount = (code: number, o: OrderAcct): number => {
   switch (code) {
     case 4100: return o.net;
     case 5800: return o.cogs_adjust;

@@ -29,6 +29,8 @@
 // mismas claves de i18n en es y en (parts/shell.js).
 //
 //   <ReconcileBand me={me} go={go} />      // franja del Ejecutivo
+//   <ReconcileBand me={me} go={go} over={{ from, to, store }} />   // F4: la misma franja sobre la ventana de OTRA pantalla
+//                                          (Resultado por tienda, Rentabilidad, Estado mensual)
 //   <Reconcile me={me} />                  // la pestaña
 // ─────────────────────────────────────────────────────────────────────────────
 import { useMemo } from "react";
@@ -44,11 +46,16 @@ import "./reconcile.css";
 export const canSeeReconcile = (me) => !me || me.is_admin !== false;
 
 /** La lectura del cuadre para el período y la tienda globales. `enabled` false = no pide nada. */
-export function useReconcile(me, { enabled = true } = {}) {
+export function useReconcile(me, { enabled = true, over = null } = {}) {
   const sf = useStoreFilter(me);
-  const { from, to } = usePeriodFilter();
+  const period = usePeriodFilter();
+  // F4: una pantalla que lee OTRA ventana que la de la barra (Resultado por tienda lee el mes entero) pasa la suya (`over`):
+  // la banda debe juzgar lo mismo que la pantalla enseña.
+  const from = over?.from || period.from;
+  const to = over?.to || period.to;
+  const store = over && "store" in over ? over.store : sf.isAll ? "" : sf.storeId;
   const q = useAdminQuery("/admin/finance/reconcile", {
-    params: { from, to, store: sf.isAll ? "" : sf.storeId },
+    params: { from, to, store },
     enabled: enabled && canSeeReconcile(me),
     ttl: 60_000,
   });
@@ -77,9 +84,9 @@ function ruleRows(paths) {
 }
 
 /** Franja del Ejecutivo: Cuadra ✔ / No cuadra ✖ (ver). Discreta; nunca bloquea nada. */
-export function ReconcileBand({ me, go }) {
+export function ReconcileBand({ me, go, over = null }) {
   const { t } = useLang();
-  const q = useReconcile(me);
+  const q = useReconcile(me, { over });
   if (!canSeeReconcile(me)) return null;
   const d = q.data;
   let body;

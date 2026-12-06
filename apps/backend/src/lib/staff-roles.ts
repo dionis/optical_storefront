@@ -243,6 +243,9 @@ const RESTRICTED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/admin\/search$/ },
   // Dashboards: every role, each scoped by lib/analytics-route.ts (a seller sees their own).
   { method: "GET", path: /^\/admin\/sales-analytics\/(summary|insights|breakdown|timeseries|sales|export|me)$/ },
+  // F4 · FC-2 «Antigüedad de cuentas por cobrar»: abierta a los mismos roles que «Cobros pendientes»; la ruta acota por tienda
+  // y deja las aseguradoras solo a quien gestiona la tienda (managesStore).
+  { method: "GET", path: /^\/admin\/finance\/receivables-aging$/ },
   // Requests left while the server was down (T14b): the routes let in admins, supervisors and managers
   // (offlineAccessFor, lib/offline-request.ts); only admins get the prescription in the detail.
   { method: "GET", path: /^\/admin\/offline-requests(\/[^/]+)?$/ },
@@ -257,8 +260,8 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   { method: "GET", path: /^\/admin\/pos\/payment-methods$/, privilege: "payments.manage" },
   { method: "POST", path: /^\/admin\/pos\/payment-methods(\/[^/]+)?$/, privilege: "payments.manage" },
   // Costs (E13): edited with costs.manage, read with costs.view or costs.manage.
-  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/accounts(\/\d{4})?)?$/, privilege: "costs.view" },
-  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/accounts(\/\d{4})?)?$/, privilege: "costs.manage" },
+  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/journal|\/accounts(\/\d{4})?)?$/, privilege: "costs.view" },
+  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/journal|\/accounts(\/\d{4})?)?$/, privilege: "costs.manage" },
   { method: "POST", path: /^\/admin\/store-costs(\/[^/]+)?$/, privilege: "costs.manage" },
   { method: "DELETE", path: /^\/admin\/store-costs\/[^/]+$/, privilege: "costs.manage" },
   // Frame costs and the price band: the guard lets the privilege in, and

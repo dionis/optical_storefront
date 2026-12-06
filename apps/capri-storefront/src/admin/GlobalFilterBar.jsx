@@ -64,11 +64,12 @@ import "./empty-period.css";
  * ── PESTAÑA POR PESTAÑA ────────────────────────────────────────────────────
  * Con las tres piezas (dinero por tienda y período, y un informe que sacar):
  *   exec, salesboard, storeorders, possales, pendingbalances, cash, statement,
- *   sellers, storecosts, finreport, mysales.
+ *   sellers, storecosts, finreport, mysales, y (F4) receivablesaging, discountsvoids, journal.
  * Casos con matiz:
  *   pricing      un precio no es un informe → sin período; la tienda SÍ (decide
  *                qué variación se edita sobre el maestro).
- *   costs        reglas de costo: ni período ni exportación propia.
+ *   costs        Rentabilidad (F4) lee tienda y período de la barra (las fichas de costo y el
+ *                reparto % de esta pestaña no tienen período); sin exportación propia.
  *   storestatus  foto de AHORA (caja abierta, saldos, pendientes) → sin período.
  *   approvals    cola de aprobaciones vivas → sin período y sin exportación.
  *   audit        sí filtra por tienda y fechas, pero no registra exportación.
@@ -103,6 +104,10 @@ export const BAR_TABS = {
   statement: ALL,
   sellers: ALL,
   storecosts: ALL,
+  // F4: antigüedad de cobros (tienda y período, exporta), libro diario (tienda y meses de la barra) y descuentos/anulaciones.
+  receivablesaging: ALL,
+  discountsvoids: ALL,
+  journal: ALL,
   // Contabilidad por categorías: tienda y período de la barra (meses completos), PDF/Excel/CSV de lo que se ve.
   finreport: ALL,
   mysales: ALL,
@@ -110,7 +115,8 @@ export const BAR_TABS = {
   reconcile: { store: true, period: true, export: false },
   // ── Con matiz ──
   pricing: { store: true, period: false, export: true },
-  costs: { store: true, period: false, export: false },
+  // Rentabilidad (F4) lee la tienda y el período de la barra; las fichas de costo y el reparto % no tienen período.
+  costs: { store: true, period: true, export: false },
   storestatus: { store: true, period: false, export: true },
   approvals: { store: true, period: false, export: false },
   audit: { store: true, period: true, export: false },

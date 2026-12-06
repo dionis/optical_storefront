@@ -26,6 +26,7 @@ import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import useDefaultCommission from "./finance/useDefaultCommission.js";
 import "./screens.css";
+import { tPlural } from "./ui/format.js";
 
 // commission_pct "" = la comisión por defecto del dueño (useDefaultCommission; el servidor aplica la misma).
 const EMPTY = { name: "", email: "", phone: "", address: "", code: "", commission_pct: "", notes: "", active: true, establishment_id: "", terminal_id: "", social: { instagram: "", facebook: "", tiktok: "", whatsapp: "" } };
@@ -318,7 +319,7 @@ export default function Sellers({ onChanged, go, me, params = null }) {
               </tbody>
             </table>
           </div>
-          {statRows.some((s) => !(s.orders > 0)) && <p className="sp-zero">{t("adm.sp.zero", { n: statRows.filter((s) => !(s.orders > 0)).length })}</p>}
+          {statRows.some((s) => !(s.orders > 0)) && <p className="sp-zero">{tPlural(t, "adm.sp.zero", statRows.filter((s) => !(s.orders > 0)).length)}</p>}
           {(stats.sources || []).length > 0 && (
             <div className="exec-sources" style={{ marginTop: 10 }}>
               {stats.sources.map((x) => <span className="adm-chip neutral" key={x.source}><Icon name={SOURCE_ICON[x.source] || "link"} size={12} />{t(`adm.src.${x.source}`) === `adm.src.${x.source}` ? x.source : t(`adm.src.${x.source}`)} · {x.orders} · {fmtMoney(x.revenue, "usd", lang)}</span>)}

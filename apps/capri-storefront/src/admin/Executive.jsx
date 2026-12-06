@@ -23,6 +23,7 @@ import Icon from "./icons.jsx";
 import { Card, useChartHeight } from "./ui.jsx";
 import { SellerChannels } from "./SellerPanel.jsx";
 import "./fit.css";
+import { tPlural } from "./ui/format.js";
 
 export { STAGE_ICON } from "./StageBar.jsx";
 const BRAND_LOGO_BY_NAME = Object.fromEntries(BRANDS.map((b) => [b.name, b.logo]));
@@ -73,7 +74,7 @@ export function SellersMini({ rows = [], zero = 0, onSeller, go, showCommission 
               </div>
             </div>
           ))}
-          {zero > 0 && <small className="muted">{t("adm.sp.zero", { n: zero })}</small>}
+          {zero > 0 && <small className="muted">{tPlural(t, "adm.sp.zero", zero)}</small>}
         </div>
       )}
     </Card>

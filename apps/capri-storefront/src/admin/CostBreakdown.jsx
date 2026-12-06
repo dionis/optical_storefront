@@ -6,44 +6,27 @@
 //     (montura, lente, fotocromático, AR, laboratorio, otros) y cada pedido.
 // Aquí no se calcula nada contable: se presentan las partes que manda el servidor
 // (`waterfall`, `cogs_by_type`) y se avisa si no suman lo que la pantalla muestra.
+// F4: la cascada es la ÚNICA del panel (ui/Waterfall.jsx, nombres `adm.wf.*`): la misma que ven Estado mensual,
+// Resultado por tienda y Rentabilidad. `Cascade` queda como envoltorio para quien ya lo importaba.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { fetchOrderCost, fetchCostSummary } from "./adminCosting.js";
 import { money } from "./adminOrders.js";
+import { Waterfall } from "./ui/index.js";
 import "./cost-breakdown.css";
 
 const TYPES = ["frame", "lens", "photo", "ar", "lab", "per_sale", "other"];
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
-export function Cascade({ w, m, t }) {
+/**
+ * La cuenta completa del pedido o de la ventana: la cascada ÚNICA del panel (ui/Waterfall.jsx), los mismos
+ * nombres y el mismo orden que Estado mensual, Resultado por tienda y Rentabilidad. `m` y `t` se aceptan por
+ * compatibilidad con quien ya llamaba a `Cascade`; el formato y los nombres salen de ui/.
+ */
+export function Cascade({ w, t }) {
   if (!w) return null;
-  const v = w.variable || {};
-  const rows = [
-    ["gross", t("adm.cb.gross"), w.gross, ""],
-    w.tax ? ["tax", t("adm.cb.tax"), w.tax, "− "] : null,
-    ["net", t("adm.cb.net"), w.net, "", true],
-    ["cogs", t("adm.cb.cost"), w.cogs, "− "],
-    ["gp", t("adm.cb.grossProfit"), w.gross_profit, "", true, w.gross_profit_pct],
-    v.seller_commission ? ["sc", t("adm.cb.sellerCommission"), v.seller_commission, "− "] : null,
-    v.payment_fee ? ["fee", t("adm.cb.paymentFee"), v.payment_fee, "− "] : null,
-    ...(v.percent_rules || []).filter((x) => x.amount).map((x) => ["pr-" + x.key, x.label, x.amount, "− "]),
-    v.manual ? ["man", t("adm.cb.manual"), v.manual, "− "] : null,
-    v.total ? ["ct", t("adm.cb.contribution"), w.contribution, "", true, w.contribution_pct] : null,
-  ].filter(Boolean);
-  return (
-    <table className="cb-table cb-cascade" data-testid="cb-cascade">
-      <caption>{t("adm.cb.cascade")}</caption>
-      <tbody>
-        {rows.map(([k, label, val, sign, strong, p]) => (
-          <tr key={k} className={strong ? "strong" : ""} data-row={k}>
-            <th scope="row">{label}</th>
-            <td className="num">{sign}{m(val)}{p != null && <small> · {p} %</small>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  return <Waterfall columns={[{ key: "w", label: t("adm.cb.amount"), w }]} caption={t("adm.cb.cascade")} testid="cb-cascade" className="cb-cascade" />;
 }
 
 function OrderBody({ d, m, t, onDefine, expected }) {

@@ -1,6 +1,7 @@
 // Dónde se usa: StoreMonthStatement.jsx (CSV e impresión). Convierte el documento que manda el servidor
 // (GET /admin/store-costs/statement) en filas planas y en el HTML de la hoja carta. No calcula ninguna
 // cifra contable: solo ordena, rotula y da formato lo que el servidor ya trae.
+import { fmtPct, tPlural } from "./ui/format.js";
 
 export const COST_TYPES = ["frame", "lens", "photo", "ar", "lab", "per_sale", "other"];
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -16,7 +17,8 @@ export const itemName = (it, t) => it.description || t("adm.sms.noDesc");
 
 /** Importe contable: negativo entre paréntesis. */
 export const acc = (v, m) => (v === null || v === undefined ? "—" : Number(v) < 0 ? `(${m(Math.abs(Number(v)))})` : m(Number(v)));
-export const pctText = (v) => (v === null || v === undefined ? "—" : `${Number(v).toFixed(1)} %`);
+/** UN solo formato de porcentaje en el panel (ui/format.js): «68.7%», sin espacio. */
+export const pctText = (v) => fmtPct(v);
 export const dayText = (iso, lang) => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "—";
   const d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
@@ -52,7 +54,7 @@ export function resultRows(d, t, m) {
   A("section", t("adm.sms.sec.income"));
   line("line", t("adm.sms.r.gross"), d.income.gross);
   line("line", t("adm.sms.r.tax"), d.income.sales_tax);
-  line("sub", t("adm.sms.r.net"), d.income.net, { note: t("adm.sms.r.netNote", { n: d.income.sales_count.value, t: d.income.avg_ticket.value === null ? "—" : m(d.income.avg_ticket.value) }) });
+  line("sub", t("adm.sms.r.net"), d.income.net, { note: tPlural(t, "adm.sms.r.netNote", d.income.sales_count.value, { t: d.income.avg_ticket.value === null ? "—" : m(d.income.avg_ticket.value) }) });
   A("section", t("adm.sms.sec.cogs"));
   for (const l of d.cogs.lines) line("line", t(`adm.sms.type.${l.type}`), l, { share: l.share_pct, note: l.units ? t("adm.sms.units", { n: l.units, a: l.avg_cost === null ? "—" : m(l.avg_cost) }) : "", type: l.type });
   if (d.cogs.manual_adjustment) line("line", t("adm.sms.r.manualAdj"), d.cogs.manual_adjustment);
@@ -72,7 +74,7 @@ export function resultRows(d, t, m) {
     for (const it of g.items) {
       const bits = [originalText(it, t, m)];
       if (it.period) bits.push(t("adm.sms.monthNofN", it.period));
-      if (it.shared) bits.push(it.shared.share_pct == null ? t("adm.sms.sharedAll") : t("adm.sms.sharedPart", { p: it.shared.share_pct, a: m(it.shared.item_month_total) }));
+      if (it.shared) bits.push(it.shared.share_pct == null ? t("adm.sms.sharedAll") : t("adm.sms.sharedPart", { p: pctText(it.shared.share_pct), a: m(it.shared.item_month_total) }));
       line("item", `${itemName(it, t)}${it.vendor ? ` · ${it.vendor}` : ""}`, it, { note: bits.join(" · "), group: g.category });
     }
   }

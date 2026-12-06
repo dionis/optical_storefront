@@ -13,6 +13,16 @@
 // filtro no hace nada. Cambiar de tienda o de mes vuelve a pedir el resultado
 // y los costos (el resultado llega con todas las tiendas y aquí se acota a la
 // elegida: la ruta /admin/store-costs/pnl no toma tienda).
+//
+// F4 (5-dic-2026): la tabla del resultado es la CASCADA ÚNICA del panel (ui/Waterfall.jsx), la misma que el Estado
+// mensual y Rentabilidad: venta bruta → impuesto → ingreso neto → costo de lo vendido → ganancia bruta → comisiones
+// y reglas % (la reserva) → gastos variables → margen de contribución → gastos fijos del mes → resultado del mes.
+// Las cifras salen de `waterfall` (por tienda y total) tal cual las manda el servidor; los campos viejos del
+// resultado (`contribution`, `result`, `payment_fees`) NO restaban la reserva ni los variables manuales y ya no se
+// leen (el punto de equilibrio y el desglose de gastos fijos y propios/compartidos siguen siendo los de antes).
+// Cada costo de lo vendido abre su «Desglose del costo» (CostBreakdown) y la banda «Cuadra ✔» (ReconcileBand) juzga
+// el mismo mes. Las tarjetas Ganancia bruta, Margen de contribución y Resultado no abren el desglose antiguo
+// (PnlBreakdown explica las cifras viejas): la tabla de abajo ES su desglose.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -28,6 +38,8 @@ import { useColumns } from "./useColumns.js";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
 import CostBreakdown from "./CostBreakdown.jsx";
+import { ReconcileBand, canSeeReconcile } from "./Reconcile.jsx";
+import { Chip, KpiRow, Money, PageHeader, Pct, Section, Skeleton, ErrorState, Waterfall, fmtAcc, fmtPct, cascadeRows } from "./ui/index.js";
 import PnlBreakdown from "./PnlBreakdown.jsx";
 import CostNameInput from "./CostNameInput.jsx";
 import "./screens.css";
@@ -43,12 +55,8 @@ const EMPTY = { establishment_id: "", kind: "fixed", category: "rent", descripti
 
 const fileToDataUrl = (file) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = reject; r.readAsDataURL(file); });
 
-/** Filas del resultado, en el orden del papel; `minus` = se resta. */
 /** Último día del mes «YYYY-MM» (para el desglose del costo del mes). */
 const monthEnd = (ym) => { const [y, mo] = String(ym).split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, "0")}`; };
-const ROWS = [["net_sales", false], ["cogs", true], ["payment_fees", true], ["commissions", true], ["variable_manual", true], ["contribution", false], ["fixed", true], ["shared", true], ["result", false]];
-/** Lo que suma «Costos» en la tira de indicadores. */
-const COST_KEYS = ["cogs", "payment_fees", "commissions", "variable_manual", "fixed", "shared"];
 
 export default function StoreCosts({ me, go = null }) {
   const { t, lang } = useLang();
@@ -111,7 +119,6 @@ export default function StoreCosts({ me, go = null }) {
   // Cambió el mes o la tienda y aún no llega la respuesta de ESA selección: lo
   // de antes se atenúa (no pasa por el dato nuevo) hasta que llegue.
   const stale = state === "loading" && Boolean(pnl);
-  const costsOf = (p) => (p ? COST_KEYS.reduce((a, k) => a + (Number(p[k]) || 0), 0) : null);
   const storeName = (id) => { const s = ctx?.stores.find((x) => x.id === id); return s ? `${s.code} · ${s.name}` : id; };
   const storeCode = (id) => (id ? ctx?.stores.find((s) => s.id === id)?.code || "…" : t("adm.costs2.shared"));
   const scopeLabel = storeOnly ? storeName(storeOnly) : t("adm.theme.allStores");
@@ -184,19 +191,46 @@ export default function StoreCosts({ me, go = null }) {
   const columns = useColumns("store-costs-items", cols);
   const itemsTotal = useMemo(() => items.reduce((a, it) => a + (Number(it.amount) || 0), 0), [items]);
 
+  // ── La cascada única (F4): una columna por tienda y, con varias, el total. Cifras = `waterfall` del servidor. ──
+  const cascadeCols = useMemo(() => [
+    ...pnlStores.map((s) => ({ key: s.establishment_id, label: s.code, title: s.name, w: s.waterfall || null, p: s })),
+    ...(showTotal && pnl ? [{ key: "total", label: t("adm.costs2.total"), w: pnl.total?.waterfall || null, p: pnl.total, strong: true }] : []),
+  ], [pnlStores, showTotal, pnl, t]);
+  const missingWaterfall = Boolean(pnl) && cascadeCols.length > 0 && cascadeCols.every((c) => !c.w);
+  // Lo que cuelga de la cascada y NO es una línea suya: el gasto fijo partido en propio y compartido y el punto de
+  // equilibrio. Son los campos de siempre del resultado (`fixed`, `shared`, `break_even`): no cambiaron.
+  const decorate = useCallback((rows) => {
+    const cellsOf = (get) => Object.fromEntries(cascadeCols.map((c) => [c.key, c.p ? fmtAcc(get(c.p), { lang }) : "—"]));
+    const out = [];
+    for (const r of rows) {
+      out.push(r);
+      if (r.key === "fixed") {
+        out.push({ key: "fixed_own", kind: "item", label: t("adm.wf.fixedOwn"), cells: cellsOf((p) => p.fixed) });
+        out.push({ key: "fixed_shared", kind: "item", label: t("adm.wf.fixedShared"), cells: cellsOf((p) => p.shared) });
+      }
+    }
+    out.push({ key: "break_even", kind: "line", label: t("adm.wf.breakEven"), cells: Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.break_even == null ? "—" : fmtAcc(c.p.break_even, { lang })])) });
+    return out;
+  }, [cascadeCols, lang, t]);
+  // El costo de lo vendido de cada columna abre SU desglose (la tienda, o todas en el total): importe = el de la tabla.
+  const renderCell = useCallback((row, col, text) => (row.key === "cogs" ? (
+    <CostBreakdown from={`${month}-01`} to={monthEnd(month)} store={col.key === "total" ? storeOnly || "" : col.key} expected={col.w ? col.w.cogs : null} title={`${t("adm.cb.title")} · ${col.key === "total" ? t("adm.costs2.total") : col.label} · ${month}`}>{text}</CostBreakdown>
+  ) : text), [month, storeOnly, t]);
+
   // ── PDF · Excel · CSV desde la barra global (un solo reporte, tres formatos) ──
   const report = useCallback(() => {
     if (!pnl) return null;
     const colsOf = [
-      { header: t("adm.scr.sc.concept"), key: "concept", width: 34 },
-      ...pnlStores.map((s) => ({ header: s.code, key: s.establishment_id, type: "money", width: 13 })),
-      ...(showTotal ? [{ header: t("adm.costs2.total"), key: "total", type: "money", width: 13 }] : []),
+      { header: t("adm.scr.sc.concept"), key: "concept", width: 38 },
+      ...cascadeCols.map((c) => ({ header: c.label, key: c.key, type: "money", width: 13 })),
     ];
-    const line = (label, pick) => ({ concept: label, ...Object.fromEntries(pnlStores.map((s) => [s.establishment_id, pick(s)])), total: pick(pnl.total) });
+    // Las filas del informe son las de la tabla: la misma cascada, con los mismos nombres.
+    const tableRows = cascadeRows(cascadeCols.map((c) => ({ key: c.key, w: c.w })));
     const rows = [
-      ...ROWS.map(([k, minus]) => line(`${minus ? "− " : k === "net_sales" ? "" : "= "}${t(`adm.costs2.row.${k}`)}`, (p) => Number(p?.[k]) || 0)),
-      line(t("adm.costs2.row.margin"), (p) => (p?.contribution_pct == null ? "" : `${p.contribution_pct} %`)),
-      line(t("adm.costs2.row.breakEven"), (p) => (p?.break_even == null ? "" : Number(p.break_even))),
+      ...tableRows.map((r) => ({ concept: r.label || t(r.name), ...Object.fromEntries(cascadeCols.map((c) => [c.key, r.cells[c.key]?.v ?? ""])) })),
+      { concept: t("adm.wf.fixedOwn"), ...Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.fixed ?? ""])) },
+      { concept: t("adm.wf.fixedShared"), ...Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.shared ?? ""])) },
+      { concept: t("adm.wf.breakEven"), ...Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.break_even ?? ""])) },
     ];
     const store = storeOnly ? ctx?.stores.find((s) => s.id === storeOnly) : null;
     return {
@@ -205,11 +239,11 @@ export default function StoreCosts({ me, go = null }) {
       store: store ? { code: store.code, name: store.name, color: store.color, address: store.address, phone: store.phone } : null,
       period: { from: periodFrom, to: periodTo },
       kpis: [
-        { label: t("adm.costs2.row.net_sales"), value: m(focus?.net_sales) },
-        { label: t("adm.scr.sc.costs"), value: m(costsOf(focus)) },
-        { label: t("adm.costs2.row.result"), value: m(focus?.result), tone: (focus?.result ?? 0) < 0 ? "bad" : "good", neg: (focus?.result ?? 0) < 0 },
-        { label: t("adm.costs2.row.margin"), value: focus?.contribution_pct == null ? "—" : `${focus.contribution_pct} %` },
-        { label: t("adm.costs2.row.breakEven"), value: m(focus?.break_even) },
+        { label: t("adm.wf.net"), value: m(focus?.waterfall?.net) },
+        { label: t("adm.wf.grossProfit"), value: m(focus?.waterfall?.gross_profit) },
+        { label: t("adm.wf.contribution"), value: m(focus?.waterfall?.contribution) },
+        { label: t("adm.wf.result"), value: m(focus?.waterfall?.result), tone: (focus?.waterfall?.result ?? 0) < 0 ? "bad" : "good", neg: (focus?.waterfall?.result ?? 0) < 0 },
+        { label: t("adm.wf.breakEven"), value: m(focus?.break_even) },
       ],
       summaries: [],
       tables: [
@@ -217,12 +251,12 @@ export default function StoreCosts({ me, go = null }) {
         { ...tableSpecFrom(cols, columns.keys, items, { amount: itemsTotal }, { title: t("adm.costs2.items"), totalsLabel: t("adm.costs2.total"), lang, t }), main: true, sheet: t("adm.costs2.items") },
         ...(pnl.sellers?.length ? [{
           title: t("adm.costs2.commissions"), sheet: t("adm.costs2.commissions"),
-          cols: [{ header: t("adm.pos.sales.seller"), key: "seller_code", width: 14 }, { header: t("adm.costs2.row.net_sales"), key: "net_sales", type: "money", width: 13 }, { header: "%", key: "pct", width: 8 }, { header: t("adm.costs2.row.commissions"), key: "commission", type: "money", width: 13 }],
+          cols: [{ header: t("adm.pos.sales.seller"), key: "seller_code", width: 14 }, { header: t("adm.wf.net"), key: "net_sales", type: "money", width: 13 }, { header: "%", key: "pct", width: 8 }, { header: t("adm.wf.sellerCommission"), key: "commission", type: "money", width: 13 }],
           rows: pnl.sellers,
         }] : []),
         ...(settlementRows.length ? [{
           title: t("adm.costs2.settlement"), sheet: t("adm.costs2.settlement"),
-          cols: [{ header: t("adm.pos.store"), key: "code", width: 10 }, { header: t("adm.costs2.row.net_sales"), key: "net_sales", type: "money", width: 13 }, { header: t("adm.costs2.storeShare"), get: (s) => s.settlement.store_share, type: "money", width: 14 }, { header: t("adm.costs2.ownerShare"), get: (s) => s.settlement.owner_share, type: "money", width: 14 }],
+          cols: [{ header: t("adm.pos.store"), key: "code", width: 10 }, { header: t("adm.wf.net"), key: "net_sales", type: "money", width: 13 }, { header: t("adm.costs2.storeShare"), get: (s) => s.settlement.store_share, type: "money", width: 14 }, { header: t("adm.costs2.ownerShare"), get: (s) => s.settlement.owner_share, type: "money", width: 14 }],
           rows: settlementRows,
         }] : []),
       ],
@@ -231,46 +265,44 @@ export default function StoreCosts({ me, go = null }) {
       t,
       filename: `resultado-${storeOnly ? storeCode(storeOnly) : "todas"}-${month}`,
     };
-  }, [pnl, pnlStores, items, columns.keys, month, storeOnly, lang, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pnl, pnlStores, cascadeCols, items, columns.keys, month, storeOnly, lang, t]); // eslint-disable-line react-hooks/exhaustive-deps
   useRegisterExport(pnl ? menuHandlers({ report, title: t("adm.scr.sc.reportTitle", { month }), name: "resultado" }) : null);
 
-  const cell = (p, k, col) => <td key={col} data-label={p?.code || t("adm.costs2.total")} className={k === "result" && Number(p?.[k]) < 0 ? "neg" : ""}>{m(p?.[k])}</td>;
+  const w = focus?.waterfall || null;
+  const loadingFirst = state === "loading" && !pnl;
+  const windowOver = { from: `${month}-01`, to: monthEnd(month), store: storeOnly || "" };
+  const kpiItems = [
+    { key: "net", label: t("adm.wf.net"), value: <Money v={w?.net} dim={stale} />, onClick: () => setBrk("sales") },
+    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w?.gross_profit} dim={stale} />, hint: w?.gross_profit_pct == null ? null : <Pct v={w.gross_profit_pct} /> },
+    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w?.contribution} dim={stale} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} /> },
+    { key: "res", label: t("adm.wf.result"), value: <Money v={w?.result} dim={stale} tone={w && Number(w.result) < 0 ? "neg" : "none"} />, tone: w && Number(w.result) < 0 ? "neg" : "accent" },
+    { key: "be", label: t("adm.wf.breakEven"), value: <Money v={focus?.break_even} dim={stale} />, hint: t("adm.costs2.breakEvenHint"), onClick: () => setBrk("breakeven") },
+  ];
 
   return (
     <div className="adm-section pos sc">
-      <div className="adm-head-row">
-        <h2><Icon name="costs" size={20} /> {t("adm.tab.storecosts")}</h2>
-        {/* Tienda y período: barra de filtros global. Aquí solo se dice qué mes y qué tienda se están leyendo. */}
-        <div className="scr-tools">
-          <span className="adm-chip neutral" title={t("adm.scr.sc.monthly")}><Icon name="calendar" size={12} /> {t("adm.costs2.month")}: {month}</span>
-          <span className="adm-chip neutral" title={t("adm.theme.current")}><Icon name="store" size={12} /> {scopeLabel}</span>
-        </div>
-      </div>
-      <p className="adm-sub">{t("adm.costs2.sub")}</p>
+      <PageHeader
+        icon="costs"
+        title={t("adm.tab.storecosts")}
+        subtitle={t("adm.f4.sc.sub")}
+        meta={<>
+          <Chip label={t("adm.costs2.month")} value={month} title={t("adm.scr.sc.monthly")} />
+          <Chip label={t("adm.ux.store")} value={scopeLabel} />
+        </>}
+      />
+      {/* Tienda y período: barra de filtros global. Aquí solo se dice qué mes y qué tienda se están leyendo. */}
       <p className="adm-sub sc-note"><Icon name="info" size={13} /> {t("adm.scr.sc.monthly")}</p>
       {isWeb && !establishmentId && <div className="adm-demo-banner">{t("adm.scr.sc.webNote")}</div>}
       {pnl?.cost_rules_missing && <div className="adm-demo-banner">{t("adm.costs2.noRules")}</div>}
-      {state === "loading" && <div className="adm-src-note loading" role="status">{t("adm.ord.loading")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.pos.generic")} <button type="button" className="btn-sm" onClick={() => load()}>{t("adm.ss.retry")}</button></div>}
+      {loadingFirst && <Skeleton kind="row" rows={6} />}
+      {state === "error" && <ErrorState onRetry={() => load()} title={t("adm.err.pos.generic")} />}
+      {missingWaterfall && <div className="adm-demo-banner" role="alert">{t("adm.f4.sc.noWaterfall")}</div>}
 
-      {focus && (
-        // Cada tarjeta abre su desglose exacto (PnlBreakdown.jsx): de qué está hecha y de dónde sale.
-        <div className={`sc-kpis ${stale ? "adm-revalidating" : ""}`.trim()} aria-busy={stale || undefined}>
-          {[
-            { tab: "sales", label: t("adm.costs2.row.net_sales"), value: m(focus.net_sales) },
-            { tab: "costs", label: t("adm.scr.sc.costs"), value: m(costsOf(focus)) },
-            { tab: "result", label: t("adm.costs2.row.result"), value: m(focus.result), cls: Number(focus.result) < 0 ? "neg" : "good", hero: true },
-            { tab: "margin", label: t("adm.costs2.row.margin"), value: focus.contribution_pct == null ? "—" : `${focus.contribution_pct} %` },
-            { tab: "breakeven", label: t("adm.costs2.row.breakEven"), value: m(focus.break_even), hint: t("adm.costs2.breakEvenHint") },
-          ].map((k) => (
-            <button key={k.tab} type="button" className={`sc-kpi clickable ${k.hero ? "hero" : ""}`} onClick={() => setBrk(k.tab)} title={t("adm.brk.open")} aria-haspopup="dialog">
-              <small>{k.label}</small>
-              <b className={k.cls || ""}>{k.value}</b>
-              {k.hint && <span>{k.hint}</span>}
-              <em className="sc-kpi-more"><Icon name="search" size={11} /> {t("adm.brk.open")}</em>
-            </button>
-          ))}
-        </div>
+      {pnl && (
+        <>
+          <KpiRow items={kpiItems} more={false} dim={stale} label={t("adm.tab.storecosts")} className="sc-kpis-f4" />
+          {canSeeReconcile(me) && <ReconcileBand me={me} go={go} over={windowOver} />}
+        </>
       )}
       {brk && (
         <PnlBreakdown month={month} storeId={storeOnly || null} scopeLabel={scopeLabel} tab={brk} paymentMethods={ctx?.payment_methods || []}
@@ -278,40 +310,28 @@ export default function StoreCosts({ me, go = null }) {
       )}
 
       {pnl && (
-        <div className={`adm-card sc-card ${stale ? "adm-revalidating" : ""}`.trim()} aria-busy={stale || undefined}>
-          <div className="adm-head-row"><h3>{t("adm.costs2.pnlTitle")} · {month}{storeOnly && <small className="muted"> · {t("adm.scr.onlyStore")}</small>}</h3>
-            <CostBreakdown from={`${month}-01`} to={monthEnd(month)} store={storeOnly || ""} expected={pnl.total?.waterfall ? pnl.total.waterfall.cogs : null} title={`${t("adm.cb.title")} · ${month}`}>{t("adm.cb.open")}</CostBreakdown></div>
-          <div className="adm-table-wrap">
-            <table className="adm-table responsive pnl sc-pnl">
-              <thead><tr><th scope="col">{t("adm.scr.sc.concept")}</th>{pnlStores.map((s) => <th key={s.establishment_id} scope="col" title={s.name}>{s.code}</th>)}{showTotal && <th scope="col">{t("adm.costs2.total")}</th>}</tr></thead>
-              <tbody>
-                {ROWS.map(([k, minus]) => (
-                  <tr key={k} className={["contribution", "result"].includes(k) ? "strong" : ""}>
-                    <th scope="row">{minus ? "− " : k === "net_sales" ? "" : "= "}{t(`adm.costs2.row.${k}`)}</th>
-                    {pnlStores.map((s) => cell(s, k, s.establishment_id))}
-                    {showTotal && cell(pnl.total, k, "total")}
-                  </tr>
-                ))}
-                <tr><th scope="row">{t("adm.costs2.row.margin")}</th>{pnlStores.map((s) => <td key={s.establishment_id} data-label={s.code}>{s.contribution_pct == null ? "—" : `${s.contribution_pct} %`}</td>)}{showTotal && <td data-label={t("adm.costs2.total")}>{pnl.total.contribution_pct == null ? "—" : `${pnl.total.contribution_pct} %`}</td>}</tr>
-                <tr className="strong"><th scope="row">{t("adm.costs2.row.breakEven")}</th>{pnlStores.map((s) => <td key={s.establishment_id} data-label={s.code}>{m(s.break_even)}</td>)}{showTotal && <td data-label={t("adm.costs2.total")}>{m(pnl.total.break_even)}</td>}</tr>
-              </tbody>
-            </table>
-          </div>
+        <Section title={t("adm.f4.sc.cascade", { month })} subtitle={storeOnly ? t("adm.scr.onlyStore") : undefined} icon="layers" className={stale ? "adm-revalidating" : undefined}>
+          <Waterfall columns={cascadeCols} renderCell={renderCell} decorate={decorate} caption={t("adm.f4.sc.cascade", { month })} testid="sc-cascade" />
           {pnlStores.length === 0 && <div className="adm-nodata">{t("adm.scr.sc.noStore")}</div>}
-        </div>
+          <p className="adm-sub sc-note"><Icon name="info" size={13} /> {t("adm.f4.sc.reserveNote")}</p>
+          <div className="sc-detail adm-noprint">
+            <span>{t("adm.f4.sc.detail")}</span>
+            {["sales", "costs", "breakeven"].map((k) => <button key={k} type="button" className="btn-sm ghost" onClick={() => setBrk(k)} aria-haspopup="dialog">{t(`adm.f4.sc.tab.${k}`)}</button>)}
+          </div>
+        </Section>
       )}
 
       {settlementRows.length > 0 && (
         <div className="adm-card sc-card">
           <h3>{t("adm.costs2.settlement")}</h3>
           <table className="adm-table responsive">
-            <thead><tr>{sth(settleSorted, "code", t("adm.pos.store"))}{sth(settleSorted, "net_sales", t("adm.costs2.row.net_sales"), "num")}{sth(settleSorted, "store_share", t("adm.costs2.storeShare"), "num")}{sth(settleSorted, "owner_share", t("adm.costs2.ownerShare"), "num")}</tr></thead>
+            <thead><tr>{sth(settleSorted, "code", t("adm.pos.store"))}{sth(settleSorted, "net_sales", t("adm.wf.net"), "num")}{sth(settleSorted, "store_share", t("adm.costs2.storeShare"), "num")}{sth(settleSorted, "owner_share", t("adm.costs2.ownerShare"), "num")}</tr></thead>
             <tbody>
               {settleSorted.rows.map((s) => (
                 <tr key={s.establishment_id}>
                   <td data-label={t("adm.pos.store")}>{s.code} · {t(`adm.stores.kind.${s.kind}`)}</td>
-                  <td data-label={t("adm.costs2.row.net_sales")} className="num">{m(s.net_sales)}</td>
-                  <td data-label={t("adm.costs2.storeShare")} className="num">{m(s.settlement.store_share)} ({s.settlement.pct} %)</td>
+                  <td data-label={t("adm.wf.net")} className="num">{m(s.net_sales)}</td>
+                  <td data-label={t("adm.costs2.storeShare")} className="num">{m(s.settlement.store_share)} ({fmtPct(s.settlement.pct, { lang })})</td>
                   <td data-label={t("adm.costs2.ownerShare")} className="num"><b>{m(s.settlement.owner_share)}</b></td>
                 </tr>
               ))}
@@ -324,10 +344,10 @@ export default function StoreCosts({ me, go = null }) {
         <div className="adm-card sc-card">
           <h3>{t("adm.costs2.commissions")}</h3>
           <table className="adm-table responsive">
-            <thead><tr>{sth(commSorted, "seller_code", t("adm.pos.sales.seller"))}{sth(commSorted, "net_sales", t("adm.costs2.row.net_sales"), "num")}{sth(commSorted, "pct", "%", "num")}{sth(commSorted, "commission", t("adm.costs2.row.commissions"), "num")}</tr></thead>
+            <thead><tr>{sth(commSorted, "seller_code", t("adm.pos.sales.seller"))}{sth(commSorted, "net_sales", t("adm.wf.net"), "num")}{sth(commSorted, "pct", "%", "num")}{sth(commSorted, "commission", t("adm.wf.sellerCommission"), "num")}</tr></thead>
             <tbody>
               {commSorted.rows.map((s, i) => (
-                <tr key={i}><td data-label={t("adm.pos.sales.seller")}>{s.seller_code || "—"}</td><td data-label={t("adm.costs2.row.net_sales")} className="num">{m(s.net_sales)}</td><td data-label="%" className="num">{s.pct == null ? "—" : `${s.pct} %`}</td><td data-label={t("adm.costs2.row.commissions")} className="num"><b>{m(s.commission)}</b></td></tr>
+                <tr key={i}><td data-label={t("adm.pos.sales.seller")}>{s.seller_code || "—"}</td><td data-label={t("adm.wf.net")} className="num">{m(s.net_sales)}</td><td data-label="%" className="num">{s.pct == null ? "—" : fmtPct(s.pct, { lang })}</td><td data-label={t("adm.wf.sellerCommission")} className="num"><b>{m(s.commission)}</b></td></tr>
               ))}
             </tbody>
           </table>

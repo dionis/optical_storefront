@@ -497,7 +497,7 @@ const VIEWS = ["month", "sales"];
 const readView = () => { try { const v = localStorage.getItem("adm_statement_view"); return VIEWS.includes(v) ? v : "month"; } catch { return "month"; } };
 
 /** Props: `me` (alcance del usuario). */
-export default function StoreStatement({ me }) {
+export default function StoreStatement({ me, go }) {
   const { t } = useLang();
   const [view, setView] = useState(readView);
   const pick = (v) => { setView(v); try { localStorage.setItem("adm_statement_view", v); } catch { /* sin almacenamiento: no se recuerda */ } };
@@ -508,7 +508,7 @@ export default function StoreStatement({ me }) {
           <button key={k} type="button" role="radio" aria-checked={view === k} className={view === k ? "on" : ""} onClick={() => pick(k)} data-testid={`statement-view-${k}`}>{t(k === "month" ? "adm.sms.viewMonth" : "adm.sms.viewSales")}</button>
         ))}
       </div>
-      {view === "month" ? <StoreMonthStatement me={me} /> : <SalesStatement me={me} />}
+      {view === "month" ? <StoreMonthStatement me={me} go={go} /> : <SalesStatement me={me} />}
     </div>
   );
 }

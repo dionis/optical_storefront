@@ -5,7 +5,7 @@ import fs from "node:fs";
 const BASE = process.env.BASE || "http://127.0.0.1:5311";
 const args = process.argv.slice(2); const widths = (args.find(a=>a.startsWith("w="))||"w=1440,390").slice(2).split(",").map(Number);
 const tabsArg = args.find(a=>a.startsWith("t=")); const lang=(args.find(a=>a.startsWith("lang="))||"lang=es").slice(5); const dir=(args.find(a=>a.startsWith("dir="))||"dir=/home/claude/store/panel/capturas").slice(4);
-const ALL = "exec storestatus salesboard pos possales cash mysales pendingbalances approvals stores storecosts finreport statement posconfig orders offreq patients products costs promotions sellers referrals setup team catalogsync alerts audit oplog security aiusage storeorders profile".split(" ");
+const ALL = "exec receivablesaging discountsvoids journal storestatus salesboard pos possales cash mysales pendingbalances approvals stores storecosts finreport statement posconfig orders offreq patients products costs promotions sellers referrals setup team catalogsync alerts audit oplog security aiusage storeorders profile".split(" ");
 const role=(args.find(a=>a.startsWith("role="))||"role=owner").slice(5); mode.role=role; f3.recon=(args.find(a=>a.startsWith("recon="))||"recon=ok").slice(6); const tag=role==="owner"?"":"-"+role;
 const tabs = tabsArg ? tabsArg.slice(2).split(",") : ALL;
 const b = await chromium.launch(); const jwt = "x." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 86400 })).toString("base64url") + ".y";

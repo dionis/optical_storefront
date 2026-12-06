@@ -58,7 +58,7 @@ import { isDemoLogin } from "./adminAuth.js";
 import { money as fmtMoney } from "./adminOrders.js";
 import { useCatalog } from "../data/catalogStore.js";
 import { ExportMenu } from "./ui.jsx";
-import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Pct, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Pct, Section, Skeleton, tPlural, useAdminQuery } from "./ui/index.js";
 import HelpTip from "./HelpTip.jsx";
 import EmptyPeriod from "./EmptyPeriod.jsx";
 import BacklogStrip from "./BacklogStrip.jsx";
@@ -605,7 +605,7 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
                     </table>
                   </div>
                 ))}
-                {isOpen("ex-sellers") && sellerRows.zero > 0 && <p className="sp-zero">{t("adm.sp.zero", { n: sellerRows.zero })}</p>}
+                {isOpen("ex-sellers") && sellerRows.zero > 0 && <p className="sp-zero">{tPlural(t, "adm.sp.zero", sellerRows.zero)}</p>}
               </Section>
             </div>
           )}

@@ -43,6 +43,9 @@ export const NAV_GROUPS = [
     // Toda la contabilidad del período por categorías, con cada partida y PDF (solo dueño y superadmin).
     { key: "finreport", icon: "layers" },
     { key: "statement", icon: "clipboard" },
+    // F4: libro diario del período (FC-8) y descuentos y anulaciones por vendedor (FC-7, solo dueño y superadmin).
+    { key: "journal", icon: "receipt" },
+    { key: "discountsvoids", icon: "tag" },
     { key: "posconfig", icon: "settings" },
   ] },
   // Regla del dueño: «en Comercial va todo lo que tenga que ver con manejo de
@@ -98,6 +101,8 @@ const WORK_GROUP = { key: "work", icon: "dollar", items: [
 const ADMIN_WORK_GROUP = { key: "work", icon: "dollar", items: [
   ...WORK_GROUP.items.map((i) => (i.key === "profile" ? { ...i, navHidden: true } : i)),
   { key: "pendingbalances", icon: "hand" },
+  // F4 (FC-2): antigüedad de lo que los pacientes y las aseguradoras todavía deben.
+  { key: "receivablesaging", icon: "clock" },
   { key: "approvals", icon: "hand" },
 ] };
 
@@ -117,6 +122,7 @@ export function navGroupsFor(me) {
       { key: "mysales", icon: "trendUp" },
       { key: "pos", icon: "dollar" },
       { key: "pendingbalances", icon: "hand" },
+      { key: "receivablesaging", icon: "clock" },
       { key: "cash", icon: "wallet" },
       { key: "profile", icon: "user" },
     ] }];
@@ -130,7 +136,7 @@ export function navGroupsFor(me) {
     // El supervisor configura sus propias alertas (matriz acordada: «Las suyas»).
     ...(me.role === "supervisor" ? [{ key: "alerts", icon: "bell" }] : []),
     // Costos y resultado: privilegio por persona, sea cual sea el rol.
-    ...((me.privileges || []).some((p) => p === "costs.view" || p === "costs.manage") ? [{ key: "storecosts", icon: "costs" }] : []),
+    ...((me.privileges || []).some((p) => p === "costs.view" || p === "costs.manage") ? [{ key: "storecosts", icon: "costs" }, { key: "journal", icon: "receipt" }] : []),
     // Estado de cuenta del período: supervisor y encargado, sobre sus tiendas.
     ...(me.role === "supervisor" || me.role === "manager" ? [{ key: "statement", icon: "clipboard" }] : []),
     // Referidos / Promotores (solo tienda online): delegable vía privilegio `referrals.manage`.
@@ -141,7 +147,7 @@ export function navGroupsFor(me) {
   const lead = me.role === "supervisor" || me.role === "manager"
     ? [{ key: "storestatus", icon: "store" }, { key: "exec", icon: "dashboard" }]
     : [];
-  const items = [...lead, ...WORK_GROUP.items, { key: "pendingbalances", icon: "hand" }];
+  const items = [...lead, ...WORK_GROUP.items, { key: "pendingbalances", icon: "hand" }, { key: "receivablesaging", icon: "clock" }];
   if (me.role === "supervisor" || me.role === "manager") items.push({ key: "storeorders", icon: "orders" }, { key: "offreq", icon: "phone" }, { key: "patients", icon: "user" });
   return [{ ...WORK_GROUP, items: [...items, ...extra] }];
 }
