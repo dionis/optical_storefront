@@ -1,3 +1,4 @@
+// F8: la pestaña «logbook» (Bitácora) reemplaza a «audit» y «oplog» en BAR_TABS.
 // Dónde se usa: AdminShell.jsx, justo debajo de la barra superior. La barra de
 // filtros GLOBAL del panel: [tienda] [período segmentado] [rango] … [PDF · Excel
 // · CSV]. Está pegada (sticky) bajo la cabecera y en el mismo sitio en todas
@@ -119,9 +120,9 @@ export const BAR_TABS = {
   costs: { store: true, period: true, export: false },
   storestatus: { store: true, period: false, export: true },
   approvals: { store: true, period: false, export: false },
-  audit: { store: true, period: true, export: false },
-  // Registro de operaciones: la tienda y el período de la barra lo filtran, y exporta (PDF, Excel, CSV) lo filtrado.
-  oplog: ALL,
+  // F8: Bitácora = Cambios (tienda y período, sin exportar) + Operaciones (tienda, período y exportación PDF/Excel/CSV de lo filtrado).
+  // La barra es la misma de siempre para esa pantalla; la exportación solo responde mientras la vista «Operaciones» está abierta.
+  logbook: ALL,
   // Pedidos (F6): la tienda y el período de la barra filtran la lista; exporta la página que se ve.
   orders: ALL,
   // «Productos y precios» (Productos + Precios y costos, 6-nov-2026): la tienda

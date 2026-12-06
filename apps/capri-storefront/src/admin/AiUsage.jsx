@@ -3,6 +3,10 @@
 // saldo real de la consola) menos el costo medido de cada llamada; ritmo de gasto,
 // días restantes, alertas de saldo bajo y el desglose del consumo por actividad,
 // modelo y día. Backend: /admin/ai-usage.
+//
+// F8 (6-dic-2026): solo la cabecera pasa a <PageHeader> (título + subtítulo + «Añadir recarga» como acción principal visible, la nota de
+// estimación como ayuda). Los formularios de recarga/alerta, sus llamadas (saveAlert, addCreditEntry, deleteAlert, deleteCreditEntry) y
+// la confirmación al borrar NO se tocan. docs-panel/ADMINISTRACION.md.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -14,7 +18,9 @@ import {
   ACTIVITIES, ALERT_UNITS, PROVIDERS, STATE_TONE, addCreditEntry, aiErrorKey, dailySeries,
   deleteAlert, deleteCreditEntry, fetchAiUsage, formatDuration, isoDay, needsAttention, saveAlert, usdFine,
 } from "./aiUsage.js";
+import { PageHeader } from "./ui/index.js";
 import "./ai-usage.css";
+import "./admin-f8.css";
 
 const dateTime = (v, lang) => (v ? new Date(v).toLocaleString(lang === "en" ? "en-US" : "es-US", { dateStyle: "medium", timeStyle: "short" }) : "—");
 const int = (v, lang) => new Intl.NumberFormat(lang === "en" ? "en-US" : "es-US").format(Number(v || 0));
@@ -244,16 +250,17 @@ export default function AiUsage() {
 
   return (
     <div className="ai-wrap">
-      <div className="adm-card">
-        <div className="adm-head-row">
-          <h3><Icon name="sparkles" size={18} /> {t("adm.ai.title")}</h3>
-          <button className="btn-sm primary" onClick={() => setEntryForm({ provider: providers[0]?.provider || "gemini", kind: "deposit" })}>
+      <PageHeader
+        title={t("adm.ai.title")}
+        subtitle={t("adm.ai.sub")}
+        icon="sparkles"
+        actions={(
+          <button type="button" className="ux-btn primary" onClick={() => setEntryForm({ provider: providers[0]?.provider || "gemini", kind: "deposit" })}>
             <Icon name="plus" size={14} /> {t("adm.ai.addDeposit")}
           </button>
-        </div>
-        <p className="adm-sub">{t("adm.ai.sub")}</p>
-        <p className="ai-note muted">{t("adm.ai.estimateNote", { date: data.rates_read_on })}</p>
-      </div>
+        )}
+      />
+      <p className="ai-note muted">{t("adm.ai.estimateNote", { date: data.rates_read_on })}</p>
 
       {attention.length > 0 && (
         <div className="ai-banner" role="alert">

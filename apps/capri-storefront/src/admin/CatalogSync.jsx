@@ -2,6 +2,14 @@
 // Estado del worker del scraper (app propia en Coolify), «Ejecutar ahora»,
 // progreso y «Detener», resultado de la última corrida con los modelos nuevos,
 // programación mensual e historial. Backend: /admin/catalog-sync.
+//
+// F8 (6-dic-2026): presentación nueva sobre las MISMAS llamadas (GET /admin/catalog-sync, GET …/runs/:id, POST …/runs, POST …/runs/:id/cancel,
+// POST …/settings, con los mismos cuerpos y la misma confirmación de «Detener»).
+//   · Estado claro: la insignia del worker, la ÚLTIMA sincronización con su estado, hora, duración, resultado y el motivo del fallo en frase.
+//   · Estados: los seis del servidor (queued, running, succeeded, partial, failed, canceled) y cualquier otro se leen con `syncStatusLabel`
+//     (adminF8.js): nunca aparece una clave cruda tipo «adm.sync.status.done».
+//   · Progreso con porcentaje; historial en <DataTable> (tarjetas en el teléfono); «Guardar programación» con su estado (<SaveButton>).
+// docs-panel/ADMINISTRACION.md.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -11,16 +19,23 @@ import Icon from "./icons.jsx";
 import { isDemoLogin } from "./adminAuth.js";
 import { money } from "./adminOrders.js";
 import {
-  ACTIVE_POLL_MS, STATUS_TONE, cancelSyncRun, dateTime, duration, fetchCatalogSync,
+  ACTIVE_POLL_MS, cancelSyncRun, dateTime, duration, fetchCatalogSync,
   fetchSyncRun, queueSyncRun, runPercent, saveSyncSettings, syncErrorKey,
 } from "./catalogSync.js";
+import DataTable from "./DataTable.jsx";
+import { Badge, ErrorState, FormRow, PageHeader, Section, Skeleton } from "./ui/index.js";
+import SaveButton, { useSaveStatus } from "./ui/SaveButton.jsx";
+import { syncPhaseLabel, syncReasonLabel, syncStatusLabel, syncStatusTone, syncTriggerLabel, syncViewsNoteLabel } from "./adminF8.js";
 import "./catalog-sync.css";
+import "./admin-f8.css";
 
 const DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
+const STATUS_ICON = { queued: "clock", running: "refresh", succeeded: "checkCircle", partial: "alert", failed: "alert", canceled: "close" };
 function StatusChip({ status, t }) {
-  return <span className={`adm-chip ${STATUS_TONE[status] ?? ""}`}>{t(`adm.sync.status.${status}`)}</span>;
+  const n = String(status ?? "");
+  return <Badge tone={syncStatusTone(n)} icon={STATUS_ICON[n] || "info"}>{syncStatusLabel(t, n)}</Badge>;
 }
 
 /** Los números de una corrida terminada, como tarjetas. */
@@ -46,7 +61,7 @@ function SummaryKpis({ summary, t, lang }) {
         <b>{s.views_generated ?? 0}</b>
         <small>
           {t("adm.sync.kpi.views", { cost: money(s.views_cost_usd || 0, "usd", lang) })}
-          {s.views_note ? <> · {t(`adm.sync.viewsNote.${s.views_note}`)}</> : null}
+          {s.views_note ? <> · {syncViewsNoteLabel(t, s.views_note)}</> : null}
         </small>
       </div>
     </div>
@@ -82,14 +97,14 @@ function RunDetail({ run, t, lang }) {
     <div className="cs-detail">
       <div className="cs-meta">
         <StatusChip status={detail.status} t={t} />
-        <span className="adm-chip neutral">{t(`adm.sync.trigger.${detail.trigger}`)}</span>
-        {opts.full && <span className="adm-chip neutral">{t("adm.sync.opt.full")}</span>}
-        {opts.collection && <span className="adm-chip neutral">{opts.collection}</span>}
+        <Badge tone="neutral">{syncTriggerLabel(t, detail.trigger)}</Badge>
+        {opts.full && <Badge tone="neutral">{t("adm.sync.opt.full")}</Badge>}
+        {opts.collection && <Badge tone="neutral">{opts.collection}</Badge>}
         <span className="muted">
           {dateTime(detail.started_at || detail.created_at, lang)} · {duration(detail.started_at, detail.finished_at)}
         </span>
       </div>
-      {detail.error_reason && <p className="cs-reason">{t(`adm.sync.reason.${detail.error_reason}`)}</p>}
+      {detail.error_reason && <p className="cs-reason" role="alert"><Icon name="alert" size={14} /> {syncReasonLabel(t, detail.error_reason)}</p>}
 
       <SummaryKpis summary={detail.summary} t={t} lang={lang} />
 
@@ -147,6 +162,7 @@ export default function CatalogSync() {
   const [runOpts, setRunOpts] = useState({ full: false, collection: "", views_max_cost: "" });
   const [draft, setDraft] = useState(null);       // ajustes en edición
   const [selected, setSelected] = useState(null); // corrida elegida en el historial
+  const sv = useSaveStatus();
 
   const load = useCallback(() => {
     if (demo) { setState("error"); return Promise.resolve(); }
@@ -202,25 +218,26 @@ export default function CatalogSync() {
   };
 
   const saveSettings = async () => {
-    setBusy("settings");
+    setBusy("settings"); sv.begin();
     try {
       const saved = await saveSyncSettings({ ...draft, views_max_cost: Number(draft.views_max_cost) });
       setDraft(saved);
       toast({ tone: "success", title: t("adm.sync.settingsSaved") });
+      sv.done();
       await load();
     } catch (err) {
+      sv.fail();
       toast({ tone: "error", title: t(syncErrorKey(err)) });
     } finally { setBusy(null); }
   };
 
-  if (demo) return <div className="adm-card"><h3>{t("adm.sync.title")}</h3><p className="adm-sub">{t("adm.sync.demo")}</p></div>;
-  if (state === "loading") return <div className="adm-card"><div className="adm-src-note loading">{t("adm.ord.loading")}</div></div>;
+  if (demo) return <div className="adm-section f8-page"><PageHeader title={t("adm.sync.title")} subtitle={t("adm.sync.demo")} /></div>;
+  if (state === "loading") return <div className="adm-section f8-page"><PageHeader title={t("adm.sync.title")} /><Skeleton kind="row" rows={4} /></div>;
   if (state === "error" || !data) {
     return (
-      <div className="adm-card">
-        <h3>{t("adm.sync.title")}</h3>
-        <div className="adm-demo-banner">{t("adm.sync.loadFailed")}</div>
-        <button className="btn-sm" onClick={() => { setState("loading"); load(); }}>{t("adm.sync.retry")}</button>
+      <div className="adm-section f8-page">
+        <PageHeader title={t("adm.sync.title")} />
+        <ErrorState error={t("adm.sync.loadFailed")} onRetry={() => { setState("loading"); load(); }} />
       </div>
     );
   }
@@ -235,66 +252,81 @@ export default function CatalogSync() {
     return d.toLocaleTimeString(lang === "en" ? "en-US" : "es", { hour: "2-digit", minute: "2-digit" });
   };
 
-  return (
-    <div className="cs-wrap">
-      {/* Cabecera: worker, próxima corrida y «Ejecutar ahora» */}
-      <div className="adm-card">
-        <div className="adm-head-row">
-          <h3>{t("adm.sync.title")}</h3>
-          <span className={`adm-chip ${worker.online ? "ok" : "bad"}`} title={worker.id || undefined}>
-            <Icon name={worker.online ? "checkCircle" : "alert"} size={13} />
-            {worker.online ? t("adm.sync.workerOnline") : t("adm.sync.workerOffline")}
-          </span>
-        </div>
-        <p className="adm-sub">{t("adm.sync.sub")}</p>
-        {!worker.online && (
-          <p className="cs-hint">
-            {worker.seen_at ? t("adm.sync.workerLastSeen", { when: dateTime(worker.seen_at, lang) }) : t("adm.sync.workerNever")}
-          </p>
-        )}
-        <div className="cs-next">
-          <Icon name="calendar" size={15} />
-          {data.next_scheduled_at
-            ? t("adm.sync.nextRun", { when: dateTime(data.next_scheduled_at, lang) })
-            : t("adm.sync.scheduleOff")}
-        </div>
+  const historyCols = [
+    { key: "when", header: t("adm.sync.col.when"), level: 1, essential: true, get: (r) => r.started_at || r.created_at, type: "datetime",
+      render: (r) => <span>{dateTime(r.started_at || r.created_at, lang)}<small className="muted"> · {syncTriggerLabel(t, r.trigger)}</small></span> },
+    { key: "status", header: t("adm.sync.col.status"), level: 2, essential: true, get: (r) => syncStatusLabel(t, r.status), render: (r) => <StatusChip status={r.status} t={t} /> },
+    { key: "new", header: t("adm.sync.kpi.new"), level: 3, type: "int", get: (r) => r.summary?.new ?? null },
+    { key: "updated", header: t("adm.sync.kpi.updated"), level: 3, type: "int", get: (r) => r.summary?.updated ?? null },
+    { key: "failed", header: t("adm.sync.kpi.failed"), level: 3, type: "int", get: (r) => r.summary?.failed ?? null },
+    { key: "dur", header: t("adm.sync.col.duration"), level: 3, sortable: false, get: (r) => duration(r.started_at, r.finished_at) },
+  ];
 
-        <div className="adm-form-grid cs-run-form">
-          <label className="adm-field">{t("adm.sync.opt.collection")}
-            <select className="adm-input" value={runOpts.collection} disabled={!!active}
+  return (
+    <div className="cs-wrap adm-section f8-page">
+      <PageHeader
+        title={t("adm.sync.title")}
+        subtitle={t("adm.sync.sub")}
+        meta={(
+          <Badge tone={worker.online ? "ok" : "bad"} icon={worker.online ? "checkCircle" : "alert"} title={worker.id || undefined}>
+            {worker.online ? t("adm.sync.workerOnline") : t("adm.sync.workerOffline")}
+          </Badge>
+        )}
+      />
+
+      {/* Estado de la última sincronización: lo primero que se lee */}
+      <Section
+        title={t("adm.f8.sync.statusTitle")}
+        icon="refresh"
+        summary={data.last ? <StatusChip status={data.last.status} t={t} /> : <Badge tone="neutral">{t("adm.f8.sync.never")}</Badge>}
+      >
+        <ul className="f8-facts">
+          <li><span>{t("adm.f8.sync.lastRun")}</span><b>{data.last ? `${dateTime(data.last.finished_at || data.last.started_at || data.last.created_at, lang)} · ${duration(data.last.started_at, data.last.finished_at)}` : "—"}</b></li>
+          <li><span>{t("adm.f8.sync.next")}</span><b>{data.next_scheduled_at ? dateTime(data.next_scheduled_at, lang) : t("adm.sync.scheduleOff")}</b></li>
+          <li><span>{t("adm.f8.sync.worker")}</span><b>{worker.online ? t("adm.sync.workerOnline") : (worker.seen_at ? t("adm.sync.workerLastSeen", { when: dateTime(worker.seen_at, lang) }) : t("adm.sync.workerNever"))}</b></li>
+        </ul>
+        {data.last?.error_reason && <p className="cs-reason" role="alert"><Icon name="alert" size={14} /> {syncReasonLabel(t, data.last.error_reason)}</p>}
+      </Section>
+
+      {/* Ejecutar ahora */}
+      <Section title={t("adm.f8.sync.runTitle")} subtitle={t("adm.f8.sync.runSub")} icon="refresh">
+        <div className="ux-form-grid cs-run-form">
+          <FormRow label={t("adm.sync.opt.collection")}>
+            <select className="ux-input" value={runOpts.collection} disabled={!!active}
                     onChange={(e) => setRunOpts((o) => ({ ...o, collection: e.target.value }))}>
               <option value="">{t("adm.sync.opt.allCollections")}</option>
               {collections.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-          </label>
-          <label className="adm-field">{t("adm.sync.opt.viewsBudget")}
-            <input className="adm-input" type="number" min="0" max="100" step="1" disabled={!!active}
+          </FormRow>
+          <FormRow label={t("adm.sync.opt.viewsBudget")}>
+            <input className="ux-input" type="number" min="0" max="100" step="1" disabled={!!active}
                    placeholder={String(data.settings.views_max_cost)} value={runOpts.views_max_cost}
                    onChange={(e) => setRunOpts((o) => ({ ...o, views_max_cost: e.target.value }))} />
-          </label>
-          <label className="adm-field cs-check">
-            <span><input type="checkbox" checked={runOpts.full} disabled={!!active}
-                         onChange={(e) => setRunOpts((o) => ({ ...o, full: e.target.checked }))} /> {t("adm.sync.opt.full")}</span>
-            <small className="muted">{t("adm.sync.opt.fullHint")}</small>
-          </label>
+          </FormRow>
         </div>
-        <div className="cs-actions">
-          <button className="btn-sm primary" disabled={!!active || busy === "run"} onClick={run}>
+        <label className="f8-check">
+          <input type="checkbox" checked={runOpts.full} disabled={!!active} onChange={(e) => setRunOpts((o) => ({ ...o, full: e.target.checked }))} /> {t("adm.sync.opt.full")}
+        </label>
+        <p className="f8-help">{t("adm.sync.opt.fullHint")}</p>
+        <div className="f8-foot">
+          <button type="button" className="ux-btn primary" disabled={!!active || busy === "run"} onClick={run}>
             <Icon name="refresh" size={14} /> {t("adm.sync.runNow")}
           </button>
           {active && <span className="muted">{t("adm.sync.oneAtATime")}</span>}
         </div>
-      </div>
+      </Section>
 
       {/* Corrida en cola o en curso */}
       {active && (
-        <div className="adm-card cs-active">
-          <div className="adm-head-row">
-            <h3><StatusChip status={active.status} t={t} /> {t(`adm.sync.trigger.${active.trigger}`)}</h3>
-            <button className="btn-sm warn" disabled={busy === "cancel" || active.cancel_requested} onClick={cancel}>
+        <Section
+          className="cs-active"
+          title={<span className="f8-inline"><StatusChip status={active.status} t={t} /> {syncTriggerLabel(t, active.trigger)}</span>}
+          actions={(
+            <button type="button" className="ux-btn is-warn" disabled={busy === "cancel" || active.cancel_requested} onClick={cancel}>
               {t(active.cancel_requested ? "adm.sync.stopping" : "adm.sync.stop")}
             </button>
-          </div>
+          )}
+        >
           {active.status === "queued" && (
             <p className="adm-sub">{worker.online ? t("adm.sync.waitingWorker") : t("adm.sync.queuedOffline")}</p>
           )}
@@ -305,7 +337,8 @@ export default function CatalogSync() {
                 <span style={{ width: `${pct ?? 3}%` }} className={pct == null ? "indeterminate" : ""} />
               </div>
               <p className="cs-progress muted">
-                {active.progress?.phase ? t(`adm.sync.phase.${active.progress.phase}`) : t("adm.sync.phase.start")}
+                {pct != null ? <b>{pct}% · </b> : null}
+                {syncPhaseLabel(t, active.progress?.phase)}
                 {active.progress?.collection ? ` · ${active.progress.collection}` : ""}
                 {active.progress?.total ? ` · ${active.progress.position}/${active.progress.total}` : ""}
                 {active.progress?.collections_total
@@ -315,99 +348,70 @@ export default function CatalogSync() {
               </p>
             </>
           )}
-        </div>
+        </Section>
       )}
 
       {/* Resultado: la última corrida terminada, o la elegida en el historial */}
-      <div className="adm-card">
-        <div className="adm-head-row">
-          <h3>{selected ? t("adm.sync.selectedRun") : t("adm.sync.lastRun")}</h3>
-          {selected && <button className="btn-xs" onClick={() => setSelected(null)}>{t("adm.sync.backToLast")}</button>}
-        </div>
+      <Section
+        title={selected ? t("adm.sync.selectedRun") : t("adm.sync.lastRun")}
+        icon="clipboard"
+        actions={selected ? <button type="button" className="ux-btn" onClick={() => setSelected(null)}>{t("adm.sync.backToLast")}</button> : null}
+      >
         {shown ? <RunDetail run={shown} t={t} lang={lang} /> : <p className="adm-sub">{t("adm.sync.noRuns")}</p>}
-      </div>
+      </Section>
 
-      <div className="adm-grid-2">
-        {/* Programación mensual */}
-        {draft && (
-          <div className="adm-card">
-            <h3>{t("adm.sync.scheduleTitle")}</h3>
-            <p className="adm-sub">{t("adm.sync.scheduleSub")}</p>
-            <div className="adm-form-grid">
-              <label className="adm-field cs-check">
-                <span><input type="checkbox" checked={draft.schedule_enabled}
-                             onChange={(e) => setDraft((d) => ({ ...d, schedule_enabled: e.target.checked }))} /> {t("adm.sync.scheduleEnabled")}</span>
-              </label>
-              <label className="adm-field">{t("adm.sync.scheduleDay")}
-                <select className="adm-input" value={draft.schedule_day} disabled={!draft.schedule_enabled}
-                        onChange={(e) => setDraft((d) => ({ ...d, schedule_day: Number(e.target.value) }))}>
-                  {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </label>
-              <label className="adm-field">{t("adm.sync.scheduleHour")}
-                <select className="adm-input" value={draft.schedule_hour} disabled={!draft.schedule_enabled}
-                        onChange={(e) => setDraft((d) => ({ ...d, schedule_hour: Number(e.target.value) }))}>
-                  {HOURS.map((h) => (
-                    <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00 UTC · ${localHour(h)}`}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="adm-field">{t("adm.sync.viewsBudgetDefault")}
-                <input className="adm-input" type="number" min="0" max="100" step="1" value={draft.views_max_cost}
-                       onChange={(e) => setDraft((d) => ({ ...d, views_max_cost: e.target.value }))} />
-              </label>
-              <label className="adm-field cs-check">
-                <span><input type="checkbox" checked={draft.schedule_full} disabled={!draft.schedule_enabled}
-                             onChange={(e) => setDraft((d) => ({ ...d, schedule_full: e.target.checked }))} /> {t("adm.sync.scheduleFull")}</span>
-                <small className="muted">{t("adm.sync.opt.fullHint")}</small>
-              </label>
-            </div>
-            <p className="cs-hint">{t("adm.sync.viewsHint")}</p>
-            <div className="cs-actions">
-              <button className="btn-sm primary" disabled={!settingsDirty || busy === "settings"} onClick={saveSettings}>
-                <Icon name="save" size={14} /> {t("adm.sync.saveSettings")}
-              </button>
-            </div>
+      {/* Programación mensual */}
+      {draft && (
+        <Section title={t("adm.sync.scheduleTitle")} subtitle={t("adm.sync.scheduleSub")} icon="calendar">
+          <label className="f8-check">
+            <input type="checkbox" checked={draft.schedule_enabled}
+                   onChange={(e) => { sv.reset(); setDraft((d) => ({ ...d, schedule_enabled: e.target.checked })); }} /> {t("adm.sync.scheduleEnabled")}
+          </label>
+          <div className="ux-form-grid">
+            <FormRow label={t("adm.sync.scheduleDay")}>
+              <select className="ux-input" value={draft.schedule_day} disabled={!draft.schedule_enabled}
+                      onChange={(e) => { sv.reset(); setDraft((d) => ({ ...d, schedule_day: Number(e.target.value) })); }}>
+                {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </FormRow>
+            <FormRow label={t("adm.sync.scheduleHour")}>
+              <select className="ux-input" value={draft.schedule_hour} disabled={!draft.schedule_enabled}
+                      onChange={(e) => { sv.reset(); setDraft((d) => ({ ...d, schedule_hour: Number(e.target.value) })); }}>
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00 UTC · ${localHour(h)}`}</option>
+                ))}
+              </select>
+            </FormRow>
+            <FormRow label={t("adm.sync.viewsBudgetDefault")} hint={t("adm.sync.viewsHint")}>
+              <input className="ux-input" type="number" min="0" max="100" step="1" value={draft.views_max_cost}
+                     onChange={(e) => { sv.reset(); setDraft((d) => ({ ...d, views_max_cost: e.target.value })); }} />
+            </FormRow>
           </div>
-        )}
+          <label className="f8-check">
+            <input type="checkbox" checked={draft.schedule_full} disabled={!draft.schedule_enabled}
+                   onChange={(e) => { sv.reset(); setDraft((d) => ({ ...d, schedule_full: e.target.checked })); }} /> {t("adm.sync.scheduleFull")}
+          </label>
+          <p className="f8-help">{t("adm.sync.opt.fullHint")}</p>
+          <div className="f8-foot">
+            <SaveButton type="button" status={sv.status} disabled={!settingsDirty || busy === "settings"} onClick={saveSettings}>{t("adm.sync.saveSettings")}</SaveButton>
+          </div>
+        </Section>
+      )}
 
-        {/* Historial */}
-        <div className="adm-card">
-          <h3>{t("adm.sync.history")}</h3>
-          {data.runs.length === 0 ? <p className="adm-sub">{t("adm.sync.noRuns")}</p> : (
-            <div className="adm-table-wrap">
-              <table className="adm-table responsive cs-history">
-                <thead>
-                  <tr>
-                    <th>{t("adm.sync.col.when")}</th>
-                    <th>{t("adm.sync.col.status")}</th>
-                    <th>{t("adm.sync.kpi.new")}</th>
-                    <th>{t("adm.sync.kpi.updated")}</th>
-                    <th>{t("adm.sync.kpi.failed")}</th>
-                    <th>{t("adm.sync.col.duration")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.runs.map((r) => (
-                    <tr key={r.id} className={shown?.id === r.id ? "on" : ""} tabIndex={0}
-                        onClick={() => setSelected(r)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(r); }}>
-                      <td data-label={t("adm.sync.col.when")}>
-                        {dateTime(r.started_at || r.created_at, lang)}
-                        <small className="muted"> · {t(`adm.sync.trigger.${r.trigger}`)}</small>
-                      </td>
-                      <td data-label={t("adm.sync.col.status")}><StatusChip status={r.status} t={t} /></td>
-                      <td data-label={t("adm.sync.kpi.new")}>{r.summary?.new ?? "—"}</td>
-                      <td data-label={t("adm.sync.kpi.updated")}>{r.summary?.updated ?? "—"}</td>
-                      <td data-label={t("adm.sync.kpi.failed")}>{r.summary?.failed ?? "—"}</td>
-                      <td data-label={t("adm.sync.col.duration")}>{duration(r.started_at, r.finished_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
+      {/* Historial */}
+      <Section title={t("adm.sync.history")} icon="history" flush>
+        <DataTable
+          id="catalog-sync-history"
+          cols={historyCols}
+          rows={data.runs}
+          rowKey="id"
+          cards
+          onRowClick={(r) => setSelected(r)}
+          rowClass={(r) => (shown?.id === r.id ? "on" : "")}
+          emptyText={t("adm.sync.noRuns")}
+          defaultSort={{ key: "when", dir: "desc" }}
+        />
+      </Section>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+// F8: «logbook» sustituye a «audit» y «oplog» en MULTISTORE_TABS.
 // What the backend this panel talks to can do (GET /version → `features`).
 //
 // The storefront can be newer than its backend: develop's panel has the
@@ -15,7 +16,7 @@ const FEATURES_TTL = 5 * 60_000;
 export const MULTISTORE_TABS = new Set([
   "pos", "possales", "cash", "mysales", "profile",
   "salesboard", "storecosts", "approvals", "alerts", "stores",
-  "posconfig", "audit", "oplog", "promotions", "storestatus", "finreport",
+  "posconfig", "logbook", "promotions", "storestatus", "finreport",
 ]);
 
 export async function fetchBackendFeatures() {

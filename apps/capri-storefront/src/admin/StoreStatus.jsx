@@ -1,3 +1,4 @@
+// F8: avisos de atención desconocidos se leen como frase (tOr/humanizeCode), nunca como clave cruda.
 // Dónde se usa: pestaña «Estado de tienda» de /admin — la visión general de las
 // tiendas AHORA MISMO, para el dueño, los superadmin (cualquier tienda) y el
 // supervisor y el encargado (las suyas; arrancan aquí). Ventas de hoy contra
@@ -20,6 +21,7 @@
 // bloque; CSV con el resumen arriba y las ventas recientes debajo. Es el reporte
 // de UNA tienda: con varias a la vista, los tres botones quedan apagados y un
 // aviso dice que elijas una (no se exporta «la primera» en silencio).
+import { humanizeCode, tOr } from "./adminF8.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -132,7 +134,8 @@ function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
   const fileBase = `${t("adm.fit.ss.exportName")}-${s.store.code}-${stamp}`;
   const sevText = (tone) => t(`adm.fit.ss.sev.${tone}`);
   // Sin `ref` el aviso es de la caja de la tienda (compartida), no de un punto de venta.
-  const attText = (a) => t(a.kind === "register_open_long" && !a.ref ? "adm.ss.att.register_open_long_store" : `adm.ss.att.${a.kind}`, { n: a.n, ref: a.ref || "" });
+  // F8: un aviso nuevo del servidor sin texto propio se lee como frase (nunca la clave cruda «adm.ss.att.xxx»).
+  const attText = (a) => tOr(t, a.kind === "register_open_long" && !a.ref ? "adm.ss.att.register_open_long_store" : `adm.ss.att.${a.kind}`, humanizeCode(a.kind), { n: a.n, ref: a.ref || "" });
   const tillStatus = (x) => (!x.is_active ? t("adm.stores.tills.status.inactive") : x.register ? t("adm.fit.ss.open") : t("adm.my.cashClosed"));
   const sellerKind = (v) => (v.has_user ? t("adm.sel.counterUser") : t("adm.ss.referralOnly"));
   const saleStatus = (r) => (r.status === "voided" ? t("adm.my.voided") : r.delivered ? t("adm.my.delivered") : t("adm.fit.ss.status.completed"));

@@ -8,6 +8,7 @@ import { hooks as HOOKS4, ROLES, accessOf } from "./routes4.mjs";
 import { hooks as HOOKS5, f4 } from "./routes5.mjs";
 import { hooks as HOOKS6 } from "./routes6.mjs";
 import { hooks as HOOKS7 } from "./routes7.mjs";
+import { hooks as HOOKS8 } from "./routes8.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 export const mode = { fail: false, empty: false, role: "owner" };
@@ -82,7 +83,7 @@ export function respond(method, p, u) {
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];
   if (ex) return j(ex);
   f4.role = mode.role;
-  const hooks = [...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
+  const hooks = [...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
   for (const h of hooks) { const r = h(method, p, q, u); if (r) return r; }
   return base21(method, p, u);
 }

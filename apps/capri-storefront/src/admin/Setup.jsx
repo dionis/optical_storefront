@@ -1,16 +1,24 @@
 // Dónde se usa: /admin → Administración → «Configuración de la óptica» (tab=setup).
-// «Primeros pasos» del dueño (lista que calcula el servidor, GET /admin/tenant/setup)
-// y el perfil de la óptica (contacto, redes y recogida en tienda, POST /admin/tenant).
-// docs/MULTI-TENANT-TECNICO.md §7.1 y §7.3.
+// «Primeros pasos» del dueño (lista que calcula el servidor, GET /admin/tenant/setup) y el perfil de la óptica (contacto, redes y recogida en
+// tienda, POST /admin/tenant). docs/MULTI-TENANT-TECNICO.md §7.1 y §7.3.
+//
+// F8 (6-dic-2026): patrón común de configuración (docs-panel/ADMINISTRACION.md).
+//   PageHeader (acción secundaria «Actualizar» en un menú «⋯») → Section «Primeros pasos» (cada paso con su insignia y su salto) →
+//   Section «Perfil» (campos con etiqueta visible y ayuda corta, UN botón «Guardar perfil» con estado) → Marca (BrandEditor).
+//   Por qué un solo botón de guardar en el perfil: contacto, redes y recogida son UNA sola escritura (`POST /admin/tenant` con el perfil entero);
+//   partirla en botones por bloque cambiaría el cuerpo que viaja al servidor. Las llamadas, los cuerpos y la confirmación de «Dar por terminada
+//   la puesta en marcha» son EXACTAMENTE los de antes.
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
-import Icon from "./icons.jsx";
 import { isDemoLogin } from "./adminAuth.js";
 import { shortDate } from "./adminOrders.js";
 import { fetchSetup, fetchTenantProfile, saveTenantProfile, SOCIAL_NETWORKS } from "./adminTenant.js";
 import BrandEditor from "./BrandEditor.jsx";
+import { ActionMenu, Badge, ErrorState, FormRow, PageHeader, Section, Skeleton } from "./ui/index.js";
+import SaveButton, { useSaveStatus } from "./ui/SaveButton.jsx";
 import "./setup.css";
+import "./admin-f8.css";
 
 const PICKUP_LANGS = ["es", "en"];
 
@@ -63,10 +71,11 @@ export default function Setup({ go, onChanged }) {
   const [state, setState] = useState(demo ? "demo" : "loading");
   const [busy, setBusy] = useState(false);
   const [badField, setBadField] = useState(null);
+  const sv = useSaveStatus();
 
   const load = () => {
     if (demo) return;
-    setState("loading");
+    setState((s) => (s === "ok" ? s : "loading"));
     Promise.all([fetchSetup(), fetchTenantProfile()])
       .then(([s, p]) => {
         setSetup(s);
@@ -75,23 +84,25 @@ export default function Setup({ go, onChanged }) {
         setState("ok");
         onChanged?.(s);
       })
-      .catch(() => setState("error"));
+      .catch(() => setState((s) => (s === "ok" ? s : "error")));
   };
   useEffect(load, [demo]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
-  const setSocial = (n) => (e) => setForm((f) => ({ ...f, social: { ...f.social, [n]: e.target.value } }));
-  const setHours = (l) => (e) => setForm((f) => ({ ...f, pickup_hours: { ...f.pickup_hours, [l]: e.target.value } }));
+  const set = (k) => (e) => { sv.reset(); setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value })); };
+  const setSocial = (n) => (e) => { sv.reset(); setForm((f) => ({ ...f, social: { ...f.social, [n]: e.target.value } })); };
+  const setHours = (l) => (e) => { sv.reset(); setForm((f) => ({ ...f, pickup_hours: { ...f.pickup_hours, [l]: e.target.value } })); };
 
   const save = async (e) => {
     e.preventDefault();
-    setBusy(true); setBadField(null);
+    setBusy(true); setBadField(null); sv.begin();
     try {
       await saveTenantProfile(patchFrom(form));
       toast({ tone: "success", title: t("adm.setup.saved") });
+      sv.done();
       load();
     } catch (err) {
       setBadField(err.field || null);
+      sv.fail();
       toast({ tone: "error", title: t(err.message), message: err.field ? t("adm.setup.badField", { field: err.field }) : undefined });
     } finally {
       setBusy(false);
@@ -119,107 +130,111 @@ export default function Setup({ go, onChanged }) {
     }
   };
 
-  const bad = (name) => (badField === name ? " is-bad" : "");
+  // Un campo que el servidor rechazó: el mensaje va bajo ese campo (antes solo se pintaba el borde).
+  const bad = (name) => (badField === name ? t("adm.setup.badField", { field: name }) : undefined);
 
   return (
-    <div className="adm-section adm-setup">
-      <div className="adm-head-row">
-        <h2>{t("adm.tab.setup")}</h2>
-        {state === "ok" && <button className="btn-sm" onClick={load}>{t("adm.sec.refresh")}</button>}
-      </div>
-      <p className="adm-sub">{t("adm.setup.intro")}</p>
+    <div className="adm-section adm-setup f8-page">
+      <PageHeader
+        title={t("adm.tab.setup")}
+        subtitle={t("adm.f8.setup.subtitle")}
+        actions={state === "ok" ? <ActionMenu label={t("adm.f8.moreActions")} items={[{ key: "refresh", icon: "refresh", label: t("adm.sec.refresh"), onSelect: load }]} /> : null}
+      />
       {demo && <div className="adm-demo-banner">{t("adm.setup.demoNote")}</div>}
-      {state === "error" && <div className="adm-demo-banner">{t("adm.err.tenant.load_failed")}</div>}
-      {state === "loading" && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
+      {state === "error" && <ErrorState error={t("adm.err.tenant.load_failed")} onRetry={load} />}
+      {state === "loading" && <Skeleton kind="row" rows={5} />}
 
       {setup && (
-        <div className="adm-card">
-          <div className="adm-head-row">
-            <h3>{t("adm.setup.stepsTitle")}</h3>
-            {setup.completed_at
-              ? <span className="adm-setup-done"><Icon name="checkCircle" size={15} /> {t("adm.setup.completedOn", { date: shortDate(setup.completed_at, lang) })}</span>
-              : <span className="muted">{setup.pending ? t("adm.setup.pending", { n: setup.pending }) : t("adm.setup.allDone")}</span>}
-          </div>
-          <ul className="adm-sec-list">
+        <Section
+          title={t("adm.setup.stepsTitle")}
+          subtitle={t("adm.setup.intro")}
+          icon="checkCircle"
+          summary={setup.completed_at
+            ? <Badge tone="ok" icon="checkCircle">{t("adm.setup.completedOn", { date: shortDate(setup.completed_at, lang) })}</Badge>
+            : <Badge tone={setup.pending ? "warn" : "ok"}>{setup.pending ? t("adm.setup.pending", { n: setup.pending }) : t("adm.setup.allDone")}</Badge>}
+        >
+          <ul className="f8-checks">
             {setup.steps.map((s) => (
               <li key={s.key} className={s.ok === true ? "ok" : s.ok === false ? "fail" : "unknown"}>
-                <span className="adm-sec-mark" aria-hidden="true"><Icon name={s.ok === true ? "check" : s.ok === false ? "close" : "info"} size={15} /></span>
-                <span className="adm-sec-main">
+                <Badge tone={s.ok === true ? "ok" : s.ok === false ? "bad" : "neutral"} icon={s.ok === true ? "check" : s.ok === false ? "close" : "info"}>
+                  {t(s.ok === true ? "adm.f8.status.ok" : s.ok === false ? "adm.f8.status.todo" : "adm.f8.status.unknown")}
+                </Badge>
+                <span className="f8-checks-main">
                   <b>{t(`adm.setup.step.${s.key}`)}</b>
                   {s.detail ? <small className="muted"> · {s.detail}</small> : null}
-                  {s.ok === false && <small className="adm-sec-hint">{t(`adm.setup.hint.${s.key}`)}</small>}
-                  {s.ok === null && <small className="adm-sec-hint">{t("adm.setup.unknown")}</small>}
+                  {s.ok === false && <small className="f8-hint">{t(`adm.setup.hint.${s.key}`)}</small>}
+                  {s.ok === null && <small className="f8-hint">{t("adm.setup.unknown")}</small>}
                 </span>
                 {s.ok !== true && s.tab !== "setup" && (
-                  <button type="button" className="btn-sm" onClick={() => go?.(s.tab)}>
-                    {t("adm.setup.go")} <Icon name="arrowRight" size={13} />
-                  </button>
+                  <button type="button" className="ux-btn" onClick={() => go?.(s.tab)}>{t("adm.setup.go")}</button>
                 )}
               </li>
             ))}
           </ul>
-          <div className="adm-setup-actions">
+          <div className="f8-foot">
             {setup.completed_at
-              ? <button type="button" className="btn-sm" disabled={busy} onClick={() => finish(false)}>{t("adm.setup.reopen")}</button>
-              : <button type="button" className="btn btn-primary" disabled={busy} onClick={() => finish(true)}>{t("adm.setup.finish")}</button>}
+              ? <button type="button" className="ux-btn" disabled={busy} onClick={() => finish(false)}>{t("adm.setup.reopen")}</button>
+              : <button type="button" className="ux-btn primary" disabled={busy} onClick={() => finish(true)}>{t("adm.setup.finish")}</button>}
           </div>
-        </div>
+        </Section>
       )}
 
       {state === "ok" && (
-        <form className="adm-card" onSubmit={save}>
-          <h3>{t("adm.setup.profileTitle")}</h3>
-          <p className="adm-sub">{t("adm.setup.profileSub", { name: effective?.name || "" })}</p>
-          <div className="adm-form-grid">
-            <label className={`adm-field${bad("display_name")}`}>{t("adm.setup.f.display_name")}
-              <input className="adm-input" value={form.display_name} maxLength={80} placeholder={effective?.name || ""} onChange={set("display_name")} />
-            </label>
-            <label className={`adm-field${bad("legal_name")}`}>{t("adm.setup.f.legal_name")}
-              <input className="adm-input" value={form.legal_name} maxLength={160} onChange={set("legal_name")} />
-            </label>
-            <label className={`adm-field${bad("support_phone")}`}>{t("adm.setup.f.support_phone")}
-              <input className="adm-input" type="tel" value={form.support_phone} placeholder="+1 713 555 0100" onChange={set("support_phone")} />
-            </label>
-            <label className={`adm-field${bad("whatsapp")}`}>{t("adm.setup.f.whatsapp")}
-              <input className="adm-input" type="tel" value={form.whatsapp} placeholder="+1 713 555 0100" onChange={set("whatsapp")} />
-            </label>
-          </div>
-
-          <h4 className="adm-setup-h4">{t("adm.setup.socialTitle")}</h4>
-          <div className="adm-form-grid">
-            {SOCIAL_NETWORKS.map((n) => (
-              <label key={n} className={`adm-field${bad(`social.${n}`)}`}>{t(`adm.setup.net.${n}`)}
-                <input className="adm-input" type="url" value={form.social[n] || ""} placeholder="https://" onChange={setSocial(n)} />
-              </label>
-            ))}
-          </div>
-
-          <h4 className="adm-setup-h4">{t("adm.setup.pickupTitle")}</h4>
-          <label className="adm-setup-check">
-            <input type="checkbox" checked={form.pickup_enabled} onChange={set("pickup_enabled")} /> {t("adm.setup.f.pickup_enabled")}
-          </label>
-          {form.pickup_enabled && (
-            <div className="adm-form-grid">
-              <label className={`adm-field${bad("pickup.name")}`}>{t("adm.setup.f.pickup_name")}
-                <input className="adm-input" value={form.pickup_name} maxLength={80} onChange={set("pickup_name")} />
-              </label>
-              <label className={`adm-field${bad("pickup.address")}`}>{t("adm.setup.f.pickup_address")} *
-                <input className="adm-input" value={form.pickup_address} maxLength={200} onChange={set("pickup_address")} />
-              </label>
-              {PICKUP_LANGS.map((l) => (
-                <label key={l} className={`adm-field${bad(`pickup.hours.${l}`)}`}>{t(`adm.setup.f.pickup_hours_${l}`)}
-                  <input className="adm-input" value={form.pickup_hours[l] || ""} maxLength={120} onChange={setHours(l)} />
-                </label>
-              ))}
-              <label className={`adm-field${bad("pickup.maps_url")}`}>{t("adm.setup.f.pickup_maps")}
-                <input className="adm-input" type="url" value={form.pickup_maps} placeholder="https://maps.google.com/…" onChange={set("pickup_maps")} />
-              </label>
+        <form onSubmit={save} noValidate={false}>
+          <Section title={t("adm.setup.profileTitle")} subtitle={t("adm.setup.profileSub", { name: effective?.name || "" })} icon="store">
+            <h4 className="f8-h4">{t("adm.f8.setup.g.contact")}</h4>
+            <div className="ux-form-grid f8-grid">
+              <FormRow label={t("adm.setup.f.display_name")} hint={t("adm.f8.setup.h.display_name")} error={bad("display_name")}>
+                <input className="ux-input" value={form.display_name} maxLength={80} placeholder={effective?.name || ""} onChange={set("display_name")} />
+              </FormRow>
+              <FormRow label={t("adm.setup.f.legal_name")} hint={t("adm.f8.setup.h.legal_name")} error={bad("legal_name")}>
+                <input className="ux-input" value={form.legal_name} maxLength={160} onChange={set("legal_name")} />
+              </FormRow>
+              <FormRow label={t("adm.setup.f.support_phone")} hint={t("adm.f8.setup.h.support_phone")} error={bad("support_phone")}>
+                <input className="ux-input" type="tel" value={form.support_phone} placeholder="+1 713 555 0100" onChange={set("support_phone")} />
+              </FormRow>
+              <FormRow label={t("adm.setup.f.whatsapp")} hint={t("adm.f8.setup.h.whatsapp")} error={bad("whatsapp")}>
+                <input className="ux-input" type="tel" value={form.whatsapp} placeholder="+1 713 555 0100" onChange={set("whatsapp")} />
+              </FormRow>
             </div>
-          )}
 
-          <div className="adm-setup-actions">
-            <button className="btn btn-primary" disabled={busy}>{busy ? t("adm.auth.saving") : t("adm.setup.save")}</button>
-          </div>
+            <h4 className="f8-h4">{t("adm.setup.socialTitle")}</h4>
+            <p className="f8-help">{t("adm.f8.setup.h.social")}</p>
+            <div className="ux-form-grid f8-grid">
+              {SOCIAL_NETWORKS.map((n) => (
+                <FormRow key={n} label={t(`adm.setup.net.${n}`)} error={bad(`social.${n}`)}>
+                  <input className="ux-input" type="url" value={form.social[n] || ""} placeholder="https://" onChange={setSocial(n)} />
+                </FormRow>
+              ))}
+            </div>
+
+            <h4 className="f8-h4">{t("adm.setup.pickupTitle")}</h4>
+            <label className="f8-check">
+              <input type="checkbox" checked={form.pickup_enabled} onChange={set("pickup_enabled")} /> {t("adm.setup.f.pickup_enabled")}
+            </label>
+            {form.pickup_enabled && (
+              <div className="ux-form-grid f8-grid">
+                <FormRow label={t("adm.setup.f.pickup_name")} error={bad("pickup.name")}>
+                  <input className="ux-input" value={form.pickup_name} maxLength={80} onChange={set("pickup_name")} />
+                </FormRow>
+                <FormRow label={t("adm.setup.f.pickup_address")} hint={t("adm.f8.setup.h.pickup_address")} error={bad("pickup.address")} required>
+                  <input className="ux-input" value={form.pickup_address} maxLength={200} onChange={set("pickup_address")} />
+                </FormRow>
+                {PICKUP_LANGS.map((l) => (
+                  <FormRow key={l} label={t(`adm.setup.f.pickup_hours_${l}`)} error={bad(`pickup.hours.${l}`)}>
+                    <input className="ux-input" value={form.pickup_hours[l] || ""} maxLength={120} onChange={setHours(l)} />
+                  </FormRow>
+                ))}
+                <FormRow label={t("adm.setup.f.pickup_maps")} error={bad("pickup.maps_url")}>
+                  <input className="ux-input" type="url" value={form.pickup_maps} placeholder="https://maps.google.com/…" onChange={set("pickup_maps")} />
+                </FormRow>
+              </div>
+            )}
+
+            <div className="f8-foot">
+              <SaveButton status={sv.status} disabled={busy}>{t("adm.setup.save")}</SaveButton>
+            </div>
+          </Section>
         </form>
       )}
 

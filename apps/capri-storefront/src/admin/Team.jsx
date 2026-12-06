@@ -1,8 +1,17 @@
 // Dónde se usa: pestaña Equipo de /admin — alta de usuarios con contraseña temporal de un solo primer uso y su rol; el dueño no puede eliminarse ni cambiar de rol.
+//
+// F8 (6-dic-2026): rediseño de la presentación, sin tocar reglas ni llamadas.
+//   · Lista = <DataTable> (en el teléfono, tarjetas): persona, rol (<Badge>), tiendas / ficha de vendedor, estado y «Editar».
+//   · «Añadir persona» y «Editar» abren un <Drawer> (`ux-drawer`): el alta (mismos campos) o la ficha de esa persona (rol, tiendas, ficha de
+//     vendedor, perfil) con sus acciones secundarias en un <ActionMenu> «⋯» (desactivar/reactivar, contraseña temporal, hacer dueño, cerrar
+//     sesiones, eliminar).
+//   · INTACTO: quién puede qué (`canEditRole`, `canRemove`, `canMakeOwner`, `grantable`), cada confirmación (eliminar, desactivar, cerrar
+//     sesiones) y cada llamada a adminTeam.js con su mismo cuerpo. Rol y tiendas se siguen guardando al elegir (sin botón nuevo ni confirmación
+//     nueva). Las contraseñas temporales siguen siendo campos de texto como antes (diseño previo: la persona la recibe del dueño), nunca se
+//     precargan ni se muestran. docs-panel/ADMINISTRACION.md.
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
-import HelpTip from "./HelpTip.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { isDemoLogin } from "./adminAuth.js";
 import { shortDate } from "./adminOrders.js";
@@ -16,6 +25,9 @@ import useDefaultCommission from "./finance/useDefaultCommission.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, typedEmail } from "../data/fieldRules.js";
 import PasswordInput from "../components/PasswordInput.jsx";
+import DataTable from "./DataTable.jsx";
+import { ActionMenu, Badge, Drawer, FormRow, PageHeader, Section } from "./ui/index.js";
+import "./admin-f8.css";
 
 const isAdminRole = (role) => role === "owner" || role === "superadmin";
 
@@ -192,6 +204,9 @@ export default function Team() {
   const [stores, setStoreList] = useState([]);
   // Persona cuyo perfil está abierto bajo su fila.
   const [openProfile, setOpenProfile] = useState(null);
+  // F8: cajón abierto: "new" (alta) · id de una persona (su ficha) · null.
+  const [drawer, setDrawer] = useState(null);
+  const closeDrawer = () => { setDrawer(null); setLinking(null); setPwFor(null); setPwValue(""); setOwnerFor(null); setOwnerPw(""); setOpenProfile(null); };
 
   const load = () => {
     if (demo) return;
@@ -220,6 +235,7 @@ export default function Team() {
       setForm({ email: "", password: "", firstName: "", lastName: "", role: "" });
       setNewPhoto(null);
       setNewLink(EMPTY_LINK);
+      setDrawer(null);
       fetchSellers().then((x) => setSellers(x.sellers || [])).catch(() => {});
       toast({ tone: "success", title: t(`adm.team.createdFor.${newRole}`), message: t("adm.team.createdSub") });
     } catch (err) {
@@ -339,31 +355,122 @@ export default function Team() {
     } finally { setBusy(false); }
   };
 
+  const fullName = (m) => [m.first_name, m.last_name].filter(Boolean).join(" ");
+  const sel = drawer && drawer !== "new" ? team.find((m) => m.id === drawer) : null;
+
+  const cols = [
+    { key: "person", header: t("adm.f8.team.col.person"), level: 1, essential: true, get: (m) => fullName(m) || m.email,
+      render: (m) => (
+        <span className="f8-person">
+          <StaffAvatar photo={m.photo_url} name={fullName(m) || m.display_name || m.email} />
+          <span className="adm-team-main">
+            <b>{fullName(m) || m.email}</b>
+            <small className="muted">{m.email} · {shortDate(m.created_at, lang)}</small>
+          </span>
+        </span>
+      ) },
+    { key: "role", header: t("adm.team.role"), level: 2, essential: true, get: (m) => t(roleKey(m.role)),
+      render: (m) => (
+        <span className="f8-badges">
+          <Badge tone={m.is_super ? "gold" : isAdminRole(m.role) ? "info" : "accent"} icon={m.is_super ? "sparkles" : undefined}>{m.is_super ? t("adm.team.super") : t(roleKey(m.role))}</Badge>
+          {m.role_legacy && <Badge tone="neutral" title={t("adm.team.roleLegacy")}>{t("adm.team.roleLegacyTag")}</Badge>}
+        </span>
+      ) },
+    { key: "scope", header: t("adm.f8.team.col.scope"), level: 3, sortable: false,
+      render: (m) => (m.role === "seller"
+        ? <SellerRecordTag member={m} stores={stores} terminals={terminals} />
+        : (m.role && !isAdminRole(m.role)
+          ? <span className="muted"><Icon name="store" size={12} /> {(m.establishment_ids || []).length ? m.establishment_ids.map((id) => stores.find((x) => x.id === id)?.code || "?").join(", ") : t("adm.team.storesAll")}</span>
+          : <span className="muted">—</span>)) },
+    { key: "state", header: t("adm.f8.team.col.state"), level: 3, sortable: false,
+      render: (m) => (
+        <span className="f8-badges">
+          {m.is_disabled
+            ? <Badge tone="neutral" icon="power" title={t("adm.team.inactiveSince", { date: shortDate(m.disabled_at, lang) })}>{t("adm.team.inactiveTag")}</Badge>
+            : <Badge tone="ok" icon="check">{t("adm.f8.team.active")}</Badge>}
+          {m.must_change_password && <Badge tone="warn">{t("adm.team.tempTag")}</Badge>}
+          {m.id === meId && <Badge tone="info">{t("adm.team.you")}</Badge>}
+          {m.seller_code && <Badge tone="neutral" title={t("adm.profile.f.seller_code")}>{m.seller_code}</Badge>}
+        </span>
+      ) },
+    { key: "edit", header: "", type: "action", always: true, level: 0, export: false,
+      render: (m) => (
+        <button type="button" className="ux-btn" onClick={() => setDrawer(m.id)}><Icon name="edit" size={14} /> {t("adm.f8.edit")}</button>
+      ) },
+  ];
+
+  const menuItems = (m) => [
+    canRemove(m) && { key: "toggle", icon: "power", label: m.is_disabled ? t("adm.team.reactivate") : t("adm.team.deactivate"), disabled: busy || demo, onSelect: () => toggleActive(m) },
+    !demo && m.id !== meId && { key: "pw", icon: "lock", label: t("adm.team.pw.open"), onSelect: () => { setPwValue(""); setPwFor((o) => (o === m.id ? null : m.id)); } },
+    !demo && canMakeOwner(m) && { key: "owner", icon: "sparkles", label: t("adm.team.owner.open"), onSelect: () => { setOwnerPw(""); setOwnerFor((o) => (o === m.id ? null : m.id)); } },
+    !demo && m.id !== meId && !m.is_disabled && { key: "kick", icon: "logout", label: t("adm.team.sessions.kick"), disabled: busy, onSelect: () => kickSessions(m) },
+    canRemove(m) && { key: "del", icon: "trash", label: t("adm.team.delete"), tone: "danger", disabled: busy || demo, onSelect: () => remove(m) },
+  ];
+
   return (
-    <div className="adm-section">
-      <div className="adm-head-row"><h2>{t("adm.team.title")}<HelpTip topic="team.roles" size={16} /></h2></div>
+    <div className="adm-section f8-page">
+      <PageHeader
+        title={t("adm.team.title")}
+        subtitle={t("adm.f8.team.subtitle")}
+        help={{ topic: "team.roles" }}
+        actions={<button type="button" className="ux-btn primary" disabled={demo} onClick={() => setDrawer("new")}><Icon name="plus" size={14} /> {t("adm.f8.team.add")}</button>}
+      />
       {demo && <div className="adm-demo-banner">{t("adm.team.demoNote")}</div>}
       {state === "error" && <div className="adm-demo-banner">{t("adm.err.team.loadFailed")}</div>}
 
-      {/* Alta de un nuevo administrador */}
-      <div className="adm-card">
-        <h3>{t("adm.team.newTitle")}</h3>
-        <p className="adm-sub">{t("adm.team.newSub")}</p>
-        <form className="adm-team-form" onSubmit={submit}>
-          <input type="email" required maxLength={LIMITS.email} aria-invalid={shownNew("email") ? true : undefined} placeholder={t(`adm.team.emailFor.${newRole}`)} aria-label={t(`adm.team.emailFor.${newRole}`)} value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: typedEmail(e.target.value) }))} autoComplete="off" />
-          <FieldError error={shownNew("email")} />
-          <input type="text" required minLength={8} placeholder={t("adm.team.tempPass")} value={form.password} onChange={set("password")} autoComplete="off" />
-          <input maxLength={LIMITS.name} aria-invalid={shownNew("firstName") ? true : undefined} placeholder={t("adm.team.firstName")} value={form.firstName} onChange={set("firstName")} />
-          <FieldError error={shownNew("firstName")} />
-          <input maxLength={LIMITS.name} aria-invalid={shownNew("lastName") ? true : undefined} placeholder={t("adm.team.lastName")} value={form.lastName} onChange={set("lastName")} />
-          <FieldError error={shownNew("lastName")} />
-          <span className="adm-help-row">
-            <select aria-label={t("adm.team.role")} title={t("adm.team.role")} value={newRole} onChange={set("role")}>
+      <Section title={t("adm.team.listTitle", { n: team.length })} icon="user" flush>
+        <DataTable
+          id="team-members"
+          cols={cols}
+          rows={team}
+          rowKey="id"
+          cards
+          loading={state === "loading"}
+          skeleton
+          onRowClick={(m) => setDrawer(m.id)}
+          rowTitle={t("adm.f8.edit")}
+          rowClass={(m) => (m.is_disabled ? "f8-off" : "")}
+          emptyText={t("adm.chart.noData")}
+          defaultSort={{ key: "role", dir: "asc" }}
+        />
+      </Section>
+      <p className="adm-sub adm-team-note">{t("adm.team.superNote")}</p>
+      <p className="adm-sub">{t("adm.team.roleNote")}</p>
+
+      {/* Alta de una persona nueva */}
+      <Drawer
+        open={drawer === "new"}
+        onClose={closeDrawer}
+        title={t("adm.team.newTitle")}
+        subtitle={t("adm.team.newSub")}
+        width={520}
+        footer={(
+          <>
+            <button type="button" className="ux-btn" onClick={closeDrawer}>{t("adm.ord.cancel")}</button>
+            <button type="submit" form="f8-team-new" className="ux-btn primary" disabled={demo || busy || (newRole === "seller" && linkMissing(newLink))}>{busy ? "…" : t(`adm.team.createFor.${newRole}`)}</button>
+          </>
+        )}
+      >
+        <form id="f8-team-new" className="f8-form" onSubmit={submit}>
+          <FormRow label={t(`adm.team.emailFor.${newRole}`)} error={shownNew("email")} required>
+            <input type="email" required maxLength={LIMITS.email} className="ux-input" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: typedEmail(e.target.value) }))} autoComplete="off" />
+          </FormRow>
+          <FormRow label={t("adm.team.tempPass")} hint={t("adm.f8.team.h.tempPass")} required>
+            <input type="text" required minLength={8} className="ux-input" value={form.password} onChange={set("password")} autoComplete="off" />
+          </FormRow>
+          <div className="ux-form-grid">
+            <FormRow label={t("adm.team.firstName")} error={shownNew("firstName")}>
+              <input maxLength={LIMITS.name} className="ux-input" value={form.firstName} onChange={set("firstName")} />
+            </FormRow>
+            <FormRow label={t("adm.team.lastName")} error={shownNew("lastName")}>
+              <input maxLength={LIMITS.name} className="ux-input" value={form.lastName} onChange={set("lastName")} />
+            </FormRow>
+          </div>
+          <FormRow label={t("adm.team.role")} hint={t("adm.f8.team.h.role")}>
+            <select className="ux-input" value={newRole} onChange={set("role")}>
               {grantable.map((r) => <option key={r} value={r}>{t(roleKey(r))}</option>)}
             </select>
-            <HelpTip topic="team.roles" />
-          </span>
-          <button className="btn-sm primary" disabled={demo || busy || (newRole === "seller" && linkMissing(newLink))}>{busy ? "…" : t(`adm.team.createFor.${newRole}`)}</button>
+          </FormRow>
         </form>
         {newRole === "seller" && (
           <SellerLinkFields value={newLink} onChange={setNewLink} sellers={sellers} stores={stores} terminals={terminals} disabled={demo || busy} />
@@ -371,122 +478,102 @@ export default function Team() {
         <div className="adm-team-newphoto">
           <PhotoUpload value={newPhoto} onChange={setNewPhoto} disabled={demo || busy} t={t} optional />
         </div>
-      </div>
+      </Drawer>
 
-      {/* Lista del equipo */}
-      <div className="adm-card">
-        <h3>{t("adm.team.listTitle", { n: team.length })}</h3>
-        {state === "loading" && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
-        <div className="adm-team-rows">
-          {team.map((m) => (
-            <div key={m.id} className="adm-team-item">
-            <div className={`adm-team-row ${m.is_super ? "super" : ""}`} style={m.is_disabled ? { opacity: 0.72 } : undefined}>
-              <StaffAvatar photo={m.photo_url} name={[m.first_name, m.last_name].filter(Boolean).join(" ") || m.display_name || m.email} />
-              <span className="adm-team-main">
-                <b>{[m.first_name, m.last_name].filter(Boolean).join(" ") || m.email}</b>
-                <small className="muted">{m.email} · {shortDate(m.created_at, lang)}</small>
-              </span>
-              {m.seller_code && <span className="adm-team-tag code" title={t("adm.profile.f.seller_code")}>{m.seller_code}</span>}
-              {m.is_super && <span className="adm-team-tag super"><Icon name="sparkles" size={12} /> {t("adm.team.super")}</span>}
-              {m.id === meId && <span className="adm-team-tag me">{t("adm.team.you")}</span>}
-              {m.is_disabled && (
-                <span className="adm-team-tag temp" title={t("adm.team.inactiveSince", { date: shortDate(m.disabled_at, lang) })}>
-                  <Icon name="power" size={12} /> {t("adm.team.inactiveTag")}
-                </span>
-              )}
-              {m.must_change_password && <span className="adm-team-tag temp">{t("adm.team.tempTag")}</span>}
-              {m.role_legacy && <span className="adm-team-tag legacy" title={t("adm.team.roleLegacy")}>{t("adm.team.roleLegacyTag")}</span>}
+      {/* Ficha de una persona */}
+      <Drawer
+        open={Boolean(sel)}
+        onClose={closeDrawer}
+        title={sel ? (fullName(sel) || sel.email) : ""}
+        subtitle={sel ? sel.email : undefined}
+        width={560}
+        footer={sel ? (
+          <>
+            <ActionMenu label={t("adm.f8.moreActions")} items={menuItems(sel)} />
+            <button type="button" className="ux-btn primary" onClick={closeDrawer}>{t("adm.f8.close")}</button>
+          </>
+        ) : null}
+      >
+        {sel && (() => {
+          const m = sel;
+          return (
+            <div className="f8-form">
+              <div className="f8-badges">
+                {m.is_super && <Badge tone="gold" icon="sparkles">{t("adm.team.super")}</Badge>}
+                {m.id === meId && <Badge tone="info">{t("adm.team.you")}</Badge>}
+                {m.is_disabled && <Badge tone="neutral" icon="power" title={t("adm.team.inactiveSince", { date: shortDate(m.disabled_at, lang) })}>{t("adm.team.inactiveTag")}</Badge>}
+                {m.must_change_password && <Badge tone="warn">{t("adm.team.tempTag")}</Badge>}
+                {m.seller_code && <Badge tone="neutral" title={t("adm.profile.f.seller_code")}>{m.seller_code}</Badge>}
+              </div>
+
               {canEditRole(m) ? (
-                <select className="adm-team-role" aria-label={t("adm.team.role")} title={t("adm.team.role")}
-                  value={linking?.id === m.id ? linking.role : m.role ?? ""} disabled={busy || demo} onChange={(e) => (e.target.value === m.role ? setLinking(null) : changeRole(m, e.target.value))}>
-                  {m.role == null && <option value="" disabled>{t(roleKey(null))}</option>}
-                  {grantable.map((r) => <option key={r} value={r}>{t(roleKey(r))}</option>)}
-                </select>
+                <FormRow label={t("adm.team.role")} hint={t("adm.f8.team.h.roleSaves")}>
+                  <select className="ux-input" value={linking?.id === m.id ? linking.role : m.role ?? ""} disabled={busy || demo} onChange={(e) => (e.target.value === m.role ? setLinking(null) : changeRole(m, e.target.value))}>
+                    {m.role == null && <option value="" disabled>{t(roleKey(null))}</option>}
+                    {grantable.map((r) => <option key={r} value={r}>{t(roleKey(r))}</option>)}
+                  </select>
+                </FormRow>
               ) : (
-                !m.is_super && <span className="adm-team-role-label">{t(roleKey(m.role))}</span>
+                !m.is_super && <p className="f8-help"><b>{t("adm.team.role")}:</b> {t(roleKey(m.role))}</p>
               )}
+
               {m.role === "seller" ? (
-                <>
+                <div className="f8-row">
                   <SellerRecordTag member={m} stores={stores} terminals={terminals} />
                   {canEditRole(m) && (
-                    <button className="btn-xs" disabled={busy || demo} onClick={() => setLinking((l) => (l?.id === m.id ? null : { id: m.id, role: "seller", link: EMPTY_LINK }))}>
-                      <Icon name="link" size={12} /> {m.seller ? t("adm.team.seller.change") : t("adm.team.seller.link")}
+                    <button type="button" className="ux-btn" disabled={busy || demo} onClick={() => setLinking((l) => (l?.id === m.id ? null : { id: m.id, role: "seller", link: EMPTY_LINK }))}>
+                      <Icon name="link" size={14} /> {m.seller ? t("adm.team.seller.change") : t("adm.team.seller.link")}
                     </button>
                   )}
-                </>
-              ) : m.role && !isAdminRole(m.role) && stores.length > 0 && (
-                <StorePicker member={m} stores={stores} disabled={busy || demo} onSave={(ids) => changeStores(m, ids)} />
-              )}
-              {canRemove(m) && (
-                <button className={`btn-xs ${m.is_disabled ? "" : "warn"}`} disabled={busy || demo} onClick={() => toggleActive(m)}>
-                  <Icon name="power" size={12} /> {m.is_disabled ? t("adm.team.reactivate") : t("adm.team.deactivate")}
-                </button>
-              )}
-              {canRemove(m) && (
-                <button className="btn-xs warn" disabled={busy || demo} onClick={() => remove(m)}>
-                  {t("adm.team.delete")}
-                </button>
-              )}
-              {!demo && m.id !== meId && (
-                <button className="btn-xs" aria-expanded={pwFor === m.id} onClick={() => { setPwValue(""); setPwFor((o) => (o === m.id ? null : m.id)); }}>
-                  <Icon name="lock" size={12} /> {t("adm.team.pw.open")}
-                </button>
-              )}
-              {!demo && canMakeOwner(m) && (
-                <button className="btn-xs" aria-expanded={ownerFor === m.id} title={t("adm.team.owner.help")} onClick={() => { setOwnerPw(""); setOwnerFor((o) => (o === m.id ? null : m.id)); }}>
-                  <Icon name="sparkles" size={12} /> {t("adm.team.owner.open")}
-                </button>
-              )}
-              {!demo && m.id !== meId && !m.is_disabled && (
-                <button className="btn-xs" disabled={busy} onClick={() => kickSessions(m)} title={t("adm.team.sessions.help")}>
-                  <Icon name="logout" size={12} /> {t("adm.team.sessions.kick")}
-                </button>
-              )}
-              {!demo && (
-                <button className="btn-xs" aria-expanded={openProfile === m.id} onClick={() => setOpenProfile((o) => (o === m.id ? null : m.id))}>
-                  <Icon name="user" size={12} /> {t("adm.team.profile")}
-                </button>
-              )}
-            </div>
-            {linking?.id === m.id && (
-              <div className="adm-team-profile">
-                <SellerLinkFields value={linking.link} onChange={(link) => setLinking((l) => ({ ...l, link }))} userId={m.id} sellers={sellers} stores={stores} terminals={terminals} disabled={busy || demo} />
-                <div className="adm-actions" style={{ marginTop: 10 }}>
-                  <button className="btn-sm primary" disabled={busy || demo || linkMissing(linking.link)} onClick={() => changeRole(m, "seller", linkPayload(linking.link))}>
-                    <Icon name="save" size={14} /> {t("adm.team.seller.save")}
-                  </button>
-                  <button className="btn-sm" onClick={() => setLinking(null)}>{t("adm.ord.cancel")}</button>
                 </div>
-              </div>
-            )}
-            {pwFor === m.id && (
-              <form className="adm-team-profile adm-team-pw" onSubmit={(e) => submitPassword(e, m)}>
-                <input className="adm-input" type="text" required minLength={8} autoComplete="off" aria-label={t("adm.team.pw.new")} placeholder={t("adm.team.pw.new")} value={pwValue} onChange={(e) => setPwValue(e.target.value)} />
-                <button className="btn-sm primary" disabled={busy || pwValue.length < 8}>{t("adm.team.pw.save")}</button>
-                <button type="button" className="btn-sm" onClick={() => setPwFor(null)}>{t("adm.ord.cancel")}</button>
-                <small className="muted">{t("adm.team.pw.hint", { email: m.email })}</small>
-              </form>
-            )}
-            {ownerFor === m.id && canMakeOwner(m) && (
-              <form className="adm-team-profile adm-team-pw" onSubmit={(e) => submitOwner(e, m)}>
-                <PasswordInput className="adm-input" required autoComplete="current-password" aria-label={t("adm.team.owner.password")} placeholder={t("adm.team.owner.password")} value={ownerPw} onChange={(e) => setOwnerPw(e.target.value)} />
-                <button className="btn-sm primary" disabled={busy || !ownerPw}>{t("adm.team.owner.save")}</button>
-                <button type="button" className="btn-sm" onClick={() => setOwnerFor(null)}>{t("adm.ord.cancel")}</button>
-                <small className="muted">{t("adm.team.owner.hint", { email: m.email })}</small>
-              </form>
-            )}
-            {openProfile === m.id && (
-              <div className="adm-team-profile">
-                <StaffProfile mode="admin" userId={m.id} onSaved={(p) => setTeam((list) => list.map((x) => (x.id === m.id ? { ...x, seller_code: p.seller_code ?? null } : x)))} />
-              </div>
-            )}
+              ) : m.role && !isAdminRole(m.role) && stores.length > 0 && (
+                <div className="f8-row"><StorePicker member={m} stores={stores} disabled={busy || demo} onSave={(ids) => changeStores(m, ids)} /></div>
+              )}
+
+              {linking?.id === m.id && (
+                <div className="adm-team-profile">
+                  <SellerLinkFields value={linking.link} onChange={(link) => setLinking((l) => ({ ...l, link }))} userId={m.id} sellers={sellers} stores={stores} terminals={terminals} disabled={busy || demo} />
+                  <div className="adm-actions" style={{ marginTop: 10 }}>
+                    <button type="button" className="ux-btn primary" disabled={busy || demo || linkMissing(linking.link)} onClick={() => changeRole(m, "seller", linkPayload(linking.link))}>
+                      <Icon name="save" size={14} /> {t("adm.team.seller.save")}
+                    </button>
+                    <button type="button" className="ux-btn" onClick={() => setLinking(null)}>{t("adm.ord.cancel")}</button>
+                  </div>
+                </div>
+              )}
+              {pwFor === m.id && (
+                <form className="adm-team-profile adm-team-pw" onSubmit={(e) => submitPassword(e, m)}>
+                  <input className="adm-input" type="text" required minLength={8} autoComplete="off" aria-label={t("adm.team.pw.new")} placeholder={t("adm.team.pw.new")} value={pwValue} onChange={(e) => setPwValue(e.target.value)} />
+                  <button className="ux-btn primary" disabled={busy || pwValue.length < 8}>{t("adm.team.pw.save")}</button>
+                  <button type="button" className="ux-btn" onClick={() => setPwFor(null)}>{t("adm.ord.cancel")}</button>
+                  <small className="muted">{t("adm.team.pw.hint", { email: m.email })}</small>
+                </form>
+              )}
+              {ownerFor === m.id && canMakeOwner(m) && (
+                <form className="adm-team-profile adm-team-pw" onSubmit={(e) => submitOwner(e, m)}>
+                  <PasswordInput className="adm-input" required autoComplete="current-password" aria-label={t("adm.team.owner.password")} placeholder={t("adm.team.owner.password")} value={ownerPw} onChange={(e) => setOwnerPw(e.target.value)} />
+                  <button className="ux-btn primary" disabled={busy || !ownerPw}>{t("adm.team.owner.save")}</button>
+                  <button type="button" className="ux-btn" onClick={() => setOwnerFor(null)}>{t("adm.ord.cancel")}</button>
+                  <small className="muted">{t("adm.team.owner.hint", { email: m.email })}</small>
+                </form>
+              )}
+
+              {!demo && (
+                <div className="f8-row">
+                  <button type="button" className="ux-btn" aria-expanded={openProfile === m.id} onClick={() => setOpenProfile((o) => (o === m.id ? null : m.id))}>
+                    <Icon name="user" size={14} /> {t("adm.team.profile")}
+                  </button>
+                </div>
+              )}
+              {openProfile === m.id && (
+                <div className="adm-team-profile">
+                  <StaffProfile mode="admin" userId={m.id} onSaved={(p) => setTeam((list) => list.map((x) => (x.id === m.id ? { ...x, seller_code: p.seller_code ?? null } : x)))} />
+                </div>
+              )}
             </div>
-          ))}
-          {state === "ok" && team.length === 0 && <div className="adm-nodata">{t("adm.chart.noData")}</div>}
-        </div>
-        <p className="adm-sub adm-team-note">{t("adm.team.superNote")}</p>
-        <p className="adm-sub">{t("adm.team.roleNote")}</p>
-      </div>
+          );
+        })()}
+      </Drawer>
     </div>
   );
 }

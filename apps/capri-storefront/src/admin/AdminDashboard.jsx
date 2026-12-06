@@ -1,3 +1,4 @@
+// F8 (6-dic-2026): `audit` y `oplog` se fusionan en `logbook` (Bitácora; LEGACY_TABS redirige los enlaces viejos) y «Mi perfil» usa <PageHeader>.
 // Dónde se usa: interior de /admin. Secciones Ejecutivo/Pedidos/Costos/Vendedores/Resumen/Ventas/Productos/Precios/Equipo/Seguridad dentro del armazón AdminShell (barra lateral de iconos).
 import { useState, useEffect, lazy, Suspense } from "react";
 import { ensureSeed } from "./analytics.js";
@@ -12,6 +13,8 @@ import { useLazySalePanel } from "./ui/useLazySalePanel.jsx";
 import WelcomeBriefing, { briefingShown, markBriefingShown } from "./WelcomeBriefing.jsx";
 import { TENANT } from "../config/tenant.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
+import { PageHeader } from "./ui/index.js";
+import "./admin-f8.css";
 
 // RENDIMIENTO (tabletas de gama baja, 9-nov-2026): cada pestaña es su propio
 // trozo de código y se baja la primera vez que se abre; el armazón, la ficha de
@@ -25,14 +28,13 @@ const TAB_IMPORTS = {
   security: () => import("./Security.jsx"),
   setup: () => import("./Setup.jsx"),
   profile: () => import("./StaffProfile.jsx"),
-  audit: () => import("./AuditLog.jsx"),
+  logbook: () => import("./Logbook.jsx"),
   pos: () => import("./PosSale.jsx"),
   possales: () => import("./PosSales.jsx"),
   approvals: () => import("./PosApprovals.jsx"),
   posconfig: () => import("./PosConfig.jsx"),
   alerts: () => import("./AlertRules.jsx"),
   aiusage: () => import("./AiUsage.jsx"),
-  oplog: () => import("./OperationLog.jsx"),
   offreq: () => import("./OfflineRequests.jsx"),
   promotions: () => import("./Promotions.jsx"),
   salesboard: () => import("./SalesBoard.jsx"),
@@ -69,14 +71,13 @@ const Stores = lazy(TAB_IMPORTS.stores);
 const Security = lazy(TAB_IMPORTS.security);
 const Setup = lazy(TAB_IMPORTS.setup);
 const StaffProfile = lazy(TAB_IMPORTS.profile);
-const AuditLog = lazy(TAB_IMPORTS.audit);
+const Logbook = lazy(TAB_IMPORTS.logbook);
 const PosSale = lazy(TAB_IMPORTS.pos);
 const PosSales = lazy(TAB_IMPORTS.possales);
 const PosApprovals = lazy(TAB_IMPORTS.approvals);
 const PosConfig = lazy(TAB_IMPORTS.posconfig);
 const AlertRules = lazy(TAB_IMPORTS.alerts);
 const AiUsage = lazy(TAB_IMPORTS.aiusage);
-const OperationLog = lazy(TAB_IMPORTS.oplog);
 const OfflineRequests = lazy(TAB_IMPORTS.offreq);
 const Promotions = lazy(TAB_IMPORTS.promotions);
 const SalesBoard = lazy(TAB_IMPORTS.salesboard);
@@ -128,7 +129,7 @@ const TabFallback = () => <div className="adm-section adm-tab-loading" aria-busy
  */
 // `pricing` («Precios y costos») vive desde el 6-nov-2026 dentro de «Productos y
 // precios» (`products`): sus `sub` antiguos los traduce PricingPanel.
-const LEGACY_TABS = { overview: ["exec", { sub: "overview" }], sales: ["exec", { sub: "detail" }], prices: ["costs", { sub: "prices" }], pricing: ["products", {}] };
+const LEGACY_TABS = { overview: ["exec", { sub: "overview" }], sales: ["exec", { sub: "detail" }], prices: ["costs", { sub: "prices" }], pricing: ["products", {}], audit: ["logbook", { sub: "changes" }], oplog: ["logbook", { sub: "ops" }] };
 function navFromUrl(tabs) {
   const q = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const want = q.get("tab") || "";
@@ -244,14 +245,13 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "team" && <Team />}
       {tab === "security" && <Security />}
       {tab === "setup" && <Setup go={go} onChanged={onSetup} />}
-      {tab === "audit" && <AuditLog me={me} />}
+      {tab === "logbook" && <Logbook me={me} sub={nav.params.sub} />}
       {tab === "pos" && <PosSale me={me} />}
       {tab === "possales" && <PosSales me={me} params={nav.params} />}
       {tab === "approvals" && <PosApprovals params={nav.params} me={me} />}
       {tab === "posconfig" && <PosConfig />}
       {tab === "alerts" && <AlertRules me={me} />}
       {tab === "aiusage" && <AiUsage />}
-      {tab === "oplog" && <OperationLog me={me} />}
       {tab === "offreq" && <OfflineRequests />}
       {tab === "promotions" && <Promotions />}
       {tab === "salesboard" && <SalesBoard go={go} tabs={tabs} me={me} />}
@@ -270,8 +270,8 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "storeorders" && <StoreOrders me={me} go={go} params={nav.params} />}
       {tab === "patients" && <Patients me={me} openSale={salePanel.open} params={nav.params} />}
       {tab === "profile" && (
-        <div className="adm-section">
-          <div className="adm-head-row"><h2>{t("adm.tab.profile")}</h2></div>
+        <div className="adm-section f8-page">
+          <PageHeader title={t("adm.tab.profile")} subtitle={t("adm.f8.profile.subtitle")} />
           <div className="adm-card"><StaffProfile mode="self" /></div>
         </div>
       )}

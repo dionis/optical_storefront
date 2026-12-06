@@ -1,3 +1,4 @@
+// F8: «audit» y «oplog» pasan a una sola entrada «logbook» (Bitácora); mismos roles.
 // Dónde se usa: armazón del panel corporativo (/admin): barra lateral con iconos
 // (contraíble en escritorio, cajón "hamburguesa" en móvil), barra superior con
 // buscador global, idioma y sesión, y el área de trabajo. Las secciones son
@@ -79,9 +80,9 @@ export const NAV_GROUPS = [
     // dentro de Tiendas: son reglas del negocio, no de una tienda. El
     // supervisor sigue configurando LAS SUYAS (navGroupsFor, más abajo).
     { key: "alerts", icon: "bell" },
-    { key: "audit", icon: "history" },
-    // Cada escritura en la base de datos, con quién y desde dónde (docs/OPERATION-LOG.md): solo dueño y superadmin.
-    { key: "oplog", icon: "database" },
+    // F8: «Bitácora» = la antigua Auditoría (cambios) + el Registro de operaciones (cada escritura en la base de datos, con quién y desde
+    // dónde, docs/OPERATION-LOG.md): una sola entrada, solo dueño y superadmin (los mismos que veían las dos). `?tab=audit` y `?tab=oplog` redirigen.
+    { key: "logbook", icon: "history" },
     { key: "security", icon: "security" },
     // Créditos y consumo de los proveedores de IA: solo dueño y superadmin.
     { key: "aiusage", icon: "sparkles" },

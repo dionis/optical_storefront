@@ -1,3 +1,4 @@
+/* F8: estilos de SaveButton (ux-save, ux-spin). */
 /* ============================================================================
    ui/ui.css — estilos de los componentes compartidos del panel (F2).
    ----------------------------------------------------------------------------
@@ -282,3 +283,15 @@ button.ux-chip:focus-visible { outline: none; box-shadow: var(--adm-ring); }
 /* ── ActionMenu «⋯» (F7) ────────────────────────────────────────────────── */
 .ux-more-btn { min-width: 32px; padding: 0 var(--adm-sp-2); justify-content: center; }
 .ux-menu-item.danger, .ux-menu-item.danger .adm-ico { color: var(--adm-neg, #b42318); }
+
+/* ── F8: botón «Guardar» con estado (SaveButton.jsx) ── */
+.ux-save { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--adm-sp-3); }
+.ux-save-msg { font-size: var(--adm-fs-xs); font-weight: var(--adm-fw-medium); color: var(--adm-muted); }
+.ux-save.is-saved .ux-save-msg { color: var(--adm-pos); }
+.ux-save.is-error .ux-save-msg { color: var(--adm-neg); }
+.ux-save.is-saved .ux-btn.primary { background: var(--adm-pos); border-color: var(--adm-pos); }
+.ux-btn.is-error { background: var(--adm-neg); border-color: var(--adm-neg); color: var(--adm-surface); }
+.ux-btn.is-error:hover { background: var(--adm-neg); border-color: var(--adm-neg); filter: brightness(.94); }
+.ux-spin { animation: ux-spin 1s linear infinite; }
+@keyframes ux-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ux-spin { animation: none; } }
