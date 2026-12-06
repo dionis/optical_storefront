@@ -4,10 +4,10 @@ import { respond as base21, install, S as S21 } from "./t21/mock21.mjs";
 import { STORES, SELLERS, SALES, TODAY, inRange, sum, figures } from "./world.mjs";
 import { hooks as HOOKS2 } from "./routes2.mjs";
 import { hooks as HOOKS3 } from "./routes3.mjs";
+import { hooks as HOOKS4, ROLES, accessOf } from "./routes4.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 export const mode = { fail: false, empty: false, role: "owner" };
-const ACCESS = { profit: true, commission: true, role: "owner" };
 const EXTRA = (() => { try { return JSON.parse(fs.readFileSync(new URL("./extra.json", import.meta.url))); } catch { return {}; } })();
 const days = (from, to) => { const out = []; for (let t = Date.parse(from + "T12:00:00Z"); t <= Date.parse(to + "T12:00:00Z"); t += 864e5) out.push(new Date(t).toISOString().slice(0, 10)); return out; };
 const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -26,7 +26,7 @@ function insights(q) {
   const byEst = group((s) => s._store).map((r) => ({ ...r, ...label(r.key) }));
   const byProduct = group((s) => s.frame_brand).map((r) => ({ ...r, label: r.key }));
   const by = q.by || "seller"; const rows = by === "establishment" ? byEst : by === "product" ? byProduct : bySeller;
-  return { access: ACCESS, filter: { from, to }, grain, by, totals: figures(list), previous: figures(prev), previous_range: { from: pf, to: pt }, series, rows, compare: [], breakdowns: { seller: { rows: bySeller, compare: [] }, establishment: { rows: byEst, compare: [] }, product: { rows: byProduct, compare: [] } }, missing_cost_lines: list.filter((s) => s.missing_cost).length, cost_rules_missing: false, truncated: false };
+  return { access: accessOf(mode.role), filter: { from, to }, grain, by, totals: figures(list), previous: figures(prev), previous_range: { from: pf, to: pt }, series, rows, compare: [], breakdowns: { seller: { rows: bySeller, compare: [] }, establishment: { rows: byEst, compare: [] }, product: { rows: byProduct, compare: [] } }, missing_cost_lines: list.filter((s) => s.missing_cost).length, cost_rules_missing: false, truncated: false };
 }
 function salesList(q) {
   const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
@@ -34,7 +34,7 @@ function salesList(q) {
   if (q.pending) list = SALES.filter((s) => s.balance > 0 && (!st || s._store === st));
   const page = Number(q.page) || 0, limit = Number(q.limit) || 200;
   const rows = list.slice().sort((a, b) => b.sold_at.localeCompare(a.sold_at)).slice(page * limit, page * limit + limit).map((s) => { const { _stage, _day, _store, _age, ...r } = s; return { ...r, id: s.sale_id || s.order_id, store: s.establishment_id, delivered_at: _stage === "delivered" ? s.sold_at : null, promised_on: shift(_day, 7), total_cents: Math.round(s.total * 100), paid_cents: Math.round(s.paid * 100), balance_cents: Math.round(s.balance * 100) }; });
-  return { access: ACCESS, sales: rows, page, limit, total: list.length, has_more: false };
+  return { access: accessOf(mode.role), sales: rows, page, limit, total: list.length, has_more: false };
 }
 function orderBoard(q) {
   const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
@@ -59,25 +59,26 @@ function startMap(q) {
   return { pending: { in_lab: { count: SALES.filter((s) => s._stage === "in_lab").length, cents: 148000 }, to_deliver: { count: SALES.filter((s) => s._stage === "shipped").length, balance_cents: 31000 }, on_street: { count: pend.length, cents: Math.round(sum(pend, (s) => s.balance) * 100) }, overdue_balances: { count: pend.filter((s) => s._age > 14).length, cents: Math.round(sum(pend.filter((s) => s._age > 14), (s) => s.balance) * 100) }, approvals: 2, open_tills: 1 }, periods: Object.fromEntries([["yesterday",["2026-12-04","2026-12-04"],["2026-12-03","2026-12-03"]],["today",["2026-12-05","2026-12-05"],["2026-12-04","2026-12-04"]],["this_week",["2026-11-30","2026-12-05"],["2026-11-23","2026-11-29"]],["last_week",["2026-11-23","2026-11-29"],["2026-11-16","2026-11-22"]],["this_month",["2026-12-01","2026-12-05"],["2026-11-01","2026-11-30"]],["last_month",["2026-11-01","2026-11-30"],["2026-10-01","2026-10-31"]]].map(([k,a,b])=>[k,{...g(a[0],a[1]),prev:g(b[0],b[1])}])), pending_truncated: false, stores: [] };
 }
 function posContext() {
-  return { role: "owner", is_admin: true, seller_code: null, seller_block: null, assigned: null, privileges: [], stores: STORES.map((s) => ({ ...s, terminals: [{ id: "t_" + s.id, code: "T1", name: "Caja 1", receipt_locale: "es", ticket_locale: "en" }], payment_methods: ["cash", "card", "debit", "zelle"], promotions: [] })), payment_methods: [{ code: "cash", name: { es: "Efectivo", en: "Cash" }, is_active: true, fee_pct: 0 }, { code: "card", name: { es: "Tarjeta de crédito", en: "Credit card" }, is_active: true, fee_pct: 2.9, fee_fixed_cents: 30 }, { code: "debit", name: { es: "Débito", en: "Debit" }, is_active: true, fee_pct: 1.5 }, { code: "zelle", name: { es: "Zelle", en: "Zelle" }, is_active: true, fee_pct: 0 }], discount_limit_pct: 100, can_void: true, void_reasons: ["error", "return"], optical_thresholds: {}, timezone: "America/Chicago", backdate_max_days: 30, settings: {} };
+  const r = ROLES[mode.role] || ROLES.owner; const mine = r.stores.length ? STORES.filter((s) => r.stores.includes(s.id)) : STORES;
+  return { role: r.role, is_admin: r.is_admin, seller_code: r.seller_code, seller_block: null, assigned: mode.role === "manager" || mode.role === "seller" ? { establishment_id: r.stores[0], terminal_id: "t_" + r.stores[0] } : null, privileges: r.privileges, stores: mine.map((s) => ({ ...s, terminals: [{ id: "t_" + s.id, code: "T1", name: "Caja 1", receipt_locale: "es", ticket_locale: "en" }], payment_methods: ["cash", "card", "debit", "zelle"], promotions: [] })), payment_methods: [{ code: "cash", name: { es: "Efectivo", en: "Cash" }, is_active: true, fee_pct: 0 }, { code: "card", name: { es: "Tarjeta de crédito", en: "Credit card" }, is_active: true, fee_pct: 2.9, fee_fixed_cents: 30 }, { code: "debit", name: { es: "Débito", en: "Debit" }, is_active: true, fee_pct: 1.5 }, { code: "zelle", name: { es: "Zelle", en: "Zelle" }, is_active: true, fee_pct: 0 }], discount_limit_pct: 100, can_void: true, void_reasons: ["error", "return"], optical_thresholds: {}, timezone: "America/Chicago", backdate_max_days: 30, settings: {} };
 }
 
 export function respond(method, p, u) {
   const q = Object.fromEntries(u.searchParams);
   if (mode.fail && method === "GET" && !["/admin/team/me", "/version"].includes(p)) return j({ message: "boom" }, 500);
-  if (p === "/admin/team/me") return j({ is_admin: true, is_super: true, role: "owner", privileges: [], must_change_password: false, email: "dueno@opticaelrancho.com", first_name: "Ana", last_name: "Lugo", id: "u_1" });
+  if (p === "/admin/team/me") { const r = ROLES[mode.role] || ROLES.owner; return j({ ...r, must_change_password: false, email: mode.role + "@opticaelrancho.com", first_name: "Ana", last_name: mode.role === "owner" ? "Lugo" : mode.role, id: "u_" + mode.role }); }
   if (p === "/admin/establishments") return j({ establishments: STORES, stores: STORES, timezone: "America/Chicago" });
   if (p === "/admin/pos/context") return j(posContext());
   if (p === "/admin/sales-analytics/insights") return j(insights(q));
   if (p === "/admin/sales-analytics/sales") return j(salesList(q));
-  if (p === "/admin/sales-analytics/summary") { const i = insights(q); return j({ access: ACCESS, current: i.totals, previous: i.previous, ...i.totals }); }
+  if (p === "/admin/sales-analytics/summary") { const i = insights(q); return j({ access: accessOf(mode.role), current: i.totals, previous: i.previous, ...i.totals }); }
   if (p === "/admin/order-board") return j(orderBoard(q));
   if (p === "/admin/pos/cash-report") return j(cashReport(q));
   if (p === "/admin/pos/start-map") return j(startMap(q));
   if (p === "/admin/pos/sales" && method === "GET") return j(salesList({ ...q, pending: q.pending }));
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];
   if (ex) return j(ex);
-  const hooks = [...HOOKS3, ...HOOKS2];
+  const hooks = [...HOOKS4, ...HOOKS3, ...HOOKS2];
   for (const h of hooks) { const r = h(method, p, q, u); if (r) return r; }
   return base21(method, p, u);
 }

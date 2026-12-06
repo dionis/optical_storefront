@@ -1,0 +1,112 @@
+{
+ "exec-manager-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1670,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 17,
+  "errs": []
+ },
+ "storestatus-manager-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1355,
+  "text": 1737,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 2,
+  "errs": []
+ },
+ "salesboard-manager-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 2094,
+  "text": 3494,
+  "boundary": false,
+  "keys": [],
+  "zero": 18,
+  "calls": 6,
+  "errs": []
+ },
+ "reconcile-manager-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1670,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 5,
+  "errs": []
+ },
+ "mysales-manager-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1008,
+  "boundary": false,
+  "keys": [],
+  "zero": 7,
+  "calls": 2,
+  "errs": []
+ },
+ "exec-manager-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1573,
+  "text": 1523,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 17,
+  "errs": []
+ },
+ "storestatus-manager-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 2202,
+  "text": 1606,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 2,
+  "errs": []
+ },
+ "salesboard-manager-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 6425,
+  "text": 3057,
+  "boundary": false,
+  "keys": [],
+  "zero": 18,
+  "calls": 6,
+  "errs": []
+ },
+ "reconcile-manager-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1573,
+  "text": 1523,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 5,
+  "errs": []
+ },
+ "mysales-manager-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1104,
+  "text": 861,
+  "boundary": false,
+  "keys": [],
+  "zero": 7,
+  "calls": 2,
+  "errs": []
+ }
+}

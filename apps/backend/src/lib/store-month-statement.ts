@@ -1,5 +1,6 @@
 /**
  * T21 · THE MONTHLY STATEMENT OF ONE STORE — one document, all computed here, the panel only paints it.
+ * F3/FC-3: its break-even is breakEvenCents() of store-costs.ts, the same one the other two use.
  *
  *   A. Estado de resultados (ACCRUAL / devengado): the canonical cascade of lib/finance-waterfall.ts
  *      (gross → tax → net → cost of goods → gross profit → variable expenses → contribution → fixed → result),
@@ -37,7 +38,7 @@ import { bucketSum, cogsTypeOfConcept, lastDayOf, loadLedger, type CostCharge, t
 import { PosError } from "./pos-data";
 import { isEnabled, type CostToggleRow } from "./store-cost-toggle";
 import { loadPeriod, sumEntities, type PeriodData } from "./store-period";
-import { allocateShared, COST_CATEGORIES, inValidity, MONTHLY_FACTOR, monthlyCharge, spreadCents, type CostFrequency } from "./store-costs";
+import { allocateShared, breakEvenCents, COST_CATEGORIES, inValidity, MONTHLY_FACTOR, monthlyCharge, spreadCents, type CostFrequency } from "./store-costs";
 import { tenant } from "./tenant";
 
 const d = (cents: number) => Math.round(cents) / 100;
@@ -651,9 +652,8 @@ export function buildStoreMonthStatement(input: StatementInput): StoreMonthState
     })
     .filter((g) => g.items.some((x) => x.amount !== 0 || x.prev !== 0));
 
-  // ── break-even from the waterfall's own contribution margin (unrounded, like statementOf) ──
-  const cm = net > 0 ? cc.contribution / net : null;
-  const beCents = cm && cm > 0 ? Math.round(cc.fixed / cm) : null;
+  // ── break-even: the panel's ONE formula (store-costs.ts breakEvenCents), fed with this statement's own cascade ──
+  const beCents = breakEvenCents(cc.fixed, cc.contribution, net);
 
   // ── B. cash (and C, the cycle table) ──
   const cash = input.cash ?? sortCash(cashViewOf({ store, month, cur, items, toggles, activeStoreIds: input.activeStoreIds, weights: input.weights }));

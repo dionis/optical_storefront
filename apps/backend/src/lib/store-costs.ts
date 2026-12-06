@@ -1,5 +1,8 @@
 /**
  * Store costs and the monthly result (functional document E13, HU-91 to
+ * F3/FC-3: breakEvenCents() is THE break-even — computePnl, the financial statement and the
+ * monthly statement all call it (percentage rules via `percent_rules`), so the three screens agree.
+ *
  * HU-96). Pure — no I/O; store-pnl.ts loads the data. Amounts in cents.
  *
  * 7-nov-2026 («Reglas y comisiones» en acordeones + estado de resultados):
@@ -239,6 +242,12 @@ export interface PnlInput {
   variable_manual: number;
   fixed: number;
   shared: number;
+  /**
+   * F3 · FC-3: the owner's percentage rules of the period (the «Reserva para devoluciones»…), cents. The cascade
+   * (T18 line 6) counts them as variable expenses, the P&L's own `variable_total`/`contribution`/`result` do not.
+   * They only enter the BREAK-EVEN, which is the cascade's (see `breakEvenCents`); no other figure moves. Absent = 0.
+   */
+  percent_rules?: number;
 }
 
 export interface Pnl extends PnlInput {
@@ -248,11 +257,32 @@ export interface Pnl extends PnlInput {
   contribution_pct: number | null;
   fixed_total: number;
   result: number;
-  /** Sales needed to cover the fixed costs (shared part included); null when the margin is not positive. */
+  /** Sales needed to cover the fixed costs (shared part included) on the CASCADE's contribution margin (`breakEvenCents`); null when the margin is not positive. */
   break_even: number | null;
 }
 
-/** Monthly result and break-even point = fixed ÷ contribution margin % (HU-96). */
+/**
+ * THE break-even point (F3 · FC-3, one formula for the whole panel): the sales needed so that the contribution
+ * margin pays the fixed costs = fixed ÷ contribution margin %, in cents.
+ *
+ *   fixed         the month's fixed costs (own + shared share), cents
+ *   contribution  the cascade's «Margen de contribución» (income − cost of goods − variable expenses), cents
+ *   revenue       the cascade's income the margin is a share of (net sales + delivery charged), cents
+ *
+ * The percentage is the UNROUNDED fraction contribution ÷ revenue (docs/CONTABILIDAD.md §0): the 54.3 % the panel
+ * prints is only a label, dividing by it would move the answer by up to a few hundred dollars. Null when there is no
+ * income or the margin is not positive (selling more would never cover the fixed costs).
+ *
+ * Every screen that shows a break-even reads it from here: `computePnl` (Resultado por tienda, /admin/store-costs/pnl),
+ * `statementOf` (estado financiero, memo.break_even) and `buildStoreMonthStatement` (Estado mensual de la tienda).
+ * Do not inline the division anywhere else: tests/break-even-unified.test.ts fails when two screens disagree.
+ */
+export function breakEvenCents(fixed: number, contribution: number, revenue: number): number | null {
+  const cm = revenue > 0 ? contribution / revenue : null;
+  return cm !== null && cm > 0 ? Math.round(fixed / cm) : null;
+}
+
+/** Monthly result and break-even point = fixed ÷ contribution margin % (HU-96); the break-even is `breakEvenCents`. */
 export function computePnl(i: PnlInput): Pnl {
   const variable_total = i.payment_fees + i.commissions + i.variable_manual;
   // Income = what was sold + the delivery charged (the statement's revenue).
@@ -269,7 +299,8 @@ export function computePnl(i: PnlInput): Pnl {
     contribution_pct: contribution_pct === null ? null : Math.round(contribution_pct * 1000) / 10,
     fixed_total,
     result: contribution - fixed_total,
-    break_even: contribution_pct && contribution_pct > 0 ? Math.round(fixed_total / contribution_pct) : null,
+    // The cascade's contribution margin (T18 line 7) = this one less the percentage rules: the same number the Estado mensual shows.
+    break_even: breakEvenCents(fixed_total, contribution - (i.percent_rules ?? 0), income),
   };
 }
 

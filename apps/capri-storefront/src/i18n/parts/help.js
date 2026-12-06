@@ -422,7 +422,7 @@ const TOPICS_ES = {
   },
   "exec.kpi.profit": {
     title: "Ganancia bruta",
-    short: "Ventas sin impuestos − costo real − comisión de vendedores. Antes de renta, sueldos y otros gastos del mes.",
+    short: "Ingreso neto − costo de lo vendido (materiales). Antes de comisiones, reserva, renta, sueldos y otros gastos del mes.",
     what: "Es lo que queda de cada venta después de pagar lo que costó producirla y la comisión del vendedor. No descuenta los gastos del local (renta, luz, nómina): eso se resta en el estado de cuenta de la tienda. Se muestra con la variación frente al período anterior.",
     how: ["Haz clic para ver el desglose de ganancia por venta en Costos → Ganancia."],
     why: "Es el número que dice si vender más de verdad conviene. Una ganancia bruta negativa en un período señala descuentos excesivos o costos sin actualizar.",
@@ -1176,7 +1176,7 @@ const TOPICS_EN = {
   },
   "exec.kpi.profit": {
     title: "Gross profit",
-    short: "Sales before tax − real cost − seller commission. Before rent, wages and the other monthly expenses.",
+    short: "Net revenue − cost of goods sold (materials). Before fees, the reserve, rent, wages and the month's other expenses.",
     what: "What is left of each sale after paying what it cost to produce it and the seller's commission. It does not subtract the premises' expenses (rent, utilities, payroll): those are subtracted in the store statement. Shown with the change versus the previous period.",
     how: ["Click to see the profit breakdown per sale under Costs → Profit."],
     why: "It is the number that says whether selling more is actually worth it. A negative gross profit in a period points to excessive discounts or outdated costs.",
@@ -1599,9 +1599,9 @@ const CALC_ES = {
     usedIn: "Ejecutivo · KPI «Costo real»\nPanel de ventas (columna Costo)\nCostos → Ganancia",
   },
   "exec.kpi.profit": {
-    formula: "Ganancia bruta = Neto − costo real − comisión del vendedor\n  Neto = total − impuesto\n  costo real = materiales + fijos por pedido + comisión del cobro\n  comisión del vendedor = Neto × % del vendedor",
-    example: "Venta de $250 sin impuesto: $250 − costo real $85.25 − comisión 5 % ($12.50) = ganancia bruta $152.25.",
-    usedIn: "Ejecutivo · KPI «Ganancia bruta»\nPanel de ventas\nVendedores (ganancia y ganancia por venta)\nResultado de la tienda (contribución, antes de renta y fijos)",
+    formula: "Ganancia bruta = Ingreso neto − Costo de lo vendido\n  Ingreso neto = venta − impuesto\n  Costo de lo vendido = solo materiales: montura, lente, tratamientos, laboratorio y el cargo por venta\n  Las comisiones (cobro y vendedor) y la reserva NO entran aquí: se restan después, en el Margen de contribución",
+    example: "Venta de $243 sin impuesto: $243 − costo $61.74 = ganancia bruta $181.26. Después: − comisión del cobro $4.45 − reserva $7.29 = margen de contribución $169.52.",
+    usedIn: "Ejecutivo · KPI «Ganancia bruta»\nEstado mensual de la tienda\nRentabilidad\nDesglose del costo de un pedido",
   },
   "exec.kpi.margin": {
     formula: "Margen % = Ganancia bruta ÷ Neto × 100   (redondeado a 1 decimal)\nNeto = ventas − impuesto",
@@ -1732,9 +1732,9 @@ const CALC_EN = {
     usedIn: "Executive · \"Real cost\" KPI\nSales board (Cost column)\nCosts → Profit",
   },
   "exec.kpi.profit": {
-    formula: "Gross profit = Net − real cost − seller commission\n  Net = total − tax\n  real cost = materials + fixed per order + payment fee\n  seller commission = Net × seller %",
-    example: "A $250 sale with no tax: $250 − real cost $85.25 − 5% commission ($12.50) = gross profit $152.25.",
-    usedIn: "Executive · \"Gross profit\" KPI\nSales board\nSellers (profit and profit per sale)\nStore result (contribution, before rent and fixed costs)",
+    formula: "Gross profit = Net revenue − Cost of goods sold\n  Net revenue = sale − tax\n  Cost of goods sold = materials only: frame, lens, treatments, lab and the per-sale item\n  Fees (payment and seller) and the reserve are NOT in here: they come off afterwards, in the Contribution margin",
+    example: "A $243 sale with no tax: $243 − cost $61.74 = gross profit $181.26. Then: − payment fee $4.45 − reserve $7.29 = contribution margin $169.52.",
+    usedIn: "Executive · \"Gross profit\" KPI\nMonthly store statement\nProfitability\nCost breakdown of an order",
   },
   "exec.kpi.margin": {
     formula: "Margin % = Gross profit ÷ Net × 100   (rounded to 1 decimal)\nNet = sales − tax",

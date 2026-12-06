@@ -94,7 +94,8 @@ button.ux-kpi:focus-visible { outline: none; box-shadow: var(--adm-ring); }
 .ux-kpi.tone-warn .ux-kpi-value { color: var(--adm-warn); }
 .ux-kpi.tone-accent .ux-kpi-value { color: var(--adm-accent-ink); }
 .ux-kpi-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--adm-sp-2); min-height: 20px; }
-.ux-kpi-hint { color: var(--adm-faint); font-size: var(--adm-fs-xs); line-height: 1.3; }
+.ux-kpi-foot > .ux-delta { flex: 0 0 auto; container-type: normal; } /* F3: dentro de un <button> la píldora se encogía y su texto se salía */
+.ux-kpi-hint { min-width: 0; color: var(--adm-faint); font-size: var(--adm-fs-xs); line-height: 1.3; }
 .ux-kpi.loading .ux-kpi-value { display: none; }
 .ux-kpi-skel { display: grid; gap: 8px; padding: 2px 0; }
 .ux-kpi-skel .ux-skel { height: 28px; width: 70%; }

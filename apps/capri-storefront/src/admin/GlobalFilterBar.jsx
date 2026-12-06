@@ -25,12 +25,13 @@
 // pestañas (regla del dueño: «los filtros deberían estar para todo y así
 // siempre poder filtrar en cualquier momento»), y lo que cambia de una a otra
 // es QUÉ piezas se activan — nunca si la barra está o no.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import OmniSearch from "./OmniSearch.jsx";
 import StoreFilter, { useStoreFilter } from "./StoreFilter.jsx";
 import { PERIODS, usePeriodFilter, usePeriodNotice } from "./periodStore.js";
+import { Drawer, FilterBar } from "./ui/index.js";
 import { downloadText, elementToCsv, printElement, rowsToCsv } from "./exportUtils.js";
 import { downloadXlsx } from "./exportXlsx.js";
 import { exportReport, withReportAudience } from "./ReportDoc.jsx";
@@ -105,6 +106,8 @@ export const BAR_TABS = {
   // Contabilidad por categorías: tienda y período de la barra (meses completos), PDF/Excel/CSV de lo que se ve.
   finreport: ALL,
   mysales: ALL,
+  // Cuadre (FC-1): tienda y período de la barra; no exporta (es una comprobación, no un informe).
+  reconcile: { store: true, period: true, export: false },
   // ── Con matiz ──
   pricing: { store: true, period: false, export: true },
   costs: { store: true, period: false, export: false },
@@ -228,25 +231,63 @@ export function menuHandlers({ targetRef, title, csv, xlsx, onCsv, meta, beforeP
   return { pdf, xlsx: xlsx || report ? toXlsx : undefined, csv: toCsv, label: title, audiences: typeof report === "function" };
 }
 
+/** `true` mientras la consulta de medios se cumpla. */
+function useMedia(query) {
+  const get = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false);
+  const [on, setOn] = useState(get);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const mq = window.matchMedia(query);
+    const fn = () => setOn(mq.matches);
+    fn();
+    mq.addEventListener?.("change", fn);
+    return () => mq.removeEventListener?.("change", fn);
+  }, [query]);
+  return on;
+}
+
+/**
+ * ¿Caben todas las piezas de la fila de filtros? Mide: si el contenido es más
+ * ancho que la fila, el período pasa a desplegable (`true`); vuelve a las
+ * píldoras en cuanto hay el ancho que hacía falta (se recuerda lo que
+ * necesitaban). Se mide antes de pintar, así nunca se ve el recorte.
+ */
+function useFits(ref, off, deps) {
+  const [compact, setCompact] = useState(false);
+  // Al pasar a desplegable se recuerda el ancho de la barra y lo que faltaba:
+  // las píldoras vuelven cuando hay ese ancho más un margen (sin parpadeo).
+  const flip = useRef({ width: 0, over: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const bar = el?.closest?.(".adm-bar") || el;
+    if (!el || off) { setCompact(false); return undefined; }
+    const check = () => {
+      setCompact((was) => {
+        const width = bar.clientWidth;
+        if (!was) {
+          // Fila de una sola línea (escritorio): el contenido desborda la fila. Tableta táctil
+          // (la fila envuelve, `display: contents`): desborda el propio segmentado.
+          const seg = el.querySelector(".adm-bar-seg");
+          const over = Math.max(el.clientWidth ? el.scrollWidth - el.clientWidth : 0, seg ? seg.scrollWidth - seg.clientWidth : 0);
+          if (over > 1) { flip.current = { width, over }; return true; }
+          return false;
+        }
+        return width < flip.current.width + flip.current.over + 8;
+      });
+    };
+    check();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
+    ro?.observe(bar);
+    return () => ro?.disconnect();
+  }, [off, compact, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  return compact;
+}
+
 // ── Piezas ─────────────────────────────────────────────────────────────────
 function PeriodControl() {
   const { t, lang } = useLang();
   const { period, from, to, setPeriod, setRange } = usePeriodFilter();
   const custom = period === "range";
-  // Si el segmentado no cabe entero (escritorio estrecho), se desplaza por
-  // dentro: el activo se trae a la vista y la clase `scrolls` pone el degradado.
-  const segRef = useRef(null);
-  const [scrolls, setScrolls] = useState(false);
-  useEffect(() => {
-    const el = segRef.current;
-    if (!el) return undefined;
-    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
-    check();
-    el.querySelector("button.on")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [period, custom]);
   // Con un período de la lista, el rango se lee en corto («1 nov – 15 nov»);
   // pulsarlo pasa a «Rango» y abre las dos fechas.
   const short = (s) => {
@@ -256,7 +297,7 @@ function PeriodControl() {
   };
   return (
     <>
-      <div className={`adm-bar-seg ${scrolls ? "scrolls" : ""}`} ref={segRef} role="group" aria-label={t("adm.bar.period")}>
+      <div className="adm-bar-seg" role="group" aria-label={t("adm.bar.period")}>
         {PERIODS.map((p) => (
           // `{ explicit: true }`: aquí el período lo elige una PERSONA, así que
           // queda marcado y el panel no se lo vuelve a cambiar por debajo
@@ -266,8 +307,10 @@ function PeriodControl() {
           </button>
         ))}
       </div>
-      {/* Teléfono: los ocho períodos no caben como píldoras sin ocupar dos filas
-          pegajosas; ahí el mismo control es un desplegable (responsive.css). */}
+      {/* Cuando las píldoras no caben (el menú lateral abierto a 1280 px o menos,
+          o «Rango» con sus dos fechas) el MISMO control pasa a desplegable: la
+          barra lo decide midiendo (useFits) y pone `.is-compact` (filter-bar.css).
+          Nunca se recorta un período. */}
       <label className="adm-bar-period-sel">
         <select value={period} onChange={(e) => setPeriod(e.target.value, { explicit: true })} aria-label={t("adm.bar.period")} title={t("adm.bar.period")}>
           {PERIODS.map((p) => <option key={p} value={p}>{t(`adm.ex.per.${p}`)}</option>)}
@@ -448,19 +491,58 @@ function ExportGroup({ me, storeScoped }) {
  * panel, que usa el buscador para llevar a cada resultado: es opcional porque
  * hoy AdminShell todavía no lo baja hasta aquí — sin él OmniSearch navega por
  * la URL (ver su cabecera).
+ *
+ * F3 (5-dic-2026) — dos reglas del dueño:
+ *   · Escritorio y tableta: el período es SIEMPRE visible y nunca se recorta.
+ *     Si las píldoras no caben (menú lateral abierto a 1280 px o menos, «Rango»
+ *     con sus dos fechas), se vuelve un desplegable (`.is-compact`, useFits).
+ *   · Celular (≤ 768 px): como mucho DOS filas antes del contenido — la
+ *     cabecera y esta barra, que lleva solo el buscador y un botón «Filtros».
+ *     El botón abre un Drawer con tienda, período, rango y exportar
+ *     (ui/FilterBar), y su texto resume lo elegido.
  */
 export default function GlobalFilterBar({ tab, me, barRef, go = null }) {
   const { t } = useLang();
   const { notice } = usePeriodNotice();
+  const sf = useStoreFilter(me);
+  const per = usePeriodFilter();
   const opts = barOptionsFor(tab);
+  const phone = useMedia("(max-width: 768px)");
+  const [open, setOpen] = useState(false);
+  const filtersRef = useRef(null);
+  const compact = useFits(filtersRef, phone || !opts.period, [tab, opts.store, per.period]);
+  useEffect(() => { if (!phone) setOpen(false); }, [phone]);
   // El aviso solo tiene sentido donde se ve el período, y va DENTRO de la barra
   // para que el alto que mide AdminShell (--adm-bar-h) lo incluya y no tape el
   // principio de la pantalla. `data-notice` deja que la barra envuelva a dos
   // filas en escritorio (empty-period.css), que normalmente es de una sola.
   const showNotice = Boolean(opts.period && notice);
+  const hasFilters = opts.store || opts.period || opts.export;
+
+  if (phone) {
+    const parts = [opts.store ? (sf.isAll ? t("adm.theme.allStores") : sf.isWeb ? t("adm.theme.online") : sf.store?.code || sf.store?.name) : null, opts.period ? t(`adm.ex.per.${per.period}`) : null].filter(Boolean);
+    return (
+      <div className="adm-bar adm-bar-phone adm-noprint" ref={barRef} role="region" aria-label={t("adm.bar.aria")} data-tab={tab} data-notice={showNotice ? "1" : undefined}>
+        <span className="adm-bar-item adm-bar-search"><OmniSearch me={me} go={go} /></span>
+        {hasFilters && (
+          <button type="button" className="adm-bar-filters-btn" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} title={parts.join(" · ") || undefined}>
+            <Icon name="filter" size={15} />
+            <span className="adm-bar-filters-txt">{t("adm.shell.filters")}</span>
+            {parts.length ? <small className="adm-bar-filters-sum">{parts.join(" · ")}</small> : null}
+          </button>
+        )}
+        {showNotice && <AutoNotice />}
+        <Drawer open={open} onClose={() => setOpen(false)} title={t("adm.shell.filtersTitle")} width={420}
+          footer={<button type="button" className="ux-btn primary" onClick={() => setOpen(false)}>{t("adm.shell.filtersDone")}</button>}>
+          <FilterBar me={me} scope={[opts.store && "store", opts.period && "period"].filter(Boolean)} className="adm-bar-drawer" />
+          {opts.export && <div className="adm-bar-drawer-export"><ExportGroup me={me} storeScoped={opts.store} /></div>}
+        </Drawer>
+      </div>
+    );
+  }
   return (
-    <div className="adm-bar adm-noprint" ref={barRef} role="region" aria-label={t("adm.bar.aria")} data-tab={tab} data-notice={showNotice ? "1" : undefined}>
-      <div className="adm-bar-filters">
+    <div className={`adm-bar adm-noprint ${compact ? "is-compact" : ""}`} ref={barRef} role="region" aria-label={t("adm.bar.aria")} data-tab={tab} data-notice={showNotice ? "1" : undefined}>
+      <div className="adm-bar-filters" ref={filtersRef}>
         {/* Primero el buscador, y en todas las pestañas: es lo único que está
             SIEMPRE, así que es lo que ancla la barra y lo que el operador
             aprende a buscar con los ojos. */}

@@ -14,7 +14,7 @@ import { listSellers } from "./sellers";
 import { profilesByUser } from "./staff-profile-data";
 import { isEnabled, loadCostToggles, loadDefaultCommissionPct, type CostToggleRow } from "./store-cost-toggle";
 import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
-import { allocateShared, monthlyCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type TaxCategory } from "./store-costs";
+import { allocateShared, breakEvenCents, monthlyCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type TaxCategory } from "./store-costs";
 import { tenant } from "./tenant";
 import { perSaleFor, perSaleVerdict, PER_SALE_KEY_PREFIX } from "./store-per-sale";
 import { addParts, emptyParts, gatewayOf, orderParts, percentRulesOf, waterfallDollars, type Waterfall, type WaterfallParts } from "./finance-waterfall";
@@ -613,6 +613,11 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
  * T18: the single account of one or more entity-months, in dollars: the orders' cascade (lib/finance-waterfall.ts)
  * plus the month's manual variable items and the fixed costs (shared share included).
  */
+/** The owner's percentage rules (Reserva para devoluciones…) of some entity months, in cents: what the cascade counts as variable and the statement's own contribution leaves out. */
+export function percentRulesCents(parts: ReadonlyArray<Pick<EntityMonth, "wf">>): number {
+  return parts.reduce((s, e) => s + (e.wf?.percent_rules ?? []).reduce((a, r) => a + r.cents, 0), 0);
+}
+
 export function entityWaterfall(parts: readonly EntityMonth[]): Waterfall {
   const sum = parts.reduce((a, e) => addParts(a, e.wf ?? emptyParts()), emptyParts());
   const manual = parts.reduce((s, e) => s + bucketSum(e, "variable"), 0);
@@ -732,7 +737,6 @@ export function statementOf(parts: readonly EntityMonth[]): Statement {
   const operating_income = gross_profit - opex.total;
   const gross_contribution = revenue - cogs.total - opex.card_fees - opex.commissions;
   const contribution = gross_contribution - variableItems;
-  const cm = revenue > 0 ? contribution / revenue : null;
   return {
     revenue: { pos, web, shipping, total: revenue },
     sales_tax: tax,
@@ -753,8 +757,9 @@ export function statementOf(parts: readonly EntityMonth[]): Statement {
       fixed_total: fixed,
       variable_items: variableItems,
       per_sale_items: cogs.per_sale,
-      // The break-even uses the UNROUNDED fraction (docs/CONTABILIDAD.md §0).
-      break_even: cm && cm > 0 ? Math.round(fixed / cm) : null,
+      // The ONE break-even of the panel (store-costs.ts breakEvenCents: fixed ÷ the UNROUNDED contribution margin, docs/CONTABILIDAD.md §0),
+      // on the CASCADE's contribution (T18 line 7): the statement's own `contribution` above less the percentage rules (reserva…).
+      break_even: breakEvenCents(fixed, contribution - percentRulesCents(parts), revenue),
     },
     pct: {
       gross_margin: pct1(gross_profit, revenue),

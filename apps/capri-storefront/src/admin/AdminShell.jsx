@@ -2,6 +2,12 @@
 // (contraíble en escritorio, cajón "hamburguesa" en móvil), barra superior con
 // buscador global, idioma y sesión, y el área de trabajo. Las secciones son
 // claves (`adm.tab.*`) y el diccionario pone las palabras.
+//
+// F3 (5-dic-2026): UN solo selector de tienda (la píldora de la cabecera solo sale
+// donde la barra de filtros no tiene el suyo) y UN solo buscador por pantalla (el
+// de precios — `find` — solo en Productos y precios y Costos: AdminDashboard pasa
+// `null` en el resto). Pie del menú con «Resumen del día» (`onWelcome`) para volver
+// a abrir la bienvenida, que sale una vez al día. Detalle y capturas: docs-panel/SHELL.md.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { TENANT } from "../config/tenant.js";
@@ -9,11 +15,13 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import AdminErrorBoundary from "./AdminErrorBoundary.jsx";
 import { COLOR_MODES, themeVars, useColorMode, useStoreTheme } from "./useStoreTheme.js";
-import GlobalFilterBar, { ExportRegistry } from "./GlobalFilterBar.jsx";
+import GlobalFilterBar, { ExportRegistry, barOptionsFor } from "./GlobalFilterBar.jsx";
 import "./admin-theme.css";
 // Capa final de tableta y celular (objetivos táctiles, cabecera y barra compactas): va la última.
 import "./polish.css";
 import "./responsive.css";
+// F3: barra de filtros sin recortes, filtros del celular en un Drawer y menú sin truncar. La última de todas.
+import "./shell-f3.css";
 
 /**
  * Secciones del panel en grupos pequeños, por tarea: cada grupo es un submenú
@@ -26,6 +34,8 @@ export const NAV_GROUPS = [
     { key: "exec", icon: "dashboard" },
     { key: "storestatus", icon: "store" },
     { key: "salesboard", icon: "sales" },
+    // FC-1: ¿cuadran el Ejecutivo, los pedidos y el libro? Solo dueño y superadmin (este grupo no existe para los demás roles).
+    { key: "reconcile", icon: "checkCircle" },
   ] },
   { key: "stores", icon: "store", items: [
     { key: "stores", icon: "store" },
@@ -168,7 +178,7 @@ const readCollapsed = () => { try { return localStorage.getItem(NAV_KEY) === "1"
  * El cajón móvil se cierra solo al elegir sección, al pulsar Escape o al tocar
  * el fondo; en escritorio la barra recuerda si estaba contraída.
  */
-export default function AdminShell({ tab, onTab, onPrefetch, user, onLogout, goTo = null, find, onFind, badges = {}, groups = navGroupsFor(null), me = null, children }) {
+export default function AdminShell({ tab, onTab, onPrefetch, user, onLogout, goTo = null, find, onFind, onWelcome = null, badges = {}, groups = navGroupsFor(null), me = null, children }) {
   const { t, lang, toggle } = useLang();
   const [collapsedPref, setCollapsedPref] = useState(readCollapsed);
   const [tabletPref, setTabletPref] = useState(readTabletCollapsed);
@@ -380,6 +390,12 @@ export default function AdminShell({ tab, onTab, onPrefetch, user, onLogout, goT
         {nav}
         {flyout}
         <div className="adm-side-foot">
+          {onWelcome && (
+            <button type="button" className="adm-nav-item ghost adm-welcome-again" onClick={() => { onWelcome(); setDrawer(false); }} title={t("adm.shell.welcome.reopenTitle")}>
+              <span className="adm-nav-ico"><Icon name="sparkles" size={19} /></span>
+              <span className="adm-nav-txt">{t("adm.shell.welcome.reopen")}</span>
+            </button>
+          )}
           <Link to="/" className="adm-nav-item ghost" title={collapsed ? t("adm.viewStore") : undefined}>
             <span className="adm-nav-ico"><Icon name="store" size={19} /></span>
             <span className="adm-nav-txt">{t("adm.viewStore")}</span>
@@ -402,10 +418,14 @@ export default function AdminShell({ tab, onTab, onPrefetch, user, onLogout, goT
             {/* Solo dueño y superadmin: un vendedor o un encargado no administran el panel. */}
             {me?.is_admin !== false && <em className="adm-badge">ADMIN</em>}
             {/* Dónde estoy: punto del color de la tienda + su nombre, siempre visible. */}
-            <span className="adm-store-pill" title={`${t("adm.theme.current")}: ${storeLabel}`} aria-label={`${t("adm.theme.current")}: ${storeLabel}`}>
-              <i className="adm-store-dot" aria-hidden="true" style={dotStyle} />
-              <span className="adm-store-pill-txt">{storeLabel}</span>
-            </span>
+            {/* F3: UN solo selector de tienda. Donde la barra de filtros ya lo trae, la
+                píldora sobra; se queda solo donde no hay otro (equipo, perfil, POS…). */}
+            {!barOptionsFor(tab).store && (
+              <span className="adm-store-pill" title={`${t("adm.theme.current")}: ${storeLabel}`} aria-label={`${t("adm.theme.current")}: ${storeLabel}`}>
+                <i className="adm-store-dot" aria-hidden="true" style={dotStyle} />
+                <span className="adm-store-pill-txt">{storeLabel}</span>
+              </span>
+            )}
           </div>
           {find !== null && <label className="adm-find" title={t("adm.findPriceTitle")}>
             <Icon name="search" size={16} />

@@ -24,7 +24,7 @@ import { useLazySalePanel } from "./ui/useLazySalePanel.jsx";
 import { todayYmd, daysAgoYmd } from "./ui/dates.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { webStoreLabel } from "./useStoreTheme.js";
-import WelcomeBriefing, { briefingShown } from "./WelcomeBriefing.jsx";
+import WelcomeBriefing, { briefingShown, markBriefingShown } from "./WelcomeBriefing.jsx";
 import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
 import { TENANT } from "../config/tenant.js";
@@ -54,6 +54,7 @@ const TAB_IMPORTS = {
   offreq: () => import("./OfflineRequests.jsx"),
   promotions: () => import("./Promotions.jsx"),
   salesboard: () => import("./SalesBoard.jsx"),
+  reconcile: () => import("./Reconcile.jsx"),
   storestatus: () => import("./StoreStatus.jsx"),
   mysales: () => import("./MySales.jsx"),
   cash: () => import("./PosCash.jsx"),
@@ -93,6 +94,7 @@ const OperationLog = lazy(TAB_IMPORTS.oplog);
 const OfflineRequests = lazy(TAB_IMPORTS.offreq);
 const Promotions = lazy(TAB_IMPORTS.promotions);
 const SalesBoard = lazy(TAB_IMPORTS.salesboard);
+const Reconcile = lazy(TAB_IMPORTS.reconcile);
 const StoreStatus = lazy(TAB_IMPORTS.storestatus);
 const MySales = lazy(TAB_IMPORTS.mysales);
 const PosCash = lazy(TAB_IMPORTS.cash);
@@ -658,6 +660,9 @@ function navFromUrl(tabs) {
   return { tab: tabs.includes(want) ? want : tabs.includes("exec") ? "exec" : tabs[0], params, n: 0 };
 }
 
+/** El buscador de precios de la cabecera solo tiene sentido donde se editan precios (F3: uno solo por pantalla). */
+const FIND_TABS = ["products", "costs"];
+
 export default function AdminDashboard({ user, onLogout, me = null }) {
   // Tras el primer pintado, las pestañas de trabajo del rol bajan en segundo plano.
   const { t } = useLang();
@@ -671,7 +676,10 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
   const [find, setFind] = useState("");
   const [sellers, setSellers] = useState([]);
   const demo = isDemoLogin();
-  const [showBriefing, setShowBriefing] = useState(() => !demo && me && !briefingShown());
+  // La bienvenida sale UNA vez al día por persona (WelcomeBriefing.briefingShown); el botón del pie del menú la vuelve a abrir.
+  const who = me?.id || me?.email || user || "";
+  const [showBriefing, setShowBriefing] = useState(() => !demo && Boolean(me) && !briefingShown(who));
+  useEffect(() => { if (showBriefing) markBriefingShown(who); }, [showBriefing, who]);
   useEffect(() => { if (demo) ensureSeed(); }, [demo]);
   const loadSellers = () => { if (demo || restricted) return; fetchSellers().then((r) => setSellers(r?.sellers ?? [])).catch(() => {}); };
   useEffect(loadSellers, [demo]);
@@ -737,7 +745,7 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
   const onSub = (sub) => setNav((n) => ({ ...n, params: { ...n.params, sub } }));
 
   return (
-    <AdminShell tab={tab} onTab={(k) => go(k)} onPrefetch={prefetchTab} user={user} onLogout={onLogout} goTo={go} find={restricted ? null : find} onFind={onFind} groups={groups} me={me} badges={Object.keys(badges).length ? badges : undefined}>
+    <AdminShell tab={tab} onTab={(k) => go(k)} onPrefetch={prefetchTab} user={user} onLogout={onLogout} goTo={go} find={restricted || !FIND_TABS.includes(tab) ? null : find} onFind={onFind} onWelcome={demo || !me ? null : () => setShowBriefing(true)} groups={groups} me={me} badges={Object.keys(badges).length ? badges : undefined}>
       {showBriefing && <WelcomeBriefing me={me} go={go} onDone={() => setShowBriefing(false)} />}
       <Suspense fallback={<TabFallback />}>
       {tab === "exec" && (
@@ -767,6 +775,7 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "offreq" && <OfflineRequests />}
       {tab === "promotions" && <Promotions />}
       {tab === "salesboard" && <SalesBoard go={go} tabs={tabs} me={me} />}
+      {tab === "reconcile" && <Reconcile me={me} />}
       {tab === "storestatus" && <StoreStatus key={`storestatus-${nav.n}`} go={go} tabs={tabs} me={me} />}
       {tab === "mysales" && <MySales go={go} me={me} openSale={salePanel.open} />}
       {tab === "pendingbalances" && <PendingBalances me={me} go={go} openSale={salePanel.open} />}

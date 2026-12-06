@@ -248,3 +248,8 @@
   .so-wrap, .so-wrap.compact { max-height: none; overflow: visible; }
   .ex-kpis { grid-template-columns: repeat(5, 1fr); }
 }
+
+/* F3: las secciones del Ejecutivo (ui/Section) van en una columna con aire entre ellas. */
+.ex-secs { display: grid; gap: var(--adm-sp-4, 16px); margin-top: var(--adm-sp-4, 16px); }
+.ex-secs > div { min-width: 0; }
+.ux-kpi-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--adm-gold-ink, var(--adm-muted)); font-weight: 700; }

@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { bucketSum, entityWaterfall, loadLedger, type LoadedLedger } from "./financial-statement";
+import { bucketSum, entityWaterfall, loadLedger, percentRulesCents, type LoadedLedger } from "./financial-statement";
 import { frameCostsLoaded } from "./frame-cost";
 import { lensCellCostsKnown } from "./lens-cost";
 import { costSourcesMissing } from "./sales-insights";
@@ -100,6 +100,8 @@ export function monthPnlOf(loaded: Pick<LoadedLedger, "ledger" | "shownStores" |
       variable_manual: e ? bucketSum(e, "variable") : 0,
       fixed: e ? bucketSum(e, "fixed") : 0,
       shared: e ? bucketSum(e, "shared") : 0,
+      // Only the break-even reads them (FC-3: the cascade's contribution margin, like the Estado mensual).
+      percent_rules: e ? percentRulesCents([e]) : 0,
     });
     const pct = (s as { settlement_pct?: number | null }).settlement_pct ?? null;
     return {
@@ -125,6 +127,7 @@ export function monthPnlOf(loaded: Pick<LoadedLedger, "ledger" | "shownStores" |
       variable_manual: sum("variable_manual"),
       fixed: sum("fixed"),
       shared: sum("shared"),
+      percent_rules: percentRulesCents(shown),
     })
   );
   const totalWithWaterfall = { ...total, waterfall: entityWaterfall(shown) };

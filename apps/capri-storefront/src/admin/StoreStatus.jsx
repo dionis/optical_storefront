@@ -1,99 +1,87 @@
-// Dónde se usa: pestaña «Estado de tienda» de /admin — la visión general de UNA
-// tienda ahora mismo, para el dueño, los superadmin (cualquier tienda) y el
+// Dónde se usa: pestaña «Estado de tienda» de /admin — la visión general de las
+// tiendas AHORA MISMO, para el dueño, los superadmin (cualquier tienda) y el
 // supervisor y el encargado (las suyas; arrancan aquí). Ventas de hoy contra
 // ayer, semana y mes; quién vende; cada punto de venta con su caja; lo que
 // espera a alguien; las últimas ventas y los avisos. Solo lectura: cada
 // acción vive en su pestaña y aquí se llega con un clic. Backend:
-// GET /admin/store-status (lib/store-status.ts). La tienda la fija el filtro
-// global del panel (StoreFilter → ?store=); con «Todas» o la online, la primera
-// de las suyas, y se dice cuál.
+// GET /admin/store-status (lib/store-status.ts), que responde UNA tienda por llamada.
 //
-// UNA vista (fit.css): barra de filtros + exportar arriba, tira de KPI y los
-// bloques como acordeones con resumen en la cabecera; las tablas se desplazan
-// por dentro (.acc-scroll). Exporta TODO como reporte formal (ReportDoc.jsx):
-// PDF apaisado con cabecera en el color de la tienda, KPI, resúmenes y las
-// tablas; Excel con hoja «Resumen» + una por bloque; CSV con el resumen arriba
-// y las ventas recientes debajo.
+// F3 (5-dic-2026) — obedece el filtro global de tienda:
+//   · una tienda elegida → su estado, con PageHeader + KpiRow (5 y «Ver más»);
+//   · «Todas las tiendas» (o la online, que no tiene cajas) → UN bloque por tienda
+//     visible para quien mira, cada uno con su propia lectura (useAdminQuery, en
+//     paralelo). Antes enseñaba solo la primera y lo decía en una nota.
+// Sin ceros mientras carga (Skeleton), el dato anterior atenuado al cambiar de
+// tienda, error con «Reintentar» por tienda. Dinero con <Money>, variación con
+// <Delta>. Secciones de ui/ plegables y con el contenido montado solo al abrir.
+//
+// Exportar (barra global): reporte formal (ReportDoc.jsx) con cabecera en el color
+// de la tienda, KPI, resúmenes y las tablas; Excel con hoja «Resumen» + una por
+// bloque; CSV con el resumen arriba y las ventas recientes debajo. Es el reporte
+// de UNA tienda: con varias a la vista, los tres botones quedan apagados y un
+// aviso dice que elijas una (no se exporta «la primera» en silencio).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
-import { money, shortDate } from "./adminOrders.js";
-import { adminFetch, getSession } from "./adminApi.js";
+import { shortDate } from "./adminOrders.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { useRegisterExport } from "./GlobalFilterBar.jsx";
-import Accordion, { AccordionGroup } from "./Accordion.jsx";
 import { exportReport } from "./ReportDoc.jsx";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
+import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { fmtMoney } from "./ui/format.js";
 import "./screens.css";
 import "./fit.css";
-import HelpTip from "./HelpTip.jsx";
 
-function pctDelta(cur, prev) {
-  if (!prev) return null;
-  return Math.round(((cur - prev) / prev) * 100);
-}
 const timeOf = (iso, lang) => new Date(iso).toLocaleTimeString(lang === "en" ? "en-US" : "es", { hour: "2-digit", minute: "2-digit" });
 const ATT_TARGET = { approvals_pending: "approvals", voids_requested: "possales", ready_to_hand: "possales", register_open_long: "cash", till_without_register: "cash", no_active_till: "stores", counter_seller_inactive: "sellers" };
 const SEV_ORDER = { bad: 0, warn: 1, info: 2 };
-// Misma memoria que Accordion.jsx (adm.acc.<id>): el estado abierto se controla
-// aquí para poder abrirlos todos al imprimir y devolverlos después.
-const readOpen = (id, fallback) => { try { const v = localStorage.getItem(`adm.acc.${id}`); return v === null ? fallback : v === "1"; } catch { return fallback; } };
+const TTL = 60_000;
+const pctDelta = (cur, prev) => (!prev ? null : Math.round(((cur - prev) / prev) * 100));
 
-// Última respuesta por tienda (60 s): al volver a una tienda se pinta al
-// instante y se refresca por detrás, en vez de dejar la pantalla en «cargando».
-const RAW_CACHE = new Map();
-// Por persona de la sesión: lo de una cuenta no se ve desde la siguiente (mismo ámbito que la caché del panel).
-const who = () => { try { return getSession()?.user || ""; } catch { return ""; } };
-const CACHE = {
-  get: (id) => { const e = RAW_CACHE.get(id); return e && e.who === who() ? e : undefined; },
-  set: (id, v) => { RAW_CACHE.set(id, { ...v, who: who() }); },
-};
-const CACHE_MS = 60_000;
+/** Las tiendas de las que se enseña el estado: la elegida, o todas las físicas del alcance de quien mira. */
+function useShownStores(me) {
+  const sf = useStoreFilter(me);
+  const physical = useMemo(() => sf.stores.filter((s) => !s.online && s.id !== sf.online?.id), [sf.stores, sf.online]);
+  const ids = sf.isAll || sf.isWeb ? physical.map((s) => s.id) : [sf.storeId];
+  return { sf, ids, many: ids.length > 1 };
+}
 
 /** Props: `go`/`tabs` (navegación) y `me` (GET /admin/team/me) para el filtro de tienda. */
 export default function StoreStatus({ go, tabs = [], me }) {
+  const { t } = useLang();
+  const { sf, ids, many } = useShownStores(me);
+  // Con varias tiendas a la vista no hay UN reporte que exportar: barra apagada (un solo useRegisterExport activo por pantalla).
+  useRegisterExport(null);
+  if (!ids.length) return <div className="adm-section"><EmptyState icon="store" title={t("adm.pos.noStores")} /></div>;
+  if (!many) return <div className="adm-section ss"><StoreStatusOne id={ids[0]} go={go} tabs={tabs} me={me} solo /></div>;
+  return (
+    <div className="adm-section ss ss-many">
+      <PageHeader title={t("adm.tab.storestatus")} subtitle={t("adm.ss.sub")} help={{ topic: "storestatus.what" }}
+        meta={<Chip label={<Icon name="store" size={12} />} value={sf.isWeb ? t("adm.ss.webNote") : t("adm.theme.allStores")} />} />
+      <p className="ss-export-note adm-noprint"><Icon name="info" size={13} /> {t("adm.ss.manyNote")}</p>
+      <div className="ss-blocks">
+        {ids.map((id, i) => <StoreStatusOne key={id} id={id} go={go} tabs={tabs} me={me} first={i === 0} />)}
+      </div>
+    </div>
+  );
+}
+
+/** El estado de UNA tienda. `solo`: es la única a la vista (lleva cabecera de pantalla y exporta). */
+function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
   const { t, lang } = useLang();
-  const { storeId: globalId, isAll, isWeb, setStoreId, store: globalStore, stores: allStores } = useStoreFilter(me);
-  const storeId = isAll || isWeb ? "" : globalId;
-  const [data, setData] = useState(() => CACHE.get(storeId)?.data || null);
-  const [state, setState] = useState("loading");
-  const [openMap, setOpenMap] = useState({});
-  const bodyRef = useRef(null);
+  const { setStoreId, store: globalStore, stores: allStores } = useStoreFilter(me);
+  const q = useAdminQuery("/admin/store-status", { params: { store: id }, ttl: TTL });
+  const data = q.data || null;
+  const s = data?.status;
+  // La tienda elegida ya no está en su alcance: el filtro vuelve a «Todas».
+  useEffect(() => { if (solo && id && (q.error?.reason === "store_not_found" || q.error?.reason === "forbidden_store")) setStoreId(null); }, [solo, id, q.error]); // eslint-disable-line react-hooks/exhaustive-deps
   const can = (tab) => tabs.includes(tab);
   const link = (tab, params) => (go && can(tab) ? () => go(tab, params) : undefined);
-
-  // Solo la última petición pinta: al cambiar de tienda deprisa, la respuesta
-  // lenta de la anterior no debe pisar la pantalla (se guarda en caché igual).
-  const seqRef = useRef(0);
-  // De qué tienda es lo que hay en pantalla: al cambiar a otra sin dato guardado
-  // se vacía (las cifras de la anterior no pueden pasar por las de la nueva).
-  const shownFor = useRef(storeId);
-  const load = (id = storeId, { force = false } = {}) => {
-    const seq = ++seqRef.current;
-    const hit = CACHE.get(id);
-    if (hit) { setData(hit.data); shownFor.current = id; }
-    else if (shownFor.current !== id) { setData(null); shownFor.current = id; }
-    if (hit && !force && Date.now() - hit.at < CACHE_MS) { setState("ok"); return; }
-    setState("loading");
-    adminFetch("/admin/store-status", { query: id ? { store: id } : {} })
-      .then((r) => {
-        CACHE.set(id, { data: r, at: Date.now() });
-        if (seq !== seqRef.current) return;
-        setData(r); setState("ok"); shownFor.current = id;
-      })
-      .catch((e) => {
-        if (seq !== seqRef.current) return;
-        // La tienda elegida ya no está en su alcance: el filtro vuelve a «Todas» y se carga la primera.
-        if (id && (e?.reason === "store_not_found" || e?.reason === "forbidden_store")) { setStoreId(null); load(""); return; }
-        setState("error");
-      });
-  };
-  useEffect(() => { load(storeId); }, [storeId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const m = (v) => money(v, "usd", lang);
-  const s = data?.status;
-  const storeLabel = s ? `${s.store.code} · ${s.store.name}` : "";
+  const [openMap, setOpenMap] = useState({});
+  const bodyRef = useRef(null);
+  const m = (v) => fmtMoney(v, { lang });
 
   // Datos derivados, calculados una vez por respuesta.
   const d = useMemo(() => {
@@ -119,27 +107,27 @@ export default function StoreStatus({ go, tabs = [], me }) {
     return { attention, sev, openRegisters, activeTills, cashExpected, pendingN, sellersActive, sellersToday, sellersCount, recentTotal, urgent, dToday: pctDelta(s.today.total, s.yesterday.total) };
   }, [s]);
 
-  // Cabeceras que ordenan (useSortable.js); los acordeones se pintan más abajo. Antes de los
-  // `return` tempranos porque son hooks. La tabla de pendientes mezcla contadores y ventas listas: no se ordena.
+  // Cabeceras que ordenan (useSortable.js). Antes de los `return` tempranos porque son hooks.
   const tillsSorted = useSortable(s?.tills || [], { id: "ss-tills", getters: { sellers: (x) => x.sellers.length, status: (x) => (!x.is_active ? 0 : x.register ? 2 : 1), opened: (x) => x.register?.opened_at || null, opening: (x) => x.register?.opening ?? null, expected: (x) => x.register?.expected ?? null } });
   const sellersSorted = useSortable(s?.sellers || [], { id: "ss-sellers", defaultKey: "today_total", defaultDir: "desc", getters: { kind: (v) => (v.has_user ? 1 : 0) } });
   const recentSorted = useSortable(s?.recent || [], { id: "ss-recent", defaultKey: "created_at", defaultDir: "desc", getters: { status: (r) => (r.status === "voided" ? 2 : r.delivered ? 1 : 0) } });
   const sth = (sorted, col, label, align = "") => <SortTh col={col} sort={sorted.sort} onSort={sorted.toggle} align={align}>{label}</SortTh>;
-  // El reporte (PDF / Excel / CSV) sale por la barra global del panel; `report`
-  // se define más abajo (necesita los datos), así que se lee por ref al pulsar.
+
+  // El reporte sale por la barra global SOLO cuando esta es la única tienda a la vista (ver StoreStatus).
   const reportRef = useRef(null);
   const run = (kind) => () => { if (reportRef.current) exportReport(kind, reportRef.current()); };
   // `audiences`: este reporte sale de ReportDoc, así que la barra puede ofrecer
   // las dos versiones (la del dueño y la de compartir, sin costos ni saldos).
-  useRegisterExport(s ? { pdf: run("pdf"), xlsx: run("xlsx"), csv: run("csv"), audiences: true, label: t("adm.tab.storestatus") } : null);
+  useRegisterExport(solo && s ? { pdf: run("pdf"), xlsx: run("xlsx"), csv: run("csv"), audiences: true, label: t("adm.tab.storestatus") } : null);
 
-  if (state === "loading" && !data) return <div className="adm-section"><div className="adm-src-note loading">{t("adm.ord.loading")}</div></div>;
-  if (state === "error" && !data) {
-    return <div className="adm-section"><div className="adm-demo-banner">{t("adm.ss.loadFailed")}</div><button className="btn-sm" onClick={() => load(storeId, { force: true })}>{t("adm.ss.retry")}</button></div>;
-  }
-  if (!s) return <div className="adm-section"><div className="adm-empty"><Icon name="store" size={36} /><b>{t("adm.pos.noStores")}</b></div></div>;
+  const retry = () => q.retry();
+  if (q.loading) return <div className="ss-one"><PageHeaderOrTitle solo={solo} t={t} label="" /><Skeleton kind="kpi" count={5} /><Skeleton kind="row" rows={3} /></div>;
+  if (q.status === "error") return <div className="ss-one"><PageHeaderOrTitle solo={solo} t={t} label="" /><ErrorState error={q.error} onRetry={retry} title={t("adm.ss.loadFailed")} /></div>;
+  if (!s) return <div className="ss-one"><EmptyState icon="store" title={t("adm.pos.noStores")} /></div>;
 
   const p = s.pending;
+  const dim = q.dim;
+  const storeLabel = `${s.store.code} · ${s.store.name}`;
   const stamp = new Date().toISOString().slice(0, 10);
   const fileBase = `${t("adm.fit.ss.exportName")}-${s.store.code}-${stamp}`;
   const sevText = (tone) => t(`adm.fit.ss.sev.${tone}`);
@@ -148,7 +136,6 @@ export default function StoreStatus({ go, tabs = [], me }) {
   const tillStatus = (x) => (!x.is_active ? t("adm.stores.tills.status.inactive") : x.register ? t("adm.fit.ss.open") : t("adm.my.cashClosed"));
   const sellerKind = (v) => (v.has_user ? t("adm.sel.counterUser") : t("adm.ss.referralOnly"));
   const saleStatus = (r) => (r.status === "voided" ? t("adm.my.voided") : r.delivered ? t("adm.my.delivered") : t("adm.fit.ss.status.completed"));
-
   // Columnas compartidas por tablas, Excel y CSV.
   // `sortKey` es la columna por la que ordena la cabecera en pantalla (recentSorted).
   const recentCols = [
@@ -222,108 +209,76 @@ export default function StoreStatus({ go, tabs = [], me }) {
   };
   reportRef.current = report;
 
-  const kpi = (key, { label, value, note, tone, onClick, hero, on }) => (
-    <button type="button" key={key} className={`adm-fit-kpi ${hero ? "hero" : ""} ${on ? "on" : ""}`} onClick={onClick} disabled={!onClick}>
-      <small>{label}</small><b>{value}</b>{note && <i className={tone || ""}>{note}</i>}
-    </button>
-  );
-  // Acordeones controlados: lo recordado (localStorage) o el valor por defecto; al imprimir, todos abiertos.
-  const openIf = (id, fallback = false) => openMap[id] ?? readOpen(id, fallback);
-  const toggled = (id) => (o) => setOpenMap((prev) => ({ ...prev, [id]: o }));
+  // Las tarjetas: hoy, semana y mes con su variación; después lo que espera a alguien. Cinco a la vista, el resto tras «Ver más».
+  const period = (key, label, extra = {}) => ({ key, label, value: <Money v={s[key].total} dim={dim} />, onClick: link("salesboard"), hint: `${s[key].count} ${t("adm.scr.count")} · ${t("adm.fit.ss.avg", { v: m(s[key].avg_ticket) })}`, ...extra });
+  const count = (key, label, n, onClick, extra = {}) => ({ key, label, value: <span>{n}</span>, tone: n > 0 ? "warn" : undefined, onClick, ...extra });
+  const items = [
+    period("today", t("adm.my.today"), { delta: d.dToday !== null ? <Delta v={d.dToday} kind="pct" dim={dim} /> : undefined }),
+    period("week", t("adm.my.week")),
+    period("month", t("adm.my.month")),
+    count("balance", t("adm.ss.pend.balance"), p.with_balance.count, link("possales"), { hint: p.with_balance.count > 0 ? m(p.with_balance.amount) : undefined }),
+    count("approvals", t("adm.ss.pend.approvals"), p.approvals, link("approvals")),
+    count("voids", t("adm.ss.pend.voids"), p.voids, link("possales")),
+    count("ready", t("adm.ss.pend.ready"), p.ready.length, link("possales")),
+    count("insurance", t("adm.ss.pend.insurance"), p.insurance_claims, link("possales"), { hint: p.insurance_claims > 0 ? m(s.insurance_due) : undefined }),
+  ];
+  // Secciones plegables con el contenido montado solo al abrir; lo urgente arranca abierto.
+  const initial = { "ss-alerts": true, "ss-tills": d.urgent === "tills", "ss-pending": d.urgent === "pending" };
+  const open = (sid) => openMap[sid] ?? initial[sid] ?? false;
+  const toggled = (sid) => (o) => setOpenMap((prev) => ({ ...prev, [sid]: o }));
+  const pills = (list) => list.filter(Boolean).map((x, i) => <Chip key={i} label={x.label} value={x.value} />);
+  const sec = (sid, props, children) => <Section collapsible open={open(sid)} onToggle={toggled(sid)} {...props}>{open(sid) && children}</Section>;
 
-  return (
-    <div className={`adm-section ss adm-fit ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined} ref={bodyRef}>
-      {state === "error" && <div className="adm-demo-banner" role="alert">{t("adm.ss.loadFailed")} <button type="button" className="btn-sm" onClick={() => load(storeId, { force: true })}>{t("adm.ss.retry")}</button></div>}
-      <div className="adm-fit-bar">
-        <div className="adm-fit-title">
-          <h2>{t("adm.tab.storestatus")}<HelpTip topic="storestatus.what" size={16} /></h2>
-          <p className="adm-fit-sub">{t("adm.ss.sub")}</p>
-        </div>
-        {/* La tienda y el reporte (PDF/Excel/CSV) van en la barra de filtros global del panel. */}
-        <div className="adm-fit-tools adm-noprint">
-          {/* Con «Todas» o la online se enseña la primera tienda: se dice cuál. */}
-          {(!globalStore || globalStore.id !== s.store.id) && (
-            <span className="scr-store-note" title={data.stores.length > 1 ? t("adm.scr.storeHint") : undefined}>
-              <Icon name="store" size={12} /> {t("adm.scr.storeShown", { store: storeLabel })}
-            </span>
-          )}
-          <button type="button" className="btn-xs" onClick={() => load(storeId, { force: true })} disabled={state === "loading"} aria-label={t("adm.my.refresh")} title={t("adm.my.refresh")}><Icon name="refresh" size={13} /></button>
-        </div>
-      </div>
+  const body = (
+    <div className={dim ? "ux-dim" : undefined} aria-busy={q.refreshing || undefined}>
+      {q.stale && <ErrorState stale compact onRetry={retry} />}
+      <KpiRow items={items} dim={dim} label={storeLabel} />
+      <div className="ss-secs">
+        {sec("ss-alerts", { title: t("adm.fit.ss.alerts"), subtitle: t("adm.fit.ss.alertsSub"), icon: "alert", summary: d.attention.length ? pills([d.sev.bad ? { label: t("adm.fit.ss.pill.bad"), value: d.sev.bad } : null, d.sev.warn ? { label: t("adm.fit.ss.pill.warn"), value: d.sev.warn } : null, d.sev.info ? { label: t("adm.fit.ss.pill.info"), value: d.sev.info } : null]) : <Chip value={t("adm.fit.ss.pill.none")} /> },
+          d.attention.length === 0 ? <div className="ss-allgood"><Icon name="checkCircle" size={16} /> {t("adm.ss.allGood")}</div> : (
+            <div className="adm-fit-alerts">
+              {d.attention.map((a, i) => {
+                const onClick = link(ATT_TARGET[a.kind]);
+                return (
+                  <button type="button" key={`${a.kind}-${a.ref || i}`} className={`ss-alert ${a.tone}`} onClick={onClick} disabled={!onClick}>
+                    <Icon name={a.tone === "info" ? "info" : "alert"} size={14} />
+                    <span>{attText(a)}</span>
+                    {onClick && <Icon name="chevronRight" size={14} />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
 
-      <div className="adm-fit-kpis">
-        {kpi("today", { hero: true, label: t("adm.my.today"), value: m(s.today.total), onClick: link("salesboard"),
-          note: `${d.dToday !== null ? `${d.dToday > 0 ? "+" : ""}${d.dToday}% ${t("adm.fit.ss.vs")} · ` : ""}${s.today.count} ${t("adm.scr.count")} · ${t("adm.fit.ss.avg", { v: m(s.today.avg_ticket) })}`, tone: d.dToday !== null ? (d.dToday >= 0 ? "good" : "bad") : "" })}
-        {["week", "month"].map((k) => kpi(k, { label: t(`adm.my.${k}`), value: m(s[k].total), note: `${s[k].count} ${t("adm.scr.count")} · ${t("adm.fit.ss.avg", { v: m(s[k].avg_ticket) })}`, onClick: link("salesboard") }))}
-        {kpi("approvals", { label: t("adm.ss.pend.approvals"), value: p.approvals, on: p.approvals > 0, onClick: link("approvals") })}
-        {kpi("voids", { label: t("adm.ss.pend.voids"), value: p.voids, on: p.voids > 0, onClick: link("possales") })}
-        {kpi("ready", { label: t("adm.ss.pend.ready"), value: p.ready.length, on: p.ready.length > 0, onClick: link("possales") })}
-        {kpi("balance", { label: t("adm.ss.pend.balance"), value: p.with_balance.count, note: p.with_balance.count > 0 ? m(p.with_balance.amount) : undefined, on: p.with_balance.count > 0, onClick: link("possales") })}
-        {kpi("insurance", { label: t("adm.ss.pend.insurance"), value: p.insurance_claims, note: p.insurance_claims > 0 ? m(s.insurance_due) : undefined, on: p.insurance_claims > 0, onClick: link("possales") })}
-      </div>
-
-      <div className="adm-fit-body">
-        <AccordionGroup>
-          <Accordion id="ss-alerts" icon="alert" title={t("adm.fit.ss.alerts")} subtitle={t("adm.fit.ss.alertsSub")} open={openIf("ss-alerts", true)} onToggle={toggled("ss-alerts")} badge={d.attention.length || null}
-            summary={d.attention.length ? [
-              d.sev.bad ? { label: t("adm.fit.ss.pill.bad"), value: d.sev.bad, tone: "bad", strong: true } : null,
-              d.sev.warn ? { label: t("adm.fit.ss.pill.warn"), value: d.sev.warn, tone: "warn" } : null,
-              d.sev.info ? { label: t("adm.fit.ss.pill.info"), value: d.sev.info, tone: "muted" } : null,
-            ] : [{ label: "", value: t("adm.fit.ss.pill.none"), tone: "good" }]}>
-            {d.attention.length === 0 ? <div className="adm-fit-alerts"><div className="ss-allgood"><Icon name="checkCircle" size={16} /> {t("adm.ss.allGood")}</div></div> : (
-              <div className="adm-fit-alerts">
-                {d.attention.map((a, i) => {
-                  const onClick = link(ATT_TARGET[a.kind]);
-                  return (
-                    <button type="button" key={`${a.kind}-${a.ref || i}`} className={`ss-alert ${a.tone}`} onClick={onClick} disabled={!onClick}>
-                      <Icon name={a.tone === "info" ? "info" : "alert"} size={14} />
-                      <span>{attText(a)}</span>
-                      {onClick && <Icon name="chevronRight" size={14} />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </Accordion>
-
-          <Accordion id="ss-tills" icon="receipt" title={t("adm.ss.tills")} subtitle={t("adm.ss.tillsNote", { open: d.openRegisters, active: d.activeTills })} open={openIf("ss-tills", d.urgent === "tills")} onToggle={toggled("ss-tills")}
-            right={<>{link("cash") && <button type="button" className="btn-xs" onClick={link("cash")}>{t("adm.tab.cash")} <Icon name="arrowRight" size={12} /></button>}{link("stores") && <button type="button" className="btn-xs" onClick={link("stores")}>{t("adm.ss.manageTills")} <Icon name="arrowRight" size={12} /></button>}</>}
-            summary={[
-              { label: t("adm.fit.ss.pill.open"), value: `${d.openRegisters}/${d.activeTills}`, tone: d.activeTills && !d.openRegisters ? "warn" : "" },
-              { label: t("adm.fit.ss.pill.cash"), value: m(d.cashExpected), strong: true },
-            ]}>
-            {!s.tills.length ? <div className="adm-nodata">{t("adm.stores.tills.empty")}</div> : (
-              <div className="acc-scroll dense">
-                <table className="adm-table adm-fit-table">
-                  <thead><tr>{sth(tillsSorted, "code", t("adm.fit.ss.col.till"))}{sth(tillsSorted, "sellers", t("adm.fit.ss.col.sellers"))}{sth(tillsSorted, "status", t("adm.fit.ss.col.status"))}{sth(tillsSorted, "opened", t("adm.fit.ss.col.opened"))}{sth(tillsSorted, "opening", t("adm.fit.ss.col.opening"), "r")}{sth(tillsSorted, "expected", t("adm.fit.ss.col.expected"), "r")}</tr></thead>
-                  <tbody>
-                    {tillsSorted.rows.map((x) => {
-                      const onClick = link("cash");
-                      return (
-                        <tr key={x.id} className={`${onClick ? "row-go" : ""} ${x.is_active ? "" : "off"}`} onClick={onClick} title={onClick ? t("adm.fit.ss.goCash") : undefined}>
-                          <td><b>{x.code}</b>{x.name ? ` · ${x.name}` : ""}</td>
-                          <td className="muted">{x.sellers.length ? x.sellers.map((v) => v.code).join(", ") : t("adm.ss.noSellers")}</td>
-                          <td>{!x.is_active ? <span className="adm-chip bad">{t("adm.stores.tills.status.inactive")}</span> : x.register ? <span className="adm-chip ok"><Icon name="wallet" size={11} />{t("adm.fit.ss.open")}</span> : <span className="adm-chip neutral"><Icon name="wallet" size={11} />{t("adm.my.cashClosed")}</span>}</td>
-                          <td>{x.register ? timeOf(x.register.opened_at, lang) : "—"}</td>
-                          <td className="num">{x.register ? m(x.register.opening) : "—"}</td>
-                          <td className="num"><b>{x.register ? m(x.register.expected) : "—"}</b></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Accordion>
-
-          <Accordion id="ss-pending" icon="hand" title={t("adm.fit.ss.pending")} subtitle={t("adm.fit.ss.pendingSub")} open={openIf("ss-pending", d.urgent === "pending")} onToggle={toggled("ss-pending")} badge={d.pendingN || null}
-            summary={[
-              { label: t("adm.fit.ss.pill.pending"), value: d.pendingN, tone: d.pendingN ? "warn" : "muted", strong: !!d.pendingN },
-              { label: t("adm.fit.ss.pill.ready"), value: p.ready.length },
-              { label: t("adm.fit.ss.pill.balance"), value: m(p.with_balance.amount) },
-            ]}>
+        {sec("ss-tills", { title: t("adm.ss.tills"), subtitle: t("adm.ss.tillsNote", { open: d.openRegisters, active: d.activeTills }), icon: "receipt", summary: pills([{ label: t("adm.fit.ss.pill.open"), value: `${d.openRegisters}/${d.activeTills}` }, { label: t("adm.fit.ss.pill.cash"), value: m(d.cashExpected) }]),
+          actions: <>{link("cash") && <button type="button" className="btn-xs" onClick={link("cash")}>{t("adm.tab.cash")} <Icon name="arrowRight" size={12} /></button>}{link("stores") && <button type="button" className="btn-xs" onClick={link("stores")}>{t("adm.ss.manageTills")} <Icon name="arrowRight" size={12} /></button>}</> },
+          !s.tills.length ? <EmptyState compact icon="receipt" title={t("adm.stores.tills.empty")} /> : (
             <div className="acc-scroll dense">
-              <table className="adm-table adm-fit-table">
+              <table className="adm-table adm-fit-table responsive">
+                <thead><tr>{sth(tillsSorted, "code", t("adm.fit.ss.col.till"))}{sth(tillsSorted, "sellers", t("adm.fit.ss.col.sellers"))}{sth(tillsSorted, "status", t("adm.fit.ss.col.status"))}{sth(tillsSorted, "opened", t("adm.fit.ss.col.opened"))}{sth(tillsSorted, "opening", t("adm.fit.ss.col.opening"), "r")}{sth(tillsSorted, "expected", t("adm.fit.ss.col.expected"), "r")}</tr></thead>
+                <tbody>
+                  {tillsSorted.rows.map((x) => {
+                    const onClick = link("cash");
+                    return (
+                      <tr key={x.id} className={`${onClick ? "row-go" : ""} ${x.is_active ? "" : "off"}`} onClick={onClick} title={onClick ? t("adm.fit.ss.goCash") : undefined}>
+                        <td data-label={t("adm.fit.ss.col.till")}><b>{x.code}</b>{x.name ? ` · ${x.name}` : ""}</td>
+                        <td data-label={t("adm.fit.ss.col.sellers")} className="muted">{x.sellers.length ? x.sellers.map((v) => v.code).join(", ") : t("adm.ss.noSellers")}</td>
+                        <td data-label={t("adm.fit.ss.col.status")}>{!x.is_active ? <span className="adm-chip bad">{t("adm.stores.tills.status.inactive")}</span> : x.register ? <span className="adm-chip ok"><Icon name="wallet" size={11} />{t("adm.fit.ss.open")}</span> : <span className="adm-chip neutral"><Icon name="wallet" size={11} />{t("adm.my.cashClosed")}</span>}</td>
+                        <td data-label={t("adm.fit.ss.col.opened")}>{x.register ? timeOf(x.register.opened_at, lang) : "—"}</td>
+                        <td data-label={t("adm.fit.ss.col.opening")} className="num">{x.register ? <Money v={x.register.opening} /> : "—"}</td>
+                        <td data-label={t("adm.fit.ss.col.expected")} className="num">{x.register ? <b><Money v={x.register.expected} /></b> : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ))}
+
+        {sec("ss-pending", { title: t("adm.fit.ss.pending"), subtitle: t("adm.fit.ss.pendingSub"), icon: "hand", summary: pills([{ label: t("adm.fit.ss.pill.pending"), value: d.pendingN }, { label: t("adm.fit.ss.pill.ready"), value: p.ready.length }]) },
+          <>
+            <div className="acc-scroll dense">
+              <table className="adm-table adm-fit-table responsive">
                 <thead><tr><th>{t("adm.fit.ss.col.item")}</th><th className="r">{t("adm.fit.ss.col.n")}</th><th className="r">{t("adm.fit.ss.col.amount")}</th></tr></thead>
                 <tbody>
                   {[
@@ -335,9 +290,9 @@ export default function StoreStatus({ go, tabs = [], me }) {
                     const onClick = link(x.tab);
                     return (
                       <tr key={x.k} className={onClick ? "row-go" : ""} onClick={onClick} title={onClick ? x.title : undefined}>
-                        <td><b>{t(`adm.ss.pend.${x.k}`)}</b></td>
-                        <td className="num">{x.n ? <span className="adm-chip warn">{x.n}</span> : <span className="muted">0</span>}</td>
-                        <td className="num">{x.v != null && x.n > 0 ? m(x.v) : "—"}</td>
+                        <td data-label={t("adm.fit.ss.col.item")}><b>{t(`adm.ss.pend.${x.k}`)}</b></td>
+                        <td data-label={t("adm.fit.ss.col.n")} className="num">{x.n ? <span className="adm-chip warn">{x.n}</span> : <span className="muted">{x.n}</span>}</td>
+                        <td data-label={t("adm.fit.ss.col.amount")} className="num">{x.v != null && x.n > 0 ? <Money v={x.v} /> : "—"}</td>
                       </tr>
                     );
                   })}
@@ -345,9 +300,9 @@ export default function StoreStatus({ go, tabs = [], me }) {
                     const onClick = link("possales");
                     return (
                       <tr key={r.id} className={onClick ? "row-go" : ""} onClick={onClick} title={onClick ? t("adm.fit.ss.goSales") : undefined}>
-                        <td><Icon name="hand" size={12} /> <b>{r.number}</b>{r.seller_code ? ` · ${r.seller_code}` : ""} <span className="muted">· {t(`adm.my.stage.${r.stage}`)}</span></td>
-                        <td className="num"><span className="adm-chip ok">{t("adm.ss.pend.ready")}</span></td>
-                        <td className="num">{r.balance > 0 ? t("adm.my.toCollect", { v: m(r.balance) }) : "—"}</td>
+                        <td data-label={t("adm.fit.ss.col.item")}><Icon name="hand" size={12} /> <b>{r.number}</b>{r.seller_code ? ` · ${r.seller_code}` : ""} <span className="muted">· {t(`adm.my.stage.${r.stage}`)}</span></td>
+                        <td data-label={t("adm.fit.ss.col.n")} className="num"><span className="adm-chip ok">{t("adm.ss.pend.ready")}</span></td>
+                        <td data-label={t("adm.fit.ss.col.amount")} className="num">{r.balance > 0 ? t("adm.my.toCollect", { v: m(r.balance) }) : "—"}</td>
                       </tr>
                     );
                   })}
@@ -355,67 +310,80 @@ export default function StoreStatus({ go, tabs = [], me }) {
               </table>
             </div>
             <p className="muted ss-foot">{t("adm.ss.balanceFoot", { v: m(s.balance_due) })}</p>
-          </Accordion>
+          </>)}
 
-          <Accordion id="ss-sellers" icon="sellers" title={t("adm.ss.sellersToday")} open={openIf("ss-sellers")} onToggle={toggled("ss-sellers")}
-            right={link("sellers") && <button type="button" className="btn-xs" onClick={link("sellers")}>{t("adm.tab.sellers")} <Icon name="arrowRight" size={12} /></button>}
-            summary={[
-              { label: t("adm.fit.ss.pill.sellers"), value: `${d.sellersActive}/${s.sellers.length}` },
-              { label: t("adm.fit.ss.pill.sales"), value: d.sellersCount },
-              { label: t("adm.fit.ss.pill.today"), value: m(d.sellersToday), strong: true },
-            ]}>
-            {!s.sellers.length ? <div className="adm-nodata">{t("adm.ss.noSellersStore")}</div> : (
-              <div className="acc-scroll dense">
-                <table className="adm-table adm-fit-table">
-                  <thead><tr>{sth(sellersSorted, "name", t("adm.fit.ss.col.seller"))}{sth(sellersSorted, "terminal_code", t("adm.fit.ss.col.terminal"))}{sth(sellersSorted, "kind", t("adm.fit.ss.col.kind"))}{sth(sellersSorted, "today_count", t("adm.fit.ss.col.count"), "r")}{sth(sellersSorted, "today_total", t("adm.fit.ss.col.today"), "r")}</tr></thead>
-                  <tbody>
-                    {sellersSorted.rows.map((v) => {
-                      const onClick = link("sellers");
-                      return (
-                        <tr key={v.id} className={`${onClick ? "row-go" : ""} ${v.active ? "" : "off"}`} onClick={onClick} title={onClick ? t("adm.fit.ss.goSellers") : undefined}>
-                          <td><b>{v.name}</b> <span className="sel-code">{v.code}</span>{!v.active && <span className="adm-chip bad" style={{ marginLeft: 6 }}>{t("adm.stores.tills.status.inactive")}</span>}</td>
-                          <td>{v.terminal_code || "—"}</td>
-                          <td className="muted">{sellerKind(v)}</td>
-                          <td className="num">{v.today_count}</td>
-                          <td className="num"><b>{m(v.today_total)}</b></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Accordion>
+        {sec("ss-sellers", { title: t("adm.ss.sellersToday"), icon: "sellers", summary: pills([{ label: t("adm.fit.ss.pill.sellers"), value: `${d.sellersActive}/${s.sellers.length}` }, { label: t("adm.fit.ss.pill.sales"), value: d.sellersCount }]),
+          actions: link("sellers") && <button type="button" className="btn-xs" onClick={link("sellers")}>{t("adm.tab.sellers")} <Icon name="arrowRight" size={12} /></button> },
+          !s.sellers.length ? <EmptyState compact icon="sellers" title={t("adm.ss.noSellersStore")} /> : (
+            <div className="acc-scroll dense">
+              <table className="adm-table adm-fit-table responsive">
+                <thead><tr>{sth(sellersSorted, "name", t("adm.fit.ss.col.seller"))}{sth(sellersSorted, "terminal_code", t("adm.fit.ss.col.terminal"))}{sth(sellersSorted, "kind", t("adm.fit.ss.col.kind"))}{sth(sellersSorted, "today_count", t("adm.fit.ss.col.count"), "r")}{sth(sellersSorted, "today_total", t("adm.fit.ss.col.today"), "r")}</tr></thead>
+                <tbody>
+                  {sellersSorted.rows.map((v) => {
+                    const onClick = link("sellers");
+                    return (
+                      <tr key={v.id} className={`${onClick ? "row-go" : ""} ${v.active ? "" : "off"}`} onClick={onClick} title={onClick ? t("adm.fit.ss.goSellers") : undefined}>
+                        <td data-label={t("adm.fit.ss.col.seller")}><b>{v.name}</b> <span className="sel-code">{v.code}</span>{!v.active && <span className="adm-chip bad" style={{ marginLeft: 6 }}>{t("adm.stores.tills.status.inactive")}</span>}</td>
+                        <td data-label={t("adm.fit.ss.col.terminal")}>{v.terminal_code || "—"}</td>
+                        <td data-label={t("adm.fit.ss.col.kind")} className="muted">{sellerKind(v)}</td>
+                        <td data-label={t("adm.fit.ss.col.count")} className="num">{v.today_count}</td>
+                        <td data-label={t("adm.fit.ss.col.today")} className="num"><b><Money v={v.today_total} /></b></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ))}
 
-          <Accordion id="ss-recent" icon="receipt" title={t("adm.ss.recent")} open={openIf("ss-recent")} onToggle={toggled("ss-recent")}
-            right={link("possales") && s.recent.length > 0 && <button type="button" className="btn-xs" onClick={link("possales")}>{t("adm.my.seeAll")} <Icon name="arrowRight" size={12} /></button>}
-            summary={[{ label: t("adm.fit.ss.pill.sales"), value: s.recent.length }, { label: t("adm.scr.total"), value: m(d.recentTotal), strong: true }]}>
-            {!s.recent.length ? <div className="adm-nodata">{t("adm.ss.noRecent")}</div> : (
-              <div className="acc-scroll dense">
-                <table className="adm-table adm-fit-table">
-                  <thead><tr>{recentCols.map((c) => <SortTh key={c.header} col={c.sortKey} sort={recentSorted.sort} onSort={recentSorted.toggle} align={c.type === "money" ? "r" : ""}>{c.header}</SortTh>)}</tr></thead>
-                  <tbody>
-                    {recentSorted.rows.map((r) => {
-                      const onClick = link("possales");
-                      return (
-                        <tr key={r.id} className={`${onClick ? "row-go" : ""} ${r.status === "voided" ? "off" : ""}`} onClick={onClick} title={onClick ? t("adm.fit.ss.goSales") : undefined}>
-                          <td><b>{r.number}</b></td>
-                          <td className="muted">{shortDate(r.created_at, lang)} {timeOf(r.created_at, lang)}</td>
-                          <td>{r.seller_code || "—"}</td>
-                          <td>{r.terminal_code || "—"}</td>
-                          <td>{r.status === "voided" ? <span className="adm-chip bad">{t("adm.my.voided")}</span> : r.delivered ? <span className="adm-chip ok">{t("adm.my.delivered")}</span> : <span className="adm-chip neutral">{t("adm.fit.ss.status.completed")}</span>}</td>
-                          <td className="num"><b>{m(r.total)}</b></td>
-                          <td className="num">{r.status !== "voided" && r.balance > 0 ? m(r.balance) : "—"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Accordion>
-        </AccordionGroup>
+        {sec("ss-recent", { title: t("adm.ss.recent"), icon: "receipt", summary: pills([{ label: t("adm.fit.ss.pill.sales"), value: s.recent.length }]),
+          actions: link("possales") && s.recent.length > 0 && <button type="button" className="btn-xs" onClick={link("possales")}>{t("adm.my.seeAll")} <Icon name="arrowRight" size={12} /></button> },
+          !s.recent.length ? <EmptyState compact icon="receipt" title={t("adm.ss.noRecent")} /> : (
+            <div className="acc-scroll dense">
+              <table className="adm-table adm-fit-table responsive">
+                <thead><tr>{recentCols.map((c) => <SortTh key={c.header} col={c.sortKey} sort={recentSorted.sort} onSort={recentSorted.toggle} align={c.type === "money" ? "r" : ""}>{c.header}</SortTh>)}</tr></thead>
+                <tbody>
+                  {recentSorted.rows.map((r) => {
+                    const onClick = link("possales");
+                    return (
+                      <tr key={r.id} className={`${onClick ? "row-go" : ""} ${r.status === "voided" ? "off" : ""}`} onClick={onClick} title={onClick ? t("adm.fit.ss.goSales") : undefined}>
+                        <td data-label={t("adm.fit.ss.col.sale")}><b>{r.number}</b></td>
+                        <td data-label={t("adm.fit.ss.col.when")} className="muted">{shortDate(r.created_at, lang)} {timeOf(r.created_at, lang)}</td>
+                        <td data-label={t("adm.fit.ss.col.seller")}>{r.seller_code || "—"}</td>
+                        <td data-label={t("adm.fit.ss.col.terminal")}>{r.terminal_code || "—"}</td>
+                        <td data-label={t("adm.fit.ss.col.status")}>{r.status === "voided" ? <span className="adm-chip bad">{t("adm.my.voided")}</span> : r.delivered ? <span className="adm-chip ok">{t("adm.my.delivered")}</span> : <span className="adm-chip neutral">{t("adm.fit.ss.status.completed")}</span>}</td>
+                        <td data-label={t("adm.fit.ss.col.total")} className="num"><b><Money v={r.total} /></b></td>
+                        <td data-label={t("adm.fit.ss.col.balance")} className="num">{r.status !== "voided" && r.balance > 0 ? <Money v={r.balance} /> : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ))}
       </div>
     </div>
   );
+
+  if (solo) {
+    return (
+      <div className="ss-one" ref={bodyRef}>
+        <PageHeader title={t("adm.tab.storestatus")} subtitle={t("adm.ss.sub")} help={{ topic: "storestatus.what" }}
+          meta={<Chip label={<Icon name="store" size={12} />} value={storeLabel} />}
+          actions={<button type="button" className="btn-xs" onClick={() => q.refresh()} disabled={q.refreshing} aria-label={t("adm.my.refresh")} title={t("adm.my.refresh")}><Icon name="refresh" size={13} /></button>} />
+        {body}
+      </div>
+    );
+  }
+  // Varias tiendas: cada una es una sección con su nombre; la primera arranca abierta.
+  return (
+    <Section title={storeLabel} icon="store" collapsible defaultOpen={first} className="ss-store-block" summary={<Chip label={t("adm.my.today")} value={m(s.today.total)} />}>
+      <div ref={bodyRef}>{body}</div>
+    </Section>
+  );
+}
+
+/** Cabecera mientras la tienda carga o falla (con varias a la vista, el título lo pone la pantalla). */
+function PageHeaderOrTitle({ solo, t }) {
+  return solo ? <PageHeader title={t("adm.tab.storestatus")} subtitle={t("adm.ss.sub")} help={{ topic: "storestatus.what" }} /> : null;
 }

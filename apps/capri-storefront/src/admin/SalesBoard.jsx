@@ -11,6 +11,11 @@
 // todas las dimensiones). Exporta a PDF (impresión aislada), Excel (.xlsx real,
 // una hoja por sección) y CSV (las ventas una a una, del servidor).
 //
+// F3: PageHeader + KpiRow (5 cifras y «Ver más»; Money/Pct/Delta) + Section de ui/;
+// las lecturas van por useAdminQuery (sin ceros mientras carga, dato anterior
+// atenuado, error con «Reintentar»); las tablas llevan totales al pie y, en móvil,
+// se vuelven tarjetas (data-label). Las cifras no cambian respecto a antes.
+//
 // Tienda, período y rango son los GLOBALES del panel (barra de filtros de
 // AdminShell: useStoreFilter + usePeriodFilter), y exportar se registra en esa
 // misma barra (useRegisterExport). Aquí queda solo lo propio del tablero: la
@@ -22,8 +27,9 @@ import Icon from "./icons.jsx";
 import HelpTip from "./HelpTip.jsx";
 import { TrendChart } from "./charts.jsx";
 import { SubTabs } from "./ui.jsx";
+import { Chip, Delta, ErrorState, KpiRow, Money, PageHeader, Pct, Section, Skeleton, useAdminQuery } from "./ui/index.js";
 import { money } from "./adminOrders.js";
-import { adminFetch, ADMIN_API_URL, getSession } from "./adminApi.js";
+import { ADMIN_API_URL, getSession } from "./adminApi.js";
 import { methodName, posContext } from "./posApi.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import CostBreakdown from "./CostBreakdown.jsx";
@@ -77,10 +83,10 @@ const qs = (o) => {
   return p.toString();
 };
 
-function delta(cur, prev) {
+/** Variación en % frente al periodo anterior (sin anterior no hay variación que pintar). */
+function pctChange(cur, prev) {
   if (!prev) return null;
-  const d = Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10;
-  return { text: `${d >= 0 ? "+" : "−"}${Math.abs(d)} %`, good: d >= 0 };
+  return Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10;
 }
 
 const readLs = (key, fallback) => {
@@ -129,35 +135,6 @@ function MoneySplit({ totals, m, t }) {
         ))}
       </ul>
     </>
-  );
-}
-
-/** Una ficha de la tira de totales: etiqueta, cifra y variación frente al periodo anterior. */
-function Tile({ label, value, d, sub, neg, onClick }) {
-  const click = typeof onClick === "function";
-  return (
-    <div className={`sb-tile ${click ? "click" : ""}`} role={click ? "button" : undefined} tabIndex={click ? 0 : undefined} onClick={onClick} onKeyDown={click ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}>
-      <small>{label}</small>
-      <b className={neg ? "neg" : ""}>{value}</b>
-      {d ? <i className={d.good ? "good" : "bad"}>{d.text}{sub ? ` · ${sub}` : ""}</i> : sub ? <i>{sub}</i> : null}
-    </div>
-  );
-}
-
-/** Acordeón con el total en la cabecera, legible aunque esté cerrado. */
-function Section({ id, icon, title, count, sum, open, onToggle, children, right }) {
-  return (
-    <details className="sb-acc" open={open} onToggle={(e) => onToggle(id, e.currentTarget.open)} data-sb-section={id}>
-      <summary>
-        <Icon name={icon} size={15} />
-        <span>{title}</span>
-        {count && <span className="sb-acc-n">{count}</span>}
-        {right}
-        {sum && <b className="sb-acc-sum">{sum}</b>}
-        <Icon name="chevronDown" size={14} className="sb-acc-arrow" />
-      </summary>
-      <div className="sb-acc-body">{children}</div>
-    </details>
   );
 }
 
@@ -236,15 +213,10 @@ export default function SalesBoard({ go, tabs = [], me }) {
   const [compareOn, setCompareOn] = useState(() => readLs(LS_COMPARE, false) === true);
   const [compareBy, setCompareBy] = useState("establishment");
   const [metric, setMetric] = useState("sales");
-  const [ins, setIns] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [state, setState] = useState("loading");
-  const [retryTick, setRetryTick] = useState(0);
   const [open, setOpen] = useState(() => readLs(LS_OPEN, DEFAULT_OPEN));
   const [tab, setTab] = useState({ product: "product", lens: "lens_design", payment: "payment_method" });
   const [expanded, setExpanded] = useState({});
   const [moreFilters, setMoreFilters] = useState(false);
-  const [sales, setSales] = useState([]);
   const [sellerOptions, setSellerOptions] = useState(new Map());
   // El color sigue a la entidad: quien tuvo un color lo conserva al filtrar.
   const colors = useRef(new Map());
@@ -265,7 +237,8 @@ export default function SalesBoard({ go, tabs = [], me }) {
   }, [from, to, f, focus]);
   const query = useMemo(() => qs(filters), [filters]);
 
-  const access = ins?.access;
+  // El alcance (rol, ganancia, comisión) llega con la respuesta; se guarda aparte porque decide las dimensiones que se piden.
+  const [access, setAccess] = useState(null);
   const isSeller = access?.role === "seller";
   const moreStores = (ctx?.stores?.length || 0) > 1 || ctx?.is_admin;
   // El vendedor ve sus propias ventas: agrupar por vendedor, o por su única tienda, no le dice nada.
@@ -273,24 +246,15 @@ export default function SalesBoard({ go, tabs = [], me }) {
   const mainBy = dims.includes(compareBy) ? compareBy : "product";
   const bys = useMemo(() => [mainBy, ...dims.filter((d) => d !== mainBy)].join(","), [mainBy, dims]);
 
-  useEffect(() => {
-    let on = true;
-    setState("loading");
-    Promise.all([
-      adminFetch(`/admin/sales-analytics/insights?${query}&${qs({ grain, by: bys })}`),
-      adminFetch(`/admin/sales-analytics/summary?${query}`),
-    ])
-      .then(([a, b]) => { if (on) { setIns(a); setSummary(b); setState("ok"); } })
-      // Fallo: se vacía lo de la selección anterior (no se queda pasando por el dato nuevo).
-      .catch(() => { if (on) { setIns(null); setSummary(null); setState("error"); } });
-    return () => { on = false; };
-  }, [query, grain, bys, retryTick]);
-  useEffect(() => {
-    if (!open.sales) return undefined;
-    let on = true;
-    adminFetch(`/admin/sales-analytics/sales?${query}`).then((r) => on && setSales(r.sales || [])).catch(() => on && setSales([]));
-    return () => { on = false; };
-  }, [open.sales, query]);
+  // Lecturas con useAdminQuery: mientras llega lo nuevo se ve lo anterior atenuado; sin dato, carga (nunca ceros).
+  const insQ = useAdminQuery(`/admin/sales-analytics/insights?${query}&${qs({ grain, by: bys })}`, { ttl: 60_000 });
+  const sumQ = useAdminQuery(`/admin/sales-analytics/summary?${query}`, { ttl: 60_000 });
+  const ins = insQ.data || null;
+  const summary = sumQ.data || null;
+  useEffect(() => { if (ins?.access) setAccess(ins.access); }, [ins]);
+  const state = insQ.status === "error" && !ins ? "error" : insQ.loading && !ins ? "loading" : insQ.dim ? "loading" : "ok";
+  const salesQ = useAdminQuery(`/admin/sales-analytics/sales?${query}`, { enabled: Boolean(open.sales), ttl: 60_000 });
+  const sales = useMemo(() => salesQ.data?.sales || [], [salesQ.data]);
   // Los vendedores del desplegable salen de la propia respuesta; se acumulan para que al filtrar uno no desaparezcan los demás.
   useEffect(() => {
     const rows = ins?.breakdowns?.seller?.rows;
@@ -399,14 +363,16 @@ export default function SalesBoard({ go, tabs = [], me }) {
     year: from.slice(0, 4) !== to.slice(0, 4),
   };
   const otherFocus = focus.filter((x) => x.by !== "establishment" && x.by !== "seller");
+  // Cabecera de sección: una pista y el total, como chips (visibles aunque esté plegada).
+  const secSummary = (hint, total) => <>{hint ? <Chip value={hint} /> : null}<Chip value={total} /></>;
   const sectionTotal = (by) => (breakdowns[by] ? `${t("adm.sb.count", { n: cur?.count ?? 0 })}` : "");
   const printMeta = () => t("adm.sb.printMeta", { store: storeFocus ? storeFocus.label : t("adm.sb.allStores"), seller: sellerFocus ? sellerFocus.label : t("adm.sb.allSellers"), from: from, to: to });
   // Para el PDF se abre todo en el DOM (un <details> cerrado se clona sin cuerpo) y se cierra
   // de nuevo nada más clonar; el estado de React no cambia. Las ventas sueltas solo si ya se cargaron.
   const beforePrint = () => {
-    const closed = [...(bodyRef.current?.querySelectorAll("details.sb-acc") || [])].filter((d) => !d.open && d.dataset.sbSection !== "sales");
-    closed.forEach((d) => { d.open = true; });
-    return () => closed.forEach((d) => { d.open = false; });
+    const closed = [...(bodyRef.current?.querySelectorAll(".ux-sec-body[hidden]") || [])];
+    closed.forEach((d) => { d.hidden = false; });
+    return () => closed.forEach((d) => { d.hidden = true; });
   };
 
   // Excel: Resumen + Serie + una hoja por dimensión cargada, con sus totales.
@@ -456,21 +422,27 @@ export default function SalesBoard({ go, tabs = [], me }) {
   // PDF · Excel · CSV desde la barra global del panel (los mismos tres de antes).
   useRegisterExport(menuHandlers({ targetRef: bodyRef, title: `${t("adm.tab.salesboard")} · ${from} – ${to}`, name: "ventas", xlsx, onCsv: exportCsv, meta: printMeta, beforePrint }));
 
-  const tiles = cur && (
-    <div className="sb-totals">
-      <Tile label={t("adm.board.kpi.total")} value={m(cur.sales)} d={delta(cur.sales, prev.sales)} />
-      <Tile label={t("adm.board.kpi.count")} value={String(cur.count)} d={delta(cur.count, prev.count)} onClick={() => setOpenOne("sales", true)} />
-      <Tile label={t("adm.sb.kpi.units")} value={String(cur.units)} d={delta(cur.units, prev.units)} />
-      <Tile label={t("adm.board.kpi.avg")} value={m(cur.avg_ticket)} d={delta(cur.avg_ticket, prev.avg_ticket)} />
-      {summary && <Tile label={t("adm.board.kpi.discount")} value={m(summary.current.discount)} />}
-      {access?.profit && <Tile label={t("adm.sb.kpi.cost")} value={<CostBreakdown from={from} to={to} store={globalAll ? "" : globalStore} expected={cur.cost}>{m(cur.cost)}</CostBreakdown>} d={delta(cur.cost, prev.cost)} />}
-      {access?.commission && <Tile label={isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission")} value={m(cur.commission)} d={delta(cur.commission, prev.commission)} />}
-      {access?.profit && <Tile label={t("adm.sb.kpi.profit")} value={m(cur.profit)} d={delta(cur.profit, prev.profit)} neg={cur.profit < 0} />}
-      {access?.profit && <Tile label={t("adm.sb.kpi.margin")} value={cur.margin_pct === null ? "—" : `${cur.margin_pct} %`} sub={prev.margin_pct !== null && prev.margin_pct !== undefined ? t("adm.board.vsPrev", { v: `${prev.margin_pct} %` }) : ""} />}
-      {summary && <Tile label={t("adm.board.kpi.balance")} value={m(summary.balance_due)} sub={t("adm.board.kpi.balanceHint")} />}
-      {summary && !isSeller && <Tile label={t("adm.board.kpi.insurance")} value={m(summary.insurance_due)} />}
-    </div>
-  );
+  // KpiRow: cinco cifras principales y «Ver más» con el resto (mismas cifras que la tira anterior).
+  const dim = state === "loading" && Boolean(ins);
+  const kd = (c, p, inverse = false) => { const v = pctChange(c, p); return v === null ? undefined : <Delta v={v} kind="pct" inverse={inverse} dim={dim} />; };
+  const kpiItems = cur ? [
+    { key: "sales", label: t("adm.board.kpi.total"), value: <Money v={cur.sales} dim={dim} />, delta: kd(cur.sales, prev.sales) },
+    { key: "count", label: t("adm.board.kpi.count"), value: <span className="ux-num">{cur.count}</span>, delta: kd(cur.count, prev.count), onClick: () => setOpenOne("sales", true) },
+    { key: "avg", label: t("adm.board.kpi.avg"), value: <Money v={cur.avg_ticket} dim={dim} />, delta: kd(cur.avg_ticket, prev.avg_ticket) },
+    access?.profit ? { key: "profit", label: t("adm.sb.kpi.profit"), value: <Money v={cur.profit} dim={dim} tone={cur.profit < 0 ? "neg" : "none"} />, delta: kd(cur.profit, prev.profit) }
+      : access?.commission ? { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission) }
+        : { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
+    access?.profit ? { key: "margin", label: t("adm.sb.kpi.margin"), value: cur.margin_pct === null ? "—" : <Pct v={cur.margin_pct} dim={dim} />, hint: prev.margin_pct !== null && prev.margin_pct !== undefined ? t("adm.board.vsPrev", { v: `${prev.margin_pct} %` }) : undefined }
+      : summary ? { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint") }
+        : { key: "units2", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
+    (access?.profit || access?.commission) && { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units) },
+    summary && { key: "discount", label: t("adm.board.kpi.discount"), value: <Money v={summary.current.discount} dim={dim} /> },
+    access?.profit && { key: "cost", label: t("adm.sb.kpi.cost"), value: <CostBreakdown from={from} to={to} store={globalAll ? "" : globalStore} expected={cur.cost}><Money v={cur.cost} dim={dim} /></CostBreakdown>, delta: kd(cur.cost, prev.cost, true) },
+    access?.profit && access?.commission && { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission, true) },
+    access?.profit && summary && { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint") },
+    summary && !isSeller && { key: "insurance", label: t("adm.board.kpi.insurance"), value: <Money v={summary.insurance_due} dim={dim} /> },
+  ].filter(Boolean) : [];
+  const tiles = cur && <KpiRow items={kpiItems} dim={dim} label={t("adm.tab.salesboard")} />;
 
   const tableProps = { totals: cur || {}, label, m, t, second, showMargin: Boolean(access?.profit), canDrill, onDrill: drill, colorOf, inCompare, onExpand: (by, v) => setExpanded((x) => ({ ...x, [by]: v })) };
   const dimTable = (by) => <DimTable key={by} by={by} rows={rowsOf(by)} focusKey={focusOf(by)?.key} expanded={Boolean(expanded[by])} {...tableProps} inCompare={by === mainBy ? inCompare : null} />;
@@ -494,10 +466,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
 
   return (
     <div className="adm-section pos sb-root">
-      <div className="sb-head">
-        <h2>{t("adm.tab.salesboard")}<HelpTip topic="salesboard.what" size={16} /></h2>
-        <p>{t(isSeller ? "adm.ins.subSeller" : "adm.ins.sub")}</p>
-      </div>
+      <PageHeader title={t("adm.tab.salesboard")} subtitle={t(isSeller ? "adm.ins.subSeller" : "adm.ins.sub")} help={{ topic: "salesboard.what" }} />
 
       {/* Tienda, período, rango y exportar están en la barra global del panel (AdminShell);
           aquí solo lo propio del tablero: la granularidad de la serie, el vendedor,
@@ -550,8 +519,9 @@ export default function SalesBoard({ go, tabs = [], me }) {
         )}
       </div>
 
-      {state === "error" && <div className="adm-demo-banner" role="alert">{t("adm.err.pos.generic")} <button type="button" className="btn-sm" onClick={() => setRetryTick((n) => n + 1)}>{t("adm.ss.retry")}</button></div>}
-      {state === "loading" && !ins && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
+      {state === "error" && <ErrorState error={insQ.error} onRetry={insQ.retry} />}
+      {insQ.stale && ins && <ErrorState stale error={insQ.error} onRetry={insQ.retry} compact />}
+      {state === "loading" && !ins && <><Skeleton kind="kpi" count={5} /><Skeleton kind="row" rows={6} /></>}
       {ins?.truncated && <div className="adm-demo-banner"><Icon name="alert" size={15} /> {t("adm.ins.truncated")}</div>}
       {access?.profit && ins.cost_rules_missing && (
         <div className="adm-demo-banner">
@@ -577,7 +547,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
           )}
 
           <div className="sb-accs">
-            <Section id="series" icon="trendUp" title={t(`adm.ins.trend.${second || "sales"}.${usedGrain}`)} count={t("adm.sb.buckets", { n: series.length })} sum={m(cur.sales)} open={Boolean(open.series)} onToggle={setOpenOne} right={metricSwitch}>
+            <Section collapsible icon="trendUp" title={t(`adm.ins.trend.${second || "sales"}.${usedGrain}`)} summary={secSummary(t("adm.sb.buckets", { n: series.length }), m(cur.sales))} open={Boolean(open.series)} onToggle={(v) => setOpenOne("series", v)} actions={metricSwitch}>
               {usedGrain === "hour" && <p className="adm-sub">{t("adm.ins.hourHint")}</p>}
               <div className="sb-two">
                 <div>
@@ -615,19 +585,21 @@ export default function SalesBoard({ go, tabs = [], me }) {
             </Section>
 
             {SECTIONS.filter((sec) => sec.dims.some((d) => dims.includes(d))).map((sec) => (
-              <Section key={sec.key} id={sec.key} icon={sec.icon} title={t(`adm.sb.sec.${sec.key}`)} count={sectionTotal(sec.dims[0])} sum={m(cur[shownMetric])} open={Boolean(open[sec.key])} onToggle={setOpenOne}>
+              <Section key={sec.key} collapsible icon={sec.icon} title={t(`adm.sb.sec.${sec.key}`)} summary={secSummary(sectionTotal(sec.dims[0]), m(cur[shownMetric]))} open={Boolean(open[sec.key])} onToggle={(v) => setOpenOne(sec.key, v)}>
                 {tabbed(sec)}
               </Section>
             ))}
 
             {access?.profit && (
-              <Section id="split" icon="wallet" title={t("adm.ins.split")} count={t("adm.ins.marginOf", { pct: cur.margin_pct ?? 0 })} sum={m(cur.profit)} open={Boolean(open.split)} onToggle={setOpenOne}>
+              <Section collapsible icon="wallet" title={t("adm.ins.split")} summary={secSummary(t("adm.ins.marginOf", { pct: cur.margin_pct ?? 0 }), m(cur.profit))} open={Boolean(open.split)} onToggle={(v) => setOpenOne("split", v)}>
                 <p className="adm-sub">{t("adm.ins.profitHint")}</p>
                 <MoneySplit totals={cur} m={m} t={t} />
               </Section>
             )}
 
-            <Section id="sales" icon="receipt" title={focus.length ? t("adm.board.salesOf", { label: focus.map((x) => x.label).join(" · ") }) : t("adm.sb.sec.sales")} count={t("adm.sb.count", { n: cur.count })} sum={m(cur.sales)} open={Boolean(open.sales)} onToggle={setOpenOne}>
+            <Section collapsible icon="receipt" title={focus.length ? t("adm.board.salesOf", { label: focus.map((x) => x.label).join(" · ") }) : t("adm.sb.sec.sales")} summary={secSummary(t("adm.sb.count", { n: cur.count }), m(cur.sales))} open={Boolean(open.sales)} onToggle={(v) => setOpenOne("sales", v)}>
+              {open.sales && salesQ.loading && !salesQ.data && <Skeleton kind="row" rows={4} />}
+              {open.sales && salesQ.status === "error" && <ErrorState error={salesQ.error} onRetry={salesQ.retry} compact />}
               <table className="adm-table responsive sb-table">
                 <thead><tr>{sth(salesSorted, "number", t("adm.pos.sales.number"))}{sth(salesSorted, "sold_at", t("adm.pos.sales.when"))}{sth(salesSorted, "store", t("adm.pos.store"))}{sth(salesSorted, "seller_code", t("adm.pos.sales.seller"))}{sth(salesSorted, "items", t("adm.board.items"))}{sth(salesSorted, "total", t("adm.board.kpi.total"), "r")}</tr></thead>
                 <tbody>
@@ -641,7 +613,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
                       <td data-label={t("adm.board.kpi.total")} className="r">{m(s.total)}</td>
                     </tr>
                   ))}
-                  {sales.length === 0 && <tr><td colSpan="6" className="full"><div className="adm-nodata">{t("adm.chart.noData")}</div></td></tr>}
+                  {sales.length === 0 && !salesQ.loading && <tr><td colSpan="6" className="full"><div className="adm-nodata">{t("adm.chart.noData")}</div></td></tr>}
                 </tbody>
                 {sales.length > 0 && <tfoot><tr><td data-label={t("adm.pos.sales.number")} colSpan="5">{t("adm.sb.total")}</td><td data-label={t("adm.board.kpi.total")} className="r">{m(sales.reduce((s, x) => s + Number(x.total || 0), 0))}</td></tr></tfoot>}
               </table>

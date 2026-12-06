@@ -1,5 +1,5 @@
 /**
- * WHERE EACH FIGURE OF THE MONTH'S RESULT COMES FROM (owner, 17-nov-2026: «en
+ * WHERE EACH FIGURE OF THE MONTH'S RESULT COMES FROM  (owner, 17-nov-2026: «en
  * cada card debe aparecer, cuando se dé clic, el desglose económico financiero
  * exacto de esos datos, de dónde sale eso»).
  *
@@ -16,7 +16,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";
-import { bucketSum, loadLedger, sumFeesByStore, type EntityMonth } from "./financial-statement";
+import { bucketSum, loadLedger, percentRulesCents, sumFeesByStore, type EntityMonth } from "./financial-statement";
 import { STORE_COST_MODULE } from "../modules/store-cost";
 import { computePnl, monthlyCharge, type CostItemLike, type Pnl } from "./store-costs";
 import { tenant } from "./tenant";
@@ -111,11 +111,13 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
   const tz = tenant().timezone;
 
   let all: EntityMonth | null = null;
+  const shownEntities: EntityMonth[] = [];
   const perStore: PnlBreakdown["stores"] = [];
   for (const s of shownStores) {
     const e = lm.entities.get(s.id);
     if (!e) continue;
     all = addEntity(all, e);
+    shownEntities.push(e);
     const p = computePnl({ net_sales: e.net_sales, shipping_income: e.shipping_income ?? 0, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared") });
     perStore.push({ id: s.id, code: s.code, name: s.name, net_sales: d(e.net_sales), sales_count: e.sales_count, result: d(p.result) });
   }
@@ -201,6 +203,9 @@ export async function pnlBreakdown(container: MedusaContainer, month: string, st
     variable_manual: bucketSum(e, "variable"),
     fixed: bucketSum(e, "fixed"),
     shared: bucketSum(e, "shared"),
+    // FC-3: the break-even tab shows the cascade's break-even, like the Estado mensual (see breakEvenCents).
+    // (summed over the stores themselves: `addEntity` does not merge the waterfall parts)
+    percent_rules: percentRulesCents(shownEntities),
   });
   const web = e.web_net_sales ?? (e.channel === "web" ? e.net_sales : 0);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

@@ -68,3 +68,6 @@ Las 3 pantallas actuales no cambian. Props nuevas: `pageSize`, `pageSizes`, `den
 ## Cómo probar
 - `node --test src/admin/ui/*.test.mjs src/admin/adminCache.test.mjs` (los tests viven junto al código).
 - `harness/ui.html` en Vite para revisar los componentes a mano.
+
+## Pantallas que ya lo usan (F3)
+Ejecutivo, Estado de tienda, Panel de ventas y Cuadre: ver `SHELL.md`.

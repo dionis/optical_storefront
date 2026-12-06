@@ -4,6 +4,7 @@ import {
   buildStatement,
   bucketSum,
   ledgerOf,
+  percentRulesCents,
   monthsBetween,
   periodKeyOf,
   statementDollars,
@@ -234,7 +235,7 @@ describe("ledgerOf + statementOf: identities", () => {
     for (const lm of ledger) {
       for (const id of ["est_1", "est_2"]) {
         const e = lm.entities.get(id)!;
-        const p = computePnl({ net_sales: e.net_sales, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared") });
+        const p = computePnl({ net_sales: e.net_sales, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared"), percent_rules: percentRulesCents([e]) });
         const s = statementOf([e]);
         expect(s.net_income).toBe(p.result);
         expect(s.memo.contribution).toBe(p.contribution);

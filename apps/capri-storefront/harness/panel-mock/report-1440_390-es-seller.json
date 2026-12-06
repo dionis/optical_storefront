@@ -1,0 +1,112 @@
+{
+ "exec-seller-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 4147,
+  "text": 12889,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 6,
+  "errs": []
+ },
+ "storestatus-seller-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 4146,
+  "text": 12889,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ },
+ "salesboard-seller-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 4146,
+  "text": 12889,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ },
+ "reconcile-seller-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 4146,
+  "text": 12889,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ },
+ "mysales-seller-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 4146,
+  "text": 12889,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ },
+ "exec-seller-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 27930,
+  "text": 12558,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 6,
+  "errs": []
+ },
+ "storestatus-seller-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 27930,
+  "text": 12558,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ },
+ "salesboard-seller-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 27930,
+  "text": 12558,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ },
+ "reconcile-seller-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 27930,
+  "text": 12558,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ },
+ "mysales-seller-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 27930,
+  "text": 12558,
+  "boundary": false,
+  "keys": [],
+  "zero": 109,
+  "calls": 4,
+  "errs": []
+ }
+}

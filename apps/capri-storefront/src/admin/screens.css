@@ -102,3 +102,9 @@
   .sc-pnl thead th { position: static; }
   .sc-kpi b { font-size: 18px; }
 }
+
+/* F3: Estado de tienda con varias tiendas a la vista (StoreStatus.jsx). */
+.ss-blocks { display: grid; gap: var(--adm-sp-4, 16px); }
+.ss-secs { display: grid; gap: var(--adm-sp-3, 12px); margin-top: var(--adm-sp-4, 16px); }
+.ss-export-note { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--adm-sp-3, 12px); font-size: 12.5px; color: var(--adm-muted); }
+.ss-allgood { display: flex; align-items: center; gap: 8px; color: var(--adm-pos, #1f7a4d); font-weight: 700; }
