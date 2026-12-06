@@ -1,0 +1,31 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// ui/index.js — la puerta única del sistema de diseño del panel.
+//
+// Para qué sirve: `import { KpiCard, Money, useAdminQuery } from "./ui/index.js"`.
+// Cuándo usarlo: pantallas nuevas o migradas (lotes F3 en adelante). El árbol se
+// sacude bien (cada componente es un archivo): importar un componente suelto NO
+// arrastra a los demás. Catálogo, props y capturas: docs-panel/UI.md.
+// Nota: `DataTable` sigue en `../DataTable.jsx` (ya existía; F2 solo le añadió
+// props opcionales).
+// ─────────────────────────────────────────────────────────────────────────────
+export { default as Money } from "./Money.jsx";
+export { default as Pct } from "./Pct.jsx";
+export { default as Delta } from "./Delta.jsx";
+export { default as PageHeader } from "./PageHeader.jsx";
+export { default as Section } from "./Section.jsx";
+export { default as KpiCard } from "./KpiCard.jsx";
+export { default as KpiRow } from "./KpiRow.jsx";
+export { default as Badge } from "./Badge.jsx";
+export { default as Chip } from "./Chip.jsx";
+export { default as EmptyState } from "./EmptyState.jsx";
+export { default as Skeleton } from "./Skeleton.jsx";
+export { default as ErrorState } from "./ErrorState.jsx";
+export { default as Tabs, TabPanel, useTabState } from "./Tabs.jsx";
+export { default as FormRow } from "./FormRow.jsx";
+export { default as Drawer } from "./Drawer.jsx";
+export { default as Modal } from "./Modal.jsx";
+export { default as ExportMenu } from "./ExportMenu.jsx";
+export { default as FilterBar } from "./FilterBar.jsx";
+export { useAdminQuery, buildQueryUrl, deriveStatus } from "./useAdminQuery.js";
+export * from "./format.js";
+export * from "./dates.js";

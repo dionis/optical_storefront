@@ -14,14 +14,21 @@ import { Card, SubTabs, ExportMenu, InfoTip } from "./ui.jsx";
 import { printElement } from "./exportUtils.js";
 import { AllocationBar } from "./ExecutiveCosts.jsx";
 import CostBreakdown, { Cascade } from "./CostBreakdown.jsx";
+import { todayYmd, daysAgoYmd } from "./ui/dates.js";
 
-const ymd = (d) => new Date(d).toISOString().slice(0, 10);
 const RANGES = ["30d", "90d", "ytd", "all"];
+/**
+ * «Desde» (YYYY-MM-DD) del rango de Rentabilidad, en el día de la TIENDA.
+ * Antes usaba `toISOString()` (UTC): pasadas las 19:00 de Texas el rango
+ * empezaba un día tarde y la venta de ese día salía del resumen de costos
+ * (`fetchCostSummary`) y del desglose (`CostBreakdown`). «Este año» también
+ * toma el año de la tienda, no el del navegador. Ver ui/dates.js.
+ */
 function rangeFrom(k) {
   if (k === "all") return "";
-  if (k === "ytd") return `${new Date().getFullYear()}-01-01`;
+  if (k === "ytd") return `${todayYmd().slice(0, 4)}-01-01`;
   const days = { "30d": 30, "90d": 90 }[k] || 30;
-  return ymd(Date.now() - days * 864e5);
+  return daysAgoYmd(days);
 }
 const pct = (v) => (v == null || Number.isNaN(v) ? "—" : `${Math.round(v * 10) / 10}%`);
 const capriUrl = (sku) => `https://caprioptics.com/product/${String(sku || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}/`;

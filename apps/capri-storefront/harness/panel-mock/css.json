@@ -1,0 +1,687 @@
+[
+ {
+  "f": "admin/admin.css",
+  "bytes": 160973,
+  "lines": 1995,
+  "important": 24,
+  "classes": 620,
+  "unused": 99,
+  "unusedList": [
+   "adm-side-logo",
+   "adm-tip-pop",
+   "adm-grid-3",
+   "adm-txt",
+   "adm-search",
+   "exec-chip",
+   "pp-tag",
+   "adm-cat-brand",
+   "tag-demo",
+   "adm-prodlist",
+   "adm-prodlist-row",
+   "adm-pl-main"
+  ],
+  "imp": "pages/AdminPage.jsx, pages/SellerDashboard.jsx"
+ },
+ {
+  "f": "admin/pricing/price-matrix.css",
+  "bytes": 42489,
+  "lines": 530,
+  "important": 32,
+  "classes": 195,
+  "unused": 12,
+  "unusedList": [
+   "t5",
+   "t-exact",
+   "t-xcost",
+   "t-master",
+   "t-c2026",
+   "t-prev",
+   "t-own",
+   "is-ok",
+   "is-err",
+   "pm-lg-exact",
+   "pm-f-set",
+   "pp-col"
+  ],
+  "imp": "admin/pricing/PriceMatrix.jsx"
+ },
+ {
+  "f": "admin/finance/finance.css",
+  "bytes": 27500,
+  "lines": 322,
+  "important": 0,
+  "classes": 153,
+  "unused": 1,
+  "unusedList": [
+   "is-error"
+  ],
+  "imp": "admin/PricingPanel.jsx"
+ },
+ {
+  "f": "admin/sale-detail.css",
+  "bytes": 25390,
+  "lines": 303,
+  "important": 9,
+  "classes": 122,
+  "unused": 2,
+  "unusedList": [
+   "sd-close",
+   "sd-noprint"
+  ],
+  "imp": "admin/SaleDetailPanel.jsx"
+ },
+ {
+  "f": "admin/exec.css",
+  "bytes": 21525,
+  "lines": 251,
+  "important": 0,
+  "classes": 104,
+  "unused": 10,
+  "unusedList": [
+   "ex-bar-filters",
+   "ex-bar-period",
+   "ex-seg",
+   "ex-chips",
+   "ex-dates",
+   "ex-range",
+   "ex-range-sep",
+   "ex-range-btn",
+   "ex-export",
+   "cols-1-2"
+  ],
+  "imp": "admin/ExecutiveHub.jsx, admin/StageBar.jsx, admin/StoreOrders.jsx"
+ },
+ {
+  "f": "admin/store-month-statement.css",
+  "bytes": 19195,
+  "lines": 169,
+  "important": 3,
+  "classes": 107,
+  "unused": 2,
+  "unusedList": [
+   "cb-open",
+   "cb-btn"
+  ],
+  "imp": "admin/StoreMonthStatement.jsx"
+ },
+ {
+  "f": "admin/pricing.css",
+  "bytes": 16772,
+  "lines": 227,
+  "important": 0,
+  "classes": 67,
+  "unused": 19,
+  "unusedList": [
+   "pp-bar",
+   "pp-seg-n",
+   "pp-chips",
+   "pp-col",
+   "pp-pane-t",
+   "pp-sub",
+   "pp-grow",
+   "pp-grid-wrap",
+   "pp-bar-t",
+   "pp-grid",
+   "pp-finish",
+   "pp-finish-td"
+  ],
+  "imp": "admin/PricingPanel.jsx"
+ },
+ {
+  "f": "admin/responsive.css",
+  "bytes": 16074,
+  "lines": 258,
+  "important": 6,
+  "classes": 86,
+  "unused": 3,
+  "unusedList": [
+   "adm-seg",
+   "sb-seg",
+   "cols-8"
+  ],
+  "imp": "admin/AdminShell.jsx"
+ },
+ {
+  "f": "admin/admin-theme.css",
+  "bytes": 14980,
+  "lines": 213,
+  "important": 0,
+  "classes": 56,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/AdminShell.jsx"
+ },
+ {
+  "f": "admin/cash.css",
+  "bytes": 14141,
+  "lines": 156,
+  "important": 2,
+  "classes": 65,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/CashClosePanel.jsx, admin/CashMovementPanel.jsx, admin/CashReport.jsx, admin/PosCash.jsx"
+ },
+ {
+  "f": "admin/filter-bar.css",
+  "bytes": 12892,
+  "lines": 169,
+  "important": 1,
+  "classes": 31,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/GlobalFilterBar.jsx"
+ },
+ {
+  "f": "admin/report.css",
+  "bytes": 12104,
+  "lines": 156,
+  "important": 0,
+  "classes": 58,
+  "unused": 3,
+  "unusedList": [
+   "frp-sec",
+   "frp-sum",
+   "frp-res"
+  ],
+  "imp": "admin/ReportDoc.jsx"
+ },
+ {
+  "f": "admin/start-map.css",
+  "bytes": 11618,
+  "lines": 131,
+  "important": 1,
+  "classes": 46,
+  "unused": 1,
+  "unusedList": [
+   "cols-5"
+  ],
+  "imp": "admin/WelcomeBriefing.jsx"
+ },
+ {
+  "f": "admin/finance-report.css",
+  "bytes": 11085,
+  "lines": 122,
+  "important": 0,
+  "classes": 51,
+  "unused": 2,
+  "unusedList": [
+   "res-net_income",
+   "res-net_margin"
+  ],
+  "imp": "admin/FinanceReport.jsx"
+ },
+ {
+  "f": "admin/seller-panel.css",
+  "bytes": 10855,
+  "lines": 131,
+  "important": 1,
+  "classes": 51,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/SellerPanel.jsx"
+ },
+ {
+  "f": "admin/pos-tablet.css",
+  "bytes": 10812,
+  "lines": 158,
+  "important": 0,
+  "classes": 59,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/PosSale.jsx"
+ },
+ {
+  "f": "admin/fit.css",
+  "bytes": 10468,
+  "lines": 134,
+  "important": 0,
+  "classes": 46,
+  "unused": 4,
+  "unusedList": [
+   "adm-fit-export",
+   "adm-fit-links",
+   "adm-exec-top",
+   "adm-exec-body"
+  ],
+  "imp": "admin/Executive.jsx, admin/StageBar.jsx, admin/StoreStatus.jsx"
+ },
+ {
+  "f": "admin/patients.css",
+  "bytes": 10235,
+  "lines": 123,
+  "important": 0,
+  "classes": 61,
+  "unused": 3,
+  "unusedList": [
+   "t-vip",
+   "t-returning",
+   "t-new"
+  ],
+  "imp": "admin/Patients.jsx"
+ },
+ {
+  "f": "admin/help-modal.css",
+  "bytes": 9653,
+  "lines": 128,
+  "important": 6,
+  "classes": 22,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/HelpTip.jsx"
+ },
+ {
+  "f": "admin/pos.css",
+  "bytes": 9102,
+  "lines": 94,
+  "important": 0,
+  "classes": 44,
+  "unused": 2,
+  "unusedList": [
+   "tier-returning",
+   "tier-vip"
+  ],
+  "imp": "admin/PosSale.jsx"
+ },
+ {
+  "f": "admin/sales-board.css",
+  "bytes": 8890,
+  "lines": 115,
+  "important": 1,
+  "classes": 41,
+  "unused": 2,
+  "unusedList": [
+   "sb-dates",
+   "sb-export"
+  ],
+  "imp": "admin/SalesBoard.jsx"
+ },
+ {
+  "f": "admin/screens.css",
+  "bytes": 8864,
+  "lines": 105,
+  "important": 0,
+  "classes": 41,
+  "unused": 15,
+  "unusedList": [
+   "wb-wrap",
+   "wb-card",
+   "wb-close",
+   "wb-head",
+   "wb-avatar",
+   "wb-who",
+   "wb-scope",
+   "wb-kpis",
+   "wb-kpi",
+   "wb-stores",
+   "wb-store",
+   "wb-pills"
+  ],
+  "imp": "admin/AuditLog.jsx, admin/MySales.jsx, admin/PendingBalances.jsx, admin/PosApprovals.jsx, admin/PosCash.jsx, admin/PosSales.jsx, admin/Referrals.jsx, admin/Sellers.jsx, admin/StoreCosts.jsx, admin/StoreStatement.jsx, admin/StoreStatus.jsx"
+ },
+ {
+  "f": "admin/operation-log.css",
+  "bytes": 8672,
+  "lines": 97,
+  "important": 1,
+  "classes": 52,
+  "unused": 5,
+  "unusedList": [
+   "ol-xbtns",
+   "op-DELETE",
+   "op-TRUNCATE",
+   "op-SOFT_DELETE",
+   "op-INSERT"
+  ],
+  "imp": "admin/OperationLog.jsx"
+ },
+ {
+  "f": "admin/ex-costs.css",
+  "bytes": 8333,
+  "lines": 112,
+  "important": 0,
+  "classes": 52,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/ExecutiveCosts.jsx"
+ },
+ {
+  "f": "admin/backlog-strip.css",
+  "bytes": 8273,
+  "lines": 135,
+  "important": 0,
+  "classes": 23,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/BacklogStrip.jsx"
+ },
+ {
+  "f": "admin/omni-search.css",
+  "bytes": 8091,
+  "lines": 138,
+  "important": 1,
+  "classes": 24,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/OmniSearch.jsx"
+ },
+ {
+  "f": "admin/store-statement.css",
+  "bytes": 7881,
+  "lines": 96,
+  "important": 1,
+  "classes": 35,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/StoreStatement.jsx"
+ },
+ {
+  "f": "admin/pos-rx.css",
+  "bytes": 6520,
+  "lines": 81,
+  "important": 0,
+  "classes": 23,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/PosRx.jsx"
+ },
+ {
+  "f": "admin/tables.css",
+  "bytes": 6492,
+  "lines": 86,
+  "important": 3,
+  "classes": 36,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/DataTable.jsx, admin/SortTh.jsx"
+ },
+ {
+  "f": "admin/pos-frame-card.css",
+  "bytes": 6470,
+  "lines": 79,
+  "important": 0,
+  "classes": 26,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/PosFrameCard.jsx"
+ },
+ {
+  "f": "admin/pnl-breakdown.css",
+  "bytes": 6334,
+  "lines": 60,
+  "important": 0,
+  "classes": 31,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/PnlBreakdown.jsx, admin/StoreCosts.jsx, admin/pricing/CostsSection.jsx"
+ },
+ {
+  "f": "admin/cash-report.css",
+  "bytes": 5483,
+  "lines": 69,
+  "important": 4,
+  "classes": 34,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/CashReport.jsx"
+ },
+ {
+  "f": "admin/empty-period.css",
+  "bytes": 5383,
+  "lines": 84,
+  "important": 0,
+  "classes": 17,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/EmptyPeriod.jsx, admin/GlobalFilterBar.jsx"
+ },
+ {
+  "f": "admin/catalog-sync.css",
+  "bytes": 5292,
+  "lines": 66,
+  "important": 2,
+  "classes": 31,
+  "unused": 3,
+  "unusedList": [
+   "adm-new-tag",
+   "adm-cat-row",
+   "adm-cat-newfilter"
+  ],
+  "imp": "admin/CatalogSync.jsx"
+ },
+ {
+  "f": "admin/referrals.css",
+  "bytes": 5237,
+  "lines": 266,
+  "important": 0,
+  "classes": 26,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/Referrals.jsx, pages/SellerDashboard.jsx"
+ },
+ {
+  "f": "admin/pos-frame-modes.css",
+  "bytes": 4832,
+  "lines": 55,
+  "important": 0,
+  "classes": 22,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/PosSale.jsx"
+ },
+ {
+  "f": "admin/ai-usage.css",
+  "bytes": 4440,
+  "lines": 59,
+  "important": 0,
+  "classes": 25,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/AiUsage.jsx"
+ },
+ {
+  "f": "admin/sale-date.css",
+  "bytes": 4094,
+  "lines": 40,
+  "important": 0,
+  "classes": 18,
+  "unused": 1,
+  "unusedList": [
+   "sdt-limits"
+  ],
+  "imp": "admin/PosSales.jsx, admin/SaleDateCard.jsx, admin/SaleDetailPanel.jsx"
+ },
+ {
+  "f": "admin/FinancialStatement.css",
+  "bytes": 4054,
+  "lines": 47,
+  "important": 0,
+  "classes": 23,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/FinancialStatement.jsx"
+ },
+ {
+  "f": "admin/pricing/pricing-across.css",
+  "bytes": 4045,
+  "lines": 56,
+  "important": 0,
+  "classes": 20,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/pricing/FramesSection.jsx"
+ },
+ {
+  "f": "admin/help.css",
+  "bytes": 3993,
+  "lines": 63,
+  "important": 1,
+  "classes": 14,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/HelpTip.jsx"
+ },
+ {
+  "f": "admin/polish.css",
+  "bytes": 3975,
+  "lines": 61,
+  "important": 0,
+  "classes": 12,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/AdminShell.jsx"
+ },
+ {
+  "f": "admin/accordion.css",
+  "bytes": 3686,
+  "lines": 36,
+  "important": 0,
+  "classes": 19,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/Accordion.jsx"
+ },
+ {
+  "f": "admin/wearing-photo.css",
+  "bytes": 3560,
+  "lines": 42,
+  "important": 1,
+  "classes": 25,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/WearingPhoto.jsx"
+ },
+ {
+  "f": "admin/clinical-history.css",
+  "bytes": 3540,
+  "lines": 38,
+  "important": 0,
+  "classes": 25,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/ClinicalHistoryCard.jsx"
+ },
+ {
+  "f": "admin/offline-requests.css",
+  "bytes": 3475,
+  "lines": 42,
+  "important": 0,
+  "classes": 22,
+  "unused": 1,
+  "unusedList": [
+   "orq-sr"
+  ],
+  "imp": "admin/OfflineRequests.jsx"
+ },
+ {
+  "f": "admin/promotions.css",
+  "bytes": 3158,
+  "lines": 34,
+  "important": 0,
+  "classes": 23,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/PosSale.jsx, admin/Promotions.jsx"
+ },
+ {
+  "f": "admin/setup.css",
+  "bytes": 2776,
+  "lines": 32,
+  "important": 0,
+  "classes": 25,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/Setup.jsx"
+ },
+ {
+  "f": "admin/store-hours.css",
+  "bytes": 2484,
+  "lines": 31,
+  "important": 0,
+  "classes": 18,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/Promotions.jsx, admin/Stores.jsx"
+ },
+ {
+  "f": "admin/cost-breakdown.css",
+  "bytes": 2447,
+  "lines": 31,
+  "important": 1,
+  "classes": 17,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/CostBreakdown.jsx"
+ },
+ {
+  "f": "admin/visual-acuity.css",
+  "bytes": 2323,
+  "lines": 22,
+  "important": 0,
+  "classes": 11,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/VisualAcuityCard.jsx"
+ },
+ {
+  "f": "admin/web-showcase.css",
+  "bytes": 2216,
+  "lines": 27,
+  "important": 0,
+  "classes": 18,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/WebShowcaseCard.jsx"
+ },
+ {
+  "f": "admin/roles.css",
+  "bytes": 1635,
+  "lines": 22,
+  "important": 1,
+  "classes": 14,
+  "unused": 1,
+  "unusedList": [
+   "pb-cust"
+  ],
+  "imp": "admin/MySales.jsx, admin/PendingBalances.jsx"
+ },
+ {
+  "f": "admin/lab-surcharges.css",
+  "bytes": 1421,
+  "lines": 17,
+  "important": 0,
+  "classes": 8,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/LabSurcharges.jsx"
+ },
+ {
+  "f": "admin/report-share.css",
+  "bytes": 1211,
+  "lines": 21,
+  "important": 0,
+  "classes": 5,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/ReportDoc.jsx"
+ },
+ {
+  "f": "admin/pricing/promo.css",
+  "bytes": 624,
+  "lines": 9,
+  "important": 0,
+  "classes": 5,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "admin/PosFrameCard.jsx, admin/PosFrameSearch.jsx, admin/PosSale.jsx, admin/PosSaleSummary.jsx"
+ },
+ {
+  "f": "pages/admin-auth.css",
+  "bytes": 515,
+  "lines": 6,
+  "important": 0,
+  "classes": 5,
+  "unused": 0,
+  "unusedList": [],
+  "imp": "pages/AdminPage.jsx"
+ }
+]

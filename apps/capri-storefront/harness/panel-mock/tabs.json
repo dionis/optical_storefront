@@ -1,0 +1,853 @@
+{
+ "rows": [
+  {
+   "tab": "exec",
+   "file": "admin/ExecutiveHub.jsx",
+   "lines": 647,
+   "ownFiles": [
+    "admin/ExecutiveHub.jsx:647",
+    "admin/SellerPanel.jsx:563",
+    "admin/SalesBoard.jsx:655",
+    "admin/SortTh.jsx:38",
+    "admin/charts.jsx:1313",
+    "admin/StoreOrders.jsx:813",
+    "admin/lateness.js:35",
+    "admin/sellerShared.jsx:42",
+    "admin/ExecutiveCosts.jsx:347",
+    "admin/Accordion.jsx:65",
+    "admin/Executive.jsx:152",
+    "data/brands.js:30",
+    "data/catalogStore.js:246",
+    "data/medusaCatalog.js:230",
+    "admin/catalogAdmin.js:152",
+    "admin/BacklogStrip.jsx:203",
+    "admin/EmptyPeriod.jsx:102"
+   ],
+   "css": [
+    "admin/seller-panel.css",
+    "admin/sales-board.css",
+    "admin/tables.css",
+    "admin/ex-costs.css",
+    "admin/accordion.css",
+    "admin/backlog-strip.css"
+   ],
+   "apis": [
+    "/admin/order-board",
+    "/admin/pos/start-map",
+    "/admin/products",
+    "/admin/products/${encodeURIComponent",
+    "/admin/sales-analytics/insights",
+    "/admin/sales-analytics/sales",
+    "/admin/sales-analytics/summary",
+    "/admin/sellers/stats"
+   ]
+  },
+  {
+   "tab": "catalogsync",
+   "file": "admin/CatalogSync.jsx",
+   "lines": 414,
+   "ownFiles": [
+    "admin/CatalogSync.jsx:414",
+    "data/catalogStore.js:246",
+    "data/medusaCatalog.js:230"
+   ],
+   "css": [
+    "admin/catalog-sync.css"
+   ],
+   "apis": []
+  },
+  {
+   "tab": "team",
+   "file": "admin/Team.jsx",
+   "lines": 493,
+   "ownFiles": [
+    "admin/Team.jsx:493",
+    "components/FieldError.jsx:9",
+    "admin/finance/useDefaultCommission.js:22",
+    "admin/finance/financeApi.js:84",
+    "admin/StaffAvatar.jsx:21",
+    "admin/StaffProfile.jsx:399",
+    "admin/AddressInput.jsx:21",
+    "data/addressAutocomplete.js:383",
+    "admin/AddressChoice.jsx:28"
+   ],
+   "css": [],
+   "apis": [
+    "/admin/costing/rules",
+    "/admin/costing/rules/:x",
+    "/admin/finance/category-report",
+    "/admin/finance/rules",
+    "/admin/finance/rules/import",
+    "/admin/finance/statement",
+    "/admin/pricing/commissions",
+    "/admin/pricing/costs/toggle",
+    "/admin/pricing/taxes",
+    "/admin/store-costs",
+    "/admin/store-costs/:x"
+   ]
+  },
+  {
+   "tab": "stores",
+   "file": "admin/Stores.jsx",
+   "lines": 245,
+   "ownFiles": [
+    "admin/Stores.jsx:245",
+    "components/FieldError.jsx:9",
+    "admin/StoreHoursEditor.jsx:117",
+    "admin/StoreTerminals.jsx:223",
+    "admin/PriceImport.jsx:109",
+    "admin/StoreAssortment.jsx:210",
+    "admin/StoreModelDetail.jsx:86",
+    "admin/StorePricing.jsx:329",
+    "admin/AdminFrameCard.jsx:248",
+    "data/brands.js:30",
+    "admin/frameMeasureIcons.jsx:60",
+    "components/measureIcons.jsx:70",
+    "data/catalogStore.js:246",
+    "data/medusaCatalog.js:230",
+    "admin/WebShowcaseCard.jsx:176",
+    "data/showcase.js:90",
+    "admin/WebStoreCard.jsx:70",
+    "admin/AddressInput.jsx:21",
+    "data/addressAutocomplete.js:383"
+   ],
+   "css": [
+    "admin/store-hours.css",
+    "admin/web-showcase.css"
+   ],
+   "apis": [
+    "/admin/web-channel",
+    "/admin/web-showcase"
+   ]
+  },
+  {
+   "tab": "security",
+   "file": "admin/Security.jsx",
+   "lines": 192,
+   "ownFiles": [
+    "admin/Security.jsx:192"
+   ],
+   "css": [],
+   "apis": [
+    "/admin/maintenance/purge-orders",
+    "/admin/security-status"
+   ]
+  },
+  {
+   "tab": "setup",
+   "file": "admin/Setup.jsx",
+   "lines": 230,
+   "ownFiles": [
+    "admin/Setup.jsx:230",
+    "admin/BrandEditor.jsx:188"
+   ],
+   "css": [
+    "admin/setup.css"
+   ],
+   "apis": []
+  },
+  {
+   "tab": "profile",
+   "file": "admin/StaffProfile.jsx",
+   "lines": 399,
+   "ownFiles": [
+    "admin/StaffProfile.jsx:399",
+    "components/FieldError.jsx:9",
+    "admin/AddressInput.jsx:21",
+    "data/addressAutocomplete.js:383",
+    "admin/AddressChoice.jsx:28"
+   ],
+   "css": [],
+   "apis": []
+  },
+  {
+   "tab": "audit",
+   "file": "admin/AuditLog.jsx",
+   "lines": 157,
+   "ownFiles": [
+    "admin/AuditLog.jsx:157",
+    "admin/SortTh.jsx:38",
+    "admin/Accordion.jsx:65"
+   ],
+   "css": [
+    "admin/screens.css",
+    "admin/tables.css",
+    "admin/accordion.css"
+   ],
+   "apis": [
+    "/admin/audit${qs"
+   ]
+  },
+  {
+   "tab": "pos",
+   "file": "admin/PosSale.jsx",
+   "lines": 1499,
+   "ownFiles": [
+    "admin/PosSale.jsx:1499",
+    "admin/adminPromotions.js:31",
+    "admin/SaleDateCard.jsx:129",
+    "admin/PosSaleSummary.jsx:223",
+    "components/FieldError.jsx:9",
+    "data/catalogStore.js:246",
+    "data/medusaCatalog.js:230",
+    "admin/AdminFrameCard.jsx:248",
+    "data/brands.js:30",
+    "admin/frameMeasureIcons.jsx:60",
+    "components/measureIcons.jsx:70",
+    "admin/PosFrameCard.jsx:188",
+    "data/frameSpecLabels.js:107",
+    "admin/PosFrameSearch.jsx:238",
+    "admin/AddressInput.jsx:21",
+    "data/addressAutocomplete.js:383"
+   ],
+   "css": [
+    "admin/promotions.css",
+    "admin/pos-tablet.css",
+    "admin/pos-frame-card.css",
+    "admin/pos-frame-modes.css"
+   ],
+   "apis": [
+    "/admin/store-promotions",
+    "/admin/store-promotions/${encodeURIComponent"
+   ]
+  },
+  {
+   "tab": "possales",
+   "file": "admin/PosSales.jsx",
+   "lines": 414,
+   "ownFiles": [
+    "admin/PosSales.jsx:414",
+    "admin/useColumns.js:108",
+    "admin/DataTable.jsx:277",
+    "admin/SortTh.jsx:38",
+    "admin/Accordion.jsx:65"
+   ],
+   "css": [
+    "admin/screens.css",
+    "admin/tables.css",
+    "admin/accordion.css"
+   ],
+   "apis": [
+    "/admin/sales-analytics/sales"
+   ]
+  },
+  {
+   "tab": "approvals",
+   "file": "admin/PosApprovals.jsx",
+   "lines": 147,
+   "ownFiles": [
+    "admin/PosApprovals.jsx:147",
+    "admin/Accordion.jsx:65"
+   ],
+   "css": [
+    "admin/screens.css",
+    "admin/accordion.css"
+   ],
+   "apis": []
+  },
+  {
+   "tab": "posconfig",
+   "file": "admin/PosConfig.jsx",
+   "lines": 255,
+   "ownFiles": [
+    "admin/PosConfig.jsx:255",
+    "admin/LabSurcharges.jsx:94"
+   ],
+   "css": [
+    "admin/lab-surcharges.css"
+   ],
+   "apis": []
+  },
+  {
+   "tab": "alerts",
+   "file": "admin/AlertRules.jsx",
+   "lines": 187,
+   "ownFiles": [
+    "admin/AlertRules.jsx:187"
+   ],
+   "css": [],
+   "apis": [
+    "/admin/sales-alerts/deliveries",
+    "/admin/sales-alerts/rules",
+    "/admin/sales-alerts/rules/${encodeURIComponent"
+   ]
+  },
+  {
+   "tab": "aiusage",
+   "file": "admin/AiUsage.jsx",
+   "lines": 443,
+   "ownFiles": [
+    "admin/AiUsage.jsx:443",
+    "admin/charts.jsx:1313"
+   ],
+   "css": [
+    "admin/ai-usage.css"
+   ],
+   "apis": []
+  },
+  {
+   "tab": "oplog",
+   "file": "admin/OperationLog.jsx",
+   "lines": 580,
+   "ownFiles": [
+    "admin/OperationLog.jsx:580"
+   ],
+   "css": [
+    "admin/operation-log.css"
+   ],
+   "apis": [
+    "/admin/operation-log",
+    "/admin/operation-log/${encodeURIComponent"
+   ]
+  },
+  {
+   "tab": "offreq",
+   "file": "admin/OfflineRequests.jsx",
+   "lines": 226,
+   "ownFiles": [
+    "admin/OfflineRequests.jsx:226",
+    "admin/offlineRequestsApi.js:35"
+   ],
+   "css": [
+    "admin/offline-requests.css"
+   ],
+   "apis": [
+    "/admin/offline-requests",
+    "/admin/offline-requests/${encodeURIComponent"
+   ]
+  },
+  {
+   "tab": "promotions",
+   "file": "admin/Promotions.jsx",
+   "lines": 214,
+   "ownFiles": [
+    "admin/Promotions.jsx:214",
+    "admin/adminPromotions.js:31"
+   ],
+   "css": [
+    "admin/promotions.css",
+    "admin/store-hours.css"
+   ],
+   "apis": [
+    "/admin/store-promotions",
+    "/admin/store-promotions/${encodeURIComponent"
+   ]
+  },
+  {
+   "tab": "salesboard",
+   "file": "admin/SalesBoard.jsx",
+   "lines": 655,
+   "ownFiles": [
+    "admin/SalesBoard.jsx:655",
+    "admin/SortTh.jsx:38",
+    "admin/charts.jsx:1313"
+   ],
+   "css": [
+    "admin/sales-board.css",
+    "admin/tables.css"
+   ],
+   "apis": [
+    "/admin/sales-analytics/insights",
+    "/admin/sales-analytics/sales",
+    "/admin/sales-analytics/summary"
+   ]
+  },
+  {
+   "tab": "storestatus",
+   "file": "admin/StoreStatus.jsx",
+   "lines": 422,
+   "ownFiles": [
+    "admin/StoreStatus.jsx:422",
+    "admin/SortTh.jsx:38",
+    "admin/Accordion.jsx:65"
+   ],
+   "css": [
+    "admin/screens.css",
+    "admin/tables.css",
+    "admin/accordion.css"
+   ],
+   "apis": [
+    "/admin/store-status"
+   ]
+  },
+  {
+   "tab": "mysales",
+   "file": "admin/MySales.jsx",
+   "lines": 288,
+   "ownFiles": [
+    "admin/MySales.jsx:288",
+    "admin/PendingBalances.jsx:250",
+    "admin/lateness.js:35",
+    "admin/PosSales.jsx:414",
+    "admin/useColumns.js:108",
+    "admin/DataTable.jsx:277",
+    "admin/SortTh.jsx:38",
+    "admin/Accordion.jsx:65"
+   ],
+   "css": [
+    "admin/roles.css",
+    "admin/screens.css",
+    "admin/tables.css",
+    "admin/accordion.css"
+   ],
+   "apis": [
+    "/admin/sales-analytics/me${storeParam",
+    "/admin/sales-analytics/sales"
+   ]
+  },
+  {
+   "tab": "cash",
+   "file": "admin/PosCash.jsx",
+   "lines": 282,
+   "ownFiles": [
+    "admin/PosCash.jsx:282",
+    "admin/CashClosePanel.jsx:221",
+    "admin/CashMovementPanel.jsx:191",
+    "admin/SortTh.jsx:38",
+    "admin/CashReport.jsx:411",
+    "admin/charts.jsx:1313"
+   ],
+   "css": [
+    "admin/cash.css",
+    "admin/screens.css",
+    "admin/tables.css",
+    "admin/cash-report.css"
+   ],
+   "apis": [
+    "/admin/pos/cash-report"
+   ]
+  },
+  {
+   "tab": "storecosts",
+   "file": "admin/StoreCosts.jsx",
+   "lines": 435,
+   "ownFiles": [
+    "admin/StoreCosts.jsx:435",
+    "admin/CostNameInput.jsx:104",
+    "admin/PnlBreakdown.jsx:243",
+    "admin/SortTh.jsx:38",
+    "admin/useColumns.js:108",
+    "admin/DataTable.jsx:277"
+   ],
+   "css": [
+    "admin/pnl-breakdown.css",
+    "admin/screens.css",
+    "admin/tables.css"
+   ],
+   "apis": [
+    "/admin/store-costs",
+    "/admin/store-costs${storeOnly",
+    "/admin/store-costs/:x",
+    "/admin/store-costs/breakdown",
+    "/admin/store-costs/pnl"
+   ]
+  },
+  {
+   "tab": "finreport",
+   "file": "admin/FinanceReport.jsx",
+   "lines": 386,
+   "ownFiles": [
+    "admin/FinanceReport.jsx:386",
+    "admin/finance/model.js:111",
+    "admin/finance/categoryReport.js:152",
+    "admin/finance/financeApi.js:84"
+   ],
+   "css": [
+    "admin/finance-report.css"
+   ],
+   "apis": [
+    "/admin/costing/rules",
+    "/admin/costing/rules/:x",
+    "/admin/finance/category-report",
+    "/admin/finance/rules",
+    "/admin/finance/rules/import",
+    "/admin/finance/statement",
+    "/admin/pricing/commissions",
+    "/admin/pricing/costs/toggle",
+    "/admin/pricing/taxes",
+    "/admin/store-costs",
+    "/admin/store-costs/:x"
+   ]
+  },
+  {
+   "tab": "statement",
+   "file": "admin/StoreStatement.jsx",
+   "lines": 514,
+   "ownFiles": [
+    "admin/StoreStatement.jsx:514",
+    "admin/StoreMonthStatement.jsx:436",
+    "admin/StoreAccounts.jsx:265",
+    "admin/storeMonthStatementModel.js:142",
+    "admin/SortTh.jsx:38"
+   ],
+   "css": [
+    "admin/screens.css",
+    "admin/store-statement.css",
+    "admin/store-month-statement.css",
+    "admin/tables.css"
+   ],
+   "apis": [
+    "/admin/store-costs/accounts",
+    "/admin/store-costs/statement"
+   ]
+  },
+  {
+   "tab": "storeorders",
+   "file": "admin/StoreOrders.jsx",
+   "lines": 813,
+   "ownFiles": [
+    "admin/StoreOrders.jsx:813",
+    "admin/lateness.js:35",
+    "admin/SortTh.jsx:38"
+   ],
+   "css": [
+    "admin/tables.css"
+   ],
+   "apis": [
+    "/admin/order-board",
+    "/admin/sales-analytics/sales"
+   ]
+  },
+  {
+   "tab": "pendingbalances",
+   "file": "admin/PendingBalances.jsx",
+   "lines": 250,
+   "ownFiles": [
+    "admin/PendingBalances.jsx:250",
+    "admin/lateness.js:35",
+    "admin/PosSales.jsx:414",
+    "admin/useColumns.js:108",
+    "admin/DataTable.jsx:277",
+    "admin/SortTh.jsx:38",
+    "admin/Accordion.jsx:65"
+   ],
+   "css": [
+    "admin/roles.css",
+    "admin/screens.css",
+    "admin/tables.css",
+    "admin/accordion.css"
+   ],
+   "apis": [
+    "/admin/sales-analytics/sales"
+   ]
+  },
+  {
+   "tab": "patients",
+   "file": "admin/Patients.jsx",
+   "lines": 340,
+   "ownFiles": [
+    "admin/Patients.jsx:340",
+    "admin/useFitHeight.js:75",
+    "admin/Accordion.jsx:65"
+   ],
+   "css": [
+    "admin/patients.css",
+    "admin/accordion.css"
+   ],
+   "apis": []
+  },
+  {
+   "tab": "costs",
+   "file": "admin/Costs.jsx",
+   "lines": 554,
+   "ownFiles": [
+    "admin/Costs.jsx:554",
+    "admin/ExecutiveCosts.jsx:347",
+    "admin/sellerShared.jsx:42",
+    "admin/Accordion.jsx:65",
+    "admin/charts.jsx:1313"
+   ],
+   "css": [
+    "admin/ex-costs.css",
+    "admin/accordion.css"
+   ],
+   "apis": []
+  },
+  {
+   "tab": "sellers",
+   "file": "admin/Sellers.jsx",
+   "lines": 338,
+   "ownFiles": [
+    "admin/Sellers.jsx:338",
+    "admin/finance/useDefaultCommission.js:22",
+    "admin/finance/financeApi.js:84",
+    "components/FieldError.jsx:9",
+    "admin/SellerPanel.jsx:563",
+    "admin/SalesBoard.jsx:655",
+    "admin/SortTh.jsx:38",
+    "admin/charts.jsx:1313",
+    "admin/StoreOrders.jsx:813",
+    "admin/lateness.js:35",
+    "admin/sellerShared.jsx:42",
+    "admin/AddressInput.jsx:21",
+    "data/addressAutocomplete.js:383",
+    "admin/AddressChoice.jsx:28"
+   ],
+   "css": [
+    "admin/screens.css",
+    "admin/seller-panel.css",
+    "admin/sales-board.css",
+    "admin/tables.css"
+   ],
+   "apis": [
+    "/admin/costing/rules",
+    "/admin/costing/rules/:x",
+    "/admin/finance/category-report",
+    "/admin/finance/rules",
+    "/admin/finance/rules/import",
+    "/admin/finance/statement",
+    "/admin/order-board",
+    "/admin/pos/start-map",
+    "/admin/pricing/commissions",
+    "/admin/pricing/costs/toggle",
+    "/admin/pricing/taxes",
+    "/admin/sales-analytics/insights",
+    "/admin/sales-analytics/sales",
+    "/admin/sales-analytics/summary",
+    "/admin/sellers/stats",
+    "/admin/store-costs",
+    "/admin/store-costs/:x"
+   ]
+  },
+  {
+   "tab": "referrals",
+   "file": "admin/Referrals.jsx",
+   "lines": 615,
+   "ownFiles": [
+    "admin/Referrals.jsx:615",
+    "components/FieldError.jsx:9",
+    "admin/ReferralDetailPanel.jsx:248",
+    "admin/sellerShared.jsx:42",
+    "admin/PayoutAccountFields.jsx:250",
+    "admin/adminReferrals.js:119"
+   ],
+   "css": [
+    "admin/referrals.css",
+    "admin/screens.css"
+   ],
+   "apis": [
+    "/admin/referrals",
+    "/admin/referrals/${encodeURIComponent",
+    "/admin/referrals/photo",
+    "/admin/referrals/stats"
+   ]
+  },
+  {
+   "tab": "products",
+   "file": "admin/PricingPanel.jsx",
+   "lines": 404,
+   "ownFiles": [
+    "admin/PricingPanel.jsx:404",
+    "admin/pricing/useSub.js:72",
+    "admin/PriceImport.jsx:109",
+    "admin/pricing/PriceMatrix.jsx:1185",
+    "admin/useFitHeight.js:75",
+    "admin/pricing/matrix/matrixXlsx.js:478",
+    "admin/pricing/matrix/model.js:609",
+    "admin/pricing/matrix/Media.jsx:43",
+    "admin/pricing/matrix/RowActions.jsx:31",
+    "admin/pricing/matrix/MoreMenu.jsx:98",
+    "admin/pricing/matrix/ImportDialog.jsx:116",
+    "admin/pricing/matrix/Modal.jsx:44",
+    "admin/pricing/matrix/LensCellDialog.jsx:140",
+    "admin/pricing/matrix/BrandDialog.jsx:137",
+    "admin/pricing/matrix/ImageInput.jsx:158",
+    "admin/pricing/api.js:608",
+    "admin/pricing/matrix/LensDesignDialog.jsx:146",
+    "admin/pricing/matrix/TreatmentDialog.jsx:185",
+    "admin/pricing/matrix/FrameDialog.jsx:375",
+    "admin/pricing/matrix/NumCell.jsx:126",
+    "admin/catalogSync.js:78",
+    "admin/catalogAdmin.js:152",
+    "admin/FinancialStatement.jsx:322",
+    "admin/finance/model.js:111",
+    "admin/finance/financeApi.js:84",
+    "admin/finance/RulesIO.jsx:182",
+    "admin/finance/rulesXlsx.js:244",
+    "admin/finance/Accordion.jsx:72",
+    "admin/FiscalReport.jsx:192",
+    "admin/AccountingGuide.jsx:240",
+    "admin/finance/guideExample.js:100",
+    "admin/pricing/CostsSection.jsx:614",
+    "admin/finance/explain.js:47",
+    "admin/CostNameInput.jsx:104",
+    "admin/pricing/CommissionsSection.jsx:119",
+    "admin/pricing/lensShared.jsx:140",
+    "admin/pricing/FramesSection.jsx:1102",
+    "admin/DataTable.jsx:277",
+    "admin/SortTh.jsx:38",
+    "admin/useColumns.js:108",
+    "admin/Costs.jsx:554",
+    "admin/ExecutiveCosts.jsx:347",
+    "admin/sellerShared.jsx:42",
+    "admin/Accordion.jsx:65",
+    "admin/charts.jsx:1313"
+   ],
+   "css": [
+    "admin/pricing/price-matrix.css",
+    "admin/FinancialStatement.css",
+    "admin/pnl-breakdown.css",
+    "admin/pricing/pricing-across.css",
+    "admin/tables.css",
+    "admin/ex-costs.css",
+    "admin/accordion.css"
+   ],
+   "apis": [
+    "/admin/catalog-sync",
+    "/admin/catalog-sync/runs",
+    "/admin/catalog-sync/runs/${encodeURIComponent",
+    "/admin/catalog-sync/settings",
+    "/admin/catalog/brands",
+    "/admin/catalog/brands/${seg",
+    "/admin/catalog/frames",
+    "/admin/catalog/frames/${seg",
+    "/admin/catalog/uploads",
+    "/admin/costing/rules",
+    "/admin/costing/rules/:x",
+    "/admin/finance/category-report",
+    "/admin/finance/rules",
+    "/admin/finance/rules/import",
+    "/admin/finance/statement",
+    "/admin/pricing/commissions",
+    "/admin/pricing/costs/toggle",
+    "/admin/pricing/frames/across",
+    "/admin/pricing/frames/band",
+    "/admin/pricing/frames/cost",
+    "/admin/pricing/frames/costs",
+    "/admin/pricing/frames/override",
+    "/admin/pricing/frames/rule",
+    "/admin/pricing/lens-designs",
+    "/admin/pricing/lens-designs/${seg",
+    "/admin/pricing/lens-materials",
+    "/admin/pricing/lenses",
+    "/admin/pricing/matrix",
+    "/admin/pricing/overview",
+    "/admin/pricing/taxes",
+    "/admin/pricing/treatments",
+    "/admin/pricing/treatments/${seg",
+    "/admin/products",
+    "/admin/products/${encodeURIComponent",
+    "/admin/products/${seg",
+    "/admin/store-costs",
+    "/admin/store-costs/:x"
+   ]
+  },
+  {
+   "tab": "orders",
+   "file": "admin/AdminDashboard.jsx",
+   "lines": 782,
+   "ownFiles": [
+    "admin/AdminDashboard.jsx:782"
+   ],
+   "css": [],
+   "apis": []
+  }
+ ],
+ "shell": [
+  "pages/AdminPage.jsx",
+  "components/PasswordInput.jsx",
+  "components/password-input.css",
+  "i18n/LanguageContext.jsx",
+  "config/tenant.js",
+  "config/brandRuntime.js",
+  "config/brandVars.js",
+  "i18n/translations.js",
+  "i18n/parts/index.js",
+  "i18n/parts/offline.js",
+  "i18n/parts/policies.js",
+  "i18n/parts/not-found.js",
+  "i18n/parts/ar-chooser.js",
+  "i18n/parts/photo-chooser.js",
+  "i18n/parts/referrals.js",
+  "i18n/parts/material-chooser.js",
+  "i18n/parts/password.js",
+  "i18n/parts/pos-rx.js",
+  "pages/admin-auth.css",
+  "admin/AdminDashboard.jsx",
+  "components/Feedback.jsx",
+  "admin/icons.jsx",
+  "admin/CostBreakdown.jsx",
+  "admin/cost-breakdown.css",
+  "admin/adminOrders.js",
+  "admin/adminApi.js",
+  "admin/adminCache.js",
+  "admin/adminCosting.js",
+  "admin/WelcomeBriefing.jsx",
+  "admin/start-map.css",
+  "admin/useStoreTheme.js",
+  "admin/posApi.js",
+  "lib/imagePrep.js",
+  "admin/adminStores.js",
+  "data/lensCatalog.js",
+  "lib/priceSnap.js",
+  "data/lensPricing.js",
+  "data/medusa.js",
+  "admin/adminAuth.js",
+  "admin/StoreFilter.jsx",
+  "admin/AdminShell.jsx",
+  "admin/responsive.css",
+  "admin/polish.css",
+  "admin/admin-theme.css",
+  "admin/GlobalFilterBar.jsx",
+  "admin/empty-period.css",
+  "admin/filter-bar.css",
+  "admin/ReportDoc.jsx",
+  "admin/report-share.css",
+  "admin/report.css",
+  "admin/useSortable.js",
+  "admin/exportXlsx.js",
+  "admin/exportUtils.js",
+  "admin/periodStore.js",
+  "admin/OmniSearch.jsx",
+  "admin/omni-search.css",
+  "admin/AdminErrorBoundary.jsx",
+  "lib/chunkReload.js",
+  "admin/SaleDetailPanel.jsx",
+  "admin/sale-date.css",
+  "admin/sale-detail.css",
+  "admin/StageBar.jsx",
+  "admin/exec.css",
+  "admin/fit.css",
+  "admin/ui.jsx",
+  "admin/HelpTip.jsx",
+  "admin/help-modal.css",
+  "admin/help.css",
+  "admin/WearingPhoto.jsx",
+  "admin/wearing-photo.css",
+  "admin/PosCapture.jsx",
+  "admin/PosFramePhoto.jsx",
+  "data/imageUrl.js",
+  "admin/SaleDocuments.jsx",
+  "admin/pricing/promo.js",
+  "admin/storeHours.js",
+  "admin/PaymentCorrection.jsx",
+  "admin/rxRules.js",
+  "admin/PosRx.jsx",
+  "admin/pos-rx.css",
+  "data/fieldRules.js",
+  "admin/MissingData.jsx",
+  "admin/visualAcuity.js",
+  "admin/clinicalHistory.js",
+  "admin/VisualAcuityCard.jsx",
+  "admin/visual-acuity.css",
+  "admin/aiUsage.js",
+  "admin/adminSellers.js",
+  "admin/adminTenant.js",
+  "admin/analytics.js",
+  "components/userAuth.js",
+  "data/orderAccess.js",
+  "admin/seed.js",
+  "data/cases.js",
+  "admin/priceStore.js",
+  "data/products.js",
+  "data/capriPrices.js",
+  "config/features.js",
+  "data/frames-extra.js",
+  "admin/adminBoot.js",
+  "admin/bootQueries.js",
+  "admin/backendFeatures.js",
+  "admin/adminTeam.js",
+  "i18n/adminDict.js",
+  "i18n/admin-base.js"
+ ]
+}

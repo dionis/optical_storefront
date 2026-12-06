@@ -40,6 +40,7 @@ import { daysOverdue } from "./lateness.js";
 import "./screens.css";
 import "./roles.css";
 import HelpTip from "./HelpTip.jsx";
+import { ymdIn } from "./ui/dates.js";
 
 /** Días transcurridos desde la fecha prometida (o, sin ella, desde la venta); vive en lateness.js (también la usa Pedidos y etapas). */
 export { daysOverdue };
@@ -176,7 +177,7 @@ export default function PendingBalances({ me, openSale, embedded = false, params
         </span>
       ),
     },
-    { key: "created_at", header: t("adm.pb.date"), type: "date", essential: true, width: 11, render: (r) => <>{shortDate(r.created_at, lang)}{r.promised_on && <small className="muted" title={t("adm.pb.promised", { date: r.promised_on })}> · {r.promised_on}</small>}</>, text: (r) => r.created_at.slice(0, 10) },
+    { key: "created_at", header: t("adm.pb.date"), type: "date", essential: true, width: 11, render: (r) => <>{shortDate(r.created_at, lang)}{r.promised_on && <small className="muted" title={t("adm.pb.promised", { date: r.promised_on })}> · {r.promised_on}</small>}</>, text: (r) => ymdIn(r.created_at) },
     { key: "store_code", header: t("adm.pb.store"), hiddenByDefault: !(isAll && isAdmin), width: 8 },
     { key: "customer", header: t("adm.pb.customer"), essential: true, width: 22 },
     { key: "customer_phone", header: t("adm.pb.phone"), essential: true, width: 14 },

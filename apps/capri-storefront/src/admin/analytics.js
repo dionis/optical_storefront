@@ -7,8 +7,10 @@
 //
 // NOTE: localStorage is per-browser. For real cross-device SaaS analytics this layer should
 // post events to Dionis's backend — the track*/recordOrder functions are the seam for that.
-import { generateDemo } from "./seed.js";
+// `seed.js` (datos de demostración + el catálogo entero, ≈380 KB) ya NO se importa aquí de forma estática: solo lo
+// necesita el modo demo (VITE_ADMIN_DEMO_LOGIN=true, apagado en producción) y se baja al primer `ensureSeed()`.
 import { getUser } from "../components/userAuth.js";
+import { ymdIn } from "./ui/dates.js";
 
 const DAILY = "oer_daily";
 const ORDERS = "oer_orders";
@@ -19,9 +21,11 @@ const rd = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const todayKey = () => { const d = new Date(); return d.toISOString().slice(0, 10); };
 
-export function ensureSeed() {
+export async function ensureSeed() {
   if (localStorage.getItem(SEEDED)) return;
   try {
+    const { generateDemo } = await import("./seed.js");
+    if (localStorage.getItem(SEEDED)) return; // otra llamada llegó primero mientras se bajaba el módulo
     const { daily, orders } = generateDemo(90);
     const curDaily = rd(DAILY, {});
     for (const k of Object.keys(daily)) if (!curDaily[k]) curDaily[k] = daily[k];
@@ -167,7 +171,9 @@ export function summarizeOrders(orders, { from, to }, daily = getDaily()) {
   // sales over time (revenue per day)
   const revByDay = Object.fromEntries(days.map((k) => [k, 0]));
   const ordByDay = Object.fromEntries(days.map((k) => [k, 0]));
-  for (const o of orders) { const k = o.t.slice(0, 10); if (k in revByDay) { revByDay[k] += o.total; ordByDay[k] += 1; } }
+  // El día de una venta es el de la TIENDA (ui/dates.js): `o.t` es un instante UTC y `slice(0, 10)` movía al día siguiente
+  // las ventas hechas desde las 19:00 de Texas (18:00 en invierno), descuadrando «Ventas en el tiempo» frente al resto del panel.
+  for (const o of orders) { const k = ymdIn(o.t); if (k in revByDay) { revByDay[k] += o.total; ordByDay[k] += 1; } }
   const salesSeries = days.map((k) => ({ label: k.slice(5), value: Math.round(revByDay[k] * 100) / 100 }));
   const ordersSeries = days.map((k) => ({ label: k.slice(5), value: ordByDay[k] }));
   const accessSeries = days.map((k) => ({ label: k.slice(5), value: (daily[k]?.access) || 0 }));

@@ -21,6 +21,7 @@ import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import "./screens.css";
 import "./roles.css";
+import { ymdIn } from "./ui/dates.js";
 
 const PERIODS = ["today", "week", "month"];
 const ZERO = { total: 0, count: 0, avg_ticket: 0 };
@@ -51,7 +52,7 @@ function MySalesList({ me, range, storeParam, openSale }) {
   const hasCommission = list.some((r) => r.commission != null);
   const cols = [
     { header: t("adm.pb.number"), key: "number" },
-    { header: t("adm.pb.date"), get: (r) => r.sold_at.slice(0, 10), type: "date" },
+    { header: t("adm.pb.date"), get: (r) => ymdIn(r.sold_at), type: "date" },
     { header: t("adm.pb.customer"), key: "customer" },
     { header: t("adm.my.items"), key: "items" },
     { header: t("adm.pb.total"), key: "total", type: "money" },

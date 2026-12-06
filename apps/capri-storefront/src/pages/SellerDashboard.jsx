@@ -21,14 +21,20 @@ import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import "../admin/admin.css";
 import "../admin/referrals.css";
+import { todayYmd, daysAgoYmd } from "../admin/ui/dates.js";
 
-const ymd = (d) => new Date(d).toISOString().slice(0, 10);
-const RANGES = ["month", "30d", "90d", "all"];
+/**
+ * «Desde» (YYYY-MM-DD) del período del portal de vendedores, en el día de la
+ * TIENDA (ui/dates.js). Antes `toISOString()` (UTC): pasadas las 19:00 de Texas
+ * el rango empezaba un día tarde y la venta de ese día no entraba en las
+ * cifras de «30 d / 90 d»; «Mes» tomaba el reloj del navegador.
+ */
 function rangeFrom(k) {
   if (k === "all") return "";
-  if (k === "month") { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; }
-  return ymd(Date.now() - ({ "30d": 30, "90d": 90 }[k] || 30) * 864e5);
+  if (k === "month") return `${todayYmd().slice(0, 7)}-01`;
+  return daysAgoYmd({ "30d": 30, "90d": 90 }[k] || 30);
 }
+const RANGES = ["month", "30d", "90d", "all"];
 
 const initials = (name) => String(name || "?").split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 

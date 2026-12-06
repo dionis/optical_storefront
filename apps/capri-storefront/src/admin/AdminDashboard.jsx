@@ -18,7 +18,10 @@ import { fetchOrderCost, marginTone } from "./adminCosting.js";
 import { fetchSellers } from "./adminSellers.js";
 import AdminShell, { navGroupsFor, tabsOf } from "./AdminShell.jsx";
 import { fetchAiStatus } from "./aiUsage.js";
-import { useSalePanel } from "./SaleDetailPanel.jsx";
+// La ficha de venta (≈250 KB + 110 KB de CSS) ya no viaja en el arranque: se baja al abrir la primera venta (ui/useLazySalePanel.jsx).
+import { useLazySalePanel } from "./ui/useLazySalePanel.jsx";
+// Los días se cortan en la zona de la TIENDA (ui/dates.js), no en UTC: ver la nota de `presetFrom`.
+import { todayYmd, daysAgoYmd } from "./ui/dates.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { webStoreLabel } from "./useStoreTheme.js";
 import WelcomeBriefing, { briefingShown } from "./WelcomeBriefing.jsx";
@@ -134,12 +137,18 @@ const PAGE_SIZE = 20;
 
 const DATE_PRESETS = ["today", "7d", "30d", "90d", "all"];
 
-const ymd = (d) => new Date(d).toISOString().slice(0, 10);
-
+/**
+ * «Desde» (YYYY-MM-DD) de un preset de Pedidos, en el día de la TIENDA.
+ * Antes era `new Date(d).toISOString().slice(0, 10)`, es decir el día en UTC:
+ * pasadas las 19:00 de Texas (18:00 en invierno) «Hoy» pedía desde MAÑANA y la
+ * lista de pedidos salía vacía, y «7 días» perdía un día. El servidor corta los
+ * días en la zona de la tienda (lib/board-dates.ts), así que el cliente debe
+ * hacer lo mismo (ui/dates.js, pruebas en los límites 18:59/19:00/23:59).
+ */
 function presetFrom(preset) {
-  if (preset === "today") return ymd(Date.now());
+  if (preset === "today") return todayYmd();
   const days = { "7d": 7, "30d": 30, "90d": 90 }[preset];
-  return days ? ymd(Date.now() - days * 864e5) : "";
+  return days ? daysAgoYmd(days) : "";
 }
 
 /** Icono profesional por etapa / estado terminal (sustituye a los emojis). */
@@ -427,7 +436,7 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
   const [query, setQuery] = useState(linked || params.q || "");
   const [debounced, setDebounced] = useState(linked || params.q || "");
   const [preset, setPreset] = useState(initialPreset);
-  const [from, setFrom] = useState(() => (initialPreset === "today" ? ymd(Date.now()) : presetFrom(initialPreset)));
+  const [from, setFrom] = useState(() => presetFrom(initialPreset));
   const [to, setTo] = useState("");
   const [stage, setStage] = useState(params.stage || "");
   const [terminal, setTerminal] = useState(params.terminal || "");
@@ -504,7 +513,7 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
       [t("adm.ord.colStage"), stageText], [t("adm.ord.tracking"), (o) => o.tracking_number || ""], [t("adm.ord.seller"), (o) => o.seller_code || ""],
       [t("adm.col.items"), (o) => o.items.map((i) => `${i.quantity}× ${i.title}`).join(" | ")], [t("adm.ord.note"), (o) => o.owner_note || ""],
     ]);
-    downloadText(`pedidos-${ymd(Date.now())}.csv`, csv);
+    downloadText(`pedidos-${todayYmd()}.csv`, csv);
   };
 
   return (
@@ -705,7 +714,7 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
 
   /** Salto a cualquier pantalla con parámetros: la base de "todo es clicable". */
   // Ficha de una venta delante de cualquier pantalla (Mi panel, Cobros pendientes…).
-  const salePanel = useSalePanel({ me });
+  const salePanel = useLazySalePanel({ me });
   const go = (tab, params = {}) => {
     const wanted = LEGACY_TABS[tab] ? LEGACY_TABS[tab][0] : tab;
     const target = tabs.includes(wanted) ? wanted : tabs[0];

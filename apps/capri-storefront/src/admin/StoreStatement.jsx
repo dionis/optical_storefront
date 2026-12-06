@@ -38,6 +38,7 @@ import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
 import StoreMonthStatement from "./StoreMonthStatement.jsx";
 import "./store-statement.css";
+import { ymdIn } from "./ui/dates.js";
 import "./screens.css";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -235,7 +236,7 @@ function SalesStatement({ me }) {
       totals: { list: cents(tt.list_cents), discount: cents(tt.discount_cents), tax: cents(tt.tax_cents), total: cents(tt.total_cents), paid: cents(tt.paid_cents), insurance: cents(tt.insurance_cents), balance: cents(tt.balance_cents) },
       totalsLabel: t("adm.stmt.total"),
     };
-    const paymentRows = data.sales.filter((s) => s.status !== "voided").flatMap((s) => s.payments.map((p) => ({ ...p, sale: s.number, day: p.at.slice(0, 10) })));
+    const paymentRows = data.sales.filter((s) => s.status !== "voided").flatMap((s) => s.payments.map((p) => ({ ...p, sale: s.number, day: ymdIn(p.at) })));
     const payments = {
       name: t("adm.stmt.sheet.payments"),
       cols: [
