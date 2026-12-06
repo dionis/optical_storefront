@@ -4,12 +4,18 @@
 //  · Formas de pago: dueño, superadmin o el privilegio «Gestionar formas de pago» (HU-111/112).
 //  · Límites de descuento y umbrales del daño óptico: dueño y superadmin (HU-16, HU-123).
 //  · Lo que deben las aseguradoras: dueño y encargados (HU-114).
+// F7 «Comercial» (6-dic-2026): `PageHeader` + `Section` por bloque, `FormRow` con etiqueta VISIBLE en cada campo (antes solo placeholders «%» y «$»),
+// y las acciones secundarias de cada fila en el menú «⋯» (`ActionMenu`). Mismas llamadas de posApi.js:
+// GET /admin/pos/context · PATCH /admin/pos/terminals/:id · POST /admin/pos/terminals · GET/POST/PATCH /admin/pos/payment-methods ·
+// GET/POST /admin/pos/settings · GET/POST /admin/pos/insurance-claims (y el estado de cada reclamo).
 import LabSurcharges from "./LabSurcharges.jsx";
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import Icon from "./icons.jsx";
 import HelpTip from "./HelpTip.jsx";
+import "./comercial-f7.css";
+import { ActionMenu, FormRow, PageHeader, Section } from "./ui/index.js";
 import { money } from "./adminOrders.js";
 import {
   createMethod,
@@ -34,36 +40,36 @@ function Terminals({ ctx, onChanged }) {
   const run = async (fn) => { setBusy(true); try { await fn(); onChanged(); } catch (e) { toast({ tone: "error", title: t(e.message) }); } finally { setBusy(false); } };
   const manageable = ctx.stores.filter(() => ctx.is_admin || ctx.role === "manager");
   return (
-    <div className="adm-card">
-      <h3>{t("adm.pos.cfg.terminals")}</h3>
-      <p className="adm-sub">{t("adm.pos.cfg.terminalsSub")}</p>
+    <Section title={t("adm.pos.cfg.terminals")} subtitle={t("adm.pos.cfg.terminalsSub")}>
       {manageable.map((s) => (
         <div key={s.id} className="pos-cfg-store">
           <b>{s.code} · {s.name}</b>
           <ul className="pos-cfg-list">
             {s.terminals.map((x) => (
               <li key={x.id}>
-                <code>{x.code}</code>
-                <input defaultValue={x.name || ""} placeholder={t("adm.pos.cfg.terminalName")} aria-label={t("adm.pos.cfg.terminalName")}
-                  onBlur={(e) => e.target.value !== (x.name || "") && run(() => updateTerminal(x.id, { name: e.target.value }))} />
-                <label>{t("adm.pos.cfg.receiptLang")}
+                <code className="pos-cfg-code">{x.code}</code>
+                <FormRow label={t("adm.pos.cfg.terminalName")} className="pos-cfg-f grow">
+                  <input defaultValue={x.name || ""} placeholder={t("adm.pos.cfg.terminalName")}
+                    onBlur={(e) => e.target.value !== (x.name || "") && run(() => updateTerminal(x.id, { name: e.target.value }))} />
+                </FormRow>
+                <FormRow label={t("adm.pos.cfg.receiptLang")} className="pos-cfg-f">
                   <select value={x.receipt_locale} disabled={busy} onChange={(e) => run(() => updateTerminal(x.id, { receipt_locale: e.target.value }))}>
                     <option value="es">ES</option><option value="en">EN</option>
                   </select>
-                </label>
-                <label>{t("adm.pos.cfg.ticketLang")}
+                </FormRow>
+                <FormRow label={t("adm.pos.cfg.ticketLang")} className="pos-cfg-f">
                   <select value={x.ticket_locale} disabled={busy} onChange={(e) => run(() => updateTerminal(x.id, { ticket_locale: e.target.value }))}>
                     <option value="en">EN</option><option value="es">ES</option>
                   </select>
-                </label>
-                {s.terminals.length > 1 && <button type="button" className="btn-xs warn" disabled={busy} onClick={() => run(() => updateTerminal(x.id, { is_active: false }))}>{t("adm.pos.cfg.deactivate")}</button>}
+                </FormRow>
+                {s.terminals.length > 1 && <ActionMenu label={t("adm.f7.moreActions")} items={[{ key: "off", icon: "lock", label: t("adm.pos.cfg.deactivate"), tone: "danger", disabled: busy, onSelect: () => run(() => updateTerminal(x.id, { is_active: false })) }]} />}
               </li>
             ))}
           </ul>
           <button type="button" className="btn-xs" disabled={busy} onClick={() => run(() => createTerminal({ store: s.id }))}><Icon name="plus" size={12} /> {t("adm.pos.cfg.addTerminal")}</button>
         </div>
       ))}
-    </div>
+    </Section>
   );
 }
 
@@ -90,9 +96,7 @@ function Methods({ stores, canEditStores }) {
     })).then(() => setForm({ label: "", label_en: "", kind: "other", fee_pct: "", fee_fixed: "", counts_as_cash: false, receivable: false, fields: [] }));
   };
   return (
-    <div className="adm-card">
-      <h3>{t("adm.pos.cfg.methods")}<HelpTip topic="posconfig.methods" /></h3>
-      <p className="adm-sub">{t("adm.pos.cfg.methodsSub")}</p>
+    <Section title={<>{t("adm.pos.cfg.methods")}<HelpTip topic="posconfig.methods" /></>} subtitle={t("adm.pos.cfg.methodsSub")}>
       <table className="adm-table responsive">
         <thead><tr><th>{t("adm.pos.pay.method")}</th><th>{t("adm.pos.cfg.fee")}</th><th>{t("adm.pos.cfg.stores")}</th><th>{t("adm.pos.cfg.active")}</th></tr></thead>
         <tbody>
@@ -100,8 +104,14 @@ function Methods({ stores, canEditStores }) {
             <tr key={m.id} className={m.is_active ? "" : "muted"}>
               <td data-label={t("adm.pos.pay.method")}><b>{methodName(m, t, lang)}</b>{m.counts_as_cash ? <small className="muted"> · {t("adm.pos.cfg.cash")}</small> : null}{m.kind === "insurance" || m.receivable ? <small className="muted"> · {t("adm.pos.cfg.receivable")}</small> : null}</td>
               <td data-label={t("adm.pos.cfg.fee")} className="pos-fee">
-                <input inputMode="decimal" defaultValue={m.fee_pct || ""} placeholder="%" aria-label={t("adm.pos.cfg.feePct")} onBlur={(e) => Number(e.target.value || 0) !== m.fee_pct && run(() => updateMethod(m.id, { fee_pct: e.target.value || 0 }))} />
-                <input inputMode="decimal" defaultValue={m.fee_fixed_cents ? m.fee_fixed_cents / 100 : ""} placeholder="$" aria-label={t("adm.pos.cfg.feeFixed")} onBlur={(e) => Math.round(Number(e.target.value || 0) * 100) !== m.fee_fixed_cents && run(() => updateMethod(m.id, { fee_fixed: e.target.value || 0 }))} />
+                <div className="pos-fee-in">
+                <FormRow label={t("adm.pos.cfg.feePct")} className="pos-cfg-f">
+                  <input inputMode="decimal" defaultValue={m.fee_pct || ""} placeholder="%" onBlur={(e) => Number(e.target.value || 0) !== m.fee_pct && run(() => updateMethod(m.id, { fee_pct: e.target.value || 0 }))} />
+                </FormRow>
+                <FormRow label={t("adm.pos.cfg.feeFixed")} className="pos-cfg-f">
+                  <input inputMode="decimal" defaultValue={m.fee_fixed_cents ? m.fee_fixed_cents / 100 : ""} placeholder="$" onBlur={(e) => Math.round(Number(e.target.value || 0) * 100) !== m.fee_fixed_cents && run(() => updateMethod(m.id, { fee_fixed: e.target.value || 0 }))} />
+                </FormRow>
+                </div>
               </td>
               <td data-label={t("adm.pos.cfg.stores")} className="pos-cfg-stores">
                 {stores.map((s) => (
@@ -115,13 +125,15 @@ function Methods({ stores, canEditStores }) {
       </table>
       <form className="pos-cfg-add" onSubmit={add}>
         <h4>{t("adm.pos.cfg.addMethod")}</h4>
-        <input required value={form.label} onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))} placeholder={t("adm.pos.cfg.labelEs")} aria-label={t("adm.pos.cfg.labelEs")} />
-        <input value={form.label_en} onChange={(e) => setForm((f) => ({ ...f, label_en: e.target.value }))} placeholder={t("adm.pos.cfg.labelEn")} aria-label={t("adm.pos.cfg.labelEn")} />
-        <select value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))} aria-label={t("adm.pos.cfg.kind")} title={t("adm.pos.cfg.kind")}>
-          {KINDS.map((k) => <option key={k} value={k}>{t(`adm.pos.cfg.kind.${k}`)}</option>)}
-        </select>
-        <input inputMode="decimal" value={form.fee_pct} onChange={(e) => setForm((f) => ({ ...f, fee_pct: e.target.value }))} placeholder={t("adm.pos.cfg.feePct")} aria-label={t("adm.pos.cfg.feePct")} />
-        <input inputMode="decimal" value={form.fee_fixed} onChange={(e) => setForm((f) => ({ ...f, fee_fixed: e.target.value }))} placeholder={t("adm.pos.cfg.feeFixed")} aria-label={t("adm.pos.cfg.feeFixed")} />
+        <FormRow label={t("adm.pos.cfg.labelEs")} required><input required value={form.label} onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))} placeholder={t("adm.pos.cfg.labelEs")} /></FormRow>
+        <FormRow label={t("adm.pos.cfg.labelEn")}><input value={form.label_en} onChange={(e) => setForm((f) => ({ ...f, label_en: e.target.value }))} placeholder={t("adm.pos.cfg.labelEn")} /></FormRow>
+        <FormRow label={t("adm.pos.cfg.kind")}>
+          <select value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}>
+            {KINDS.map((k) => <option key={k} value={k}>{t(`adm.pos.cfg.kind.${k}`)}</option>)}
+          </select>
+        </FormRow>
+        <FormRow label={t("adm.pos.cfg.feePct")}><input inputMode="decimal" value={form.fee_pct} onChange={(e) => setForm((f) => ({ ...f, fee_pct: e.target.value }))} placeholder="%" /></FormRow>
+        <FormRow label={t("adm.pos.cfg.feeFixed")}><input inputMode="decimal" value={form.fee_fixed} onChange={(e) => setForm((f) => ({ ...f, fee_fixed: e.target.value }))} placeholder="$" /></FormRow>
         <label className="pos-check"><input type="checkbox" checked={form.counts_as_cash} onChange={(e) => setForm((f) => ({ ...f, counts_as_cash: e.target.checked }))} /> {t("adm.pos.cfg.cash")}</label>
         <label className="pos-check"><input type="checkbox" checked={form.receivable} onChange={(e) => setForm((f) => ({ ...f, receivable: e.target.checked }))} /> {t("adm.pos.cfg.receivable")}</label>
         <div className="pos-cfg-fields">
@@ -137,7 +149,7 @@ function Methods({ stores, canEditStores }) {
         </div>
         <button className="btn-sm primary" disabled={busy}>{t("adm.pos.cfg.addMethod")}</button>
       </form>
-    </div>
+    </Section>
   );
 }
 
@@ -158,30 +170,31 @@ function Limits() {
   // Días hacia atrás que cada rol puede poner a una venta (lib/sale-date.ts); dueño y superadmin, siempre un año.
   const setB = (k) => (e) => setS((x) => ({ ...x, backdate_limits: { ...(x.backdate_limits || {}), [k]: e.target.value === "" ? "" : Math.round(Number(e.target.value)) } }));
   return (
-    <div className="adm-card">
-      <h3>{t("adm.pos.cfg.limits")}</h3>
-      <p className="adm-sub">{t("adm.pos.cfg.limitsSub")}</p>
-      <div className="pos-form">
-        {["seller", "manager", "supervisor"].map((r) => (
-          <label key={r}>{t(`adm.team.role.${r}`)} (%)<input type="number" min="0" max="50" step="0.5" value={s.discount_limits[r]} onChange={setL(r)} /></label>
-        ))}
-      </div>
-      <h3>{t("adm.pos.cfg.thresholds")}</h3>
-      <p className="adm-sub">{t("adm.pos.cfg.thresholdsSub")}</p>
-      <div className="pos-form">
-        {["se", "cyl", "add", "axis", "axisMinCyl"].map((k) => (
-          <label key={k}>{t(`adm.pos.cfg.th.${k}`)}<input type="number" min="0" step={k === "axis" ? "1" : "0.25"} value={s.optical_thresholds[k]} onChange={setT(k)} /></label>
-        ))}
-      </div>
-      <h3>{t("adm.sdt.cfg.title")}</h3>
-      <p className="adm-sub">{t("adm.sdt.cfg.sub")}</p>
-      <div className="pos-form">
-        {["seller", "manager", "supervisor"].map((r) => (
-          <label key={r}>{t(`adm.team.role.${r}`)} ({t("adm.sdt.cfg.days")})<input type="number" min="0" max="366" step="1" value={s.backdate_limits?.[r] ?? 366} onChange={setB(r)} /></label>
-        ))}
-      </div>
-      <button type="button" className="btn-sm primary" disabled={busy} onClick={save}><Icon name="save" size={14} /> {t("adm.pos.cfg.save")}</button>
-    </div>
+    <>
+      <Section title={t("adm.pos.cfg.limits")} subtitle={t("adm.pos.cfg.limitsSub")}>
+        <div className="pos-form">
+          {["seller", "manager", "supervisor"].map((r) => (
+            <FormRow key={r} label={`${t(`adm.team.role.${r}`)} (%)`}><input type="number" min="0" max="50" step="0.5" value={s.discount_limits[r]} onChange={setL(r)} /></FormRow>
+          ))}
+        </div>
+      </Section>
+      <Section title={t("adm.pos.cfg.thresholds")} subtitle={t("adm.pos.cfg.thresholdsSub")}>
+        <div className="pos-form">
+          {["se", "cyl", "add", "axis", "axisMinCyl"].map((k) => (
+            <FormRow key={k} label={t(`adm.pos.cfg.th.${k}`)}><input type="number" min="0" step={k === "axis" ? "1" : "0.25"} value={s.optical_thresholds[k]} onChange={setT(k)} /></FormRow>
+          ))}
+        </div>
+      </Section>
+      <Section title={t("adm.sdt.cfg.title")} subtitle={t("adm.sdt.cfg.sub")}>
+        <div className="pos-form">
+          {["seller", "manager", "supervisor"].map((r) => (
+            <FormRow key={r} label={`${t(`adm.team.role.${r}`)} (${t("adm.sdt.cfg.days")})`}><input type="number" min="0" max="366" step="1" value={s.backdate_limits?.[r] ?? 366} onChange={setB(r)} /></FormRow>
+          ))}
+        </div>
+        <p className="muted pos-cfg-note">{t("adm.f7.pos.saveAll")}</p>
+        <button type="button" className="btn-sm primary" disabled={busy} onClick={save}><Icon name="save" size={14} /> {t("adm.pos.cfg.save")}</button>
+      </Section>
+    </>
   );
 }
 
@@ -195,14 +208,12 @@ function Claims({ stores }) {
   const mark = async (c, st) => { try { await setClaim(c.id, st); load(); } catch (e) { toast({ tone: "error", title: t(e.message) }); } };
   const code = (id) => stores.find((s) => s.id === id)?.code || "…";
   return (
-    <div className="adm-card">
-      <div className="adm-head-row">
-        <h3>{t("adm.pos.claims.title")}</h3>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("adm.pos.sales.status")} title={t("adm.pos.sales.status")}>
+    <Section title={t("adm.pos.claims.title")} subtitle={t("adm.pos.claims.owed", { v: money(data.owed, "usd", lang) })}
+      actions={<FormRow label={t("adm.pos.sales.status")} className="pos-cfg-f">
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
           {["pending", "submitted", "paid", "rejected"].map((s) => <option key={s} value={s}>{t(`adm.pos.claims.status.${s}`)}</option>)}
         </select>
-      </div>
-      <p className="adm-sub">{t("adm.pos.claims.owed", { v: money(data.owed, "usd", lang) })}</p>
+      </FormRow>}>
       <table className="adm-table responsive">
         <thead><tr><th>{t("adm.pos.store")}</th><th>{t("adm.pos.claims.payer")}</th><th>{t("adm.pos.claims.member")}</th><th>{t("adm.pos.claims.covered")}</th><th /></tr></thead>
         <tbody>
@@ -215,9 +226,11 @@ function Claims({ stores }) {
               <td>
                 {(c.status === "pending" || c.status === "submitted") && (
                   <span className="pos-actions">
-                    {c.status === "pending" && <button type="button" className="btn-xs" onClick={() => mark(c, "submitted")}>{t("adm.pos.claims.submit")}</button>}
                     <button type="button" className="btn-xs primary" onClick={() => mark(c, "paid")}>{t("adm.pos.claims.paid")}</button>
-                    <button type="button" className="btn-xs warn" onClick={() => mark(c, "rejected")}>{t("adm.pos.claims.reject")}</button>
+                    <ActionMenu label={t("adm.f7.moreActions")} items={[
+                      c.status === "pending" && { key: "submit", icon: "upload", label: t("adm.pos.claims.submit"), onSelect: () => mark(c, "submitted") },
+                      { key: "reject", icon: "close", label: t("adm.pos.claims.reject"), tone: "danger", onSelect: () => mark(c, "rejected") },
+                    ]} />
                   </span>
                 )}
               </td>
@@ -226,7 +239,7 @@ function Claims({ stores }) {
           {data.claims.length === 0 && <tr><td colSpan="5" className="full"><div className="adm-nodata">{t("adm.pos.claims.empty")}</div></td></tr>}
         </tbody>
       </table>
-    </div>
+    </Section>
   );
 }
 
@@ -241,7 +254,7 @@ export default function PosConfig() {
   const payments = admin || (ctx.privileges || []).includes("payments.manage");
   return (
     <div className="adm-section pos">
-      <div className="adm-head-row"><h2>{t("adm.tab.posconfig")}</h2></div>
+      <PageHeader title={t("adm.tab.posconfig")} subtitle={t("adm.f7.pos.subtitle")} />
       {(admin || manager) && <Terminals ctx={ctx} onChanged={() => setN((x) => x + 1)} />}
       {/* Las tiendas donde se acepta solo las cambia quien las ve todas: con el
           privilegio solo se ven las propias y se quitaría sin querer de las demás. */}

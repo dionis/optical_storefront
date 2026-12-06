@@ -25,6 +25,7 @@ export { default as FormRow } from "./FormRow.jsx";
 export { default as Drawer } from "./Drawer.jsx";
 export { default as Modal } from "./Modal.jsx";
 export { default as ExportMenu } from "./ExportMenu.jsx";
+export { default as ActionMenu } from "./ActionMenu.jsx";
 export { default as FilterBar } from "./FilterBar.jsx";
 export { default as StatementTable } from "./StatementTable.jsx";
 export { default as Waterfall } from "./Waterfall.jsx";

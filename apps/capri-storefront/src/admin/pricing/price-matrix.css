@@ -527,3 +527,13 @@
   .pm[data-section="lenses"] .pm-acts, .pm[data-section="treatments"] .pm-acts { margin-left: 0; gap: 0; }
   .pm[data-section="lenses"] .pm-act, .pm[data-section="treatments"] .pm-act { width: 30px; height: 32px; }
 }
+
+/* F7 «Comercial» (6-dic-2026): legibilidad. Las píldoras de origen del precio (EXACTO · MARCA · REGLA · BANDA · MAESTRO) y la leyenda
+   estaban a 8–9 px; ahora 10 y 12. El foco de una casilla editable se ve con un anillo claro y el «guardando» deja de ser solo color. */
+.pm-pill { font-size: 10px; padding: 2px 5px 1.5px; }
+.pm-legend { font-size: 12px; }
+.pm-legend .pm-pill { font-size: 10.5px; }
+.pm-in:focus-visible { outline: 2px solid var(--adm-ring, var(--adm-accent)); outline-offset: 0; }
+.pm-cell.is-saving::after { content: ""; position: absolute; right: 5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; border: 2px solid var(--adm-line); border-top-color: var(--adm-accent); animation: pm-f7-spin .7s linear infinite; }
+@keyframes pm-f7-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pm-cell.is-saving::after { animation: none; } }

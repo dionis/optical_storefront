@@ -33,11 +33,13 @@
 //   con una píldora de color (exacto · marca · regla · banda · maestro) y el
 //   costo la suya (Capri 2026 · lista anterior · editado).
 // - Miniatura de 40 px en cada modelo; si no carga, un marco neutro.
+// F7 (6-dic-2026): los diálogos de alta/edición/importación (Frame, Treatment, LensDesign, LensCell, Import) se cargan en diferido
+//   con React.lazy; la lógica de guardado de la matriz NO cambió.
 // - Menú ⋯ en la cabecera (añadir modelo, editar y borrar la marca) y en cada
 //   fila (editar, descontinuar, borrar el modelo; editar y borrar un
 //   tratamiento). Alta/edición de marca con logo y de modelo con la ficha
 //   completa de la tienda online (matrix/BrandDialog.jsx, FrameDialog.jsx).
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { useFeedback } from "../../components/Feedback.jsx";
 import { money } from "../adminOrders.js";
@@ -52,11 +54,11 @@ import {
 } from "./api.js";
 import NumCell from "./matrix/NumCell.jsx";
 import BrandDialog, { knownErr } from "./matrix/BrandDialog.jsx";
-import FrameDialog from "./matrix/FrameDialog.jsx";
-import TreatmentDialog from "./matrix/TreatmentDialog.jsx";
-import LensDesignDialog from "./matrix/LensDesignDialog.jsx";
-import LensCellDialog from "./matrix/LensCellDialog.jsx";
-import ImportDialog from "./matrix/ImportDialog.jsx";
+const FrameDialog = lazy(() => import("./matrix/FrameDialog.jsx")); // F7: solo se descarga al abrir el diálogo
+const TreatmentDialog = lazy(() => import("./matrix/TreatmentDialog.jsx")); // F7: solo se descarga al abrir el diálogo
+const LensDesignDialog = lazy(() => import("./matrix/LensDesignDialog.jsx")); // F7: solo se descarga al abrir el diálogo
+const LensCellDialog = lazy(() => import("./matrix/LensCellDialog.jsx")); // F7: solo se descarga al abrir el diálogo
+const ImportDialog = lazy(() => import("./matrix/ImportDialog.jsx")); // F7: solo se descarga al abrir el diálogo
 import MoreMenu from "./matrix/MoreMenu.jsx";
 import RowActions from "./matrix/RowActions.jsx";
 import { BrandLogo, Thumb } from "./matrix/Media.jsx";
@@ -1103,6 +1105,7 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
         <span><Icon name="arrowRight" size={12} /> {t("adm.pm.legend.keys")}</span>
       </p>
 
+      <Suspense fallback={null}>
       {dialog?.type === "brand" && (
         <BrandDialog
           brand={dialog.brand || null}
@@ -1179,6 +1182,7 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
           onClose={() => setImp(null)}
         />
       )}
+      </Suspense>
     </div>
   );
 }

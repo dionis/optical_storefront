@@ -1,3 +1,6 @@
+// Dónde se usa: Referrals.jsx (cajón de un promotor). F7 (6-dic-2026): pasó de un modal propio (`ref-modal`) al `Drawer` del sistema de
+// diseño (atrapa el foco, Esc, devuelve el foco, pantalla completa en el móvil). Contenido y llamadas SIN cambios:
+// GET /admin/referrals/:id/activity (visitas, pedidos, liquidaciones), POST /admin/referrals/:id/payouts, POST …/payouts/:pid/void.
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -6,6 +9,7 @@ import { money as fmtMoney, shortDate, STAGE_BY_KEY, stageErrorText, TERMINAL_BY
 import { createReferralPayout, fetchReferralActivity, voidReferralPayout } from "./adminReferrals.js";
 import { PAYOUT_METHOD_OPTIONS } from "./PayoutAccountFields.jsx";
 import { SOURCE_ICON } from "./sellerShared.jsx";
+import { Drawer } from "./ui/index.js";
 
 export default function ReferralDetailPanel({ promoter, stat, from, to, canPayout, go, onClose, onPayoutChanged }) {
   const { t, lang } = useLang();
@@ -84,23 +88,10 @@ export default function ReferralDetailPanel({ promoter, stat, from, to, canPayou
   const bal = activity?.balance || { earned: stat?.commission_all_time ?? 0, paid: stat?.commission_paid ?? 0, pending: stat?.commission_pending ?? 0 };
 
   return (
-    <div className="ref-modal-backdrop" onClick={onClose}>
-      <div className="ref-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="ref-modal-head">
-          <div className="sel-head">
-            {promoter.photo_url ? (
-              <img className="ref-avatar-img" src={promoter.photo_url} alt={promoter.name} />
-            ) : (
-              <span className="sel-avatar">{String(promoter.name || "?").slice(0, 2).toUpperCase()}</span>
-            )}
-            <div className="sel-name">
-              <b>{promoter.name}</b>
-              <small>{promoter.code} · {promoter.commission_pct}% · {promoter.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: promoter.attribution_days })}</small>
-            </div>
-          </div>
-          <button type="button" className="btn-xs" onClick={onClose} aria-label={t("adm.sp.close")}><Icon name="close" size={14} /></button>
-        </div>
-
+    <Drawer open onClose={onClose} width={760}
+      title={promoter.name}
+      subtitle={`${promoter.code} · ${promoter.commission_pct}% · ${promoter.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: promoter.attribution_days })}`}>
+      <div className="ref-drawer">
         <div className="cost-kpi-row" style={{ marginBottom: 14 }}>
           <div className="cost-kpi"><small>{t("adm.ref.kpiVisits")}</small><b>{stat?.visits ?? 0}</b><em>{t("adm.ref.uniqueN", { n: stat?.unique_visitors ?? 0 })}</em></div>
           <div className="cost-kpi"><small>{t("adm.ref.kpiConv")}</small><b>{stat?.conversion_rate ?? 0}%</b><em>{t("adm.ref.ordersN", { n: stat?.orders ?? 0 })}</em></div>
@@ -242,6 +233,6 @@ export default function ReferralDetailPanel({ promoter, stat, from, to, canPayou
           </div>
         )}
       </div>
-    </div>
+    </Drawer>
   );
 }

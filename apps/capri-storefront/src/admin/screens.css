@@ -108,3 +108,19 @@
 .ss-secs { display: grid; gap: var(--adm-sp-3, 12px); margin-top: var(--adm-sp-4, 16px); }
 .ss-export-note { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--adm-sp-3, 12px); font-size: 12.5px; color: var(--adm-muted); }
 .ss-allgood { display: flex; align-items: center; gap: 8px; color: var(--adm-pos, #1f7a4d); font-weight: 700; }
+
+/* F7 «Comercial»: tarjeta compacta de vendedor / promotor. El menú «⋯» sale de la tarjeta, por eso sin overflow oculto. */
+.sel-card.sel-compact { overflow: visible; gap: 6px; }
+.sel-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.sel-store { display: inline-flex; align-items: center; gap: 4px; }
+.sel-more { border-top: 1px solid var(--adm-line); padding-top: 6px; }
+.sel-more > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--adm-muted); min-height: 28px; display: flex; align-items: center; }
+.sel-more > summary:hover, .sel-more > summary:focus-visible { color: var(--adm-ink); }
+.sel-more[open] { display: flex; flex-direction: column; gap: 8px; }
+.sel-actions { align-items: center; }
+.sel-actions .sel-last { margin-left: auto; }
+.sel-compact .sel-stat b { font-variant-numeric: tabular-nums; }
+.sel-more > summary { list-style: none; justify-content: space-between; }
+.sel-more > summary::-webkit-details-marker { display: none; }
+.sel-more > summary::after { content: "▾"; font-size: 12px; transition: transform .15s; }
+.sel-more[open] > summary::after { transform: rotate(180deg); }

@@ -278,3 +278,7 @@ button.ux-chip:focus-visible { outline: none; box-shadow: var(--adm-ring); }
   .adm-shell .dt .dt-table.dt-cards tbody tr:not(.dt-empty-row) > td[data-lvl="3"]::before { content: attr(data-label) ": "; display: inline; color: var(--adm-faint); font-size: inherit; font-weight: 400; text-transform: none; letter-spacing: 0; }
   .adm-shell .dt .dt-table.dt-cards tbody tr:not(.dt-empty-row) > td[data-lvl="0"] { display: none; }
 }
+
+/* ── ActionMenu «⋯» (F7) ────────────────────────────────────────────────── */
+.ux-more-btn { min-width: 32px; padding: 0 var(--adm-sp-2); justify-content: center; }
+.ux-menu-item.danger, .ux-menu-item.danger .adm-ico { color: var(--adm-neg, #b42318); }

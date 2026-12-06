@@ -60,6 +60,7 @@ Capturas en `docs-panel/capturas-ui/`:
 ### Superposiciones y barras
 - **Drawer** `open, onClose, title, subtitle, footer, width, side, dismissible`. **Modal** igual con `size(sm|md|lg)`. Ambos sobre **Overlay** (trampa de foco, Esc, devuelve el foco, bloquea scroll; se montan dentro de `.adm-shell`).
 - **ExportMenu** `report(kind), onExport(kind), formats, disabled, label`. Carga `ReportDoc` solo al pulsar.
+- **ActionMenu** `items[{key,icon,label,onSelect,tone?,disabled?}], label` (F7). Menú «⋯» de acciones secundarias de una fila o tarjeta; teclado completo; hoja inferior en el móvil.
 - **FilterBar** `me, scope[search|store|period], lockStore (true o motivo), search, onSearch, searchPlaceholder, end`. Reutiliza `StoreFilter` y el filtro de período global.
 
 ### DataTable (ampliado, opt-in)

@@ -224,3 +224,17 @@ th.pp-finish.digital .pp-finish-tag { color: var(--adm-accent-ink, var(--adm-nav
   .pp-grid-wrap, .pp-grid-wrap.tall { max-height: none; overflow: visible; }
   .pp-two { grid-template-columns: 1fr; }
 }
+
+/* F7 «Comercial»: cabecera PageHeader + Tabs de «Productos y precios» y su ayuda corta. */
+.pp-f7 .ux-tabs { margin-bottom: 2px; }
+.pp-help { margin: 0; }
+.pp-help-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 10px 18px; margin: 0; }
+.pp-help-list > div { display: flex; flex-direction: column; gap: 2px; }
+.pp-help-list dt { font-size: 12.5px; font-weight: 800; color: var(--adm-ink); }
+.pp-help-list dd { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--adm-muted); }
+.pp-help > summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-size: 12.5px; font-weight: 700; color: var(--adm-muted); }
+.pp-help > summary::before { content: "ⓘ"; }
+.pp-help > summary:hover, .pp-help > summary:focus-visible { color: var(--adm-ink); }
+.pp-help[open] { padding: 8px 12px 12px; border: 1px solid var(--adm-line); border-radius: var(--adm-radius-sm); background: var(--adm-surface); }
+.pp-help[open] > summary { margin-bottom: 8px; }
+.pp-f7 > .ux-ph { margin-bottom: 0; }

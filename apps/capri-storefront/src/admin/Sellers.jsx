@@ -3,6 +3,9 @@
 // y ventas/comisión por vendedor. Backend: /admin/sellers*. La tienda y el
 // período (ventas y comisión del ranking) son los globales de la barra de
 // filtros del panel; el ranking se exporta desde esa misma barra.
+// F7 (6-dic-2026): tarjeta compacta por vendedor (datos, tienda, % y cifras del período; enlaces y redes plegados; acciones secundarias en «⋯»).
+// Mismas llamadas: GET /admin/sellers, /admin/sellers/stats, /admin/establishments, /admin/pos/terminals; PATCH/POST/DELETE /admin/sellers[/:id].
+// Columnas de dinero con los nombres de siempre (Ventas, Comisión); aquí no hay «ganancia» de la cascada.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -19,6 +22,7 @@ import Icon from "./icons.jsx";
 import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import { SellerChannels, useSellerPanel } from "./SellerPanel.jsx";
 import { Card } from "./ui.jsx";
+import { ActionMenu, Badge } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -112,18 +116,27 @@ function SellerForm({ initial = EMPTY, stores, terminals, onSubmit, onCancel, bu
   );
 }
 
+// F7 «Comercial»: tarjeta COMPACTA. A la vista: quién es, su tienda, su % de comisión y sus cifras del período (pedidos · ventas · comisión).
+// Plegado en «Enlaces y redes»: el enlace de referido, las 8 redes con su contador y el enlace a su panel (antes ocupaban 3 veces la altura).
+// Una acción principal (Editar) y el resto en el menú «⋯» (activar/desactivar, nuevo enlace, eliminar). Mismos manejadores y mismas llamadas.
 function SellerCard({ s, stat, lang, store, terminal, onEdit, onToggle, onDelete, onRotate, onOpen }) {
   const { t } = useLang();
   const { toast } = useFeedback();
   const text = t("adm.sel.shareText", { name: TENANT.name });
   const copy = async (v, label) => { toast({ tone: (await copyText(v)) ? "success" : "error", title: label }); };
   return (
-    <div className={`sel-card ${s.active ? "" : "off"}`}>
+    <div className={`sel-card sel-compact ${s.active ? "" : "off"}`}>
       <div className="sel-head">
         <span className="sel-avatar">{initials(s.name)}</span>
         <div className="sel-name"><b>{s.name}</b><small>{[s.email, s.phone].filter(Boolean).join(" · ") || t("adm.sel.noContact")}</small></div>
         <span className="sel-code" title={t("adm.sel.codeTitle")}>{s.code}</span>
       </div>
+      <div className="sel-tags">
+        {s.user_id && <Badge tone="neutral" icon="user" title={t("adm.sel.counterUserHint")}>{t("adm.sel.counterUser")}</Badge>}
+        {!s.active && <Badge tone="bad" icon="alert">{t(s.user_id ? "adm.sel.inactiveCounter" : "adm.sel.inactive")}</Badge>}
+        <Badge tone="info" icon="percent" title={t("adm.f7.sel.pctTitle")}>{t("adm.f7.sel.pct", { pct: s.commission_pct })}</Badge>
+      </div>
+      <small className="muted sel-store"><Icon name="store" size={12} /> {store ? `${store.code} · ${store.name}` : t("adm.sel.storeNone")}{terminal ? ` — ${termLabel(terminal)}` : s.establishment_id ? ` — ${t("adm.sel.terminalNone")}` : ""}</small>
       {/* Las cifras abren el panel del vendedor (su resumen de inicio) delante de la lista. */}
       <div className={`sel-stats ${onOpen ? "sp-rowlink" : ""}`} onClick={onOpen ? () => onOpen(s) : undefined} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined} title={onOpen ? t("adm.sp.open") : undefined}
         onKeyDown={onOpen ? (e) => { if (e.key === "Enter") onOpen(s); } : undefined}>
@@ -131,23 +144,25 @@ function SellerCard({ s, stat, lang, store, terminal, onEdit, onToggle, onDelete
         <div className="sel-stat"><small>{t("adm.sel.sales")}</small><b>{fmtMoney(stat?.revenue ?? 0, "usd", lang)}</b></div>
         <div className="sel-stat"><small>{t("adm.sel.commissionShort", { pct: s.commission_pct })}</small><b>{fmtMoney(stat?.commission ?? 0, "usd", lang)}</b></div>
       </div>
-      {stat?.by_source?.some((x) => x.orders > 0) && <SellerChannels by_source={stat.by_source} compact />}
-      <small className="muted"><Icon name="store" size={12} /> {store ? `${store.code} · ${store.name}` : t("adm.sel.storeNone")}{terminal ? ` — ${termLabel(terminal)}` : s.establishment_id ? ` — ${t("adm.sel.terminalNone")}` : ""}</small>
-      {s.user_id && <span className="adm-chip neutral" title={t("adm.sel.counterUserHint")}><Icon name="user" size={12} />{t("adm.sel.counterUser")}</span>}
-      {!s.active && <span className="adm-chip bad"><Icon name="alert" size={12} />{t(s.user_id ? "adm.sel.inactiveCounter" : "adm.sel.inactive")}</span>}
-      <div className="sel-link" title={s.referral_url}><Icon name="link" size={14} /><code>{s.referral_url}</code><button type="button" className="btn-xs" onClick={() => copy(s.referral_url, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button></div>
-      <SocialLinks seller={s} text={text} stat={stat} onCopy={copy} />
-      <div className="sel-link" title={s.dashboard_url}><Icon name="dashboard" size={14} /><code>{t("adm.sel.dashboardLink")}</code>
-        <button type="button" className="btn-xs" onClick={() => copy(s.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
-        <a className="btn-xs" href={s.dashboard_url} target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} /></a>
-      </div>
+      <details className="sel-more">
+        <summary>{t("adm.f7.sel.links")}</summary>
+        {stat?.by_source?.some((x) => x.orders > 0) && <SellerChannels by_source={stat.by_source} compact />}
+        <div className="sel-link" title={s.referral_url}><Icon name="link" size={14} /><code>{s.referral_url}</code><button type="button" className="btn-xs" onClick={() => copy(s.referral_url, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button></div>
+        <SocialLinks seller={s} text={text} stat={stat} onCopy={copy} />
+        <div className="sel-link" title={s.dashboard_url}><Icon name="dashboard" size={14} /><code>{t("adm.sel.dashboardLink")}</code>
+          <button type="button" className="btn-xs" onClick={() => copy(s.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
+          <a className="btn-xs" href={s.dashboard_url} target="_blank" rel="noopener noreferrer" aria-label={t("adm.sp.open")}><Icon name="external" size={13} /></a>
+        </div>
+      </details>
       <div className="sel-actions">
         <button type="button" className="btn-xs" onClick={() => onEdit(s)}><Icon name="edit" size={13} />{t("adm.sel.edit")}</button>
-        <button type="button" className="btn-xs" onClick={() => onToggle(s)}><Icon name={s.active ? "lock" : "check"} size={13} />{s.active ? t("adm.sel.deactivate") : t("adm.sel.activate")}</button>
-        <button type="button" className="btn-xs" onClick={() => onRotate(s)} title={t("adm.sel.rotateHint")}><Icon name="rotate" size={13} />{t("adm.sel.rotate")}</button>
-        <button type="button" className="btn-xs warn" onClick={() => onDelete(s)}><Icon name="trash" size={13} />{t("adm.sel.delete")}</button>
+        <ActionMenu label={t("adm.f7.moreActions")} items={[
+          { key: "toggle", icon: s.active ? "lock" : "check", label: s.active ? t("adm.sel.deactivate") : t("adm.sel.activate"), onSelect: () => onToggle(s) },
+          { key: "rotate", icon: "rotate", label: t("adm.sel.rotate"), onSelect: () => onRotate(s) },
+          { key: "delete", icon: "trash", label: t("adm.sel.delete"), tone: "danger", onSelect: () => onDelete(s) },
+        ]} />
+        {stat?.last_order_at && <small className="muted sel-last">{t("adm.sel.lastOrder", { date: shortDate(stat.last_order_at, lang) })}</small>}
       </div>
-      {stat?.last_order_at && <small className="muted">{t("adm.sel.lastOrder", { date: shortDate(stat.last_order_at, lang) })}</small>}
     </div>
   );
 }
