@@ -97,6 +97,7 @@ export function jsonCompression(req: MedusaRequest, res: MedusaResponse, next: M
 
     const end = res.end;
     res.end = function patchedEnd(this: MedusaResponse, ...args: unknown[]) {
+      // eslint-disable-next-line @typescript-eslint/no-this-alias -- patched res.end: `this` is the response, used in callbacks below
       const self = this;
       const passThrough = () => (end as (...a: unknown[]) => MedusaResponse).apply(self, args);
       try {
