@@ -1,5 +1,15 @@
 // Dónde se usa: pestaña «Mi perfil» de /admin (cualquier rol) y el editor de
 // perfil de cada persona en la pestaña Equipo (dueño y superadmin).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `profile` (Mi perfil) · todos los roles (en el menú del dueño va oculta: se abre desde la cabecera)
+//           y editor de perfil de cada persona en Equipo
+// Lee: GET /admin/team/:id/profile, /admin/team/me/profile (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: DELETE /admin/team/me/sessions, POST /admin/team/:id/profile, POST /admin/team/me/profile, POST
+//          /admin/team/password (toda escritura invalida la caché por prefijo)
+// Usa: AddressChoice.jsx, AddressInput.jsx, adminAuth.js, adminTeam.js, icons.jsx, components/Feedback.jsx,
+//      components/FieldError.jsx, components/PasswordInput.jsx, data/addressAutocomplete.js y 2 más
+// Lo usan: AdminDashboard.jsx, Team.jsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -12,6 +22,7 @@ import { signOutToLogin } from "./adminAuth.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import PasswordInput from "../components/PasswordInput.jsx";
+import { ErrorState } from "./ui/index.js"; // F9: error con «Reintentar»
 
 /* ── Photo helpers ─────────────────────────────────────────────── */
 const MAX_PHOTO_BYTES = 200_000; // 200 KB of base64 text
@@ -226,6 +237,7 @@ export default function StaffProfile({ mode = "self", userId = null, onSaved }) 
   const [busy, setBusy] = useState(false);
   const [badField, setBadField] = useState(null);
   const [addressLink, setAddressLink] = useState(null);
+  const [loadTry, setLoadTry] = useState(0); // F9: «Reintentar» del aviso de error
   const isAdmin = mode === "admin";
 
   useEffect(() => {
@@ -241,7 +253,7 @@ export default function StaffProfile({ mode = "self", userId = null, onSaved }) 
       })
       .catch(() => on && setState("error"));
     return () => { on = false; };
-  }, [isAdmin, userId]);
+  }, [isAdmin, userId, loadTry]);
 
   // La persona edita contacto, preferencias y su identidad (nombre para mostrar
   // y foto); las condiciones de trabajo y la emergencia, solo el dueño.
@@ -308,7 +320,7 @@ export default function StaffProfile({ mode = "self", userId = null, onSaved }) 
   };
 
   if (state === "loading") return <div className="adm-src-note loading">{t("adm.ord.loading")}</div>;
-  if (state === "error") return <div className="adm-demo-banner">{t("adm.err.profile.loadFailed")}</div>;
+  if (state === "error") return <ErrorState title={t("adm.err.profile.loadFailed")} onRetry={() => setLoadTry((n) => n + 1)} />;
 
   return (
     <>

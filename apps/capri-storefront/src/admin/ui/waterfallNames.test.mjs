@@ -1,5 +1,7 @@
 // Una cifra, un nombre: los textos canónicos de la cascada (`adm.wf.*`) son los mismos que usa el Estado mensual
 // (`adm.sms.r.*`, `adm.sms.var.*`) y el diccionario trae las dos lenguas. Se corre con:  node --test src/admin/ui/waterfallNames.test.mjs
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/waterfallModel.js, i18n/parts/finance-f4.js, i18n/parts/store-month-statement.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import f4 from "../../i18n/parts/finance-f4.js";

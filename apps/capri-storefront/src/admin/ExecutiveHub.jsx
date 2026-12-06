@@ -48,6 +48,16 @@
 //   <ExecutiveHub me={me} go={go} sub={nav.params.sub} onSub={onSub} params={nav.params} />
 // `params` sigue el contrato de StoreOrders.jsx (seller / stage / q / period /
 // from / to / store / order): la lista abre ya filtrada por ese elemento.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `exec` (Ejecutivo) · grupo Resumen · dueño y superadmin; supervisor y encargado (sobre sus tiendas)
+// Lee: GET /admin/sales-analytics/summary, /admin/sellers (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: AdminShell.jsx, BacklogStrip.jsx, CostBreakdown.jsx, EmptyPeriod.jsx, Executive.jsx, ExecutiveCosts.jsx,
+//      GlobalFilterBar.jsx, HelpTip.jsx, Reconcile.jsx y 16 más
+// Estilos: exec.css
+// Lo usan: AdminDashboard.jsx, adminBoot.js
+// Regla: Cascada Ventas → Costo → Ganancia bruta → Margen; «Resultado» necesita fijos mensuales y NO sale aquí (está en
+//        Resultado por tienda y Estado mensual).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import CostBreakdown from "./CostBreakdown.jsx";
@@ -115,6 +125,10 @@ function Pills({ items }) {
   return <>{list.map((p, i) => <Chip key={i} label={p.label} value={p.value} title={p.hint} />)}</>;
 }
 
+/**
+ * Pantalla de pestaña `exec` (Ejecutivo). Props: me, go, sub, onSub, params. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   const { t, lang } = useLang();
   const demo = isDemoLogin();

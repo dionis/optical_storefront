@@ -4,6 +4,14 @@
 // el aviso de teléfono o correo ya registrado en el paso Cliente
 // (`adm.pos.dup.*`, HU-18). Parte propia para no chocar con pos-rx.js,
 // pos-frame.js ni lens-finish.js en translations.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 21 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pos.* (21).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: PosSaleSummary.jsx, pos/LensPicker.jsx, pos/StepCustomer.jsx, pos/StepPrice.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.pos.flow.title": "Total en curso",

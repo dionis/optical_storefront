@@ -3,6 +3,8 @@
 // `adm.pos.rx.warn.*`) y traduce quien pinta. El servidor
 // (apps/backend/src/modules/prescription/validation.ts) repite estos rangos y es
 // la última palabra; aquí solo se evita mandar lo que el laboratorio rechazaría.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: PosRx.jsx, PosSale.jsx, SaleDetailPanel.jsx, pos/posSaleRules.js
 
 /** Rango, paso y formato de cada campo. Los valores son inclusivos. */
 export const RX_RULES = {
@@ -19,17 +21,22 @@ export const RX_RULES = {
 export const PRISM_BASES = ["up", "down", "in", "out"];
 /** Altura de montaje por debajo de la cual el pasillo del progresivo queda corto. */
 export const SHORT_CORRIDOR_MM = 14;
+/** Tipos de receta: visión sencilla y multifocal. */
 export const RX_TYPES = ["sv", "multifocal"];
 /** Campos por ojo, en el orden de la hoja de laboratorio. */
 export const EYE_FIELDS = ["sph", "cyl", "axis", "add", "prism", "base"];
+/** Datos vacíos de un ojo (esfera, cilindro, eje, adición, prisma, base). */
 export const EMPTY_EYE = { sph: "", cyl: "", axis: "", add: "", prism: "", base: "" };
+/** Receta vacía (visión sencilla, ambos ojos vacíos). */
 export const EMPTY_RX = { type: "sv", od: { ...EMPTY_EYE }, os: { ...EMPTY_EYE }, pd: "", pd_od: "", pd_os: "", seg_height: "", rx_date: "" };
 
+/** Número o null si el valor está vacío o no es numérico. */
 export const num = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
 const round = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
 
 /** Formato de la hoja: signo explícito y dos decimales (+2.25, -0.75, 0.00). */
 export const fmtSigned = (n, decimals = 2) => (n == null ? "" : `${n > 0 ? "+" : n < 0 ? "-" : ""}${Math.abs(n).toFixed(decimals)}`);
+/** Número con los decimales indicados, o vacío si falta. */
 export const fmtPlain = (n, decimals = 2) => (n == null ? "" : n.toFixed(decimals));
 
 /** Lleva un valor al paso del campo (0.25 D, 1°, 0.5 mm). */
@@ -58,6 +65,10 @@ export function flipSign(raw) {
   return `-${s}`;
 }
 
+/**
+ * Lleva lo escrito en un campo de la receta a su forma canónica (signo, pasos de 0.25, límites) según
+ * RX_RULES.
+ */
 export function normalizeField(field, raw) {
   const r = RX_RULES[field];
   const n = num(String(raw ?? "").replace(/^\+/, ""));
@@ -71,6 +82,7 @@ const onStep = (n, step) => Math.abs(Math.round(n / step) * step - n) < 1e-6;
 
 /** Tipo de receta a partir de sus campos: con adición es multifocal. */
 export const hasAdd = (rx) => (num(rx?.od?.add) || 0) > 0 || (num(rx?.os?.add) || 0) > 0;
+/** Tipo de receta deducido: multifocal si hay adición, visión sencilla si no. */
 export const inferType = (rx) => (hasAdd(rx) ? "multifocal" : "sv");
 
 /** Distancia pupilar binocular (suma de las dos DNP), o null si falta una. */

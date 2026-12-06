@@ -15,6 +15,8 @@
 // último hijo en el flujo: el pie del panel) más su relleno, no contra el alto de
 // la página: así el resultado no depende del alto que el propio elemento tenga en
 // ese momento y la variable vuelve a crecer cuando la ventana crece.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: pricing/PriceMatrix.jsx
 import { useLayoutEffect } from "react";
 
 /**

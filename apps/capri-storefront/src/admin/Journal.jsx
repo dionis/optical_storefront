@@ -15,6 +15,13 @@
 //
 // Reglas del programa: useAdminQuery, Money y tPlural de ui/, mismas claves en es y en (parts/finance-f4.js).
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `journal` (Libro diario) · grupo Tiendas · dueño y superadmin; privilegio costs.view/manage
+// Lee: GET /admin/store-costs/journal (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, StoreFilter.jsx, periodStore.js, ui/index.js, i18n/LanguageContext.jsx
+// Estilos: f4-reports.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Libro diario en partida simple: Haber − Debe = resultado del mes, que debe igualar al Estado mensual.
 import { useCallback, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -23,10 +30,14 @@ import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
 import "./f4-reports.css";
 
-const SHOW = 200;
+const SHOW = 50; // F9: 200 líneas medían ~47 000 px en el teléfono; «Ver más» añade otras 50 (el CSV exporta todas)
 const errText = (e) => String(e?.reason || e?.message || e || "");
 const CHECK_KEYS = ["net_sales", "cogs", "variable", "fixed", "result"];
 
+/**
+ * Pantalla de pestaña `journal` (Libro diario). Props: me. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function Journal({ me }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);

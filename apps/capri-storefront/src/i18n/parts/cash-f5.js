@@ -2,6 +2,14 @@
 // esperado · contado · diferencia del cierre, y la pestaña «Depósitos» (efectivo por depositar, registro del depósito,
 // depósitos del mes e informe «Efectivo contado vs depositado»), con los errores del servidor (lib/cash-deposit.ts).
 // Las mismas claves en es y en (scripts/check-i18n.mjs).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 79 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.cd.* (56), adm.err.* (12), adm.cash.* (10), adm.pos.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: CashDeposits.jsx, PosCash.jsx, CashClosePanel.jsx, PosApprovals.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 const es = {
   "adm.cash.tab.deposits": "Depósitos",
   "adm.cash.staleTitle": "Hay {n} cajas abiertas de días anteriores",

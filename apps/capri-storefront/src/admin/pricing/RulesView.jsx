@@ -4,6 +4,15 @@
 // Lee: GET /admin/pricing/overview?store= y GET /admin/finance/rules?store=.
 // Escribe (por los componentes hijos, sin cambios): POST /admin/pricing/frames/rule · /lens · /band · /commissions · /costs/toggle · /taxes,
 // POST /admin/store-costs, PUT /admin/costing/rules, POST /admin/finance/rules/import.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/finance/rules, /admin/pricing/overview (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: AccountingGuide.jsx, Costs.jsx, FinancialStatement.jsx, FiscalReport.jsx, GlobalFilterBar.jsx, HelpTip.jsx,
+//      PriceImport.jsx, StoreFilter.jsx, adminAuth.js y 13 más
+// Estilos: finance/finance.css
+// Lo usan: PricingPanel.jsx
+// Regla: «Se cobra» decide si un costo por venta se carga en esa tienda; «Costo de la montura» apagado = la montura deja
+//        de ser costo allí; el costo del antirreflejo y del fotocromático sale de Tratamientos.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { useFeedback } from "../../components/Feedback.jsx";

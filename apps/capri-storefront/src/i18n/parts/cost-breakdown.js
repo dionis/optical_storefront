@@ -1,5 +1,13 @@
 // T18: nombres únicos de la cascada y textos del «Desglose del costo» (CostBreakdown.jsx).
 // Va el ÚLTIMO en ADMIN_PARTS: pisa los rótulos viejos de admin-base y de otras partes.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 60 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.cb.* (46), adm.cost.* (5), adm.sd.* (5), adm.ex.* (2), adm.tbl.* (2).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: CostBreakdown.jsx, Costs.jsx, SaleDetailPanel.jsx, Reconcile.jsx, ExecutiveHub.jsx, PosSales.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 const es = {
   "adm.cb.title": "Desglose del costo",
   "adm.cb.sub": "Cada línea suma el costo que se muestra.",
@@ -19,14 +27,9 @@ const es = {
   "adm.cb.define": "Definir",
   "adm.cb.mismatch": "Atención: la pantalla muestra {shown} y el desglose suma {real}.",
   "adm.cb.typesGap": "Hay {v} sin clasificar por tipo.",
-  "adm.cb.gross": "Ventas (cobrado)",
-  "adm.cb.tax": "Impuestos",
   "adm.cb.net": "Ingreso neto",
   "adm.cb.cost": "Costo",
   "adm.cb.grossProfit": "Ganancia bruta",
-  "adm.cb.sellerCommission": "Comisión del vendedor",
-  "adm.cb.paymentFee": "Comisión del cobro",
-  "adm.cb.manual": "Gastos variables manuales",
   "adm.cb.contribution": "Margen de contribución",
   "adm.cb.type.frame": "Montura",
   "adm.cb.type.lens": "Lente",
@@ -61,7 +64,6 @@ const es = {
   "adm.sd.econ.commission": "Comisión del vendedor",
   "adm.sd.econ.profit": "Ganancia bruta",
   "adm.sd.econ.fee": "Comisión del cobro",
-  "adm.sd.econ.reserve": "Reserva para devoluciones",
   "adm.sd.econ.contribution": "Margen de contribución",
   "adm.ex.kpi.cost": "Costo",
   "adm.ex.so.cost": "Costo",
@@ -87,14 +89,9 @@ const en = {
   "adm.cb.define": "Define",
   "adm.cb.mismatch": "Warning: the screen shows {shown} and the breakdown adds up to {real}.",
   "adm.cb.typesGap": "{v} is not classified by type.",
-  "adm.cb.gross": "Sales (collected)",
-  "adm.cb.tax": "Taxes",
   "adm.cb.net": "Net revenue",
   "adm.cb.cost": "Cost",
   "adm.cb.grossProfit": "Gross profit",
-  "adm.cb.sellerCommission": "Seller commission",
-  "adm.cb.paymentFee": "Payment fee",
-  "adm.cb.manual": "Manual variable expenses",
   "adm.cb.contribution": "Contribution margin",
   "adm.cb.type.frame": "Frame",
   "adm.cb.type.lens": "Lens",
@@ -129,7 +126,6 @@ const en = {
   "adm.sd.econ.commission": "Seller commission",
   "adm.sd.econ.profit": "Gross profit",
   "adm.sd.econ.fee": "Payment fee",
-  "adm.sd.econ.reserve": "Returns reserve",
   "adm.sd.econ.contribution": "Contribution margin",
   "adm.ex.kpi.cost": "Cost",
   "adm.ex.so.cost": "Cost",

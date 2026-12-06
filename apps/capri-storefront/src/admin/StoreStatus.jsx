@@ -21,6 +21,14 @@
 // bloque; CSV con el resumen arriba y las ventas recientes debajo. Es el reporte
 // de UNA tienda: con varias a la vista, los tres botones quedan apagados y un
 // aviso dice que elijas una (no se exporta «la primera» en silencio).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `storestatus` (Estado de tienda) · grupo Resumen · dueño y superadmin; supervisor y encargado la
+//           tienen de inicio
+// Lee: GET /admin/store-status (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, ReportDoc.jsx, SortTh.jsx, StoreFilter.jsx, adminF8.js, adminOrders.js, icons.jsx,
+//      ui/format.js, ui/index.js y 2 más
+// Estilos: fit.css, screens.css
+// Lo usan: AdminDashboard.jsx
 import { humanizeCode, tOr } from "./adminF8.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";

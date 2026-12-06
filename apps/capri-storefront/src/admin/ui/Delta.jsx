@@ -13,6 +13,10 @@
 //   <Delta v={1.2} kind="pt" />                ▲ +1.2 pt
 //   <Delta v={null} />                         — (nada)
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/format.js, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import Icon from "../icons.jsx";
 import { deltaTone, fmtDelta, isNum } from "./format.js";
 import { cx, useUiLang } from "./useUiLang.js";

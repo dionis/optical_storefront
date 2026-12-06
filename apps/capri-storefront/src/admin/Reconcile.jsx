@@ -33,6 +33,15 @@
 //                                          (Resultado por tienda, Rentabilidad, Estado mensual)
 //   <Reconcile me={me} />                  // la pestaña
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `reconcile` (Cuadre) · grupo Resumen · solo dueño y superadmin (más la franja «Cuadra ✔» del
+//           Ejecutivo)
+// Lee: GET /admin/finance/reconcile (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: StoreFilter.jsx, icons.jsx, periodStore.js, ui/format.js, ui/index.js, i18n/LanguageContext.jsx
+// Estilos: reconcile.css
+// Lo usan: AdminDashboard.jsx, Costs.jsx, ExecutiveHub.jsx, StoreCosts.jsx, StoreMonthStatement.jsx
+// Regla: Juez de la cascada: GET /admin/finance/reconcile compara Ejecutivo, pedidos y libro al centavo. Solo dueño y
+//        superadmin.
 import { useMemo } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";

@@ -5,6 +5,9 @@
 //
 // `<Icon name="orders" />` — `size` en px (por defecto 18), `className` opcional.
 // Un nombre desconocido pinta un círculo discreto en vez de romper la vista.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: Accordion.jsx, AccountingGuide.jsx, AddressChoice.jsx, AdminErrorBoundary.jsx, AdminFrameCard.jsx,
+//          AdminShell.jsx, AiUsage.jsx, AlertRules.jsx y 119 más
 
 const PATHS = {
   // navegación / secciones
@@ -115,8 +118,13 @@ const PATHS = {
   ruler: ["M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0z", "m14.5 12.5 2-2", "m11.5 9.5 2-2", "m8.5 6.5 2-2", "m17.5 15.5 2-2"],
 };
 
+/** Nombres de todos los iconos disponibles en `<Icon name=…/>`. */
 export const ICON_NAMES = Object.keys(PATHS);
 
+/**
+ * Componente React `Icon`. Props: name, size, className, strokeWidth, title. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function Icon({ name, size = 18, className = "", strokeWidth = 1.9, title }) {
   const d = PATHS[name] || ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"];
   return (

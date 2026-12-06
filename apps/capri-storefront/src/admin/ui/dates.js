@@ -32,6 +32,11 @@
 // pantalla puede llamar `setStoreTimeZone(ctx.timezone)` una vez.
 // Sin dependencias del panel: se prueba con `node --test` (dates.test.mjs).
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: CashDeposits.jsx, MySales.jsx, OrdersTab.jsx, PendingBalances.jsx, StoreStatement.jsx, analytics.js,
+//          cashModel.js, cashModel.test.mjs y 4 más
+// Regla: Día de la tienda en su zona horaria (America/Chicago, la del servidor), NO en UTC: una venta después de las
+//        19:00 no cambia de día (corrige las `ymd` UTC de FC-4). Espeja board-dates.ts del servidor.
 
 /** Zona de la tienda por defecto: la misma que `tenant().timezone` del servidor. */
 export const DEFAULT_STORE_TZ = "America/Chicago";

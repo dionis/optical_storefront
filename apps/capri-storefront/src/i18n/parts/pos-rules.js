@@ -2,6 +2,13 @@
 // (apps/backend/src/lib/pos-lens-rules.ts y lens-quote.ts): el navegador las
 // explica antes, pero una pantalla vieja o una petición a mano se encuentran con
 // estos `reason`. Parte propia para no chocar con pos-rx.js ni lens-finish.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 6 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.err.* (6).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.err.pos.design_needs_add": "Ese lente (bifocal o progresivo) necesita la adición (ADD) en la receta. Escríbela en los dos ojos o elige visión sencilla.",

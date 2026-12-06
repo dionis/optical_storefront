@@ -7,6 +7,10 @@
 // dice en qué dominios vende, con qué marca, cuándo llegó su último pedido y
 // lleva a sus pedidos, sus ventas y la comprobación de la conexión.
 // Datos: GET /admin/web-channel (solo dueño y superadmin; sin dinero ni pacientes).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/web-channel (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: adminApi.js, adminOrders.js, adminStores.js, icons.jsx, useStoreTheme.js, i18n/LanguageContext.jsx
+// Lo usan: Stores.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -15,6 +19,10 @@ import { ONLINE_STORE_COLOR, storeInk } from "./adminStores.js";
 import { onlineStoreOf, setActiveStore, WEB_STORE } from "./useStoreTheme.js";
 import { shortDate } from "./adminOrders.js";
 
+/**
+ * Componente React `WebStoreCard`. Props: go, demo, stores. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function WebStoreCard({ go = null, demo = false, stores = [] }) {
   const { t, lang } = useLang();
   const [data, setData] = useState(null);

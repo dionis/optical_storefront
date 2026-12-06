@@ -9,6 +9,10 @@
 // `aria-modal` + `aria-labelledby`. Animación solo si el sistema no pide menos movimiento.
 // Cuándo usarlo: nunca directamente; usa <Drawer> o <Modal>.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/Drawer.jsx, ui/Modal.jsx
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../icons.jsx";

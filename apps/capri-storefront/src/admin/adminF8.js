@@ -9,6 +9,8 @@
 // Dónde se usa: CatalogSync.jsx, AlertRules.jsx, Logbook.jsx, StoreStatus.jsx (respaldo de avisos), AdminDashboard.jsx.
 // Reglas: ninguna de estas funciones decide permisos ni escribe nada.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: AlertRules.jsx, AuditLog.jsx, CatalogSync.jsx, Logbook.jsx, StoreStatus.jsx, adminF8.test.mjs
 
 /** «worker_lost» → «Worker lost»: un código del servidor que no tiene texto propio se lee como frase. */
 export function humanizeCode(code) {
@@ -59,7 +61,9 @@ export const ALERT_SEVERITY = {
   "sale.created": "low", digest: "low",
 };
 const SEV_RANK = { high: 0, medium: 1, low: 2 };
+/** Severidad (alta, media, baja) de un evento de alerta; los desconocidos cuentan como baja. */
 export const alertSeverity = (event) => ALERT_SEVERITY[event] || "low";
+/** Color del distintivo según la severidad de la alerta (alta = rojo, media = ámbar, baja = azul). */
 export const SEVERITY_TONE = { high: "bad", medium: "warn", low: "info" };
 /** Reglas activas primero, luego por severidad (alta → baja) y por nombre. No muta la lista. */
 export function sortRules(rules) {
@@ -72,7 +76,9 @@ export function sortRules(rules) {
 // ── Bitácora ─────────────────────────────────────────────────────────────────
 /** Pestañas antiguas que ahora son una vista de la Bitácora (`?tab=audit` y `?tab=oplog` siguen abriendo). */
 export const LOGBOOK_LEGACY = { audit: "changes", oplog: "ops" };
+/** Subpestañas de la Bitácora: «changes» (Cambios) y «ops» (Operaciones). */
 export const LOGBOOK_VIEWS = ["changes", "ops"];
+/** Subpestaña válida de la Bitácora para un valor de `?sub=`; cualquier otro cae en «changes». */
 export const logbookView = (sub) => (LOGBOOK_VIEWS.includes(sub) ? sub : "changes");
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);

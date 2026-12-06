@@ -16,6 +16,10 @@
 //   </FormRow>
 //   <FormRow label="Monto">{(p) => <MoneyInput {...p} />}</FormRow>
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { Children, cloneElement, isValidElement, useId } from "react";
 import Icon from "../icons.jsx";
 import { cx, useUiLang } from "./useUiLang.js";

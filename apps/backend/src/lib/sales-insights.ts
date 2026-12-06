@@ -1,3 +1,16 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: las cifras de los paneles de ventas a partir de líneas ya costeadas: ventas, costo, ganancia, comisiones, descuentos, por día/hora/
+ *   semana/mes/año y por dimensión (vendedor, tienda, método de pago, marca, categoría…). Es la base del «Panel de ventas» y de las
+ *   estadísticas de vendedores y referidos. Orden: constantes y tipos → economía de cada línea (`lineEconomics`, usa la cascada) →
+ *   granularidad y cubetas → agrupación → quién puede ver qué (la ganancia solo para administradores y costs.view/costs.manage; el
+ *   vendedor ve su comisión) → economía por venta (lista de ventas de una tienda) → carga de datos.
+ * Reglas: un rango se divide en cubetas (todas, para que un día sin ventas salga como cero y no como hueco); una venta pagada de dos
+ *   maneras cuenta en ambos métodos; `MAX_INSIGHT_LINES` y `MAX_RANGE_DAYS` limitan el costo de la consulta y `truncated` lo avisa;
+ *   `allocateCents` reparte por mayor resto.
+ * Quién lo usa: /admin/sales-analytics/{sales,insights}, /admin/sellers/stats, /admin/referrals/stats, /admin/pos/cash-report,
+ *   /admin/finance/{receivables-aging,reconcile}, start-map.ts y store-pnl.ts.
+ */
 import { commissionResolverOf } from "./commission-pct";
 import { loadDefaultCommissionPct } from "./store-cost-toggle";
 import type { MedusaContainer } from "@medusajs/framework/types";

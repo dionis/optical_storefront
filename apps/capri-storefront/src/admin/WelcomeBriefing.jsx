@@ -20,6 +20,14 @@
 // mientras carga; si falla, las cifras quedan en «—» y los botones siguen
 // llevando a su pantalla. Escape, el fondo y «Omitir» la cierran; «Empezar»
 // también. Props: `me` (GET /admin/team/me), `onDone`, `go`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/start-map (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: AdminShell.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js, icons.jsx, useStoreTheme.js,
+//      i18n/LanguageContext.jsx
+// Estilos: start-map.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Saludo diario: una vez al día por persona (localStorage `adm.welcome.seen`, con try/catch); el botón «Resumen
+//        del día» del menú lo reabre.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -84,6 +92,10 @@ function useMainOffset() {
   return { left, host };
 }
 
+/**
+ * Componente React `WelcomeBriefing`. Props: me, onDone, go. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function WelcomeBriefing({ me, onDone, go }) {
   const { t, lang } = useLang();
   const { store, stores, param, storeId } = useStoreFilter(me);

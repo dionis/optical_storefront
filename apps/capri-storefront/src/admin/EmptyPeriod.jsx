@@ -14,6 +14,10 @@
 // período alternativo (`alternativePeriodsOf`, periodStore.js) que al pulsarlo
 // fija el período GLOBAL. Pulsar uno es una elección de una persona, así que va
 // con `{ explicit: true }`: a partir de ahí el panel no vuelve a cambiarlo solo.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, periodStore.js, i18n/LanguageContext.jsx
+// Estilos: empty-period.css
+// Lo usan: ExecutiveHub.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { alternativePeriodsOf, usePeriodFilter } from "./periodStore.js";
@@ -37,6 +41,10 @@ function shortDay(day, lang) {
     .replace(/\.$/, "");
 }
 
+/**
+ * Componente React `EmptyPeriod`. Props: kind, compact. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function EmptyPeriod({ kind = "sales", compact = false }) {
   const { t, lang } = useLang();
   const { period, from, to, setPeriod, label } = usePeriodFilter();

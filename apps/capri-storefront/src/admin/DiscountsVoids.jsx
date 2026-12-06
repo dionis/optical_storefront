@@ -15,6 +15,15 @@
 // Reglas del programa: useAdminQuery (sin ceros mientras carga, error con «Reintentar»), Money/Pct y tPlural de ui/,
 // mismas claves en es y en (parts/finance-f4.js).
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `discountsvoids` (Descuentos y anulaciones) · grupo Tiendas · solo dueño y superadmin
+// Lee: GET /admin/finance/discounts-voids (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, StoreFilter.jsx, periodStore.js, ui/index.js, i18n/LanguageContext.jsx
+// Estilos: f4-reports.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Descuento medio en dos formas: ponderado (Σ descuento ÷ Σ venta) y simple (promedio de los %); anuladas y
+//        eliminadas por separado.
 import { useCallback, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -28,6 +37,10 @@ const SHOW = 50;
 const usd = (cents) => (Number(cents) || 0) / 100;
 const errText = (e) => String(e?.reason || e?.message || e || "");
 
+/**
+ * Pantalla de pestaña `discountsvoids` (Descuentos y anulaciones). Props: me. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function DiscountsVoids({ me }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);

@@ -9,6 +9,11 @@
 // Nota: `DataTable` sigue en `../DataTable.jsx` (ya existía; F2 solo le añadió
 // props opcionales).
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/ActionMenu.jsx, ui/Badge.jsx, ui/Chip.jsx, ui/Delta.jsx, ui/Drawer.jsx, ui/EmptyState.jsx, ui/ErrorState.jsx,
+//      ui/ExportMenu.jsx, ui/FilterBar.jsx y 17 más
+// Lo usan: AdminDashboard.jsx, AiUsage.jsx, AlertRules.jsx, AuditLog.jsx, CashDeposits.jsx, CatalogSync.jsx,
+//          CostBreakdown.jsx, Costs.jsx y 30 más
 export { default as Money } from "./Money.jsx";
 export { default as Pct } from "./Pct.jsx";
 export { default as Delta } from "./Delta.jsx";

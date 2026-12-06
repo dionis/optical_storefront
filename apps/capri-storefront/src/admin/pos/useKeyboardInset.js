@@ -6,6 +6,8 @@
 // del POS (más la clase `kb-open`). Movido tal cual desde PosSale.jsx (F6): no cambia nada.
 // Cómo se usa: `const rootRef = useRef(null); useKeyboardInset(rootRef);` y `ref={rootRef}`.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: PosSale.jsx
 import { useEffect } from "react";
 
 /**

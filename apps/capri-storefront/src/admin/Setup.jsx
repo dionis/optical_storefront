@@ -8,6 +8,15 @@
 //   Por qué un solo botón de guardar en el perfil: contacto, redes y recogida son UNA sola escritura (`POST /admin/tenant` con el perfil entero);
 //   partirla en botones por bloque cambiaría el cuerpo que viaja al servidor. Las llamadas, los cuerpos y la confirmación de «Dar por terminada
 //   la puesta en marcha» son EXACTAMENTE los de antes.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `setup` (Configuración de la óptica) · grupo Administración · dueño y superadmin
+// Lee: GET /admin/tenant, /admin/tenant/setup (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/tenant (toda escritura invalida la caché por prefijo)
+// Usa: BrandEditor.jsx, adminAuth.js, adminOrders.js, adminTenant.js, ui/SaveButton.jsx, ui/index.js,
+//      components/Feedback.jsx, i18n/LanguageContext.jsx
+// Estilos: admin-f8.css, setup.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -61,6 +70,10 @@ function patchFrom(f) {
   };
 }
 
+/**
+ * Pantalla de pestaña `setup` (Configuración de la óptica). Props: go, onChanged. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function Setup({ go, onChanged }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

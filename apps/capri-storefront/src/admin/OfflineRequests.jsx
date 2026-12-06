@@ -9,6 +9,15 @@
 // con «Reintentar», y el detalle + los cambios de estado en un Drawer. La API
 // (offlineRequestsApi.js: listar, leer, cambiar estado) NO cambió. Los datos de
 // clientes viven solo en memoria (adminCache.js MEMORY_ONLY: `offline-requests`).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `offreq` (Solicitudes sin conexión) · grupo Comercial · dueño, superadmin, supervisor y encargado
+// Lee: GET /admin/offline-requests, /admin/offline-requests/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/offline-requests/:id/status (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, adminAuth.js, adminOrders.js, offlineRequestsApi.js, ui/index.js, components/Feedback.jsx,
+//      i18n/LanguageContext.jsx
+// Estilos: offline-requests.css
+// Lo usan: AdminDashboard.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -92,6 +101,10 @@ function Detail({ id, t, lang }) {
   );
 }
 
+/**
+ * Pantalla de pestaña `offreq` (Solicitudes sin conexión). Sin props. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function OfflineRequests() {
   const { t, lang } = useLang();
   const { toast } = useFeedback();

@@ -9,6 +9,16 @@
 // de precios — `find` — solo en Productos y precios y Costos: AdminDashboard pasa
 // `null` en el resto). Pie del menú con «Resumen del día» (`onWelcome`) para volver
 // a abrir la bienvenida, que sale una vez al día. Detalle y capturas: docs-panel/SHELL.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: AdminErrorBoundary.jsx, GlobalFilterBar.jsx, icons.jsx, useStoreTheme.js, config/tenant.js,
+//      i18n/LanguageContext.jsx
+// Estilos: admin-theme.css, f9-pulido.css, polish.css, responsive.css, shell-f3.css
+// Lo usan: AdminDashboard.jsx, BacklogStrip.jsx, ExecutiveHub.jsx, WelcomeBriefing.jsx
+// Regla: Roles (navGroupsFor): dueño y superadmin ven todo; vendedor solo mysales, pos, pendingbalances,
+//        receivablesaging, cash y profile; supervisor y encargado, Mi trabajo + Estado de tienda, Ejecutivo, pedidos de
+//        tienda, solicitudes y pacientes (+ salesboard, statement, alerts, posconfig, storecosts/journal, referrals
+//        según rol o privilegio).
+// Regla: Ocultar una pestaña es comodidad: el servidor rechaza igual toda ruta fuera de alcance (lib/staff-guard.ts).
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { TENANT } from "../config/tenant.js";
@@ -23,6 +33,8 @@ import "./polish.css";
 import "./responsive.css";
 // F3: barra de filtros sin recortes, filtros del celular en un Drawer y menú sin truncar. La última de todas.
 import "./shell-f3.css";
+// F9: movimiento reducido, foco visible y objetivos táctiles de todo el panel. La última de las últimas.
+import "./f9-pulido.css";
 
 /**
  * Secciones del panel en grupos pequeños, por tarea: cada grupo es un submenú
@@ -152,7 +164,12 @@ export function navGroupsFor(me) {
   if (me.role === "supervisor" || me.role === "manager") items.push({ key: "storeorders", icon: "orders" }, { key: "offreq", icon: "phone" }, { key: "patients", icon: "user" });
   return [{ ...WORK_GROUP, items: [...items, ...extra] }];
 }
+/** Claves de pestaña (`exec`, `cash`, …) de una lista de grupos de menú, en el orden en que aparecen. */
 export const tabsOf = (groups) => groups.flatMap((g) => g.items.map((i) => i.key));
+/**
+ * Todas las pestañas del menú del dueño (y del superadmin), en orden; el resto de roles usan
+ * `navGroupsFor(role)`.
+ */
 export const TABS = tabsOf(navGroupsFor(null));
 
 const NAV_KEY = "adm_nav_collapsed";

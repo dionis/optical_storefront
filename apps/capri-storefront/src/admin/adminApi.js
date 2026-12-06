@@ -20,6 +20,14 @@
 // proxy locally. The browser only ever calls its own origin, and there is no
 // CORS to keep in sync. VITE_ADMIN_MEDUSA_URL overrides this for the unusual
 // deployment that has no proxy in front of it.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /auth/mfa/challenges/:id/verify, POST /auth/user/emailpass (toda escritura invalida la caché por
+//          prefijo)
+// Usa: adminCache.js
+// Lo usan: AdminDashboard.jsx, AlertRules.jsx, AuditLog.jsx, BacklogStrip.jsx, CashReport.jsx, ExecutiveHub.jsx,
+//          OmniSearch.jsx, OperationLog.jsx y 35 más
+// Regla: Sesión en sessionStorage `oer_admin_session` (JWT con exp); 401 limpia la sesión; los errores del servidor
+//        traen `reason` y se traducen con claves adm.err.*.
 
 import { cachedGet, clearCache, configureCache, invalidate } from "./adminCache.js";
 
@@ -90,6 +98,10 @@ function saveSession(user, token) {
   return session;
 }
 
+/**
+ * Sesión del panel guardada en sessionStorage (`oer_admin_session`), o null si no hay o ya venció (el JWT
+ * lleva `exp`).
+ */
 export function getSession() {
   try {
     const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
@@ -123,6 +135,7 @@ function announce(kind) {
   }
 }
 
+/** Borra la sesión guardada en sessionStorage (sin avisar al servidor; `logout` es la que lo hace todo). */
 export function clearSession() {
   try {
     sessionStorage.removeItem(SESSION_KEY);
@@ -434,6 +447,7 @@ export async function verifyMfa(code) {
   }
 }
 
+/** Cierra la sesión: borra la guardada, descarta un MFA pendiente y vacía la caché del panel. */
 export function logout() {
   pendingMfa = null;
   clearSession();

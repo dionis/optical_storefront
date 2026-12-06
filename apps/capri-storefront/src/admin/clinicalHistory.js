@@ -4,19 +4,29 @@
 // para que el doctor escriba que el paciente es diabético, tiene glaucoma… y la
 // historia por paciente, según estándares ópticos» (anamnesis del examen visual
 // completo: AOA 2023 / AAO PPP).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: ClinicalHistoryCard.jsx, visualAcuity.js
 
+/** Condiciones sistémicas que la historia clínica puede marcar (diabetes, hipertensión, tiroides…). */
 export const SYSTEMIC_CONDITIONS = ["diabetes", "hypertension", "thyroid", "autoimmune", "migraine", "pregnancy", "steroids"];
+/** Condiciones oculares que la historia clínica puede marcar. */
 export const OCULAR_CONDITIONS = ["glaucoma", "glaucoma_suspect", "cataract", "pseudophakia", "amd", "diabetic_retinopathy", "retinal_detachment", "keratoconus", "dry_eye", "amblyopia", "strabismus", "refractive_surgery", "contact_lenses", "eye_injury"];
+/** Condiciones que se preguntan como antecedente familiar. */
 export const FAMILY_CONDITIONS = ["glaucoma", "amd", "diabetes", "retinal_detachment", "keratoconus", "strabismus", "blindness"];
+/** Todas las condiciones marcables (sistémicas y oculares). */
 export const CONDITIONS = [...SYSTEMIC_CONDITIONS, ...OCULAR_CONDITIONS];
+/** Largo máximo de los textos libres de la historia (medicamentos, alergias, notas). */
 export const HISTORY_TEXT_MAX = { medications: 300, allergies: 200, notes: 1000 };
 
 /** Condiciones que piden un recordatorio clínico en pantalla (clave adm.ch.alert.<código>). */
 export const ALERT_CONDITIONS = ["diabetes", "diabetic_retinopathy", "glaucoma", "glaucoma_suspect", "steroids", "pregnancy", "keratoconus", "amd"];
+/** Antecedentes familiares que disparan un aviso (glaucoma, DMAE). */
 export const ALERT_FAMILY = ["glaucoma", "amd"];
 
+/** Historia clínica vacía. */
 export const EMPTY_HISTORY = { conditions: [], family: [], medications: "", allergies: "", notes: "" };
 
+/** True si la historia no tiene ningún dato. */
 export const isEmptyHistory = (h) => !h || (!h.conditions?.length && !h.family?.length && !(h.medications || "").trim() && !(h.allergies || "").trim() && !(h.notes || "").trim());
 
 /** El campo que se pasa de largo («notes»…), o null. */

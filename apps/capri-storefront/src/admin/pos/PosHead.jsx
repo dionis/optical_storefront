@@ -6,9 +6,17 @@
 // Fuera del horario de la tienda (Tiendas → Horario) solo se avisa: nunca se bloquea la venta.
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo y el estado sigue en PosSale.jsx.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 
+/**
+ * Componente React `PosHead`. Props: ctx, storeId, setStoreId, step, stepName, store, terminalId,
+ * setTerminalId, terminal, afterHours. El contexto, los datos y las reglas están en la cabecera de este
+ * archivo.
+ */
 export default function PosHead({ ctx, storeId, setStoreId, step, stepName, store, terminalId, setTerminalId, terminal, afterHours }) {
   const { t, lang } = useLang();
   return (

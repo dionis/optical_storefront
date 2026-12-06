@@ -7,6 +7,12 @@
 // de 80 mm (impresora térmica) y el recibo «doble» (una hoja carta apaisada con
 // copia del cliente y copia de la tienda, para una impresora normal). Los tres
 // llevan la foto de la montura: la del catálogo o la que trajo el cliente.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/pos/sales/:id/documents, POST /admin/pos/sales/:id/receipt (toda escritura invalida la caché por
+//          prefijo)
+// Usa: adminApi.js, adminOrders.js, icons.jsx, pricing/promo.js, storeHours.js, components/Feedback.jsx,
+//      data/imageUrl.js, i18n/LanguageContext.jsx, i18n/translations.js
+// Lo usan: CashClosePanel.jsx, SaleDetailPanel.jsx, pos/StepDone.jsx
 import { WEEKDAYS, weekLine } from "./storeHours.js";
 import { useState } from "react";
 import qrcode from "qrcode-generator";
@@ -78,6 +84,10 @@ export function photoBox(line, px, alt = "") {
   return `<div class="ph">${url ? `<img src="${esc(url)}" alt="${esc(alt)}"/>` : FRAME_ICON}</div>`;
 }
 
+/**
+ * Hoja de estilos incrustada en los documentos de venta que se imprimen o se guardan en PDF (recibo, factura,
+ * orden de laboratorio). Va inline porque se abre en una ventana nueva sin los estilos del panel.
+ */
 export const PRINT_CSS = `
   *{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0}
   .job{width:100%;max-width:7.6in;margin:0 auto;padding:.25in;page-break-after:always}
@@ -488,6 +498,10 @@ function withLocalPhotos(doc, localPhotos) {
   };
 }
 
+/**
+ * Componente React `SaleDocuments`. Props: saleId, compact, printer, localPhotos, rxPending. El contexto, los
+ * datos y las reglas están en la cabecera de este archivo.
+ */
 export default function SaleDocuments({ saleId, compact = false, printer = null, localPhotos = null, rxPending = false }) {
   const { t } = useLang();
   const { toast } = useFeedback();

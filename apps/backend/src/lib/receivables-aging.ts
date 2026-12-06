@@ -15,6 +15,15 @@
  * La edad de un saldo = días entre el día de la venta (en la zona horaria de la tienda) y el día de corte (`asof`,
  * hoy). Un saldo no se parte: la venta entera cae en el tramo que le toca. Código puro: no toca la base.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Pantalla: «Antigüedad de cobros» (pestaña `receivablesaging`, GET /admin/finance/receivables-aging; ruta en
+ *   api/admin/finance/receivables-aging/route.ts). Solo lectura.
+ * Reglas del negocio: tramos 0–30 / 31–60 / 61–90 / +90 días desde la venta; los pacientes suman el MISMO saldo que «Cobros pendientes» y
+ *   que «Dinero en la calle» del Ejecutivo (`pos_sale.balance_cents` de ventas terminadas con saldo > 0); las aseguradoras (reclamos
+ *   `pending` o `submitted`) van aparte y NUNCA se suman al «Por cobrar» de pacientes.
+ * Relacionados: sales-insights.ts (alcance y reparto de ventas), start-map.ts (`loadOpenSales`), tests/receivables-aging.test.ts.
+ */
 
 export const AGING_BUCKETS = ["d0_30", "d31_60", "d61_90", "d90_plus"] as const;
 export type AgingBucket = (typeof AGING_BUCKETS)[number];

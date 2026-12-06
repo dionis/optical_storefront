@@ -22,6 +22,13 @@
 //   const rows = cascadeRows([{ key: "est_01", w: store.waterfall }, { key: "total", w: pnl.total.waterfall }]);
 //   fmtAcc(-40)        // "($40.00)"
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/format.js
+// Lo usan: pnlBreakdownModel.test.mjs, ui/Waterfall.jsx, ui/index.js, ui/waterfallModel.test.mjs,
+//          ui/waterfallNames.test.mjs
+// Regla: Cascada canónica T18/T19/T21: venta bruta → impuesto → ingreso neto → costo de lo vendido → ganancia bruta →
+//        variables → margen de contribución → fijos → resultado. La pantalla NO calcula dinero: pinta el `waterfall` del
+//        servidor.
 import { fmtMoney, isNum } from "./format.js";
 
 /** Las claves de la cascada, en el orden del papel (también el de la prueba). */

@@ -13,6 +13,18 @@
 // del efecto («Cliente compra 2 y lleva 1…», vigencia, tiendas) calculada con la misma `promoEffect` que usan la lista, la caja y el
 // recibo; estado y vigencia con `Badge`. Lee GET /admin/store-promotions y GET /admin/establishments; escribe POST /admin/store-promotions[/:id]
 // y DELETE /admin/store-promotions/:id con los MISMOS cuerpos de siempre (`toBody`).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `promotions` (Promociones) · grupo Comercial · dueño y superadmin
+// Lee: GET /admin/establishments, /admin/store-promotions (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: DELETE /admin/store-promotions/:id, POST /admin/store-promotions, POST /admin/store-promotions/:id (toda
+//          escritura invalida la caché por prefijo)
+// Usa: adminAuth.js, adminOrders.js, adminPromotions.js, adminStores.js, icons.jsx, ui/index.js,
+//      components/Feedback.jsx, i18n/LanguageContext.jsx
+// Estilos: promotions.css, store-hours.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Una promoción NO es un descuento: no pide aprobación y la vista previa usa la misma `promoEffect` que la lista,
+//        la caja y el recibo.
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -20,7 +32,7 @@ import { isDemoLogin } from "./adminAuth.js";
 import { money } from "./adminOrders.js";
 import { fetchStores } from "./adminStores.js";
 import Icon from "./icons.jsx";
-import { Badge, FormRow, PageHeader, Section } from "./ui/index.js";
+import { Badge, ErrorState, FormRow, PageHeader, Section } from "./ui/index.js";
 import { createPromotion, deletePromotion, fetchPromotions, promoEffect, togglePromotion, updatePromotion } from "./adminPromotions.js";
 import "./store-hours.css";
 import "./promotions.css";
@@ -120,6 +132,10 @@ function PromoForm({ initial, stores, onCancel, onSave, busy }) {
   );
 }
 
+/**
+ * Pantalla de pestaña `promotions` (Promociones). Sin props. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function Promotions() {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
@@ -131,12 +147,13 @@ export default function Promotions() {
   const [busy, setBusy] = useState(false);
   const m = (v) => money(v, "usd", lang);
 
+  const [loadTry, setLoadTry] = useState(0); // F9: «Reintentar» del aviso de error
   useEffect(() => {
     if (demo) return;
     Promise.all([fetchPromotions(), fetchStores()])
       .then(([p, s]) => { setList(p.promotions || []); setStores((s.establishments || []).filter((x) => x.is_active)); setState("ok"); })
       .catch(() => setState("error"));
-  }, [demo]);
+  }, [demo, loadTry]);
 
   const storeCode = useMemo(() => Object.fromEntries(stores.map((s) => [s.id, s.code])), [stores]);
 
@@ -184,7 +201,7 @@ export default function Promotions() {
       </div>
       </Section>
       {demo && <div className="adm-demo-banner">{t("adm.promo.demo")}</div>}
-      {state === "error" && <div className="adm-demo-banner">{t("adm.promo.loadFailed")}</div>}
+      {state === "error" && <ErrorState title={t("adm.promo.loadFailed")} onRetry={() => { setState("loading"); setLoadTry((n) => n + 1); }} />}
       {state === "loading" && <div className="adm-src-note loading">{t("adm.ord.loading")}</div>}
 
       {editing === "new" && <PromoForm initial={EMPTY} stores={stores} busy={busy} onCancel={() => setEditing(null)} onSave={save} />}

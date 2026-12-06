@@ -1,3 +1,12 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: depósitos bancarios del efectivo que contó una caja CERRADA (FC-6, lote F5 del panel; docs-panel/CAJA.md). Pantalla: pestaña «Caja» →
+ *   «Depósitos» (CashDeposits.jsx).
+ * Reglas del negocio: solo se deposita efectivo de sesiones cerradas; la suma de las papeletas activas de una sesión no puede superar el
+ *   efectivo contado (`assertCanDeposit`); una papeleta no se borra, se ANULA con motivo y solo el administrador; solo se guardan los
+ *   últimos 4 dígitos de la cuenta (`cleanAccountLast4`); importe máximo `MAX_DEPOSIT_CENTS`.
+ * Rutas: /admin/pos/cash-deposits, /pending, /report, /:id y /:id/void. Módulo: modules/cash-deposit. Prueba: tests/cash-deposit.test.ts.
+ */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";

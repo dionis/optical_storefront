@@ -22,6 +22,18 @@
 // = POST /admin/order-board/:id/stage con una de `next_stages`. Costo, comisión y
 // ganancia nunca se piden aquí: llegan en `economics` desde la lista que ya los
 // tenía (y solo si el servidor los dio).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/order-board/:id, /admin/pos/context, /admin/pos/customers/:id, /admin/pos/sales/:id,
+//      /admin/pos/sales/:id/documents (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/order-board/:id/stage, POST /admin/pos/sales/:id, POST /admin/pos/sales/:id/delete, POST
+//          /admin/pos/sales/:id/deliver, POST /admin/pos/sales/:id/move, POST /admin/pos/sales/:id/payments, POST
+//          /admin/pos/sales/:id/store-frame-cost, POST /admin/pos/sales/:id/store-frame-photo y 1 más (toda escritura
+//          invalida la caché por prefijo)
+// Usa: CostBreakdown.jsx, MissingData.jsx, PaymentCorrection.jsx, PosCapture.jsx, PosFramePhoto.jsx, PosRx.jsx,
+//      SaleDocuments.jsx, StageBar.jsx, VisualAcuityCard.jsx y 10 más
+// Estilos: sale-date.css, sale-detail.css
+// Lo usan: CashReport.jsx, PosCash.jsx, PosSale.jsx, PosSales.jsx, StoreOrders.jsx, StoreStatement.jsx,
+//          ui/useLazySalePanel.jsx
 import VisualAcuityCard, { VisualAcuityView } from "./VisualAcuityCard.jsx";
 import { clinicalBody, clinicalForm, clinicalProblem } from "./visualAcuity.js";
 import MissingData from "./MissingData.jsx";
@@ -391,6 +403,11 @@ function StoreFrameCostControl({ saleId, cost, onSaved }) {
   );
 }
 
+/**
+ * Componente React `SaleDetailPanel`. Props: saleId: givenSaleId, orderId: givenOrderId, open, onClose,
+ * onChanged, me, economics, ctx: givenCtx. El contexto, los datos y las reglas están en la cabecera de este
+ * archivo.
+ */
 export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrderId = null, open, onClose, onChanged, me, economics = null, ctx: givenCtx = null }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

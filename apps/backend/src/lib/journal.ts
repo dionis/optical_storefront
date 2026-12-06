@@ -17,6 +17,13 @@
  *
  * Código puro (el cargador está en la ruta). Dinero en dólares con dos decimales, como el resto de /admin/store-costs.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Pantalla: «Libro diario» (pestaña `journal`; GET /admin/store-costs/journal, privilegio costs.view o costs.manage).
+ * Reglas del negocio: partida simple de cuentas de RESULTADOS; Haber − Debe = resultado del mes, igual al Estado mensual. Si las líneas de
+ *   una cuenta no suman su importe, se añade UNA línea «Ajuste de cuadre» (`kind: "adjustment"`): nunca se fuerza ni se oculta.
+ * Relacionados: store-accounts.ts (plan de cuentas), store-month-statement.ts, tests/journal.test.ts.
+ */
 import type { OrderAcct } from "./financial-statement";
 import { lastDayOf } from "./financial-statement";
 import { PosError } from "./pos-data";

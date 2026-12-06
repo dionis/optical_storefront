@@ -6,6 +6,18 @@
 // F7 (6-dic-2026): tarjeta compacta por vendedor (datos, tienda, % y cifras del período; enlaces y redes plegados; acciones secundarias en «⋯»).
 // Mismas llamadas: GET /admin/sellers, /admin/sellers/stats, /admin/establishments, /admin/pos/terminals; PATCH/POST/DELETE /admin/sellers[/:id].
 // Columnas de dinero con los nombres de siempre (Ventas, Comisión); aquí no hay «ganancia» de la cascada.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `sellers` (Vendedores) · grupo Comercial · dueño y superadmin
+// Lee: GET /admin/establishments, /admin/pos/terminals, /admin/sellers, /admin/sellers/stats (rutas detectadas en el
+//      código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/sellers/:id, PATCH /admin/sellers/:id, POST /admin/sellers, POST /admin/sellers/:id/rotate-link
+//          (toda escritura invalida la caché por prefijo)
+// Usa: AddressChoice.jsx, AddressInput.jsx, GlobalFilterBar.jsx, SellerPanel.jsx, StoreFilter.jsx, adminAuth.js,
+//      adminOrders.js, adminSellers.js, adminStores.js y 14 más
+// Estilos: screens.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Comisión por defecto del dueño; cada vendedor puede tener la suya; un enlace por red social atribuye la venta
+//        al vendedor y a la red.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";

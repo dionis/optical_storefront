@@ -6,6 +6,10 @@
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo, y el estado, los efectos,
 // las validaciones y las llamadas al servidor siguen en PosSale.jsx, que le pasa lo que necesita por props.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, PosCapture.jsx, PosRx.jsx, VisualAcuityCard.jsx, icons.jsx, pos/posSaleRules.js,
+//      i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
@@ -14,6 +18,11 @@ import RxForm from "../PosRx.jsx";
 import VisualAcuityCard from "../VisualAcuityCard.jsx";
 import { rxFilled } from "./posSaleRules.js";
 
+/**
+ * Componente React `StepRx`. Props: frameCards, rxPending, setRxPending, noRx, setNoRx, lines, ocr, setOcr,
+ * onOcr, wears, wornSummary, setStep, rxNew, setRxNew, rxCheck, clinical, setClinical. El contexto, los datos
+ * y las reglas están en la cabecera de este archivo.
+ */
 export default function StepRx({ frameCards, rxPending, setRxPending, noRx, setNoRx, lines, ocr, setOcr, onOcr, wears, wornSummary, setStep, rxNew, setRxNew, rxCheck, clinical, setClinical }) {
   const { t } = useLang();
   return (

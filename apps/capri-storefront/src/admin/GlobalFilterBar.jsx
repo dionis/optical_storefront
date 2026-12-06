@@ -26,6 +26,14 @@
 // pestañas (regla del dueño: «los filtros deberían estar para todo y así
 // siempre poder filtrar en cualquier momento»), y lo que cambia de una a otra
 // es QUÉ piezas se activan — nunca si la barra está o no.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: OmniSearch.jsx, ReportDoc.jsx, StoreFilter.jsx, exportUtils.js, exportXlsx.js, icons.jsx, periodStore.js,
+//      ui/index.js, i18n/LanguageContext.jsx
+// Estilos: empty-period.css, filter-bar.css
+// Lo usan: AdminShell.jsx, DiscountsVoids.jsx, ExecutiveHub.jsx, FinanceReport.jsx, Journal.jsx, MySales.jsx,
+//          OperationLog.jsx, OrdersTab.jsx y 11 más
+// Regla: Una sola tienda, un solo período y un solo buscador para todo el panel; cada pestaña declara en BAR_TABS qué
+//        piezas lleva.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -94,6 +102,10 @@ import "./empty-period.css";
  */
 const NONE = { store: false, period: false, export: false };
 const ALL = { store: true, period: true, export: true };
+/**
+ * Qué piezas de la barra global (tienda, período, buscador) lleva cada pestaña. Una pestaña que no está aquí
+ * no muestra la barra.
+ */
 export const BAR_TABS = {
   // ── Dinero por tienda y período, con informe ──
   exec: ALL,

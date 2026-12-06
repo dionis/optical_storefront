@@ -17,6 +17,15 @@
 // También exporta la impresión del documento de apertura/cierre por duplicado
 // (hoja carta apaisada, dos copias con línea de corte, mismo aspecto que el
 // recibo doble de SaleDocuments.jsx): printCashDocument(sessionId, kind, lang, t).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/cash-sessions/:id/document (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/cash-sessions/:id/approve, POST /admin/pos/cash-sessions/:id/close (toda escritura invalida
+//          la caché por prefijo)
+// Usa: CashMovementPanel.jsx, HelpTip.jsx, SaleDocuments.jsx, adminOrders.js, cashModel.js, exportUtils.js, icons.jsx,
+//      posApi.js, components/Feedback.jsx y 1 más
+// Estilos: cash.css
+// Lo usan: PosCash.jsx
 import { useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -37,6 +46,10 @@ const COINS = [0.25, 0.1, 0.05, 0.01];
 const SIG = /^[A-ZÑÁÉÍÓÚ]{2,4}$/;
 const cleanSig = (v) => String(v || "").toUpperCase().replace(/[^A-ZÑÁÉÍÓÚ]/g, "").slice(0, 4);
 
+/**
+ * Componente React `CashClosePanel`. Props: session, isAdmin, mode, onClose, onDone. El contexto, los datos y
+ * las reglas están en la cabecera de este archivo.
+ */
 export default function CashClosePanel({ session, isAdmin = false, mode = "close", onClose, onDone }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();

@@ -3,7 +3,10 @@
 // cierra 18:00» en Tiendas, avisar en la caja fuera de horario y escribir la
 // semana en una línea en los recibos. Las horas son del reloj de la tienda
 // (zona horaria del negocio), no del navegador.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: PosSale.jsx, SaleDateCard.jsx, SaleDocuments.jsx, StoreHoursEditor.jsx, Stores.jsx
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+/** Horario por defecto de una tienda (semana y días especiales). */
 export const DEFAULT_HOURS = {
   week: {
     mon: { open: "09:00", close: "18:00" },
@@ -18,6 +21,7 @@ export const DEFAULT_HOURS = {
 };
 const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
+/** Fecha y hora de un instante en la zona horaria de la tienda ({ ymd, … }). */
 export function localClock(at, timeZone) {
   let parts;
   try {
@@ -28,8 +32,10 @@ export function localClock(at, timeZone) {
   return { ymd: `${parts.year}-${parts.month}-${parts.day}`, weekday: String(parts.weekday).slice(0, 3).toLowerCase(), minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+/** Día de la semana (lunes … domingo) de una fecha YYYY-MM-DD. */
 export const weekdayOf = (ymd) => WEEKDAYS[(new Date(`${ymd}T12:00:00Z`).getUTCDay() + 6) % 7];
 
+/** Horario de un día concreto: el día especial si existe, si no el de su día de la semana. */
 export function dayOf(hours, ymd) {
   const sp = (hours.special || []).find((s) => s.date === ymd) || null;
   if (sp) return { closed: sp.closed, open: sp.open, close: sp.close, special: sp };

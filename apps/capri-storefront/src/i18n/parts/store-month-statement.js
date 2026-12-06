@@ -1,5 +1,14 @@
 // Estado mensual de la tienda (StoreMonthStatement.jsx, GET /admin/store-costs/statement), T21.
 // Claves `adm.sms.*`. Mismas claves en es y en.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 216 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sms.* (216).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: StoreMonthStatement.jsx, storeMonthStatementModel.js, StoreAccounts.jsx, ui/waterfallNames.test.mjs,
+//          StoreStatement.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 const es = {
   "adm.sms.viewMonth": "Estado mensual",
   "adm.sms.viewSales": "Ventas y cobros",

@@ -2,6 +2,9 @@
 // editar, añadir y la papelera, en vez de esconderlas en el menú «⋯» (que solo
 // asomaba al pasar el ratón). Mismo contrato que MoreMenu: cada acción lleva su
 // icono, su etiqueta (title y aria-label) y su `onSelect`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import Icon from "../../icons.jsx";
 
 /**

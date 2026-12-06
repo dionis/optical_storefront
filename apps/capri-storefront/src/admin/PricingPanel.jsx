@@ -26,6 +26,13 @@
 // son trozos que solo se descargan al abrirse. NO cambia ninguna lectura ni escritura: PriceMatrix y RulesView hacen las mismas
 // llamadas (GET /admin/pricing/matrix, POST /admin/pricing/matrix/cell, GET /admin/pricing/overview, GET /admin/finance/rules,
 // POST /admin/pricing/costs/toggle, POST /admin/pricing/commissions…). Comprobado con harness/panel-mock/f7-guion.mjs (diff vacío).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `products` (Productos y precios) · grupo Comercial · dueño y superadmin
+// Datos: no llama a la API por su cuenta: recibe todo por props desde la pantalla que lo monta.
+// Usa: StoreFilter.jsx, pricing/PriceMatrix.jsx, pricing/RulesView.jsx, pricing/useSub.js, ui/index.js,
+//      i18n/LanguageContext.jsx
+// Estilos: pricing.css
+// Lo usan: AdminDashboard.jsx
 import { lazy, Suspense } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -49,6 +56,10 @@ const normalizeSub = (v) => {
   return LEGACY_SUB[head] || null;
 };
 
+/**
+ * Pantalla de pestaña `products` (Productos y precios). Props: me, sellers, go, params, onSub. El contexto,
+ * los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function PricingPanel({ me = null, sellers = [], go, params = null, onSub = null }) {
   const { t } = useLang();
   // Con la web llevada como una tienda del panel, «Tienda online» en el filtro

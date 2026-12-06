@@ -20,6 +20,14 @@
 //
 // F8 (6-dic-2026): ahora es la vista «Operaciones» de la Bitácora (Logbook.jsx). Con `embedded` no repite el título de la pantalla (lo pone la
 // Bitácora); todo lo demás —filtros, búsqueda y orden en el servidor, detalle antes/después, exportación y sus llamadas— queda IGUAL.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: sub-pestaña «Operaciones» de `logbook` (Bitácora) · dueño y superadmin
+// Lee: GET /admin/operation-log, /admin/operation-log/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, ReportDoc.jsx, StoreFilter.jsx, adminApi.js, adminAuth.js, icons.jsx, periodStore.js,
+//      i18n/LanguageContext.jsx, i18n/translations.js
+// Estilos: operation-log.css
+// Lo usan: Logbook.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";

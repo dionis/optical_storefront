@@ -18,6 +18,9 @@
    --sp-*…) para no chocar con --dur-1/2/3 de la tienda pública ni con --fs-ink,
    --fs-navy… de otras hojas.
    ============================================================================ */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: ui/ui.css
+*/
 
 /* Escalas que NO dependen del tema: van en :root. */
 :root {

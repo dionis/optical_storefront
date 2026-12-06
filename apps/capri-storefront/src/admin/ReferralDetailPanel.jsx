@@ -1,6 +1,14 @@
 // Dónde se usa: Referrals.jsx (cajón de un promotor). F7 (6-dic-2026): pasó de un modal propio (`ref-modal`) al `Drawer` del sistema de
 // diseño (atrapa el foco, Esc, devuelve el foco, pantalla completa en el móvil). Contenido y llamadas SIN cambios:
 // GET /admin/referrals/:id/activity (visitas, pedidos, liquidaciones), POST /admin/referrals/:id/payouts, POST …/payouts/:pid/void.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/referrals/:id/activity (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/referrals/:id/payouts, POST /admin/referrals/:id/payouts/:id/void (toda escritura invalida la
+//          caché por prefijo)
+// Usa: PayoutAccountFields.jsx, adminOrders.js, adminReferrals.js, icons.jsx, sellerShared.jsx, ui/index.js,
+//      components/Feedback.jsx, i18n/LanguageContext.jsx
+// Lo usan: Referrals.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -11,6 +19,10 @@ import { PAYOUT_METHOD_OPTIONS } from "./PayoutAccountFields.jsx";
 import { SOURCE_ICON } from "./sellerShared.jsx";
 import { Drawer } from "./ui/index.js";
 
+/**
+ * Componente React `ReferralDetailPanel`. Props: promoter, stat, from, to, canPayout, go, onClose,
+ * onPayoutChanged. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function ReferralDetailPanel({ promoter, stat, from, to, canPayout, go, onClose, onPayoutChanged }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

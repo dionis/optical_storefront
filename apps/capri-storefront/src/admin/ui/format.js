@@ -32,6 +32,12 @@
 //
 // Sin React: se prueba con `node --test` (format.test.mjs).
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, ui/dates.js
+// Lo usan: CashDeposits.jsx, Executive.jsx, FinanceReport.jsx, PosCash.jsx, Reconcile.jsx, SellerPanel.jsx, Sellers.jsx,
+//          StoreMonthStatement.jsx y 9 más
+// Regla: Una sola forma de escribir dinero, %, deltas y fechas en todo el panel: ausente = «—», el cero real se muestra
+//        («$0.00»); % con una decimal («68.7%»).
 import { money } from "../adminOrders.js";
 import { getStoreTimeZone, isYmd } from "./dates.js";
 

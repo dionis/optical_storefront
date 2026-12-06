@@ -23,6 +23,15 @@
  * its cascade line (a fee recorded in another month, the owner's manual cost of material) the difference comes
  * as an explicit `adjust` figure instead of being hidden.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: «de dónde sale cada cifra» del resultado del mes (pedido del dueño, 17-nov-2026): abre el mismo libro del resultado de la tienda
+ *   (store-pnl.ts) en sus partes: ventas netas, costo de lo vendido, cargos de cobro por método, comisión de cada vendedor y cada partida
+ *   de costo con lo que cargó este mes y cómo (frecuencia, por venta × ventas, parte de una compartida).
+ * Regla: los totales se recalculan con `computePnl` a partir de estas mismas partes, así que el desglose suma a las tarjetas al centavo.
+ *   Dólares con dos decimales; las partidas conservan sus campos para decir «$1,200 al mes» o «$50 a la semana × 52 ÷ 12».
+ * Ruta: GET /admin/store-costs/breakdown (botón de las tarjetas de Resultado por tienda). Prueba: tests/pnl-breakdown.test.ts.
+ */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";

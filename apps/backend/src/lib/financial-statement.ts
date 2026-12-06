@@ -1,3 +1,16 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: el libro mayor (ledger) y el estado financiero por entidad (tienda o web) y mes: ventas, impuesto, costo de lo vendido, comisiones,
+ *   cargos de cobro, gastos y ganancia, para un rango, una selección de tiendas y una agrupación (mes, trimestre, año). Pestaña «Contabilidad
+ *   por categorías» y base de los informes de Descuentos, Libro diario y Estado de cuenta.
+ * Orden del módulo: comisiones y cargos de cobro (puros, reexportados por store-pnl.ts) → períodos → el libro (lee ventas, líneas, costos
+ *   y reglas) → el estado (puro, en centavos; `statementDollars` divide una sola vez) → carga y documento final.
+ * Reglas: la entidad «web» es la tienda en línea (WEB_ENTITY); un estado abarca como máximo MAX_STATEMENT_MONTHS meses (un pase del libro por
+ *   mes); los centavos solo se pasan a dólares al final. Los % del dueño (Reserva para devoluciones…) se cuentan como variables en la
+ *   cascada.
+ * Quién lo usa: /admin/finance/statement, /discounts-voids, /reconcile, store-pnl.ts, store-accounts.ts, store-month-statement.ts, journal.ts,
+ *   pnl-breakdown.ts. Prueba: tests/financial-statement.test.ts y las de conciliación.
+ */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";

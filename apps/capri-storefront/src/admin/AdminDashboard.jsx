@@ -1,5 +1,17 @@
 // F8 (6-dic-2026): `audit` y `oplog` se fusionan en `logbook` (Bitácora; LEGACY_TABS redirige los enlaces viejos) y «Mi perfil» usa <PageHeader>.
-// Dónde se usa: interior de /admin. Secciones Ejecutivo/Pedidos/Costos/Vendedores/Resumen/Ventas/Productos/Precios/Equipo/Seguridad dentro del armazón AdminShell (barra lateral de iconos).
+// Dónde se usa: interior de /admin (lo monta pages/AdminPage.jsx). Es SOLO el enrutador del panel: lee `?tab=&sub=`, decide la pantalla de la lista TAB_IMPORTS (35 pestañas, cada una en su propio trozo de JS) y la pinta dentro del armazón AdminShell. Las pantallas viven cada una en su archivo (Pedidos ya no está aquí: OrdersTab.jsx, F6)..
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Resumen: Interior de /admin: elige la pestaña de `?tab=&sub=`, aplica LEGACY_TABS, comprueba que el rol puede verla,
+//          carga cada pantalla en diferido (TAB_IMPORTS) dentro de AdminShell y de AdminErrorBoundary, y monta el saludo
+//          diario y la ficha de venta en diferido.
+// Lee: GET /admin/ai-usage/status, /admin/sellers, /admin/tenant/setup (rutas detectadas en el código; las de lectura
+//      pasan por useAdminQuery/adminCache)
+// Usa: AdminShell.jsx, AiUsage.jsx, AlertRules.jsx, CatalogSync.jsx, Costs.jsx, DiscountsVoids.jsx, ExecutiveHub.jsx,
+//      FinanceReport.jsx, Journal.jsx y 39 más
+// Estilos: admin-f8.css
+// Lo usan: pages/AdminPage.jsx
+// Regla: LEGACY_TABS: `?tab=pricing`→products, `audit`/`oplog`→logbook (F8). Una pestaña que el rol no puede ver cae en
+//        su pantalla de inicio.
 import { useState, useEffect, lazy, Suspense } from "react";
 import { ensureSeed } from "./analytics.js";
 import { isDemoLogin } from "./adminAuth.js";
@@ -144,6 +156,10 @@ function navFromUrl(tabs) {
 /** El buscador de precios de la cabecera solo tiene sentido donde se editan precios (F3: uno solo por pantalla). */
 const FIND_TABS = ["products", "costs"];
 
+/**
+ * Componente React `AdminDashboard`. Props: user, onLogout, me. El contexto, los datos y las reglas están en
+ * la cabecera de este archivo.
+ */
 export default function AdminDashboard({ user, onLogout, me = null }) {
   // Tras el primer pintado, las pestañas de trabajo del rol bajan en segundo plano.
   const { t } = useLang();

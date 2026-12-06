@@ -12,6 +12,16 @@
 // F5 (6-dic-2026): migrada a src/admin/ui — PageHeader, KpiRow (hoy · semana · mes, clicables), Section, DataTable con
 // totales al pie y tarjeta móvil de 3 niveles, Badge, Skeleton/ErrorState y useAdminQuery con `fresh` (nada de cobros ni
 // de caja desde la caché, regla T20). Las cifras y las llamadas son las mismas; sin respuesta se pinta «—», nunca $0.00.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `mysales` (Mi panel / Mis ventas) · grupo Mi trabajo · todos; es la de inicio del vendedor
+// Lee: GET /admin/sales-analytics/me, /admin/sales-analytics/sales (rutas detectadas en el código; las de lectura pasan
+//      por useAdminQuery/adminCache)
+// Usa: DataTable.jsx, GlobalFilterBar.jsx, PendingBalances.jsx, StoreFilter.jsx, adminOrders.js, icons.jsx,
+//      periodStore.js, ui/dates.js, ui/index.js y 1 más
+// Estilos: roles.css, screens.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Regla del dueño: el vendedor no ve el estado general de nada, solo sus ventas, lo que va a cobrar y su
+//        comisión.
 import { useRef } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

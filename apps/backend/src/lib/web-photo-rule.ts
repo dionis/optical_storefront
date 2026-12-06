@@ -19,6 +19,14 @@
  * such as 2.9999999999 or a string such as "+3.00" never lands on the wrong
  * side of a bound.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: regla T16 de la tienda en línea (decisión del dueño, 5-dic-2026): un bifocal solo se vende con fotocromático si la receta, en AMBOS ojos
+ *   (o en el ojo pedido), no tiene cilindro, tiene esfera de +1.00 a +3.00 y adición mayor que 0 y hasta +3.00. Visión sencilla y
+ *   progresivos no se ven afectados, ni la caja.
+ * Quién lo usa: rutas /store (lens-config matrix/quote/price y carritos) y su guarda (el módulo guard); nunca quoteSale ni nada bajo /admin.
+ * Dato de salud: la receta no se guarda ni se registra aquí; solo se evalúa. Prueba: su test unitario en tests/.
+ */
 
 /** Bounds of the rule, in diopters (the browser receives these same numbers). */
 export const BIFOCAL_PHOTO_RULE = { sph_min: 0, sph_max: 3, add_max: 3 } as const;

@@ -1,6 +1,14 @@
 // Recuperar contraseña desde el login del panel (HU-03, AdminPage.jsx Login):
 // «¿Olvidaste tu contraseña?» → correo → enlace de 15 minutos y un solo uso
 // (Medusa /auth/user/emailpass/reset-password y /update) → nueva contraseña.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 21 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.auth.* (20), adm.audit.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: pages/AdminPage.jsx, adminAuth.js, BrandEditor.jsx, adminApi.js
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.auth.forgot": "¿Olvidaste tu contraseña?",

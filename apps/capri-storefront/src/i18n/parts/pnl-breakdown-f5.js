@@ -1,6 +1,14 @@
 // F5 · P1 (6-dic-2026): el desglose de «Resultado por tienda» habla la cascada (PnlBreakdown.jsx). Textos nuevos de las
 // seis pestañas (Ingreso neto, Ganancia bruta, Costos, Margen de contribución, Resultado, Punto de equilibrio) y de las
 // filas de «ajuste». Va DESPUÉS de pnl-breakdown.js y finance-f4.js: pisa los rótulos viejos. Las mismas claves en es y en.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 23 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.brk.* (19), adm.f4.* (4).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: PnlBreakdown.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 const es = {
   "adm.brk.tab.sales": "Ingreso neto",
   "adm.brk.tab.gross": "Ganancia bruta",

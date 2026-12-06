@@ -14,6 +14,14 @@
 // canónica (`adm.wf.*` = `adm.sms.r.*`, los mismos de Resultado por tienda y Rentabilidad). Las cifras NO cambiaron: salen
 // del documento del servidor tal cual. Un solo formato de porcentaje (ui/format.js). Debajo del estado, la banda
 // «Cuadra ✔» (ReconcileBand) sobre la misma tienda y los mismos meses.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/context (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: CostBreakdown.jsx, GlobalFilterBar.jsx, Reconcile.jsx, StoreAccounts.jsx, StoreFilter.jsx, adminApi.js,
+//      adminCache.js, adminOrders.js, exportUtils.js y 9 más
+// Estilos: store-month-statement.css
+// Lo usan: StoreStatement.jsx
+// Regla: T21: estado de resultados mensual por tienda con las cuentas 4100…7900; costos de proveedor, celda,
+//        Tratamientos y reglas por venta salen del servidor (store-month-statement.ts).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -85,6 +93,10 @@ const MAX_MONTHS = 12;
 const readTab = () => { try { const v = localStorage.getItem("adm_sms_tab"); return TABS.includes(v) ? v : "state"; } catch { return "state"; } };
 const saveTab = (v) => { try { localStorage.setItem("adm_sms_tab", v); } catch { /* sin almacenamiento: la pestaña no se recuerda */ } };
 
+/**
+ * Componente React `StoreMonthStatement`. Props: me, go. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function StoreMonthStatement({ me, go }) {
   const { t, lang } = useLang();
   const m = useCallback((v) => money(Number(v) || 0, "usd", lang), [lang]);

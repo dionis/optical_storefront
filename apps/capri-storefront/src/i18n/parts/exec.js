@@ -1,6 +1,14 @@
 // Ejecutivo (ExecutiveHub.jsx) y Pedidos de la tienda (StoreOrders.jsx):
 // la cabina de una pantalla del dueño. Claves adm.ex.*; las de serie del
 // Ejecutivo antiguo (adm.exec.*, adm.kpi.*) siguen en translations.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 205 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ex.* (205).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: ExecutiveHub.jsx, StoreOrders.jsx, Executive.jsx, SellerPanel.jsx, StageBar.jsx, GlobalFilterBar.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.ex.title": "Ejecutivo",

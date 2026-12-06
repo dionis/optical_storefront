@@ -5,9 +5,16 @@
 // (`next`), que explica en una ventana lo que impide seguir y avisa de lo que falta.
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo y el estado sigue en PosSale.jsx.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 
+/**
+ * Componente React `PosNav`. Props: stepName, step, busy, setStep, canNext, tryConfirm, next, total, m. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function PosNav({ stepName, step, busy, setStep, canNext, tryConfirm, next, total, m }) {
   const { t } = useLang();
   return (

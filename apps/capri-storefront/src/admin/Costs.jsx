@@ -10,6 +10,15 @@
 // misma cascada que el Estado mensual y la banda «Cuadra ✔». Cada costo sigue abriendo su desglose. Lo que NO es
 // cascada se queda con su propio nombre: el objetivo de ganancia del dueño y su brecha (`profit_gap`, `profit_target_*`)
 // son del reparto % (campos viejos del servidor, pendientes de pasar a la cascada) y el precio sugerido.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `costs` (Rentabilidad) · grupo Comercial · dueño y superadmin
+// Lee: GET /admin/costing/orders/:id, /admin/costing/rules, /admin/costing/summary (rutas detectadas en el código; las
+//      de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/costing/rules/:id, PUT /admin/costing/orders/:id, PUT /admin/costing/rules (toda escritura
+//          invalida la caché por prefijo)
+// Usa: CostBreakdown.jsx, ExecutiveCosts.jsx, Reconcile.jsx, StoreFilter.jsx, adminAuth.js, adminCosting.js,
+//      adminOrders.js, exportUtils.js, icons.jsx y 5 más
+// Lo usan: AdminDashboard.jsx, pricing/RulesView.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -117,7 +126,7 @@ function RulesEditor({ data, onSaved }) {
                 <Icon name={g.icon} size={16} />
                 <span className="cost-acc-title">{t(`adm.cost.g.${g.key}`)}</span>
                 <small className="cost-acc-count">{list.length}</small>
-                {undef > 0 && <span className="adm-chip warn" style={{ fontSize: 11, padding: "1px 7px" }}><Icon name="alert" size={11} />{undef}</span>}
+                {undef > 0 && <span className="adm-chip warn" style={{ fontSize: 12, padding: "1px 7px" }}><Icon name="alert" size={11} />{undef}</span>}
                 <Icon name="chevronDown" size={14} className="cost-acc-arrow" />
               </summary>
               <div className="cost-acc-body">
@@ -407,6 +416,8 @@ export function Profitability({ sellers, focusOrder, go }) {
   const [sort, setSort] = useState(["created_at", -1]);
   const [open, setOpen] = useState(focusOrder || "");
   const [q, setQ] = useState("");
+  // F9: en el teléfono la lista de pedidos medía casi 19 000 px; se pintan 25 y «Ver más» añade 25 (la exportación CSV usa todas las filas).
+  const [more, setMore] = useState(25);
   const tableRef = useRef(null);
   // Solo la última petición pinta: al cambiar de período o vendedor deprisa, la
   // respuesta lenta de la selección anterior se descarta (no se cuela como la nueva).
@@ -493,11 +504,11 @@ export function Profitability({ sellers, focusOrder, go }) {
               <table className="adm-table responsive">
                 <thead><tr>{th("display_id", t("adm.col.order"))}{th("created_at", t("adm.col.date"))}{th("customer_name", t("adm.ord.colCustomer"))}{th("seller_code", t("adm.ord.seller"))}{th("gross", t("adm.wf.gross"), "r")}{th("net", t("adm.wf.net"), "r")}{th("cogs", t("adm.wf.cogs"), "r")}{th("profit", t("adm.wf.grossProfit"), "r")}{th("pct", t("adm.f4.rent.col.pct"), "r")}{th("suggested_price", t("adm.cost.suggested"), "r")}<th /></tr></thead>
                 <tbody>
-                  {rows.length === 0 ? <tr><td colSpan="11" className="full"><div className="adm-empty"><Icon name="costs" size={36} /><b>{t("adm.cost.noOrders")}</b></div></td></tr> : rows.map((o) => {
+                  {rows.length === 0 ? <tr><td colSpan="11" className="full"><div className="adm-empty"><Icon name="costs" size={36} /><b>{t("adm.cost.noOrders")}</b></div></td></tr> : rows.slice(0, more).map((o) => {
                     const f = figs(o);
                     return (
                       <tr key={o.id} className={`ord-row ${open === o.id ? "open" : ""}`} onClick={() => setOpen(open === o.id ? "" : o.id)}>
-                        <td data-label={t("adm.col.order")}><b>#{o.display_id}</b>{o.manual && <span className="adm-chip gold" style={{ marginLeft: 6, fontSize: 10.5 }}><Icon name="edit" size={11} /></span>}{o.undefined_costs > 0 && <span className="adm-chip warn" style={{ marginLeft: 6, fontSize: 10.5 }} title={t("adm.cost.incompleteHint")}><Icon name="alert" size={11} />{o.undefined_costs}</span>}</td>
+                        <td data-label={t("adm.col.order")}><b>#{o.display_id}</b>{o.manual && <span className="adm-chip gold" style={{ marginLeft: 6, fontSize: 12 }}><Icon name="edit" size={11} /></span>}{o.undefined_costs > 0 && <span className="adm-chip warn" style={{ marginLeft: 6, fontSize: 12 }} title={t("adm.cost.incompleteHint")}><Icon name="alert" size={11} />{o.undefined_costs}</span>}</td>
                         <td data-label={t("adm.col.date")}>{shortDate(o.created_at, lang)}</td>
                         <td data-label={t("adm.ord.colCustomer")}>{o.customer_name || "—"}</td>
                         <td data-label={t("adm.ord.seller")}>{o.seller_code || "—"}</td>
@@ -513,6 +524,7 @@ export function Profitability({ sellers, focusOrder, go }) {
                   })}
                 </tbody>
               </table>
+              {rows.length > more && <p className="f4-more"><button type="button" className="ux-btn" onClick={() => setMore((n) => n + 25)}>{t("adm.ux.seeMore", { n: Math.min(25, rows.length - more) })}</button></p>}
             </div>
           </Card>
           <div className="adm-grid-2 tight" style={{ marginTop: 14 }}>

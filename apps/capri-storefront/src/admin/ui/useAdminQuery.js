@@ -33,6 +33,11 @@
 // Importante: el fetcher autenticado lo registra adminApi.js con
 // `configureCache`; este módulo no sabe pedir nada por sí mismo.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/sales-analytics/insights (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: adminCache.js
+// Lo usan: ui/index.js, ui/useAdminQuery.test.mjs
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { cachedGet, peek, subscribe as cacheSubscribe } from "../adminCache.js";
 

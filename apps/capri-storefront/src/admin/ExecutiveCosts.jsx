@@ -17,6 +17,12 @@
 // fila `{ code, name, orders, revenue, cost, margin, commission, by_source }`
 // con `by_source = [{ source, orders, revenue }]`. Sin él, se pintan aquí los
 // iconos de cada red con su número de ventas.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/costing/summary (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: Accordion.jsx, CostBreakdown.jsx, HelpTip.jsx, adminAuth.js, adminCosting.js, adminOrders.js, analytics.js,
+//      charts.jsx, icons.jsx y 3 más
+// Estilos: ex-costs.css
+// Lo usan: Costs.jsx, ExecutiveHub.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KpiCard, DonutChart, CompareBarChart } from "./charts.jsx";
 import { rangeFor } from "./analytics.js";
@@ -218,6 +224,10 @@ function Glossary({ go }) {
   );
 }
 
+/**
+ * Componente React `ExecutiveCosts`. Props: preset, range: givenRange, store, go, onSeller, channels. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function ExecutiveCosts({ preset, range: givenRange, store = "", go, onSeller, channels }) {
   const { t, lang } = useLang();
   const demo = isDemoLogin();

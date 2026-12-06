@@ -40,6 +40,9 @@
 // Las filas de totales (tfoot o tr.total) se pintan aparte y nunca se ordenan.
 // En móvil las tablas `responsive` esconden el thead: ahí no se puede ordenar
 // (la tarjeta de cada fila sigue leyéndose en el orden por defecto).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: CashReport.jsx, DataTable.jsx, ReportDoc.jsx, SalesBoard.jsx, StoreCosts.jsx, StoreStatement.jsx,
+//          StoreStatus.jsx
 import { useCallback, useMemo, useState } from "react";
 
 const LS_PREFIX = "adm.sort.";

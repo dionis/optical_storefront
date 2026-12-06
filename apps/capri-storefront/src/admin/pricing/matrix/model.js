@@ -2,6 +2,10 @@
 // hook and no network: what comes out are numbers, booleans or dictionary KEYS,
 // so the xlsx test script (scripts/test-xlsx.mjs) can import this file in Node.
 // Shape of the data: docs/PRICE-MATRIX.md → GET /admin/pricing/matrix.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: pricing/PriceMatrix.jsx, pricing/matrix/BrandDialog.jsx, pricing/matrix/FrameDialog.jsx,
+//          pricing/matrix/ImageInput.jsx, pricing/matrix/LensCellDialog.jsx, pricing/matrix/Media.jsx,
+//          pricing/matrix/NumCell.jsx, pricing/matrix/TreatmentDialog.jsx y 1 más
 
 /** The sections of the matrix, in the order of the sub-tabs. */
 export const MATRIX_SECTIONS = ["frames", "cases", "lenses", "treatments"];
@@ -346,11 +350,13 @@ const SKU_RE = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,39}$/;
 // An uploaded file comes back as an absolute URL; a relative "/brands/…" path
 // (served by the panel origin) is accepted too.
 const URL_RE = /^(https?:\/\/\S+|\/[^\s/]\S*)$/i;
+/** True si el texto parece la dirección de una imagen. */
 export const isImageUrl = (v) => URL_RE.test(String(v || "").trim());
 /** Plausible millimetres; the server has the last word (`bad_measure`). */
 export const MEASURES = { eye_size: [30, 75], bridge_size: [8, 30], temple_length: [100, 165] };
 /** The other measures of the supplier sheet (A/B/ED/circumference), when known. */
 export const EXTRA_MEASURES = { a: [30, 75], b: [15, 65], ed: [30, 85], circ: [90, 230] };
+/** Largo máximo de la descripción de un producto. */
 export const DESCRIPTION_MAX = 2000;
 
 /**

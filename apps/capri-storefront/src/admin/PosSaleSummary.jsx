@@ -2,6 +2,10 @@
 // confirmar, de un vistazo, para revisarlo con el cliente antes de cobrar. Solo
 // pinta lo que ya hay en el asistente: importes y artículos salen de la cotización
 // del servidor, nunca se recalculan aquí.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: PosFramePhoto.jsx, icons.jsx, pricing/promo.js, data/lensPricing.js, i18n/LanguageContext.jsx
+// Estilos: pricing/promo.css
+// Lo usan: pos/PosStepper.jsx, pos/StepPayment.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { FRAME_ONLY } from "../data/lensPricing.js";
@@ -132,6 +136,11 @@ function Part({ title, icon, onEdit, wide, children }) {
   );
 }
 
+/**
+ * Componente React `PosSaleSummary`. Props: customer, customerId, quote, lines, catalog, rx, noRx, rxPending,
+ * approval, delivery, notifyEmail, notifySms, receiptDetail, store, terminal, sellerCode, money, onEdit. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function PosSaleSummary({ customer, customerId, quote, lines, catalog, rx, noRx, rxPending = false, approval, delivery, notifyEmail, notifySms = false, receiptDetail, store, terminal, sellerCode, money, onEdit }) {
   const { t, lang } = useLang();
   const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ");

@@ -30,6 +30,19 @@
  * Per-sale items are material handed over with a sale (cost of goods): they have no payment of their own here.
  * A shared item pays the store's share with the SAME weights the ledger used for its accrual.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: el estado mensual de UNA tienda (T21): un solo documento calculado aquí y que el panel solo pinta (pestaña «Estado de cuenta»,
+ *   GET /admin/store-costs/statement). Secciones: A estado de resultados devengado (la cascada canónica, con el costo de lo vendido
+ *   UNA LÍNEA POR TIPO y los gastos fijos agrupados por categoría con cada partida); B pagos del mes en efectivo (a pagar según
+ *   frecuencia y fecha de inicio; informativo, nunca cambia el resultado); C prorrateo y amortización (en qué punto de su ciclo está
+ *   cada partida no mensual); D metadatos y `reconciliation`: cada total comparado, al centavo, con `monthPnlOf` (store-pnl.ts, lo que
+ *   devuelve /admin/store-costs/pnl) y con la cascada.
+ * Reglas: el punto de equilibrio sale de breakEvenCents() de store-costs.ts (el mismo en las tres pantallas); una partida compartida
+ *   cobra a cada tienda su parte y a la cadena una sola vez; nada aquí se llama «pagado»: el sistema no registra pagos a proveedores.
+ * Quién lo usa: rutas /admin/store-costs/statement y /admin/store-costs/journal, store-accounts.ts y journal.ts.
+ * Pruebas: tests/store-month-statement.test.ts, tests/break-even-unified.test.ts, tests/pnl-breakdown.test.ts.
+ */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { COST_TYPES, type CostType } from "./costing";
 import { localParts } from "./alerts";

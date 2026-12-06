@@ -15,7 +15,7 @@
 // de la que bebían StoreOrders.usePeriod y el Ejecutivo): semana = lunes→hoy,
 // mes = 1→hoy, año = 1 ene→hoy; «pasada/o» = el anterior entero. `datesOf`
 // devuelve "YYYY-MM-DD" locales; `boundsOf` los convierte a Date (lo que toman
-// analytics.js / realAnalytics.js), igual que StoreOrders.datesOf.
+// analytics.js), igual que StoreOrders.datesOf. (realAnalytics.js, que también las tomaba, se borró en F9: nadie lo importaba.)
 //
 // ── Períodos recién empezados ──────────────────────────────────────────────
 // Como «Mes» es 1→hoy, el día 1 de cada mes el período activo es un solo día y
@@ -38,15 +38,23 @@
 //      filtros pinta: «Este mes aún no tiene ventas: mostrando mes pasado».
 //      Nunca se mueve el período en silencio — el dueño odia los datos que
 //      cambian sin explicación.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: AuditLog.jsx, Costs.jsx, DiscountsVoids.jsx, EmptyPeriod.jsx, ExecutiveHub.jsx, FinanceReport.jsx,
+//          GlobalFilterBar.jsx, Journal.jsx y 15 más
+// Regla: Período global (hoy, ayer, semana, mes, año o rango) compartido por todas las pantallas; se guarda en
+//        localStorage `adm_period`.
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
+/** Períodos que ofrece el selector global. */
 export const PERIODS = ["today", "yesterday", "week", "lastWeek", "month", "lastMonth", "year", "range"];
+/** Período con el que arranca el panel (el mes en curso). */
 export const DEFAULT_PERIOD = "month";
 const KEY = "adm_period";
 const EVENT = "adm:period";
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const pad = (n) => String(n).padStart(2, "0");
+/** Fecha local de un Date en formato YYYY-MM-DD. */
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** Desde/hasta ("YYYY-MM-DD", hora local) de un período respecto a `today`. */

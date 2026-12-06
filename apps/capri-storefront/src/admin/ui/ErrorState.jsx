@@ -14,6 +14,10 @@
 //   if (q.status === "error") return <ErrorState error={q.error} onRetry={q.retry} />;
 //   {q.stale && <ErrorState stale error={q.error} onRetry={q.retry} compact />}
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: DataTable.jsx, StoreOrders.jsx, ui/index.js
 import Icon from "../icons.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";

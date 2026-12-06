@@ -5,12 +5,19 @@
 // visitados se pueden saltar (dueño, 15-nov-2026); `jumpTo` se detiene en el primero que dejó de estar completo.
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo y el estado sigue en PosSale.jsx.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, PosSaleSummary.jsx, icons.jsx, pos/posSaleRules.js, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
 import { PosRunningTotal } from "../PosSaleSummary.jsx";
 import { QUOTE_FROM, RX_FROM, STEPS, STEP_HELP } from "./posSaleRules.js";
 
+/**
+ * Componente React `PosStepper`. Props: stepName, step, maxStep, busy, canPass, jumpTo, q, qStatus, lines,
+ * catalog, m. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function PosStepper({ stepName, step, maxStep, busy, canPass, jumpTo, q, qStatus, lines, catalog, m }) {
   const { t } = useLang();
   return (

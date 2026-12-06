@@ -13,6 +13,8 @@
 // entonces el respaldo es leer y escribir `?sub=` nosotros mismos con
 // `history.replaceState` — el mismo parámetro y el mismo formato, así que el
 // día que el armazón los pase, los props mandan y esto no estorba ni duplica.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: PricingPanel.jsx
 import { useCallback, useEffect, useState } from "react";
 
 /** `?sub=` de la URL actual, o null (SSR, URL rara, navegador sin History). */

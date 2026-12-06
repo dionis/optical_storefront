@@ -29,6 +29,10 @@
 //              end={<ExportMenu report={report} />} />
 //   <FilterBar me={me} scope={["store", "period"]} lockStore="Este corte es de la caja abierta" />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: StoreFilter.jsx, icons.jsx, periodStore.js, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import Icon from "../icons.jsx";
 import StoreFilter, { useStoreFilter } from "../StoreFilter.jsx";
 import { PERIODS, usePeriodFilter } from "../periodStore.js";

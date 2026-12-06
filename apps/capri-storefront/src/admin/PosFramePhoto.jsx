@@ -1,6 +1,9 @@
 // Dónde se usa: pasos Montura y Lentes de Nueva venta, y resumen de la venta.
 // La foto de la montura elegida, como referencia para quien vende y para el
 // cliente: la del catálogo o la que se subió de la montura que trae el cliente.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, data/imageUrl.js, i18n/LanguageContext.jsx
+// Lo usan: PosSaleSummary.jsx, SaleDetailPanel.jsx, pos/StepFrame.jsx, pos/StepLenses.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { resolveImageSized } from "../data/imageUrl.js";

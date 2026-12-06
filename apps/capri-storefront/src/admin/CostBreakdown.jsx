@@ -8,6 +8,13 @@
 // (`waterfall`, `cogs_by_type`) y se avisa si no suman lo que la pantalla muestra.
 // F4: la cascada es la ÚNICA del panel (ui/Waterfall.jsx, nombres `adm.wf.*`): la misma que ven Estado mensual,
 // Resultado por tienda y Rentabilidad. `Cascade` queda como envoltorio para quien ya lo importaba.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/costing/orders/:id, /admin/costing/summary (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: adminCosting.js, adminOrders.js, ui/index.js, i18n/LanguageContext.jsx
+// Estilos: cost-breakdown.css
+// Lo usan: Costs.jsx, ExecutiveCosts.jsx, ExecutiveHub.jsx, OrdersTab.jsx, SaleDetailPanel.jsx, SalesBoard.jsx,
+//          StoreAccounts.jsx, StoreCosts.jsx y 2 más
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -102,6 +109,10 @@ function AggBody({ d, m, t, onOrder, expected }) {
   );
 }
 
+/**
+ * Componente React `CostBreakdownModal`. Props: orderId, from, to, store, seller, expected, title, onClose,
+ * onDefine. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export function CostBreakdownModal({ orderId, from, to, store, seller, expected, title, onClose, onDefine }) {
   const { t, lang } = useLang();
   const m = (v) => money(Number(v) || 0, "usd", lang);

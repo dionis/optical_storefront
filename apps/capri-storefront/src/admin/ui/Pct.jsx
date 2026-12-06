@@ -12,6 +12,10 @@
 //   <Pct v={margin} tone="auto" />    verde si ≥ 0, rojo si < 0
 //   <Pct v={null} />                  —
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/format.js, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { fmtPct, fmtRatio, isNum } from "./format.js";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";

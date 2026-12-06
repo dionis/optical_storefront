@@ -17,6 +17,14 @@
 // Reglas del programa: useAdminQuery (nada de ceros mientras carga, dato anterior atenuado, error con «Reintentar»),
 // Money/Pct y tPlural de ui/, mismas claves en es y en (parts/finance-f4.js).
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `receivablesaging` (Antigüedad de cobros) · grupo Mi trabajo · todos los roles
+// Lee: GET /admin/finance/receivables-aging (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, StoreFilter.jsx, periodStore.js, ui/index.js, i18n/LanguageContext.jsx
+// Estilos: f4-reports.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Antigüedad de saldos: 0–30, 31–60, 61–90 y +90 días; su total es el «Por cobrar» de Cobros pendientes.
 import { useCallback, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";

@@ -1,6 +1,14 @@
 // Multi-óptica: «Configuración de la óptica» (perfil, Primeros pasos, marca),
 // activación del dueño en el login y acciones nuevas de Auditoría. El traspaso
 // de la propiedad es el de Equipo → «Hacer dueño» (diccionario de Equipo).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 124 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.setup.* (54), adm.brand.* (33), adm.err.* (26), adm.sec.* (5), adm.audit.* (3).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: BrandEditor.jsx, Setup.jsx, adminTenant.js, pages/AdminPage.jsx, ui/SaveButton.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.audit.action.tenant.profile": "Perfil de la óptica",

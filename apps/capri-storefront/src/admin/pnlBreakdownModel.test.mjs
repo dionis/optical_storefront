@@ -1,6 +1,8 @@
 // Pruebas de pnlBreakdownModel.js (F5 · P1). Se corren con:  node --test src/admin/pnlBreakdownModel.test.mjs
 // La igualdad «desglose = tabla = Estado mensual» al centavo se prueba en el servidor (tests/pnl-breakdown.test.ts);
 // aquí se prueba lo que hace la pantalla con ese objeto: qué abre cada fila y que sus líneas suman.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: pnlBreakdownModel.js, ui/waterfallModel.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BREAKDOWN_TABS, tabOfRow, costLines, partsGap, cents } from "./pnlBreakdownModel.js";

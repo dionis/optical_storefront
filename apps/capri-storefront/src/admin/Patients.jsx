@@ -13,6 +13,16 @@
 // la receta solo donde ya estaba y con el mismo permiso (el servidor decide;
 // `patient.view` sigue en Auditoría). Ningún dato de paciente se guarda en
 // sessionStorage/localStorage: adminCache.js lo deja solo en memoria (MEMORY_ONLY).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `patients` (Pacientes) · grupo Comercial · dueño, superadmin, supervisor y encargado
+// Lee: GET /admin/patients, /admin/patients/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: Accordion.jsx, DataTable.jsx, StoreFilter.jsx, VisualAcuityCard.jsx, adminOrders.js, icons.jsx, posApi.js,
+//      ui/index.js, data/lensPricing.js y 1 más
+// Estilos: patients.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Dato de salud: la receta se muestra solo con el permiso que ya existía y cada apertura queda en Auditoría
+//        (`patient.view`); no se exporta ni se imprime; nada de pacientes en localStorage/sessionStorage.
 import { VisualAcuityView } from "./VisualAcuityCard.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -244,6 +254,10 @@ function PatientFile({ id, stores, openSale, onBack }) {
   );
 }
 
+/**
+ * Pantalla de pestaña `patients` (Pacientes). Props: me, openSale, params. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function Patients({ me, openSale, params = {} }) {
   const { t, lang } = useLang();
   const { storeId, isAll, isWeb, stores } = useStoreFilter(me);

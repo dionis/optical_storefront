@@ -2,6 +2,10 @@
 // accionable: cabecera con título, ayuda ("¿qué es esto?"), botón de ir a la
 // pantalla relacionada y exportar (CSV / PDF). `Card` envuelve el contenido y
 // lleva su propio nodo para imprimirlo o volcarlo a CSV sin cablear nada.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, ReportDoc.jsx, exportUtils.js, exportXlsx.js, icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: AiUsage.jsx, Costs.jsx, Executive.jsx, ExecutiveCosts.jsx, ExecutiveHub.jsx, PendingBalances.jsx,
+//          PosCash.jsx, PosSales.jsx y 6 más
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

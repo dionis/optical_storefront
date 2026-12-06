@@ -12,6 +12,12 @@
 // cascada, la diferencia sale como una fila de «ajuste» con su explicación en lugar de esconderse.
 // Seis pestañas: Ingreso neto · Ganancia bruta · Costos · Margen de contribución · Resultado · Punto de equilibrio.
 // El panel es el <Drawer> del sistema de diseño (foco atrapado, Esc, devuelve el foco).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/store-costs/breakdown (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: adminApi.js, adminOrders.js, icons.jsx, pnlBreakdownModel.js, posApi.js, ui/index.js, i18n/LanguageContext.jsx
+// Estilos: pnl-breakdown.css
+// Lo usan: StoreCosts.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { adminFetch } from "./adminApi.js";

@@ -19,6 +19,15 @@
 // El alcance se dice siempre en pantalla: la tienda online no tiene estado de
 // cuenta (se enseña el consolidado) y a quien no es administrador se le enseña
 // una de sus tiendas aunque la barra tenga otra elegida.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `statement` (Estado de cuenta) · grupo Tiendas · dueño y superadmin; supervisor y encargado sobre
+//           sus tiendas
+// Lee: GET /admin/pos/context, /admin/pos/statement (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, HelpTip.jsx, ReportDoc.jsx, SaleDetailPanel.jsx, SortTh.jsx, StoreFilter.jsx,
+//      StoreMonthStatement.jsx, adminOrders.js, exportUtils.js y 9 más
+// Estilos: screens.css, store-statement.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useAdminLensCatalog } from "../data/lensCatalog.js";
@@ -39,6 +48,7 @@ import SortTh from "./SortTh.jsx";
 import StoreMonthStatement from "./StoreMonthStatement.jsx";
 import "./store-statement.css";
 import { ymdIn } from "./ui/dates.js";
+import { ErrorState } from "./ui/index.js"; // F9: error con «Reintentar» homogéneo
 import "./screens.css";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -321,14 +331,14 @@ function SalesStatement({ me }) {
       {scopeNote === "fallback" && <div className="adm-demo-banner adm-noprint">{t("adm.scr.st.fallback", { store: scopeLabel })}</div>}
 
       {state === "loading" && !data && <div className="adm-src-note loading">{t("adm.stmt.loading")}</div>}
-      {state === "error" && <div className="adm-login-err" role="alert">{t(error)} <button type="button" className="btn-sm" onClick={() => setReload((n) => n + 1)}>{t("adm.ss.retry")}</button></div>}
+      {state === "error" && <ErrorState error={error} onRetry={() => setReload((n) => n + 1)} />}
 
       {data && (
         <div className="stmt-doc" ref={ref} style={state === "loading" ? { opacity: 0.6 } : undefined}>
           <div className="stmt-band" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, background: bandColor, color: bandInk, borderRadius: 8, padding: "6px 12px", marginBottom: 10, fontSize: 12, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
-            <span style={{ fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", fontSize: 10, opacity: 0.9 }}>{TENANT.name}</span>
+            <span style={{ fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", fontSize: 12, opacity: 0.9 }}>{TENANT.name}</span>
             <b style={{ fontFamily: "var(--adm-display)", fontSize: 15 }}>{t("adm.stmt.title")} · {all ? t("adm.stmt.allStores") : data.store.name || data.store.code}</b>
-            <span style={{ fontSize: 11, opacity: 0.9 }}>{dayLabel(data.period.from, lang)} – {dayLabel(data.period.to, lang)}</span>
+            <span style={{ fontSize: 12, opacity: 0.9 }}>{dayLabel(data.period.from, lang)} – {dayLabel(data.period.to, lang)}</span>
           </div>
           <header className="stmt-head">
             {/* La óptica de ESTE despliegue (config/tenant.js), como en ReportDoc:

@@ -8,6 +8,12 @@
 // en la misma potencia y dirección cuenta solo el más alto alcanzado. Sube el
 // COSTO de los lentes en los libros y en el Ejecutivo; el precio al paciente no
 // cambia. Backend: lib/lab-surcharge.ts, POST /admin/pos/settings { lab_surcharges }.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/settings (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/settings (toda escritura invalida la caché por prefijo)
+// Usa: icons.jsx, posApi.js, components/Feedback.jsx, i18n/LanguageContext.jsx
+// Estilos: lab-surcharges.css
+// Lo usan: PosConfig.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -18,6 +24,10 @@ import "./lab-surcharges.css";
 const SCOPES = ["sph", "cyl", "add", "prism"];
 const slug = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "recargo";
 
+/**
+ * Componente React `LabSurcharges`. Sin props. El contexto, los datos y las reglas están en la cabecera de
+ * este archivo.
+ */
 export default function LabSurcharges() {
   const { t } = useLang();
   const { toast } = useFeedback();

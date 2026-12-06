@@ -6,12 +6,19 @@
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo, y el estado, los efectos,
 // las validaciones y las llamadas al servidor siguen en PosSale.jsx, que le pasa lo que necesita por props.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: MissingData.jsx, SaleDocuments.jsx, icons.jsx, pos/OpticalChange.jsx, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import MissingData from "../MissingData.jsx";
 import SaleDocuments from "../SaleDocuments.jsx";
 import OpticalChange from "./OpticalChange.jsx";
 
+/**
+ * Componente React `StepDone`. Props: result, wearSaved, terminal, salePanel, m, reset. El contexto, los datos
+ * y las reglas están en la cabecera de este archivo.
+ */
 export default function StepDone({ result, wearSaved, terminal, salePanel, m, reset }) {
   const { t } = useLang();
   return (

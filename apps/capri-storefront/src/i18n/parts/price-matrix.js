@@ -4,6 +4,15 @@
 // promoción por artículo en los recibos. Contrato: docs/PRICE-MATRIX.md.
 // Registrado el ÚLTIMO en parts/index.js: renombra `adm.tab.products` y afina
 // `adm.err.pricing.unknown_item`, que ya no es solo de lentes.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 417 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pm.* (371), adm.err.* (44), adm.audit.* (1), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: pricing/PriceMatrix.jsx, pricing/matrix/FrameDialog.jsx, pricing/matrix/matrixXlsx.js,
+//          pricing/matrix/TreatmentDialog.jsx, pricing/matrix/LensDesignDialog.jsx, pricing/matrix/BrandDialog.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.err.pricing.file_required": "Elige un archivo de imagen.",
@@ -93,7 +102,6 @@ export default {
     "adm.pm.avgMargin": "Margen promedio sobre el precio final, en todas las tiendas",
     "adm.pm.marginShort": "Margen",
     "adm.pm.storeMargin": "Margen promedio en {store}",
-    "adm.pm.visible": "Visible",
     "adm.pm.brandVisibleHint": "La marca se vende en {store}. Apágala para ocultarla allí (también a los modelos que lleguen después).",
     "adm.pm.brandHiddenHint": "La marca está oculta en {store}. Enciéndela para venderla allí.",
     "adm.pm.brandVisibleAria": "{brand} visible en {store}",
@@ -129,7 +137,6 @@ export default {
     "adm.pm.statusFailed": "No se pudo cambiar el estado del modelo.",
 
     "adm.pm.noCost": "falta",
-    "adm.pm.costOwn": "Costo puesto por el dueño (vacía la casilla para volver a la lista de Capri).",
     "adm.pm.costList": "Costo de la lista de Capri. Escribe otro para fijarlo.",
     "adm.pm.costMissing": "Sin costo: el margen no se puede calcular.",
     "adm.pm.cellCost": "Costo de {item}",
@@ -144,7 +151,6 @@ export default {
     "adm.pm.discountTip": "Descuento de este artículo en esta tienda (0–90 %).",
     "adm.pm.clearExact": "Quitar el precio fijado (vuelve a la regla)",
     "adm.pm.clearedToRule": "{store}: el precio vuelve a la regla.",
-    "adm.pm.legend.exact": "Precio fijado en la tienda (× lo devuelve a la regla)",
     "adm.pm.legend.eye": "Exponer u ocultar el modelo en esa tienda",
     "adm.pm.legend.chain": "interruptor general de la marca en todas las tiendas; lo desactivado u oculto va al final",
     "adm.pm.legend.keys": "Enter baja · Esc deshace · vacía la casilla para volver a la regla",
@@ -244,7 +250,6 @@ export default {
     "adm.pm.xlsx.how3": "La columna Final se calcula sola y no se importa.",
     "adm.pm.xlsx.how4": "No borres ni cambies la columna oculta «_key»: es cómo se encuentra cada fila.",
 
-    "adm.pm.rules.adjust": "Ajuste general",
     "adm.pm.rules.adjustHint": "Elige una tienda arriba para su ajuste de lentes; sin tienda se edita la regla del maestro.",
 
     "adm.pm.promo": "Precio antes {before} · Descuento −{pct} %",
@@ -302,7 +307,6 @@ export default {
     "adm.pm.lens.menuAddMaterial": "Añadir material",
     "adm.pm.lens.menuEdit": "Editar diseño",
     "adm.pm.lens.menuDelete": "Eliminar diseño",
-    "adm.pm.lens.menuDeleteHint": "Si ya se vendió, se archiva",
     "adm.pm.lens.rowMenu": "Opciones de {name}",
     "adm.pm.lens.visibleAria": "Mostrar u ocultar {name}",
     "adm.pm.lens.shownHint": "Se ofrece en caja y en la web. Apágalo si por ahora no se hace este trabajo: conserva su precio y su costo.",
@@ -311,7 +315,6 @@ export default {
     "adm.pm.lens.hidden": "{name} ya no se ofrece (oculto).",
     "adm.pm.lens.shown": "{name} vuelve a ofrecerse.",
     "adm.pm.lens.cellDelete": "Quitar este material",
-    "adm.pm.lens.cellDeleteHint": "Deja de ofrecerse en este diseño",
     "adm.pm.menu.treatGroup": "Opciones de {name}",
     "adm.pm.menu.addPhoto": "Añadir fotocromático",
     "adm.pm.menu.addAr": "Añadir antirreflejo",
@@ -370,7 +373,6 @@ export default {
     "adm.pm.menu.treat": "Opciones de {name}",
     "adm.pm.menu.editTreat": "Editar tratamiento",
     "adm.pm.menu.deleteTreat": "Borrar tratamiento",
-    "adm.pm.menu.deleteTreatHint": "Si ya se vendió, se desactiva en vez de borrarse.",
 
     "adm.pm.del.modelQ": "¿Borrar {name}?",
     "adm.pm.del.modelMsg": "Si nunca se vendió, se borra del catálogo. Si ya tiene ventas, pasa a descontinuado y sus ventas se conservan.",
@@ -540,7 +542,6 @@ export default {
     "adm.pm.avgMargin": "Average margin on the final price, across stores",
     "adm.pm.marginShort": "Margin",
     "adm.pm.storeMargin": "Average margin in {store}",
-    "adm.pm.visible": "Visible",
     "adm.pm.brandVisibleHint": "The brand is sold in {store}. Switch it off to hide it there (models added later too).",
     "adm.pm.brandHiddenHint": "The brand is hidden in {store}. Switch it on to sell it there.",
     "adm.pm.brandVisibleAria": "{brand} visible in {store}",
@@ -576,7 +577,6 @@ export default {
     "adm.pm.statusFailed": "The model status could not be changed.",
 
     "adm.pm.noCost": "missing",
-    "adm.pm.costOwn": "Cost set by the owner (empty the cell to go back to the Capri list).",
     "adm.pm.costList": "Cost from the Capri list. Type another one to fix it.",
     "adm.pm.costMissing": "No cost: the margin cannot be computed.",
     "adm.pm.cellCost": "Cost of {item}",
@@ -591,7 +591,6 @@ export default {
     "adm.pm.discountTip": "Discount on this item in this store (0–90 %).",
     "adm.pm.clearExact": "Remove the fixed price (back to the rule)",
     "adm.pm.clearedToRule": "{store}: the price goes back to the rule.",
-    "adm.pm.legend.exact": "Price fixed in the store (× sends it back to the rule)",
     "adm.pm.legend.eye": "Show or hide the model in that store",
     "adm.pm.legend.chain": "general brand switch for every store; what is off or hidden goes last",
     "adm.pm.legend.keys": "Enter moves down · Esc undoes · empty the cell to go back to the rule",
@@ -691,7 +690,6 @@ export default {
     "adm.pm.xlsx.how3": "The Final column is computed and is not imported.",
     "adm.pm.xlsx.how4": "Do not delete or change the hidden «_key» column: it is how each row is found.",
 
-    "adm.pm.rules.adjust": "Store-wide adjustment",
     "adm.pm.rules.adjustHint": "Pick a store above for its lens adjustment; with no store the master rule is edited.",
 
     "adm.pm.promo": "Was {before} · Discount −{pct} %",
@@ -749,7 +747,6 @@ export default {
     "adm.pm.lens.menuAddMaterial": "Add material",
     "adm.pm.lens.menuEdit": "Edit design",
     "adm.pm.lens.menuDelete": "Delete design",
-    "adm.pm.lens.menuDeleteHint": "If it already sold, it is archived",
     "adm.pm.lens.rowMenu": "Options of {name}",
     "adm.pm.lens.visibleAria": "Show or hide {name}",
     "adm.pm.lens.shownHint": "Offered at the till and on the web. Switch it off if this work is not done for now: it keeps its price and cost.",
@@ -758,7 +755,6 @@ export default {
     "adm.pm.lens.hidden": "{name} is no longer offered (hidden).",
     "adm.pm.lens.shown": "{name} is offered again.",
     "adm.pm.lens.cellDelete": "Remove this material",
-    "adm.pm.lens.cellDeleteHint": "It stops being offered in this design",
     "adm.pm.menu.treatGroup": "Options of {name}",
     "adm.pm.menu.addPhoto": "Add photochromic",
     "adm.pm.menu.addAr": "Add anti-reflective",
@@ -817,7 +813,6 @@ export default {
     "adm.pm.menu.treat": "{name} options",
     "adm.pm.menu.editTreat": "Edit treatment",
     "adm.pm.menu.deleteTreat": "Delete treatment",
-    "adm.pm.menu.deleteTreatHint": "If it was ever sold, it is deactivated instead of deleted.",
 
     "adm.pm.del.modelQ": "Delete {name}?",
     "adm.pm.del.modelMsg": "If it was never sold, it is removed from the catalog. If it has sales, it is discontinued and its sales are kept.",

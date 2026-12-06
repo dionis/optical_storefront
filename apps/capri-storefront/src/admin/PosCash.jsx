@@ -18,6 +18,16 @@
 // cachean entre escrituras, regla T20). NINGUNA escritura cambia: abrir, registrar movimiento, cerrar y aprobar llaman
 // lo mismo con los mismos cuerpos (posApi.js). Nuevo: las cajas abiertas de DÍAS ANTERIORES salen arriba con «Cerrar
 // caja» (cashModel.js · staleOpenSessions) y el cierre muestra esperado · contado · diferencia (CashClosePanel.jsx).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `cash` (Caja) · grupo Mi trabajo · todos los roles
+// Lee: GET /admin/pos/cash-sessions, /admin/pos/context (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/cash-sessions, POST /admin/pos/cash-sessions/:id/email, POST
+//          /admin/pos/cash-sessions/:id/movement (toda escritura invalida la caché por prefijo)
+// Usa: CashClosePanel.jsx, CashDeposits.jsx, CashMovementPanel.jsx, CashReport.jsx, DataTable.jsx, HelpTip.jsx,
+//      SaleDetailPanel.jsx, StoreFilter.jsx, adminOrders.js y 8 más
+// Estilos: cash.css, screens.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -69,7 +79,10 @@ export default function PosCash({ me }) {
   const [catFilter, setCatFilter] = useState("");
   const [termFilter, setTermFilter] = useState("");
 
-  useEffect(() => { posContext().then(setCtx).catch(() => setCtx({ stores: [] })); }, []);
+  // F9: si el contexto (tiendas y cajas) no llega, se dice y se ofrece «Reintentar»; antes la pantalla se quedaba en «Cargando…» para siempre.
+  const [ctxFailed, setCtxFailed] = useState(false);
+  const [ctxTry, setCtxTry] = useState(0);
+  useEffect(() => { posContext().then((r) => { setCtx(r); setCtxFailed(false); }).catch(() => { setCtx({ stores: [] }); setCtxFailed(true); }); }, [ctxTry]);
   // Lecturas con `fresh` (T20): la caja nunca se sirve de lo guardado. Las de la tienda mostrada y las de TODAS las suyas
   // (solo para el aviso de cajas abiertas de días anteriores).
   const sq = useAdminQuery("/admin/pos/cash-sessions", { params: { store: storeId, limit: 40 }, enabled: Boolean(storeId), fresh: true });
@@ -156,7 +169,7 @@ export default function PosCash({ me }) {
       {store?.terminals.map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
     </select>
   ) : terminalId ? <span className="adm-team-tag" title={t("adm.cash.myTill")}><Icon name="receipt" size={12} /> {store?.terminals.find((x) => x.id === terminalId)?.code || "…"}</span> : null);
-  const sessErr = sq.status === "error" ? <ErrorState error={sq.error} onRetry={sq.retry} /> : sq.stale ? <ErrorState stale compact error={sq.error} onRetry={sq.retry} /> : null;
+  const sessErr = ctxFailed ? <ErrorState onRetry={() => setCtxTry((n) => n + 1)} /> : sq.status === "error" ? <ErrorState error={sq.error} onRetry={sq.retry} /> : sq.stale ? <ErrorState stale compact error={sq.error} onRetry={sq.retry} /> : null;
   const noData = sq.loading || !storeId; // sin respuesta todavía: ni ceros ni «sin cajas»
 
   return (

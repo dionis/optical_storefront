@@ -16,14 +16,22 @@
 //   row 3                                   Precio | Desc %            …
 // `_key` = "brands|<frame|case>:<slug>"; the import sends
 // `{ section: "brands", key: <slug>, scope: "frame"|"case", stores: { <code>: { price, discount } } }`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: exportXlsx.js, pricing/matrix/model.js
+// Lo usan: pricing/PriceMatrix.jsx
 import { colName, inkOn, tint } from "../../exportXlsx.js";
 import { MATRIX_SECTIONS, brandCell, groupLabel, norm, parseInput, rowTitle, usd } from "./model.js";
 
+/**
+ * Encabezado de la columna con la clave interna de cada fila en el Excel de la matriz (no se debe tocar al
+ * editar).
+ */
 export const KEY_HEADER = "_key";
 
 const GROUP_LABEL = { frames: "adm.pm.col.brand", cases: "adm.pm.col.brand", lenses: "adm.pm.col.design", treatments: "adm.pm.col.family" };
 const TITLE_LABEL = { frames: "adm.pm.col.model", cases: "adm.pm.col.model", lenses: "adm.pm.col.material", treatments: "adm.pm.col.treatment" };
 const SKU_LABEL = { frames: "adm.pm.col.sku", cases: "adm.pm.col.sku", lenses: "adm.pm.col.key", treatments: "adm.pm.col.key" };
+/** Clave de texto del nombre de cada hoja del Excel de la matriz. */
 export const SHEET_LABEL = { frames: "adm.pm.sub.frames", cases: "adm.pm.sub.cases", lenses: "adm.pm.sub.lenses", treatments: "adm.pm.sub.treatments", brands: "adm.pm.sub.brands" };
 /** Brand groups of the frames / cases sections, the rows of the «Marcas» sheet. */
 const BRAND_SECTIONS = [["frames", "frame"], ["cases", "case"]];

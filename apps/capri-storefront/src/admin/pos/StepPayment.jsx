@@ -7,6 +7,10 @@
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo, y el estado, los efectos,
 // las validaciones y las llamadas al servidor siguen en PosSale.jsx, que le pasa lo que necesita por props.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, PosSaleSummary.jsx, SaleDateCard.jsx, WearingPhoto.jsx, icons.jsx, pos/posSaleRules.js, posApi.js,
+//      components/FieldError.jsx, data/fieldRules.js y 1 más
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
@@ -18,6 +22,13 @@ import { methodName } from "../posApi.js";
 import { LIMITS } from "../../data/fieldRules.js";
 import { EMPTY_PAYMENT, STEPS, centsText, toCents } from "./posSaleRules.js";
 
+/**
+ * Componente React `StepPayment`. Props: customer, customerId, q, lines, catalog, rxNew, noRx, pendingRx,
+ * approval, delivery, setDelivery, notifyEmail, setNotifyEmail, hasEmail, notifySms, setNotifySms,
+ * receiptDetail, setReceiptDetail, store, terminal, ctx, m, setStep, total, payRows, methods, payments,
+ * setPayments, rowProblem, payState, soldOn, setSoldOn, busy, wear, setWear. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function StepPayment({ customer, customerId, q, lines, catalog, rxNew, noRx, pendingRx, approval, delivery, setDelivery, notifyEmail, setNotifyEmail, hasEmail, notifySms, setNotifySms, receiptDetail, setReceiptDetail, store, terminal, ctx, m, setStep, total, payRows, methods, payments, setPayments, rowProblem, payState, soldOn, setSoldOn, busy, wear, setWear }) {
   const { t, lang } = useLang();
   return (

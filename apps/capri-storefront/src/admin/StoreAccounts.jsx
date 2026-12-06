@@ -4,6 +4,10 @@
 // (costos, conceptos y ventas con su desglose). El servidor calcula TODO; aquí solo se pinta.
 // Palabras: «Devengado» (lo que el período consumió o ganó), «A pagar según calendario» (por frecuencia y
 // fecha de inicio) y «Consumido en N ventas». Nunca «Pagado»: el sistema no registra pagos reales a proveedores.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: CostBreakdown.jsx, adminApi.js, adminCache.js, exportUtils.js, icons.jsx, storeMonthStatementModel.js,
+//      config/tenant.js
+// Lo usan: StoreMonthStatement.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "./icons.jsx";
 import { adminGet } from "./adminApi.js";
@@ -127,6 +131,10 @@ function Detail({ a, query, t, m, lang, stores }) {
   );
 }
 
+/**
+ * Componente React `StoreAccounts`. Props: store, from, to, stores, t, m, lang, onExport. El contexto, los
+ * datos y las reglas están en la cabecera de este archivo.
+ */
 export default function StoreAccounts({ store, from, to, stores, t, m, lang, onExport }) {
   const query = useMemo(() => ({ store, from, to }), [store, from, to]);
   const [data, setData] = useState(null);

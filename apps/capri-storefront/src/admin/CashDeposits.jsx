@@ -9,6 +9,17 @@
 // No toca las cifras de la caja: un depósito es un registro (lib/cash-deposit.ts), no un movimiento.
 // Lecturas: useAdminQuery con `fresh` (regla T20: caja y cobros no se sirven de la caché). Escrituras: posApi.js.
 // Reglas del modelo (qué cuenta como «sin depositar», 0 real vs sin dato): cashModel.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/cash-deposits, /admin/pos/cash-deposits/pending, /admin/pos/cash-deposits/report (rutas detectadas
+//      en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/cash-deposits, POST /admin/pos/cash-deposits/:id, POST /admin/pos/cash-deposits/:id/void
+//          (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, adminOrders.js, cashModel.js, icons.jsx, posApi.js, ui/dates.js, ui/format.js, ui/index.js,
+//      components/Feedback.jsx y 1 más
+// Estilos: cash.css
+// Lo usan: PosCash.jsx
+// Regla: FC-6: papeleta de depósito solo para sesiones CERRADAS; la suma de papeletas activas no puede superar el
+//        efectivo contado; no se borran, se anulan con motivo (solo administrador).
 import { useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";

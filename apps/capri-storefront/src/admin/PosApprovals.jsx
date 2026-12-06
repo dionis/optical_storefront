@@ -8,6 +8,17 @@
 // decideApproval(id, "approved" | "rejected", nota || null). La tienda la fija el filtro global (StoreFilter)
 // y se aplica sobre `establishment_id`; el servidor ya acota por rol.
 // Lecturas: GET /admin/pos/discount-approvals?status=pending (siempre completas) y ?status=<decididas> (las más recientes).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `approvals` (Aprobaciones) · grupo Mi trabajo · solo dueño y superadmin
+// Lee: GET /admin/establishments, /admin/pos/discount-approvals, /admin/team (rutas detectadas en el código; las de
+//      lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/discount-approvals/:id/decide (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, StoreFilter.jsx, adminOrders.js, adminStores.js, adminTeam.js, icons.jsx, posApi.js, ui/index.js,
+//      components/Feedback.jsx y 1 más
+// Estilos: screens.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Un descuento por encima del límite del rol necesita aprobación del dueño: Aprobar/Rechazar con nota
+//        (decideApproval).
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";

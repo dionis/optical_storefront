@@ -13,6 +13,13 @@
 // tienda marcadas «se cobra en cada venta» (importe × ventas del mes) y las
 // reglas de la ficha de costo (laboratorio, empaque, comisión del cobro…), con
 // su «Se cobra» por tienda cuando hay una tienda elegida arriba.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: DELETE /admin/costing/rules/:id, DELETE /admin/store-costs/:id, POST /admin/pricing/costs/toggle, POST
+//          /admin/pricing/taxes, PUT /admin/costing/rules (toda escritura invalida la caché por prefijo)
+// Usa: CostNameInput.jsx, HelpTip.jsx, adminOrders.js, finance/Accordion.jsx, finance/explain.js, finance/financeApi.js,
+//      finance/model.js, icons.jsx, components/Feedback.jsx y 1 más
+// Estilos: pnl-breakdown.css
+// Lo usan: pricing/RulesView.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { useFeedback } from "../../components/Feedback.jsx";

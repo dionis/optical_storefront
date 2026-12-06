@@ -7,6 +7,14 @@
 // principal «Nueva regla» siempre visible; crear y editar en un <Drawer> (`ux-drawer`) con etiquetas visibles. La severidad solo ordena y
 // pinta (adminF8.js): qué se envía, a quién y cuándo lo decide el servidor y no cambia. Mismas llamadas y cuerpos:
 // GET /admin/sales-alerts/rules · GET …/deliveries · POST …/rules · POST …/rules/:id. docs-panel/ADMINISTRACION.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `alerts` (Alertas) · grupo Administración · dueño y superadmin; el supervisor, solo las suyas
+// Lee: GET /admin/pos/context, /admin/sales-alerts/deliveries, /admin/sales-alerts/rules, /admin/team (rutas detectadas
+//      en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: DataTable.jsx, adminApi.js, adminF8.js, adminTeam.js, icons.jsx, posApi.js, ui/index.js, components/Feedback.jsx,
+//      i18n/LanguageContext.jsx
+// Estilos: admin-f8.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -102,6 +110,10 @@ function RuleForm({ initial, stores, canSchedule, suggestions, onSave, onCancel 
   );
 }
 
+/**
+ * Pantalla de pestaña `alerts` (Alertas). Props: me. El contexto, los datos y las reglas están en la cabecera
+ * de este archivo.
+ */
 export default function AlertRules({ me = null }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();

@@ -13,6 +13,9 @@
 //   <Waterfall columns={[{ key: "a", label: "Fry", w: store.waterfall }]} />
 //   <Waterfall columns={[{ key: "o", label: "Pedido", w: sheet.waterfall }]} renderCell={(row, col, text) => (row.key === "cogs" ? <CostBreakdown …>{text}</CostBreakdown> : text)} />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/StatementTable.jsx, ui/format.js, ui/useUiLang.js, ui/waterfallModel.js
+// Lo usan: ui/index.js
 import { useMemo } from "react";
 import { useUiLang } from "./useUiLang.js";
 import { fmtPct } from "./format.js";

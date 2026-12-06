@@ -17,6 +17,9 @@
 //   <tr onClick={() => sp.open(sale.id, { economics: row })}>…</tr>
 //   {sp.panel}
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: SaleDetailPanel.jsx
+// Lo usan: AdminDashboard.jsx, OrdersTab.jsx
 import { Suspense, lazy, useCallback, useState } from "react";
 
 const SaleDetailPanel = lazy(() => import("../SaleDetailPanel.jsx"));

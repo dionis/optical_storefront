@@ -39,6 +39,15 @@
 //   fila (editar, descontinuar, borrar el modelo; editar y borrar un
 //   tratamiento). Alta/edición de marca con logo y de modelo con la ficha
 //   completa de la tienda online (matrix/BrandDialog.jsx, FrameDialog.jsx).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: DELETE /admin/catalog/brands, POST /admin/products/:id, POST /admin/store-assortment/:id/rule (toda escritura
+//          invalida la caché por prefijo)
+// Usa: GlobalFilterBar.jsx, adminOrders.js, adminStores.js, catalogAdmin.js, catalogSync.js, exportXlsx.js, icons.jsx,
+//      pricing/api.js, pricing/matrix/BrandDialog.jsx y 14 más
+// Estilos: pricing/price-matrix.css
+// Lo usan: PricingPanel.jsx
+// Regla: Cada precio lleva su origen: EXACTO (fijado a mano) · MARCA · REGLA · BANDA · MAESTRO; el maestro vale para
+//        todas las tiendas y una tienda puede tener su variación.
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { useFeedback } from "../../components/Feedback.jsx";
@@ -112,6 +121,10 @@ function SearchBox({ value, onChange, placeholder }) {
 /** Small coloured pill under a price (source) or a cost (where it comes from). */
 const Pill = ({ tone, children }) => <i className={`pm-pill t-${tone}`}>{children}</i>;
 
+/**
+ * Componente React `PriceMatrix`. Props: section, me, onlyStore, initialQ. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function PriceMatrix({ section, me = null, onlyStore = null, initialQ = "" }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

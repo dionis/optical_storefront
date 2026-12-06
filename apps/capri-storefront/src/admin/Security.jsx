@@ -4,6 +4,16 @@
 // comprobar» en un menú «⋯»). NO cambia ninguna llamada: lectura GET /admin/security-status; la «Zona de peligro» conserva su informe previo,
 // la frase exacta «BORRAR PEDIDOS» y el POST /admin/maintenance/purge-orders con el mismo cuerpo. Nunca se muestra un valor secreto: el
 // servidor solo responde pasa/no pasa. docs-panel/ADMINISTRACION.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `security` (Seguridad) · grupo Administración · dueño y superadmin
+// Lee: GET /admin/security-status (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/maintenance/purge-orders (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js, adminAuth.js, adminOrders.js, icons.jsx, ui/index.js, components/Feedback.jsx,
+//      i18n/LanguageContext.jsx
+// Estilos: admin-f8.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Nunca muestra un secreto: el servidor solo dice pasa/no pasa. La zona de peligro exige informe previo y la
+//        frase exacta `BORRAR PEDIDOS`.
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -112,6 +122,10 @@ const GROUPS = [
   ["web", (k) => k.startsWith("web.")],
 ];
 
+/**
+ * Pantalla de pestaña `security` (Seguridad). Sin props. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function Security() {
   const { t, lang } = useLang();
   const demo = isDemoLogin();

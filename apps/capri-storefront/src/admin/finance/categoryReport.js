@@ -10,8 +10,12 @@
 // piezas que el servidor ya sumó en esa línea: conceptos del costo de lo
 // vendido, partidas de costo, vendedores. Probado por
 // scripts/test-category-report.mjs.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: FinanceReport.jsx
 
+/** Secciones del informe por categorías: ingresos, costo de lo vendido y gastos de operación. */
 export const SECTIONS = ["revenue", "cogs", "opex"];
+/** Categorías fiscales que cuentan como gastos de operación (Schedule C, Parte II). */
 export const OPEX_TAX = ["rent", "utilities", "payroll", "payroll_taxes", "insurance", "advertising", "software", "professional_fees", "bank_fees", "repairs", "supplies", "taxes_licenses", "depreciation", "other"];
 
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;

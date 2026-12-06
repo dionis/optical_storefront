@@ -12,6 +12,10 @@
 //   if (q.loading) return <Skeleton kind="kpi" count={5} />;
 //   {q.loading ? <Skeleton kind="row" rows={6} /> : <DataTable … />}
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";
 

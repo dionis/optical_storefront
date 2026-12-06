@@ -1,3 +1,16 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: la capa que LEE datos y arma lo que finance-waterfall.ts necesita (la cascada T18/T19/T21 es pura; esta carga).
+ *   Hechos de los pedidos (sale_fact / líneas activas), resolvedor de comisiones, artículos «por venta» de las tiendas (T19), costos
+ *   manuales de los pedidos (`metadata.cost_sheet`) y el entorno (`waterfallEnv`) con el que `waterfallOfOrder` produce la cascada
+ *   de UN pedido igual en todas las rutas.
+ * Reglas: la tienda con la que se costea un pedido es siempre la misma (`orderStoreId`: la de la venta; para la web, la tienda en línea);
+ *   si una lectura falla, las hojas «degradan» (quedan sin ese dato) en vez de romper la pantalla; las ventas sin hechos no aparecen.
+ * Quién lo usa: /admin/costing/orders/:id, /admin/costing/summary, /admin/finance/reconcile, financial-statement.ts,
+ *   sales-insights.ts y start-map.ts (Ejecutivo).
+ * Relacionados: finance-waterfall.ts (la cuenta), store-per-sale.ts (qué artículos lleva una venta), costing.ts (hoja de costos),
+ *   commission-pct.ts (porcentaje del vendedor), online-store.ts.
+ */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";

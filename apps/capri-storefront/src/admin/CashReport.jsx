@@ -5,6 +5,12 @@
 // acota por rol: aquí solo se elige periodo, tienda y persona dentro de lo
 // permitido; motivo y caja se filtran en el navegador. Cada movimiento abre
 // CashMovementPanel.jsx con todo el detalle (quién, cuándo, dónde, venta…).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/cash-report (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: CashMovementPanel.jsx, HelpTip.jsx, SaleDetailPanel.jsx, SortTh.jsx, StoreFilter.jsx, adminApi.js,
+//      adminOrders.js, charts.jsx, exportUtils.js y 4 más
+// Estilos: cash-report.css, cash.css
+// Lo usan: PosCash.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

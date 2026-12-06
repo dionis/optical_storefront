@@ -1,4 +1,8 @@
 /* F8: estilos de SaveButton (ux-save, ux-spin). */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: DataTable.jsx, ui/ActionMenu.jsx, ui/Badge.jsx, ui/Chip.jsx, ui/Delta.jsx, ui/EmptyState.jsx,
+                ui/ErrorState.jsx, ui/ExportMenu.jsx y 12 más
+*/
 /* ============================================================================
    ui/ui.css — estilos de los componentes compartidos del panel (F2).
    ----------------------------------------------------------------------------
@@ -22,7 +26,7 @@
 .ux-btn:hover { border-color: var(--adm-accent-line); background: var(--adm-accent-soft); }
 .ux-btn:focus-visible { outline: none; box-shadow: var(--adm-ring); }
 .ux-btn[disabled] { opacity: .5; cursor: not-allowed; }
-.ux-btn.primary { background: var(--adm-accent); border-color: var(--adm-accent); color: var(--adm-surface); }
+.ux-btn.primary { background: var(--adm-accent); border-color: var(--adm-accent); color: var(--st-ink, var(--adm-surface)); }
 .ux-btn.primary:hover { background: var(--adm-accent-deep); border-color: var(--adm-accent-deep); }
 .ux-input { width: 100%; min-height: var(--adm-ctl-h); padding: 0 var(--adm-sp-3); border: 1px solid var(--adm-line); border-radius: var(--adm-r-md); background: var(--adm-surface); color: var(--adm-ink); font: var(--adm-fs-sm)/1.2 var(--adm-font); }
 textarea.ux-input { padding: var(--adm-sp-2) var(--adm-sp-3); min-height: 72px; line-height: var(--adm-lh-base); }

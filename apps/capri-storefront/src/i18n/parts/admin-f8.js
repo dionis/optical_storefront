@@ -1,6 +1,14 @@
 // Textos nuevos de F8 «Administración» (6-dic-2026): Configuración, Equipo, Sincronización del catálogo, Alertas, Bitácora, Seguridad,
 // Consumo IA y Mi perfil (admin/Setup.jsx, Team.jsx, CatalogSync.jsx, AlertRules.jsx, Logbook.jsx, AuditLog.jsx, ui/SaveButton.jsx).
 // Solo del panel: se registra en parts/admin.js. es y en llevan las mismas claves.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 65 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.f8.* (64), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: AuditLog.jsx, Setup.jsx, Team.jsx, AlertRules.jsx, CatalogSync.jsx, ui/SaveButton.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.logbook": "Bitácora",

@@ -12,6 +12,10 @@
 //   <Badge tone="ok" icon="checkCircle">Pagada</Badge>
 //   <Badge tone="bad" dot>Atrasada 12 días</Badge>
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import Icon from "../icons.jsx";
 import { cx } from "./useUiLang.js";
 import "./ui.css";

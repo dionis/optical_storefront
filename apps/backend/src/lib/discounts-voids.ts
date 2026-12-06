@@ -15,6 +15,14 @@
  * `avg_pct_simple` = promedio de los porcentajes de cada venta (lo que ve el vendedor al descontar).
  * Dinero en centavos. Código puro: no toca la base.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Pantalla: «Descuentos y anulaciones» (pestaña `discountsvoids`, solo dueño y superadmin; GET /admin/finance/discounts-voids).
+ * Reglas del negocio: cada venta cae en UNA sola categoría (eliminada → anulada → terminada, con «con descuento» si discount_cents > 0);
+ *   el mes es el día de la VENTA en la zona de la tienda, no el día en que se anuló; el descuento medio se da ponderado por importe
+ *   (Σ descuento ÷ Σ precio de lista) y también simple (promedio de los %). La venta eliminada se puede restaurar.
+ * Relacionados: financial-statement.ts (período y alcance), tests/discounts-voids.test.ts.
+ */
 
 export interface DvSale {
   id: string;

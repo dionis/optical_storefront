@@ -15,6 +15,9 @@
 //   </Drawer>
 // (SaleDetailPanel pasará a este componente en el lote F6; en F2 solo se carga en diferido.)
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/Overlay.jsx
+// Lo usan: ui/index.js
 import Overlay from "./Overlay.jsx";
 
 /**

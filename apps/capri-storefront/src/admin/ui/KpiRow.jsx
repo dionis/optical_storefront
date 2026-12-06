@@ -17,6 +17,10 @@
 //     { label: "Unidades",  value: s.units },               // la 6.ª queda tras «Ver más»
 //   ]} loading={q.loading} dim={q.dim} />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/KpiCard.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { useId, useState } from "react";
 import KpiCard from "./KpiCard.jsx";
 import { cx, useUiLang } from "./useUiLang.js";

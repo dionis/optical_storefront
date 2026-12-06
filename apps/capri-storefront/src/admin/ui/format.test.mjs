@@ -1,4 +1,6 @@
 // Pruebas de ui/format.js. Se corren con:  node --test src/admin/ui/format.test.mjs
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, ui/format.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { money } from "../adminOrders.js";

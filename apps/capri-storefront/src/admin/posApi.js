@@ -1,6 +1,16 @@
 // Punto de venta (API real /admin/pos/*). Módulo sin hook de idioma: los
 // errores viajan como CLAVES adm.err.pos.<reason> y traduce quien pinta; el
 // servidor calcula todos los importes, aquí nunca se suma un precio.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/cash-sessions, /admin/pos/context, /admin/pos/customers, /admin/pos/customers/:id,
+//      /admin/pos/products, /admin/pos/sales, /admin/pos/sales/:id, /admin/pos/sales/:id/wearing-photo y 1 más (rutas
+//      detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/pos/sales/:id/wearing-photo, DELETE /admin/pos/terminals, DELETE /admin/pos/terminals/:id, POST
+//          /admin/patients, POST /admin/patients/:id, POST /admin/pos/cash-deposits, POST /admin/pos/cash-deposits/:id,
+//          POST /admin/pos/cash-deposits/:id/void y 32 más (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js, adminCache.js, lib/imagePrep.js
+// Lo usan: AdminDashboard.jsx, AlertRules.jsx, CashClosePanel.jsx, CashDeposits.jsx, CashMovementPanel.jsx,
+//          LabSurcharges.jsx, Patients.jsx, PaymentCorrection.jsx y 19 más
 import { adminFetch, adminFetchBlob, adminUpload } from "./adminApi.js";
 import { cachedGet, invalidate } from "./adminCache.js";
 import { preparePrescriptionFile } from "../lib/imagePrep.js";
@@ -43,53 +53,106 @@ const CONTEXT_READS = ["/admin/pos/context", "/admin/pos/terminals", "/admin/pos
 // T20: datos de referencia 5 min, de trabajo 30 s (y cualquier escritura vacía todo: adminApi.adminFetch).
 const TTL = { context: 300_000, list: 30_000, short: 30_000 };
 
+/**
+ * Llama a `POST /admin/pos/context`. Lectura con caché (adminCache); no se pide de nuevo mientras el dato sea
+ * reciente. Al ser una escritura, quien la llama debe invalidar la caché de lo que cambia.
+ */
 export const posContext = () => cached("/admin/pos/context", TTL.context);
+/**
+ * Llama a `POST /admin/pos/products…)}`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export const searchProducts = (store, q) => call(`/admin/pos/products${qs({ store, q })}`);
+/** Llama a `POST /admin/pos/customers…)}`. Al terminar invalida las lecturas SALE_READS. */
 export const searchCustomers = (q) => call(`/admin/pos/customers${qs({ q })}`);
+/**
+ * Llama a `POST /admin/pos/customers/:id`. Lectura con caché (adminCache); no se pide de nuevo mientras el
+ * dato sea reciente. Al terminar invalida las lecturas SALE_READS.
+ */
 export const fetchCustomer = (id) => cached(`/admin/pos/customers/${encodeURIComponent(id)}`, TTL.short);
 /** «Pacientes» (docs/PATIENTS.md): lista con totales y la ficha completa de una persona. */
 export const fetchPatients = (filters) => cached(`/admin/patients${qs(filters)}`, TTL.short);
+/**
+ * Llama a `POST /admin/patients/:id`. Lectura con caché (adminCache); no se pide de nuevo mientras el dato sea
+ * reciente. Al terminar invalida las lecturas SALE_READS.
+ */
 export const fetchPatient = (id) => cached(`/admin/patients/${encodeURIComponent(id)}`, TTL.short);
+/** Llama a `POST /admin/pos/quote`. Al terminar invalida las lecturas SALE_READS. */
 export const quote = (body) => call("/admin/pos/quote", { method: "POST", body });
 
+/** Llama a `POST /admin/pos/discount-approvals`. Al terminar invalida las lecturas SALE_READS. */
 export const requestApproval = (body) => call("/admin/pos/discount-approvals", { method: "POST", body });
+/** Llama a `POST /admin/pos/discount-approvals/:id`. Al terminar invalida las lecturas SALE_READS. */
 export const fetchApproval = (id) => call(`/admin/pos/discount-approvals/${encodeURIComponent(id)}`);
+/**
+ * Llama a `POST /admin/pos/discount-approvals…)}`. Lectura con caché (adminCache); no se pide de nuevo
+ * mientras el dato sea reciente. Al terminar invalida las lecturas SALE_READS.
+ */
 export const listApprovals = (status) => cached(`/admin/pos/discount-approvals${qs({ status })}`, TTL.short);
+/** Llama a `POST /admin/pos/discount-approvals/:id/decide`. Al terminar invalida las lecturas SALE_READS. */
 export const decideApproval = (id, decision, note) =>
   call(`/admin/pos/discount-approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: { decision, note } }).then(after(["/admin/pos/discount-approvals", "/admin/pos/start-map"]));
 
+/** Llama a `POST /admin/pos/sales`. Al terminar invalida las lecturas SALE_READS. */
 export const createSale = (body) => call("/admin/pos/sales", { method: "POST", body }, "adm.err.pos.sale_failed").then(after(SALE_READS));
+/**
+ * Llama a `POST /admin/pos/sales?…`. Lectura con caché (adminCache); no se pide de nuevo mientras el dato sea
+ * reciente. Al terminar invalida las lecturas SALE_READS.
+ */
 export const listSales = (filters) => cached(`/admin/pos/sales${qs(filters)}`, TTL.list);
+/** Llama a `POST /admin/pos/sales/:id`. Al terminar invalida las lecturas SALE_READS. */
 export const fetchSale = (id) => call(`/admin/pos/sales/${encodeURIComponent(id)}`);
 /** Datos de un documento de la venta SIN registrar impresión (líneas con foto, cliente, totales; `job` trae la receta). */
 export const fetchSaleDocument = (id, kind) => call(`/admin/pos/sales/${encodeURIComponent(id)}/documents${qs({ kind })}`);
+/** Llama a `POST /admin/pos/sales/:id/payments`. Al terminar invalida las lecturas SALE_READS. */
 export const collectPayment = (id, payments) => call(`/admin/pos/sales/${encodeURIComponent(id)}/payments`, { method: "POST", body: { payments } }).then(after(SALE_READS));
 /** Hand over; with `payments` (same rows as collectPayment) the balance is collected in the same call (HU-32). */
 export const deliverSale = (id, payments = null) => call(`/admin/pos/sales/${encodeURIComponent(id)}/deliver`, { method: "POST", body: payments?.length ? { payments } : {} }).then(after(SALE_READS));
+/** Llama a `POST /admin/pos/sales/:id/void`. Al terminar invalida las lecturas SALE_READS. */
 export const voidSale = (id, reason, note) => call(`/admin/pos/sales/${encodeURIComponent(id)}/void`, { method: "POST", body: { reason, note } }).then(after(SALE_READS));
 // After the sale (backend lib/pos-sale-admin.ts): correct the details (the seller who made it or someone above them),
 // and — owner and superadmin only — hide it, bring it back, or move it to another store (new number there).
 // Corregir los pagos de una venta (backend lib/payment-correction.ts): la lista COMO DEBE QUEDAR
 // (filas con `id` se conservan o cambian, sin `id` se añaden, la que falta se quita), con motivo.
 export const correctPayments = (id, body) => call(`/admin/pos/sales/${encodeURIComponent(id)}/payments/correct`, { method: "POST", body }).then(after(SALE_READS));
+/** Llama a `POST /admin/pos/sales/:id`. Al terminar invalida las lecturas SALE_READS. */
 export const updateSale = (id, patch) => call(`/admin/pos/sales/${encodeURIComponent(id)}`, { method: "POST", body: patch }).then(after(SALE_READS));
+/** Llama a `POST /admin/pos/sales/:id/delete`. Al terminar invalida las lecturas SALE_READS. */
 export const deleteSale = (id, reason, note) => call(`/admin/pos/sales/${encodeURIComponent(id)}/delete`, { method: "POST", body: { reason, note } }).then(after(SALE_READS));
+/** Llama a `POST /admin/pos/sales/:id/restore`. Al terminar invalida las lecturas SALE_READS. */
 export const restoreSale = (id) => call(`/admin/pos/sales/${encodeURIComponent(id)}/restore`, { method: "POST", body: {} }).then(after(SALE_READS));
+/** Llama a `POST /admin/pos/sales/:id/move`. Al terminar invalida las lecturas SALE_READS. */
 export const moveSale = (id, store) => call(`/admin/pos/sales/${encodeURIComponent(id)}/move`, { method: "POST", body: { store } }).then(after(SALE_READS));
+/** Llama a `POST /admin/pos/sales…)}`. Al terminar invalida las lecturas CONTEXT_READS. */
 export const listDeletedSales = (store) => call(`/admin/pos/sales${qs({ deleted: 1, store })}`);
+/** Motivos con los que el dueño puede eliminar una venta de tienda. */
 export const DELETE_REASONS = ["duplicate", "test", "wrong_store", "entered_by_mistake", "other"];
 
+/**
+ * Llama a `POST /admin/pos/terminals…)}`. Lectura con caché (adminCache); no se pide de nuevo mientras el dato
+ * sea reciente. Al terminar invalida las lecturas CONTEXT_READS.
+ */
 export const listTerminals = (store) => cached(`/admin/pos/terminals${qs({ store })}`, TTL.context);
+/** Llama a `POST /admin/pos/terminals`. Al terminar invalida las lecturas CONTEXT_READS. */
 export const createTerminal = (body) => call("/admin/pos/terminals", { method: "POST", body }).then(after(CONTEXT_READS));
+/** Llama a `POST /admin/pos/terminals/:id`. Al terminar invalida las lecturas CONTEXT_READS. */
 export const updateTerminal = (id, body) => call(`/admin/pos/terminals/${encodeURIComponent(id)}`, { method: "POST", body }).then(after(CONTEXT_READS));
 /** Con el uso de cada uno (ventas, cajas, vendedores): lo que decide si se puede borrar o desactivar. */
 export const listTerminalsWithUsage = (store) => call(`/admin/pos/terminals${qs({ store, usage: 1 })}`);
+/** Llama a `DELETE /admin/pos/terminals/:id`. Al terminar invalida las lecturas CONTEXT_READS. */
 export const deleteTerminal = (id) => call(`/admin/pos/terminals/${encodeURIComponent(id)}`, { method: "DELETE" }).then(after(CONTEXT_READS));
 
+/**
+ * Llama a `POST /admin/pos/settings`. Lectura con caché (adminCache); no se pide de nuevo mientras el dato sea
+ * reciente. Al terminar invalida las lecturas CONTEXT_READS.
+ */
 export const fetchPosSettings = () => cached("/admin/pos/settings", TTL.context);
+/** Llama a `POST /admin/pos/settings`. Al terminar invalida las lecturas CONTEXT_READS. */
 export const savePosSettings = (body) => call("/admin/pos/settings", { method: "POST", body }).then(after(CONTEXT_READS));
 
+/** Llama a `POST /admin/pos/insurance-claims?…`. Al terminar invalida las lecturas CASH_READS. */
 export const listClaims = (filters) => call(`/admin/pos/insurance-claims${qs(filters)}`);
+/** Llama a `POST /admin/pos/insurance-claims/:id`. Al terminar invalida las lecturas CASH_READS. */
 export const setClaim = (id, status, paid) => call(`/admin/pos/insurance-claims/${encodeURIComponent(id)}`, { method: "POST", body: { status, paid } }).then(after(["/admin/pos/insurance-claims", ...SALE_READS]));
 
 /** Estado de cuenta de una tienda ({ establishment_id: id | "all", from, to } en YYYY-MM-DD; sin fechas = mes en curso). */
@@ -121,8 +184,14 @@ export const editCashDeposit = (id, body) => call(`/admin/pos/cash-deposits/${en
 /** { reason } anula un depósito (solo dueño y superadmin): no se borra, queda «anulado» con quién y por qué. */
 export const voidCashDeposit = (id, reason) => call(`/admin/pos/cash-deposits/${encodeURIComponent(id)}/void`, { method: "POST", body: { reason } }).then(after(CASH_READS));
 
+/**
+ * Llama a `POST /admin/pos/payment-methods`. Lectura con caché (adminCache); no se pide de nuevo mientras el
+ * dato sea reciente. Al terminar invalida las lecturas CONTEXT_READS.
+ */
 export const listMethods = () => cached("/admin/pos/payment-methods", TTL.context);
+/** Llama a `POST /admin/pos/payment-methods`. Al terminar invalida las lecturas CONTEXT_READS. */
 export const createMethod = (body) => call("/admin/pos/payment-methods", { method: "POST", body }).then(after(CONTEXT_READS));
+/** Llama a `POST /admin/pos/payment-methods/:id`. Al terminar invalida las lecturas CONTEXT_READS. */
 export const updateMethod = (id, body) => call(`/admin/pos/payment-methods/${encodeURIComponent(id)}`, { method: "POST", body }).then(after(CONTEXT_READS));
 
 /** Lectura automática de la receta (mismo lector que la web). Devuelve { prescription, validation }. */
@@ -144,6 +213,10 @@ export async function ocrPrescription(file) {
  */
 export const setWearingPhoto = (id, photo) =>
   call(`/admin/pos/sales/${encodeURIComponent(id)}/wearing-photo`, { method: "POST", body: { photo, consent: true } }).then(after(["/admin/pos/sales"]));
+/**
+ * Llama a `DELETE /admin/pos/sales/:id/wearing-photo`. Al ser una escritura, quien la llama debe invalidar la
+ * caché de lo que cambia.
+ */
 export const removeWearingPhoto = (id) =>
   call(`/admin/pos/sales/${encodeURIComponent(id)}/wearing-photo`, { method: "DELETE" }).then(after(["/admin/pos/sales"]));
 /**
@@ -159,6 +232,10 @@ export const setStoreFramePhoto = (id, photo) =>
  */
 export const setStoreFrameCost = (id, cost) =>
   call(`/admin/pos/sales/${encodeURIComponent(id)}/store-frame-cost`, { method: "POST", body: { cost } }).then(after(SALE_READS));
+/**
+ * Descarga (como imagen) la foto «con el armazón puesto» de una venta, o null si no la hay. Dato personal: no
+ * se guarda en caché.
+ */
 export async function fetchWearingPhoto(id) {
   try {
     return await adminFetchBlob(`/admin/pos/sales/${encodeURIComponent(id)}/wearing-photo`);

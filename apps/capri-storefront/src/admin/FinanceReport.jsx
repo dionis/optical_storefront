@@ -25,6 +25,14 @@
 // Datos: GET /admin/finance/category-report (lib/category-report.ts), el mismo
 // libro que el Resultado por tienda y el Estado de resultados. Filas: el
 // modelo puro finance/categoryReport.js (scripts/test-category-report.mjs).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `finreport` (Contabilidad por categorías) · grupo Tiendas · dueño y superadmin
+// Lee: GET /admin/finance/category-report (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, StoreFilter.jsx, adminOrders.js, finance/categoryReport.js, finance/model.js, icons.jsx,
+//      periodStore.js, ui/format.js, ui/index.js y 1 más
+// Estilos: finance-report.css
+// Lo usan: AdminDashboard.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { money } from "./adminOrders.js";
@@ -45,6 +53,10 @@ const SUM_KEY = { revenue: "adm.frp.sum.revenue", cogs: "adm.frp.sum.cogs", opex
 const SEC_KEY = { revenue: "adm.fin.st.l.h.revenue", cogs: "adm.fin.st.l.h.cogs", opex: "adm.fin.st.l.h.opex" };
 const RES_KEY = { gross_profit: "adm.fin.st.l.gross_profit", net_income: "adm.fin.st.l.net_income", net_margin: "adm.fin.st.l.net_margin", selected_costs: "adm.frp.res.selected_costs" };
 
+/**
+ * Pantalla de pestaña `finreport` (Contabilidad por categorías). Props: me. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function FinanceReport({ me }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);

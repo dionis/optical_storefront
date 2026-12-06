@@ -15,6 +15,18 @@
  * «consumido en N ventas» and never «pagado» (an owner decision: it would be a new module).
  * Money out is DOLLARS, like every other /admin/store-costs route.
  */
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: el estado «por partida» (T21): el estado de resultados de una tienda (o de toda la cadena) en un mes o un rango, repartido en las
+ *   CUENTAS de un plan fijo: 4100 ventas netas · 5100…5900 costo de lo vendido (armazones, lentes, fotocromático, antirreflejo,
+ *   laboratorio, materiales por venta, ajuste a mano, otros) · 6100…6900 gastos variables (comisión de vendedores, comisión de tarjeta,
+ *   reglas de porcentaje, costos a mano) · 7100…7900 gastos fijos (una cuenta por categoría del dueño).
+ * Regla de oro: no calcula nada nuevo; suma los mismos documentos de store-month-statement.ts (por tienda y mes), así que Σ cuentas de
+ *   una sección = total de la sección del estado, al centavo (`checks`); consolidado = Σ tiendas; rango = Σ meses. Devengado
+ *   (`accrued`) = lo que el período consumió o ganó; `cash_due` = a pagar según calendario. Nada es «pagado».
+ * Quién lo usa: /admin/store-costs/accounts, /admin/store-costs/accounts/:code (detalle de una cuenta, venta por venta) y journal.ts.
+ * Prueba: tests/store-accounts.test.ts.
+ */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { COST_TYPES, type CostType } from "./costing";
 import type { OrderAcct } from "./financial-statement";

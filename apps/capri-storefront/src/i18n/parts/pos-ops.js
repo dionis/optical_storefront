@@ -3,6 +3,14 @@
 // aviso de anulación solicitada (HU-28, AlertRules.jsx) y la meta mensual de
 // cada vendedor vista por el dueño (HU-40, SellerPanel.jsx). Parte propia para
 // no chocar con sale-detail.js ni sellers.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 14 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ops.* (12), adm.alerts.* (1), adm.audit.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: SaleDetailPanel.jsx, SellerPanel.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.ops.collectDeliver": "Cobrar saldo y entregar",

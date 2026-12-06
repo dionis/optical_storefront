@@ -3,6 +3,12 @@
 //
 // Sin hook de idioma: aquí no hay prosa, solo claves (`adm.sync.*`) que traduce
 // quien pinta. El servidor es /admin/catalog-sync (apps/backend/src/api/admin/catalog-sync).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/catalog-sync, POST /admin/catalog-sync/runs, POST /admin/catalog-sync/runs/:id, POST
+//          /admin/catalog-sync/runs/:id/cancel, POST /admin/catalog-sync/settings (toda escritura invalida la caché por
+//          prefijo)
+// Usa: adminApi.js
+// Lo usan: CatalogSync.jsx, pricing/PriceMatrix.jsx
 import { adminFetch } from "./adminApi.js";
 
 /** Un modelo es «nuevo» durante estos días desde que el scraper lo creó. */
@@ -11,11 +17,31 @@ export const NEW_MODEL_DAYS = 30;
 /** Mientras hay una corrida en curso o en cola, el panel se refresca así de seguido. */
 export const ACTIVE_POLL_MS = 5000;
 
+/**
+ * Llama a `POST /admin/catalog-sync`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export const fetchCatalogSync = () => adminFetch("/admin/catalog-sync");
+/**
+ * Llama a `POST /admin/catalog-sync/runs/:id`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export const fetchSyncRun = (id) => adminFetch(`/admin/catalog-sync/runs/${encodeURIComponent(id)}`).then((r) => r.run);
+/**
+ * Llama a `POST /admin/catalog-sync/runs`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export const queueSyncRun = (options) => adminFetch("/admin/catalog-sync/runs", { method: "POST", body: options });
+/**
+ * Llama a `POST /admin/catalog-sync/runs/:id/cancel`. Al ser una escritura, quien la llama debe invalidar la
+ * caché de lo que cambia.
+ */
 export const cancelSyncRun = (id) =>
   adminFetch(`/admin/catalog-sync/runs/${encodeURIComponent(id)}/cancel`, { method: "POST", body: {} });
+/**
+ * Llama a `POST /admin/catalog-sync/settings`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export const saveSyncSettings = (patch) =>
   adminFetch("/admin/catalog-sync/settings", { method: "POST", body: patch }).then((r) => r.settings);
 

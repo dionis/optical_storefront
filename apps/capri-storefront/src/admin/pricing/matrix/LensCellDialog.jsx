@@ -3,6 +3,12 @@
 // de la lista maestra o se crea uno nuevo; acabado stock o tallado digital (el
 // progresivo siempre es digital); precio base y costo de laboratorio. Los
 // precios por tienda y los descuentos son luego casillas de la matriz.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pricing/lens-materials (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: icons.jsx, pricing/api.js, pricing/matrix/BrandDialog.jsx, pricing/matrix/Modal.jsx, pricing/matrix/model.js,
+//      i18n/LanguageContext.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import Icon from "../../icons.jsx";
@@ -13,6 +19,10 @@ import { parseInput } from "./model.js";
 
 const NEW = "__new__";
 
+/**
+ * Componente React `LensCellDialog`. Props: group, costAccess, onClose, onSaved. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function LensCellDialog({ group, costAccess = true, onClose, onSaved }) {
   const { t, lang } = useLang();
   const category = group?.design?.category || "sv";

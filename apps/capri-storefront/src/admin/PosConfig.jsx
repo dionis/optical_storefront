@@ -8,6 +8,18 @@
 // y las acciones secundarias de cada fila en el menú «⋯» (`ActionMenu`). Mismas llamadas de posApi.js:
 // GET /admin/pos/context · PATCH /admin/pos/terminals/:id · POST /admin/pos/terminals · GET/POST/PATCH /admin/pos/payment-methods ·
 // GET/POST /admin/pos/settings · GET/POST /admin/pos/insurance-claims (y el estado de cada reclamo).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `posconfig` (Punto de venta) · grupo Tiendas · dueño y superadmin; encargado o privilegio
+//           payments.manage
+// Lee: GET /admin/pos/context, /admin/pos/insurance-claims, /admin/pos/payment-methods, /admin/pos/settings (rutas
+//      detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/insurance-claims/:id, POST /admin/pos/payment-methods, POST /admin/pos/payment-methods/:id,
+//          POST /admin/pos/settings, POST /admin/pos/terminals, POST /admin/pos/terminals/:id (toda escritura invalida
+//          la caché por prefijo)
+// Usa: HelpTip.jsx, LabSurcharges.jsx, adminOrders.js, icons.jsx, posApi.js, ui/index.js, components/Feedback.jsx,
+//      i18n/LanguageContext.jsx
+// Estilos: comercial-f7.css
+// Lo usan: AdminDashboard.jsx
 import LabSurcharges from "./LabSurcharges.jsx";
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -15,7 +27,7 @@ import { useFeedback } from "../components/Feedback.jsx";
 import Icon from "./icons.jsx";
 import HelpTip from "./HelpTip.jsx";
 import "./comercial-f7.css";
-import { ActionMenu, FormRow, PageHeader, Section } from "./ui/index.js";
+import { ActionMenu, ErrorState, FormRow, PageHeader, Section, Skeleton } from "./ui/index.js";
 import { money } from "./adminOrders.js";
 import {
   createMethod,
@@ -243,12 +255,18 @@ function Claims({ stores }) {
   );
 }
 
+/**
+ * Pantalla de pestaña `posconfig` (Punto de venta). Sin props. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function PosConfig() {
   const { t } = useLang();
   const [ctx, setCtx] = useState(null);
   const [n, setN] = useState(0);
-  useEffect(() => { posContext().then(setCtx).catch(() => setCtx(null)); }, [n]);
-  if (!ctx) return <div className="adm-section"><div className="adm-src-note loading">{t("adm.ord.loading")}</div></div>;
+  // F9: si el contexto no llega, se muestra el error con «Reintentar» (antes: «Cargando pedidos…» para siempre).
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); posContext().then(setCtx).catch(() => { setCtx(null); setFailed(true); }); }, [n]);
+  if (!ctx) return <div className="adm-section">{failed ? <ErrorState onRetry={() => setN((k) => k + 1)} /> : <Skeleton kind="kpi" count={3} />}</div>;
   const admin = ctx.is_admin;
   const manager = ctx.role === "manager";
   const payments = admin || (ctx.privileges || []).includes("payments.manage");

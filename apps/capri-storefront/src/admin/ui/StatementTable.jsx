@@ -23,6 +23,10 @@
 //          toggle?: { open, onToggle, label }, bar?: 0-100 }
 // Columnas: { key, label, title?, sec?: true (se oculta en móvil), strong?: true }
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/statement.css
+// Lo usan: ui/Waterfall.jsx, ui/index.js
 import Icon from "../icons.jsx";
 import { cx } from "./useUiLang.js";
 import "./statement.css";

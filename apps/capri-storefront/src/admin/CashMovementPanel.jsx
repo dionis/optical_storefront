@@ -17,6 +17,12 @@
 // payment_id, terminal_id/terminal_code y la hora (`created_at` o `at`). Lo
 // que falta (ventas enlazadas, auditoría, sesión) se lee al abrir con
 // GET /admin/pos/cash-sessions/:id.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/cash-sessions/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: HelpTip.jsx, adminOrders.js, icons.jsx, posApi.js, i18n/LanguageContext.jsx
+// Estilos: cash.css
+// Lo usan: CashClosePanel.jsx, CashReport.jsx, PosCash.jsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -28,6 +34,10 @@ import "./cash.css";
 
 /* ───────────────────────── Capa (portal en .adm-main) ───────────────────────── */
 
+/**
+ * Hook: mide dónde empieza el área de contenido (`.adm-main`) para que el panel lateral de caja se pose sobre
+ * ella y deje usable el menú.
+ */
 export function useMainOffset() {
   const [left, setLeft] = useState(0);
   const [host, setHost] = useState(null);
@@ -84,6 +94,7 @@ export function CashOverlay({ title, subtitle, icon = "wallet", wide = false, on
 /* ───────────────────────── El movimiento ───────────────────────── */
 
 const atOf = (m) => m?.created_at || m?.at || null;
+/** Texto traducido de la categoría de un movimiento de caja (`adm.cash.cat.<c>`, o «sin categoría»). */
 export const catLabelOf = (t, c) => t(c ? `adm.cash.cat.${c}` : "adm.cash.cat.none");
 
 /**

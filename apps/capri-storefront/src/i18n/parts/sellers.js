@@ -3,6 +3,14 @@
 // Pedidos web › por vendedor) con su resumen de inicio: ventas, ganancia,
 // comisión, cuota, laboratorio, dinero en la calle, canales y últimas ventas.
 // Claves adm.sp.*; las columnas de la tabla del Ejecutivo reutilizan adm.ex.sellers.*.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 67 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sp.* (66), adm.err.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: SellerPanel.jsx, ExecutiveHub.jsx, Executive.jsx, Sellers.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.sp.title": "Resumen del vendedor",

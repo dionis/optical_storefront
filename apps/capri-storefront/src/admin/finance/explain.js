@@ -8,6 +8,9 @@
 // cuatro respuestas: DE QUIÉN es, CADA CUÁNTO se paga y cuánto pesa al mes,
 // QUIÉN lo cargó este mes, y DÓNDE cae en el estado de resultados y en la
 // declaración. Puro: no pinta nada, devuelve las piezas ya calculadas.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: finance/model.js
+// Lo usan: pricing/CostsSection.jsx
 import { F1120S, MONTHLY_FACTOR, monthlyOf, SCHEDULE_C, taxOf } from "./model.js";
 
 /** De quién es una partida. */

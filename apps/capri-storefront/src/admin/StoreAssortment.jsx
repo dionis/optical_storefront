@@ -2,6 +2,13 @@
 // y modelos expone a la venta. Una tienda nueva expone todo; el dueño o un
 // superadmin quita lo que no quiere vender. Backend: /admin/store-assortment/:id
 // (lib/store-assortment.ts). El punto de venta solo busca y cobra lo expuesto.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/store-assortment/:id, /admin/store-assortment/:id/products (rutas detectadas en el código; las de
+//      lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/store-assortment/:id/rule (toda escritura invalida la caché por prefijo)
+// Usa: StoreModelDetail.jsx, adminStores.js, icons.jsx, components/Feedback.jsx, data/imageUrl.js,
+//      i18n/LanguageContext.jsx
+// Lo usan: Stores.jsx
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";

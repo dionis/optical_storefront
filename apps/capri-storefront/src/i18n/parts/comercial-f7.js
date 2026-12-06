@@ -1,5 +1,13 @@
 // Textos nuevos de F7 «Comercial» (6-dic-2026): Productos y precios (admin/PricingPanel.jsx), Promociones, Vendedores, Referidos y Punto de venta.
 // Solo del panel: se registra en parts/admin.js. es y en llevan las mismas claves.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 25 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.f7.* (25).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: PricingPanel.jsx, Promotions.jsx, Sellers.jsx, PosConfig.jsx, Referrals.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.f7.pm.subtitle": "Precios de venta y costos de cada artículo, por tienda.",

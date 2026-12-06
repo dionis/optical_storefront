@@ -21,6 +21,16 @@
 //     lista de la página, las mismas columnas que el CSV de antes.
 // La paginación sigue en el servidor (20 por página): los totales son los de la página.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `orders` (Pedidos) · grupo Comercial · dueño y superadmin
+// Lee: GET /admin/costing/orders/:id, /admin/order-board, /admin/prescriptions/:id (rutas detectadas en el código; las
+//      de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/order-board/:id/note, POST /admin/order-board/:id/stage, POST /admin/order-board/:id/tracking
+//          (toda escritura invalida la caché por prefijo)
+// Usa: CostBreakdown.jsx, DataTable.jsx, GlobalFilterBar.jsx, StoreFilter.jsx, adminCosting.js, adminOrders.js,
+//      icons.jsx, periodStore.js, ui/dates.js y 5 más
+// Estilos: orders-f6.css
+// Lo usan: AdminDashboard.jsx
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -317,6 +327,10 @@ function deepLinkedOrder() {
   return (new URLSearchParams(window.location.search).get("order") || "").trim();
 }
 
+/**
+ * Pantalla de pestaña `orders` (Pedidos). Props: onGoCosts, sellers, params. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();

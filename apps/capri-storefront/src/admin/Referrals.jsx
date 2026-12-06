@@ -5,6 +5,17 @@
 // F7 (6-dic-2026): mismo patrón que Vendedores — tarjeta compacta (enlaces plegados, acciones secundarias en «⋯») y detalle en `Drawer`
 // (ReferralDetailPanel.jsx). Lee GET /admin/referrals, /admin/referrals/stats, /admin/referrals/:id/activity; escribe POST/PATCH/DELETE
 // /admin/referrals[/:id], rotate-link y liquidaciones (payouts) con los mismos cuerpos de siempre.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `referrals` (Referidos / Promotores) · grupo Comercial · dueño y superadmin; privilegio
+//           referrals.manage
+// Lee: GET /admin/referrals, /admin/referrals/:id, /admin/referrals/stats (rutas detectadas en el código; las de lectura
+//      pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/referrals/:id, PATCH /admin/referrals/:id, POST /admin/referrals, POST
+//          /admin/referrals/:id/rotate-link, POST /admin/referrals/photo (toda escritura invalida la caché por prefijo)
+// Usa: GlobalFilterBar.jsx, PayoutAccountFields.jsx, ReferralDetailPanel.jsx, adminAuth.js, adminOrders.js,
+//      adminReferrals.js, adminSellers.js, icons.jsx, periodStore.js y 8 más
+// Estilos: referrals.css, screens.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -30,7 +41,7 @@ import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import PayoutAccountFields, { cleanPayoutPayload, hydratePayoutAccount } from "./PayoutAccountFields.jsx";
 import ReferralDetailPanel from "./ReferralDetailPanel.jsx";
 import { Card } from "./ui.jsx";
-import { ActionMenu, Badge } from "./ui/index.js";
+import { ActionMenu, Badge, ErrorState } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { usePeriodFilter } from "./periodStore.js";
@@ -395,6 +406,10 @@ function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onO
   );
 }
 
+/**
+ * Pantalla de pestaña `referrals` (Referidos / Promotores). Props: onChanged, go. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function Referrals({ onChanged, go }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
@@ -508,7 +523,7 @@ export default function Referrals({ onChanged, go }) {
       </div>
 
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.ref.loadFailed")}</div>}
+      {state === "error" && <ErrorState title={t("adm.err.ref.loadFailed")} onRetry={load} />}
 
       {stats && (
         <div className="cost-kpi-row">

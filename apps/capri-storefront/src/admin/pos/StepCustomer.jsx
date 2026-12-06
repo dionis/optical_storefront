@@ -7,6 +7,10 @@
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo, y el estado, los efectos,
 // las validaciones y las llamadas al servidor siguen en PosSale.jsx, que le pasa lo que necesita por props.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: AddressInput.jsx, HelpTip.jsx, PosRx.jsx, icons.jsx, pos/posSaleRules.js, components/FieldError.jsx,
+//      data/fieldRules.js, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import AddressInput from "../AddressInput.jsx";
@@ -16,6 +20,12 @@ import RxForm from "../PosRx.jsx";
 import { birthMax, LIMITS, typedEmail, typedPhone, typedZip } from "../../data/fieldRules.js";
 import { ageFrom, rxFilled } from "./posSaleRules.js";
 
+/**
+ * Componente React `StepCustomer`. Props: custQ, setCustQ, custHits, pickCustomer, customerId, dupNotices,
+ * dup, dismissDup, customer, setCustomer, setC, custField, requireEmail, custInfo, m, newCustomer, addressRef,
+ * wears, setWears, showCustErrors, rxWorn, setRxWorn, wornCheck, worn, setWorn, wornFrame, setWornFrame. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function StepCustomer({ custQ, setCustQ, custHits, pickCustomer, customerId, dupNotices, dup, dismissDup, customer, setCustomer, setC, custField, requireEmail, custInfo, m, newCustomer, addressRef, wears, setWears, showCustErrors, rxWorn, setRxWorn, wornCheck, worn, setWorn, wornFrame, setWornFrame }) {
   const { t } = useLang();
   return (

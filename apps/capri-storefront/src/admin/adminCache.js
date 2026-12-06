@@ -33,6 +33,14 @@
 //    escritura acababa de borrar. Quien la esperaba sí recibe su respuesta.
 //  · `invalidate` suelta también las peticiones en vuelo de esas URL: la
 //    relectura que dispara es una petición NUEVA, no la vieja.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/context (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Lo usan: OmniSearch.jsx, StoreAccounts.jsx, StoreMonthStatement.jsx, StoreOrders.jsx, adminApi.js,
+//          adminCache.test.mjs, backendFeatures.js, posApi.js y 4 más
+// Regla: Se cachea solo lectura (GET) y por ruta+consulta; datos de personas (patient, customer, offline-requests,
+//        order-board, ventas) van SOLO en memoria (MEMORY_ONLY), nunca en sessionStorage/localStorage.
+// Regla: Toda escritura invalida por prefijo (invalidate([...]) con UNA llamada); las lecturas de caja y cobros usan
+//        `fresh: true` (T20).
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const LS_PREFIX = "adm.cache:";

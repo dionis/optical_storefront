@@ -5,6 +5,9 @@
 // va en recibos, correos ni la hoja. Los números los calcula el servidor (`optical_change`).
 // Movido tal cual desde PosSale.jsx (F6).
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: i18n/LanguageContext.jsx
+// Lo usan: pos/StepDone.jsx, pos/StepPrice.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 
 /** Cambio por ojo (solo pantalla: nunca va en recibos, correos ni la hoja). */

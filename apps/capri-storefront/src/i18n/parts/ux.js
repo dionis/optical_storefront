@@ -4,6 +4,14 @@
 // Claves adm.ux.*; es y en SIEMPRE con las mismas claves (se comprueba en el
 // harness `harness/ui.html?lang=en`). Los nombres de los períodos y de la tienda
 // siguen en exec.js / admin-theme.js y se reutilizan.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 34 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ux.* (34).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: DataTable.jsx, ui/ErrorState.jsx, ui/FilterBar.jsx, DiscountsVoids.jsx, ReceivablesAging.jsx, ui/Delta.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.ux.retry": "Reintentar",

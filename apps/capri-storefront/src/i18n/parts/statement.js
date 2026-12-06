@@ -1,19 +1,19 @@
 // Estado de cuenta por tienda (StoreStatement.jsx, GET /admin/pos/statement):
 // barra de filtros, cabecera del documento, totales, acordeones y exportación.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 75 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.stmt.* (74), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: StoreStatement.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.statement": "Estado de cuenta",
     "adm.stmt.title": "Estado de cuenta",
     "adm.stmt.sub": "Todas las ventas de la tienda en el período, con sus cobros y saldos, como un estado de cuenta contable.",
     "adm.stmt.allStores": "Todas las tiendas",
-    "adm.stmt.thisMonth": "Este mes",
-    "adm.stmt.lastMonth": "Mes pasado",
-    "adm.stmt.range": "Rango",
-    "adm.stmt.from": "Desde",
-    "adm.stmt.to": "Hasta",
-    "adm.stmt.apply": "Aplicar",
-    "adm.stmt.pdf": "PDF",
-    "adm.stmt.excel": "Excel",
     "adm.stmt.loading": "Preparando el estado de cuenta…",
     "adm.stmt.noStores": "No tienes ninguna tienda asignada.",
     "adm.stmt.empty": "Sin ventas en el período.",
@@ -74,7 +74,6 @@ export default {
     "adm.stmt.pay.refund": "Reembolso",
     "adm.stmt.noSeller": "Sin vendedor",
     "adm.stmt.noCustomer": "Sin paciente",
-    "adm.stmt.lensOnly": "Lentes",
     "adm.stmt.case": "Estuche",
     "adm.stmt.settlement.title": "Liquidación de la tienda",
     "adm.stmt.settlement.base": "Base (ventas netas de impuestos)",
@@ -92,14 +91,6 @@ export default {
     "adm.stmt.title": "Statement of account",
     "adm.stmt.sub": "Every sale of the store in the period, with its collections and balances, like an accounting statement.",
     "adm.stmt.allStores": "All stores",
-    "adm.stmt.thisMonth": "This month",
-    "adm.stmt.lastMonth": "Last month",
-    "adm.stmt.range": "Range",
-    "adm.stmt.from": "From",
-    "adm.stmt.to": "To",
-    "adm.stmt.apply": "Apply",
-    "adm.stmt.pdf": "PDF",
-    "adm.stmt.excel": "Excel",
     "adm.stmt.loading": "Preparing the statement…",
     "adm.stmt.noStores": "You have no store assigned.",
     "adm.stmt.empty": "No sales in the period.",
@@ -160,7 +151,6 @@ export default {
     "adm.stmt.pay.refund": "Refund",
     "adm.stmt.noSeller": "No seller",
     "adm.stmt.noCustomer": "No customer",
-    "adm.stmt.lensOnly": "Lenses",
     "adm.stmt.case": "Case",
     "adm.stmt.settlement.title": "Store settlement",
     "adm.stmt.settlement.base": "Base (sales net of tax)",

@@ -8,6 +8,10 @@
 // Ejemplo
 //   <ActionMenu label="Más acciones" items={[{ key: "off", icon: "lock", label: "Desactivar", onSelect: off }, { key: "del", icon: "trash", label: "Eliminar", tone: "danger", onSelect: del }]} />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "../icons.jsx";
 import { cx } from "./useUiLang.js";

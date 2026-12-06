@@ -6,6 +6,10 @@
 // their routes yet. Those tabs are shown only when the backend lists
 // "multistore"; an older backend, or one that cannot be reached, gets the panel
 // it can actually serve instead of tabs that only show errors.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /version (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: adminApi.js, adminCache.js
+// Lo usan: adminBoot.js, pages/AdminPage.jsx
 import { ADMIN_API_URL } from "./adminApi.js";
 import { cachedGet } from "./adminCache.js";
 
@@ -19,6 +23,7 @@ export const MULTISTORE_TABS = new Set([
   "posconfig", "logbook", "promotions", "storestatus", "finreport",
 ]);
 
+/** Llama a `GET /version`. Lectura con caché (adminCache); no se pide de nuevo mientras el dato sea reciente. */
 export async function fetchBackendFeatures() {
   try {
     // Una sola petición aunque la pidan el arranque y el panel a la vez (adminCache.js);

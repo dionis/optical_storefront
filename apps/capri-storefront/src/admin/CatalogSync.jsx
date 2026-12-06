@@ -10,6 +10,16 @@
 //     (adminF8.js): nunca aparece una clave cruda tipo «adm.sync.status.done».
 //   · Progreso con porcentaje; historial en <DataTable> (tarjetas en el teléfono); «Guardar programación» con su estado (<SaveButton>).
 // docs-panel/ADMINISTRACION.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `catalogsync` (Sincronización del catálogo) · grupo Administración · dueño y superadmin
+// Lee: GET /admin/catalog-sync, /admin/catalog-sync/runs/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/catalog-sync/runs, POST /admin/catalog-sync/runs/:id/cancel, POST /admin/catalog-sync/settings
+//          (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, adminAuth.js, adminF8.js, adminOrders.js, catalogSync.js, icons.jsx, ui/SaveButton.jsx,
+//      ui/index.js, components/Feedback.jsx y 3 más
+// Estilos: admin-f8.css, catalog-sync.css
+// Lo usan: AdminDashboard.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -151,6 +161,10 @@ function RunDetail({ run, t, lang }) {
   );
 }
 
+/**
+ * Pantalla de pestaña `catalogsync` (Sincronización del catálogo). Sin props. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function CatalogSync() {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

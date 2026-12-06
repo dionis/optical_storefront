@@ -9,6 +9,14 @@
 // `deriveOrderProgress` computed, `next_stages` is what the server will actually
 // accept. The panel renders those and nothing else, so a button can never offer
 // a transition the API will refuse.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/order-board, /admin/prescriptions/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/order-board/:id/note, POST /admin/order-board/:id/stage, POST /admin/order-board/:id/tracking
+//          (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js
+// Lo usan: AccountingGuide.jsx, AdminFrameCard.jsx, BacklogStrip.jsx, CashClosePanel.jsx, CashDeposits.jsx,
+//          CashMovementPanel.jsx, CashReport.jsx, CatalogSync.jsx y 59 más
 
 import { adminFetch } from "./adminApi.js";
 
@@ -24,13 +32,14 @@ import { adminFetch } from "./adminApi.js";
  * promise the owner is making to the customer by clicking the button.
  */
 export const STAGES = [
-  { key: "confirmed", icon: "🧾", label: "adm.stage.confirmed", action: "adm.stage.act.confirmed", color: "#7a5cff", bg: "#efeaff" },
-  { key: "in_lab", icon: "🔬", label: "adm.stage.in_lab", action: "adm.stage.act.in_lab", color: "#b26a00", bg: "#fff3e0" },
+  { key: "confirmed", icon: "🧾", label: "adm.stage.confirmed", action: "adm.stage.act.confirmed", color: "#5b3fe0", bg: "#efeaff" },
+  { key: "in_lab", icon: "🔬", label: "adm.stage.in_lab", action: "adm.stage.act.in_lab", color: "#8f5600", bg: "#fff3e0" },
   { key: "shipped", icon: "🏷️", label: "adm.stage.shipped", action: "adm.stage.act.shipped", color: "#0b6bcb", bg: "#e7f1ff" },
   { key: "in_transit", icon: "🚚", label: "adm.stage.in_transit", action: "adm.stage.act.in_transit", color: "#0b6bcb", bg: "#e7f1ff" },
   { key: "delivered", icon: "✅", label: "adm.stage.delivered", action: "adm.stage.act.delivered", color: "#2e7d46", bg: "#e9f5ee" },
 ];
 
+/** Etapas del pedido indexadas por clave. */
 export const STAGE_BY_KEY = Object.fromEntries(STAGES.map((s) => [s.key, s]));
 
 /** States that end the timeline instead of advancing it. */
@@ -40,6 +49,7 @@ export const TERMINALS = [
   { key: "refunded", icon: "↩️", label: "adm.term.refunded", color: "#b3261e", bg: "#fdecea" },
 ];
 
+/** Estados terminales del pedido indexados por clave. */
 export const TERMINAL_BY_KEY = Object.fromEntries(TERMINALS.map((s) => [s.key, s]));
 
 /**
@@ -138,6 +148,7 @@ export function ordersToCsv(orders, cols) {
   return "\ufeff" + lines.join("\n");
 }
 
+/** Descarga un texto como archivo (CSV por defecto) creando un enlace temporal. */
 export function downloadText(filename, text, mime = "text/csv;charset=utf-8") {
   const blob = new Blob([text], { type: mime });
   const url = URL.createObjectURL(blob);

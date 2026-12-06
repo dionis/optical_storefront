@@ -7,6 +7,9 @@
         sección activa obvia, y usable contraído.
      4. Botón «Resumen del día» del pie del menú.
    Solo tokens --adm-*. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: AdminShell.jsx
+*/
 
 /* ── 1. Período sin recorte ───────────────────────────────────────────────── */
 @media (min-width: 769px) {
@@ -27,10 +30,10 @@
   .adm-bar.adm-bar-phone .adm-bar-search { flex: 1 1 0; min-width: 0; max-width: none; grid-area: auto; }
   .adm-bar.adm-bar-phone > .ep-notice { flex: 1 1 100%; }
 }
-.adm-bar-filters-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 56%; min-height: 44px; padding: 0 12px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-ink); font: 700 13px var(--adm-font); box-shadow: var(--adm-shadow-card); cursor: pointer; }
+.adm-bar-filters-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 56%; min-height: 44px; padding: 0 12px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-ink); font: 700 var(--adm-fs-sm, 13px) var(--adm-font); box-shadow: var(--adm-shadow-card); cursor: pointer; }
 .adm-bar-filters-btn:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
 .adm-bar-filters-txt { white-space: nowrap; }
-.adm-bar-filters-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--adm-muted); font-weight: 600; font-size: 11.5px; }
+.adm-bar-filters-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--adm-muted); font-weight: 600; font-size: var(--adm-fs-xs, 12px); }
 .adm-bar-drawer { display: grid; gap: 14px; }
 .adm-bar-drawer .ux-fb-item { width: 100%; }
 .adm-bar-drawer .ux-fb-item.store .adm-store-filter { width: 100%; }
@@ -45,7 +48,7 @@
 .adm-side .adm-nav-ico { align-self: center; }
 /* Grupos con cabecera clara y separación entre ellos. */
 .adm-nav.accordion .adm-nav-group.fold + .adm-nav-group, .adm-nav.accordion .adm-nav-group.single + .adm-nav-group.fold { margin-top: 4px; }
-.adm-nav-gbtn { font-size: 13.5px; letter-spacing: .005em; }
+.adm-nav-gbtn { font-size: var(--adm-fs-md, 14px); letter-spacing: .005em; }
 .adm-nav-group.has-on > .adm-nav-gbtn .adm-nav-ico { color: var(--adm-gold); opacity: 1; }
 /* La sección actual se ve de lejos: fondo lleno, barra dorada y texto en negrita. */
 .adm-side .adm-nav-item.on { background: rgba(255, 255, 255, .20); font-weight: 800; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }

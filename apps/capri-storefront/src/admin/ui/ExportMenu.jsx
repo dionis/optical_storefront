@@ -17,6 +17,10 @@
 //   <ExportMenu report={(kind) => buildReport(kind)} formats={["pdf", "xlsx", "csv"]} />
 //   <ExportMenu onExport={(kind) => myCsv()} formats={["csv"]} disabled={!rows.length} />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ReportDoc.jsx, icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "../icons.jsx";
 import { cx, useUiLang } from "./useUiLang.js";

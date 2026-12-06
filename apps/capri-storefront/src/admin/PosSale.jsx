@@ -12,6 +12,18 @@
 //   LensPicker · OpticalChange         piezas de los pasos Lentes y Precio
 //   posSaleRules.js · useKeyboardInset.js   constantes y funciones puras
 // Documentación del flujo y de las llamadas al servidor: docs-panel/VENTA-Y-PEDIDOS.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `pos` (Nueva venta) · grupo Mi trabajo · todos los roles
+// Lee: GET /admin/pos/context, /admin/pos/customers, /admin/pos/customers/:id, /admin/pos/discount-approvals/:id,
+//      /admin/pos/sales/:id (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/discount-approvals, POST /admin/pos/prescriptions/ocr, POST /admin/pos/quote, POST
+//          /admin/pos/sales, POST /admin/pos/sales/:id/wearing-photo (toda escritura invalida la caché por prefijo)
+// Usa: AdminFrameCard.jsx, PosFrameCard.jsx, SaleDateCard.jsx, SaleDetailPanel.jsx, adminOrders.js, icons.jsx,
+//      pos/LensPicker.jsx, pos/PosHead.jsx, pos/PosNav.jsx y 20 más
+// Estilos: pos-frame-modes.css, pos-tablet.css, pos.css, pricing/promo.css, promotions.css
+// Lo usan: AdminDashboard.jsx
+// Regla: El servidor es la única verdad de importes (POST /admin/pos/quote); un descuento por encima del límite del rol
+//        devuelve `needs_approval`. La venta se crea con `idempotency_key`.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -68,6 +80,10 @@ import StepDone from "./pos/StepDone.jsx";
 export { ageFrom } from "./pos/posSaleRules.js";
 export { lensPresets } from "./pos/LensPicker.jsx";
 
+/**
+ * Pantalla de pestaña `pos` (Nueva venta). Props: me. El contexto, los datos y las reglas están en la cabecera
+ * de este archivo.
+ */
 export default function PosSale({ me }) {
   const { t, lang } = useLang();
   const { toast, dialog, confirm } = useFeedback();

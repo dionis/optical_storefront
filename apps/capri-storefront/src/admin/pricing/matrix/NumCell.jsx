@@ -4,6 +4,9 @@
 // tecleado mientras guarda (estado «guardando» discreto), parpadea un ✓ al
 // confirmar y, si el servidor lo rechaza, vuelve a la cifra anterior y deja el
 // motivo traducido pegado a la casilla unos segundos.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, pricing/matrix/model.js, i18n/LanguageContext.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import Icon from "../../icons.jsx";

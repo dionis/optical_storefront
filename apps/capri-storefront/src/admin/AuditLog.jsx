@@ -8,6 +8,14 @@
 // filtros por persona, por tipo de cambio y por fecha (desde/hasta, además del período global) y, al abrir una fila, un <Drawer> con el
 // antes/después campo por campo (lo que cambió, resaltado). Mismas lecturas que antes: GET /admin/team, GET /admin/stores y
 // GET /admin/audit?action=&store=; el resto del filtrado es en pantalla. No escribe nada. docs-panel/ADMINISTRACION.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: sub-pestaña «Cambios» de `logbook` (Bitácora) · dueño y superadmin
+// Lee: GET /admin/audit, /admin/establishments, /admin/team (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: DataTable.jsx, StoreFilter.jsx, adminApi.js, adminAuth.js, adminF8.js, adminStores.js, adminTeam.js,
+//      periodStore.js, ui/index.js y 1 más
+// Estilos: admin-f8.css, screens.css
+// Lo usan: Logbook.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { adminFetch } from "./adminApi.js";
@@ -25,6 +33,10 @@ import "./admin-f8.css";
 const fmtWhen = (v, lang) =>
   new Date(v).toLocaleString(lang === "en" ? "en-US" : "es-ES", { dateStyle: "short", timeStyle: "short" });
 
+/**
+ * Pantalla de sub-pestaña «Cambios» de `logbook` (Bitácora). Props: me, embedded. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function AuditLog({ me, embedded = false }) {
   const { t, lang } = useLang();
   const demo = isDemoLogin();

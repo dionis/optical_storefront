@@ -1,4 +1,6 @@
 // Pruebas de cashModel.js (F5). Se corren con:  node --test src/admin/cashModel.test.mjs
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: cashModel.js, ui/dates.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { closeFigures, depositState, hasFigure, lastMonths, orDash, staleOpenSessions, toCents } from "./cashModel.js";

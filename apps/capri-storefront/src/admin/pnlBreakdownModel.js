@@ -12,6 +12,8 @@
 //
 // Cuándo usarlo: PnlBreakdown.jsx y StoreCosts.jsx (qué abre cada celda). Nada más.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: PnlBreakdown.jsx, StoreCosts.jsx, pnlBreakdownModel.test.mjs
 
 /** Las pestañas del desglose, en el orden de la cascada. */
 export const BREAKDOWN_TABS = ["sales", "gross", "costs", "margin", "result", "breakeven"];

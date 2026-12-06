@@ -9,6 +9,10 @@
 // usando `useLang()` directamente.
 // Ejemplo:  const { t, lang } = useUiLang();
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: i18n/LanguageContext.jsx
+// Lo usan: ui/ActionMenu.jsx, ui/Badge.jsx, ui/Chip.jsx, ui/Delta.jsx, ui/EmptyState.jsx, ui/ErrorState.jsx,
+//          ui/ExportMenu.jsx, ui/FilterBar.jsx y 13 más
 import { useLang } from "../../i18n/LanguageContext.jsx";
 
 const FALLBACK = { lang: "es", t: (k) => k };

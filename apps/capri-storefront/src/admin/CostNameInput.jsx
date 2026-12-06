@@ -6,6 +6,9 @@
 // costos en todas las tiendas»). Elegir uno copia sus datos (categoría, tipo,
 // importe, frecuencia, proveedor…) en la fila nueva; la persona elige la
 // tienda y ajusta lo que difiera.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, i18n/LanguageContext.jsx
+// Lo usan: StoreCosts.jsx, pricing/CostsSection.jsx
 import { useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { money } from "./adminOrders.js";
@@ -45,6 +48,11 @@ export function fieldsFrom(it) {
   };
 }
 
+/**
+ * Componente React `CostNameInput`. Props: value, onChange, onPick, items, storeCode, placeholder, ariaLabel,
+ * className, inputClassName, maxLength, autoFocus. El contexto, los datos y las reglas están en la cabecera de
+ * este archivo.
+ */
 export default function CostNameInput({ value, onChange, onPick, items, storeCode, placeholder, ariaLabel, className = "", inputClassName = "", maxLength = 160, autoFocus = false }) {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);

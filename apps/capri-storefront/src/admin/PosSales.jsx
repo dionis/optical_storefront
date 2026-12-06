@@ -24,6 +24,15 @@
 // en tarjeta móvil de 3 niveles (cliente · saldo · nº/fecha/estado), Badge de estado, Skeleton/ErrorState y useAdminQuery
 // con `fresh`: la lista de ventas NO se sirve de la caché (regla T20, cobrar o anular la cambia al instante). Mismas
 // columnas, mismos filtros, misma exportación y mismas llamadas; sin respuesta se pinta «—», nunca ceros.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `possales` (Ventas de tienda) · grupo Mi trabajo · todos los roles
+// Lee: GET /admin/pos/context, /admin/pos/customers, /admin/pos/sales, /admin/sales-analytics/sales (rutas detectadas en
+//      el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/sales/:id/restore (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, SaleDetailPanel.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js, icons.jsx, posApi.js, ui.jsx,
+//      ui/index.js y 3 más
+// Estilos: sale-date.css, screens.css
+// Lo usan: AdminDashboard.jsx, PendingBalances.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -96,6 +105,10 @@ export function useSaleDetails(sales, { store = "", enabled = true } = {}) {
 /** Lo que la venta tiene pendiente de completar, sin el anticipo (el saldo ya tiene su columna). */
 const pendingOf = (s) => (s.status === "voided" ? [] : (s.missing || []).filter((k) => k !== "deposit"));
 
+/**
+ * Mezcla una fila de la lista de ventas con el detalle ya cargado de esa venta: lo que la lista trae manda y
+ * el detalle completa lo que falta, para que el panel lateral abra sin parpadeo.
+ */
 export function mergeSaleDetails(s, d) {
   const pick = (mine, theirs) => (mine === undefined || mine === null ? theirs ?? null : mine);
   const row = {
@@ -394,7 +407,7 @@ export default function PosSales({ me, params }) {
           id="pos-sales" cols={cols} columns={columns} rows={rows} rowKey="id" totals={totals} totalsLabel={t("adm.tbl.total")}
           defaultSort={{ key: "created_at", dir: "desc" }} loading={q.loading} skeleton refreshing={q.dim} cards emptyText={t("adm.pos.sales.empty")} emptyIcon="receipt"
           onRowClick={(s) => sp.open(s.id)} rowTitle={t("adm.sd.openHint")} activeKey={sp.saleId} rowClass={(s) => (s.status === "voided" ? "muted" : "")}
-          maxHeight="62vh" dense
+          maxHeight="62vh" dense pageSize={25} pageSizes={[25, 50, 100]}
           right={<ExportMenu title={t("adm.tab.possales")} name="ventas-tienda" report={report} />}
         >
           {econVisible && details.status === "loading" && <span className="dt-loading">{t("adm.tbl.completing")}</span>}

@@ -7,6 +7,10 @@
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo, y el estado, los efectos,
 // las validaciones y las llamadas al servidor siguen en PosSale.jsx, que le pasa lo que necesita por props.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, PosCapture.jsx, PosFrameCard.jsx, PosFramePhoto.jsx, PosFrameSearch.jsx, icons.jsx,
+//      pos/posSaleRules.js, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
@@ -16,6 +20,11 @@ import PosCapture from "../PosCapture.jsx";
 import PosFrameCard from "../PosFrameCard.jsx";
 import { FRAME_MODES, OWN_SIZE, STORE_COST_MAX, STORE_PRICE_MAX, ownSizeBad, storeCostBad, storePriceBad } from "./posSaleRules.js";
 
+/**
+ * Componente React `StepFrame`. Props: lines, setLines, frameMode, setFrameMode, ownTried, setOwnTried, store,
+ * m, addFrame, setFrameListOpen, viewFrame, own, setOwn, nameBad, priceBad, costBad, addOwn, onOwnPhoto. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function StepFrame({ lines, setLines, frameMode, setFrameMode, ownTried, setOwnTried, store, m, addFrame, setFrameListOpen, viewFrame, own, setOwn, nameBad, priceBad, costBad, addOwn, onOwnPhoto }) {
   const { t } = useLang();
   return (

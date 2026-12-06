@@ -1,21 +1,26 @@
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Qué es: Estilos del «Desglose del costo» (CostBreakdown.jsx): el botón de la cifra de costo que abre el detalle y su
+           cajón.
+   Lo importan: CostBreakdown.jsx
+*/
 .cb-trigger { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .cb-trigger:focus-visible { outline: 2px solid var(--adm-accent, #4f46e5); outline-offset: 2px; }
 .cb-wrap { position: fixed; inset: 0; z-index: 420; display: flex; justify-content: center; align-items: center; padding: 12px; }
 .cb-backdrop { position: absolute; inset: 0; background: rgba(15, 18, 30, .42); }
-.cb-panel { position: relative; width: min(720px, 100%); max-height: 100%; overflow: auto; background: var(--adm-surface, #fff); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.cb-panel { position: relative; width: min(720px, 100%); max-height: 100%; overflow: auto; background: var(--adm-surface, #fff); border-radius: var(--adm-r-lg, 14px); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
 .cb-head { display: flex; justify-content: space-between; gap: 10px; padding: 14px 16px 6px; position: sticky; top: 0; background: inherit; }
-.cb-head h3 { margin: 0; font-size: 17px; }
+.cb-head h3 { margin: 0; font-size: var(--adm-fs-lg, 16px); }
 .cb-head small { color: var(--adm-muted, #6b7280); }
 .cb-actions { display: flex; gap: 6px; align-items: flex-start; }
 .cb-body { padding: 8px 16px 16px; }
-.cb-table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+.cb-table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: var(--adm-fs-md, 14px); }
 .cb-table caption { text-align: left; font-weight: 700; padding: 6px 0; }
 .cb-table th, .cb-table td { padding: 6px 4px; border-bottom: 1px solid var(--adm-line, #e5e7eb); text-align: left; vertical-align: top; }
 .cb-table .r, .cb-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .cb-table tr.strong td, .cb-table tr.strong th { font-weight: 700; }
 .cb-table tr.undef { background: #fffbeb; }
 .cb-amber { color: #b45309; font-weight: 700; }
-.cb-warn { background: #fffbeb; color: #92400e; padding: 8px 10px; border-radius: 8px; }
+.cb-warn { background: #fffbeb; color: #92400e; padding: 8px 10px; border-radius: var(--adm-r-md, 10px); }
 @media (max-width: 600px) {
   .cb-table:not(.cb-cascade) thead { display: none; }
   .cb-table:not(.cb-cascade) tr { display: block; border-bottom: 1px solid var(--adm-line, #e5e7eb); padding: 4px 0; }
@@ -24,7 +29,7 @@
 }
 @media print { body > *:not(.cb-wrap) { display: none !important; } .cb-backdrop { display: none; } .cb-panel { box-shadow: none; } }
 
-.cb-store { margin: 0 0 8px; font-size: 13px; }
-.cb-skipped { margin-top: 12px; font-size: 13px; }
+.cb-store { margin: 0 0 8px; font-size: var(--adm-fs-sm, 13px); }
+.cb-skipped { margin-top: 12px; font-size: var(--adm-fs-sm, 13px); }
 .cb-skipped summary { cursor: pointer; }
 .cb-skipped ul { margin: 6px 0 0; padding-left: 18px; }

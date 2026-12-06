@@ -52,6 +52,13 @@
 // Exportar: `tableSpecFrom(cols, visibleKeys, rows, totals, { title, totalsLabel, empty })`
 // devuelve el bloque `tables[i]` de ReportDoc con `hidden: true` en las columnas
 // apagadas, y ReportDoc las deja fuera del papel, del Excel y del CSV.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: SortTh.jsx, adminOrders.js, icons.jsx, ui/ErrorState.jsx, useColumns.js, useSortable.js, i18n/LanguageContext.jsx
+// Estilos: tables.css, ui/ui.css
+// Lo usan: AlertRules.jsx, AuditLog.jsx, CashDeposits.jsx, CatalogSync.jsx, MySales.jsx, OfflineRequests.jsx,
+//          OrdersTab.jsx, Patients.jsx y 8 más
+// Regla: Totales y paginación son del cliente salvo cuando la pantalla pasa filas ya paginadas por el servidor; la
+//        exportación usa `tableSpecFrom`, no las filas visibles.
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -193,6 +200,10 @@ export function ColumnPicker({ cols, columns, label }) {
   );
 }
 
+/**
+ * Componente React `DataTable`. Sin props. El contexto, los datos y las reglas están en la cabecera de este
+ * archivo.
+ */
 export default function DataTable({
   id, cols, rows, totals, totalsLabel, rowKey = "id", onRowClick, rowClass, rowTitle, activeKey,
   sort: external, defaultSort, getters, dense = false, sticky = true, maxHeight,

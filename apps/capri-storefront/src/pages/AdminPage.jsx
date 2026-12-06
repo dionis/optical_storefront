@@ -1,6 +1,13 @@
 // Dónde se usa: /admin — envoltorio del panel corporativo: login (fondo navy de marca), gate de primera contraseña y montaje del dashboard.
 // Texto del panel: va aparte del diccionario de la tienda (i18n/adminDict.js). Debe ser
 // el PRIMER import: algunos módulos del panel leen T al evaluarse.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/team/me (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/team/password (toda escritura invalida la caché por prefijo)
+// Usa: AdminDashboard.jsx, adminApi.js, adminAuth.js, adminBoot.js, adminTeam.js, backendFeatures.js,
+//      components/PasswordInput.jsx, config/tenant.js, i18n/LanguageContext.jsx y 1 más
+// Estilos: admin.css, pages/admin-auth.css
+// Lo usan: App.jsx, main.jsx
 import "../i18n/adminDict.js";
 import { TENANT } from "../config/tenant.js";
 import { useState, useEffect } from "react";
@@ -235,6 +242,25 @@ function RestrictedHome({ role, onLogout }) {
   );
 }
 
+// F9: pantalla de espera mientras se comprueba la sesión y lo que soporta el servidor. Antes era un «…» suelto; ahora dice
+// «Cargando…» (lector de pantalla incluido: role="status") y dibuja dos barras de esqueleto (sin cifras ni ceros).
+function WaitCard() {
+  const { t } = useLang();
+  return (
+    <div className="adm-login">
+      <div className="adm-login-card adm-login-wait" role="status" aria-live="polite" aria-busy="true">
+        <span className="adm-login-bar" aria-hidden="true" />
+        <span className="adm-login-bar short" aria-hidden="true" />
+        <p className="muted">{t("adm.ux.loading")}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Componente React `AdminPage`. Sin props. El contexto, los datos y las reglas están en la cabecera de este
+ * archivo.
+ */
 export default function AdminPage() {
   const [session, setSession] = useState(() => getSession());
   // null = comprobando · false = contraseña propia · true = temporal pendiente
@@ -298,7 +324,7 @@ export default function AdminPage() {
   const signOut = () => { if (!signOutToLogin()) { setSession(null); setMe(null); } };
 
   if (!session) return <Login onOk={() => { setMustChange(null); setSession(getSession()); }} />;
-  if (mustChange === null || features === null) return <div className="adm-login"><div className="adm-login-card"><p className="muted">…</p></div></div>;
+  if (mustChange === null || features === null) return <WaitCard />;
   if (mustChange) return <FirstPasswordGate onDone={() => setMustChange(false)} />;
   // `is_admin` ausente = backend anterior a los roles: se comporta como antes.
   // Sin rol activo no hay nada que ver; con rol, el panel muestra solo sus pestañas.

@@ -36,6 +36,13 @@
 // Helpers compartidos con el Ejecutivo, Vendedores y Pedidos web (una sola
 // forma de fila): sellerRowsFromInsights, sellerRowsFromStats, sellerReportCols,
 // sellersReportSpec.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/start-map, /admin/sales-analytics/insights, /admin/sales-analytics/sales, /admin/sellers/stats
+//      (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: HelpTip.jsx, SalesBoard.jsx, StoreOrders.jsx, adminApi.js, adminAuth.js, adminOrders.js, icons.jsx,
+//      sellerShared.jsx, ui.jsx y 3 más
+// Estilos: seller-panel.css
+// Lo usan: Executive.jsx, ExecutiveHub.jsx, Sellers.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";

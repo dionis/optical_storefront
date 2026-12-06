@@ -1,4 +1,6 @@
 // Pruebas de adminF8.js (funciones puras de F8). Ejecutar:  node --test src/admin/adminF8.test.mjs
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminF8.js
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SYNC_STATUSES, ALERT_SEVERITY, LOGBOOK_LEGACY, alertSeverity, diffRows, humanizeCode, logbookView, normSyncStatus, showValue, sortRules, syncPhaseLabel, syncReasonLabel, syncStatusLabel, syncStatusTone, tOr } from "./adminF8.js";

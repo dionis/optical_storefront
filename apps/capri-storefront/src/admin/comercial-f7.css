@@ -1,4 +1,7 @@
 /* F7 «Comercial» — Punto de venta (PosConfig.jsx): campos con etiqueta visible (FormRow) en filas y formularios de alta. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: PosConfig.jsx
+*/
 .pos-cfg-list li { align-items: flex-end; }
 .pos-cfg-code { align-self: center; font-weight: 800; }
 .pos-cfg-f { min-width: 92px; }
@@ -12,8 +15,8 @@
 .pos-cfg-add .pos-check { flex-direction: row; align-items: center; }
 .pos-cfg-add .pos-check input { width: 18px; min-height: 0; }
 .pos-form .ux-field { display: flex; flex-direction: column; gap: 4px; }
-.pos-form .ux-field-label { display: block; font-size: 12px; font-weight: 700; color: var(--adm-muted); }
+.pos-form .ux-field-label { display: block; font-size: var(--adm-fs-xs, 12px); font-weight: 700; color: var(--adm-muted); }
 .pos-form input { min-height: 42px; width: 100%; box-sizing: border-box; }
-.pos-cfg-note { font-size: 12px; margin: 10px 0 8px; }
+.pos-cfg-note { font-size: var(--adm-fs-xs, 12px); margin: 10px 0 8px; }
 .pos .ux-sec + .ux-sec { margin-top: 12px; }
 @media (max-width: 640px) { .pos-cfg-add > .ux-field { flex: 1 1 100%; } }

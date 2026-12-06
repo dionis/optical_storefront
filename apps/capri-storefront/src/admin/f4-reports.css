@@ -1,17 +1,18 @@
 /* f4-reports.css — estilos compartidos de las tres pantallas nuevas de F4 (Antigüedad de cobros,
    Descuentos y anulaciones, Libro de movimientos). Solo layout: los colores salen de ui/tokens.css. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: DiscountsVoids.jsx, Journal.jsx, ReceivablesAging.jsx
+*/
 .f4-root .muted { color: var(--adm-muted); }
-.f4-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 var(--adm-sp-3, 12px); padding: 8px 12px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); background: var(--adm-surface-2, var(--adm-surface)); font-size: 12.5px; }
+.f4-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 var(--adm-sp-3, 12px); padding: 8px 12px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); background: var(--adm-surface-2, var(--adm-surface)); font-size: var(--adm-fs-sm, 13px); }
 .f4-check.bad { border-color: var(--adm-red); }
 .f4-check-line { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; }
-.f4-table td small { display: block; font-size: 11.5px; }
+.f4-table td small { display: block; font-size: var(--adm-fs-xs, 12px); }
 .f4-table td.num, .f4-table th.r { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f4-table tfoot td { border-top: 1px solid var(--adm-ink); font-weight: 700; }
 .f4-more { margin: var(--adm-sp-3, 12px); text-align: center; }
 .f4-ins-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 12px; }
-.f4-ins-total b { font-size: 18px; font-variant-numeric: tabular-nums; }
-.f4-bar { display: block; height: 6px; border-radius: 3px; background: var(--adm-accent); opacity: .55; min-width: 1px; }
-.f4-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--adm-sp-3, 12px); }
+.f4-ins-total b { font-size: var(--adm-fs-xl, 20px); font-variant-numeric: tabular-nums; }
 .f4-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--adm-sp-3, 12px); }
 @media (max-width: 720px) {
   .f4-table td.num { white-space: normal; }

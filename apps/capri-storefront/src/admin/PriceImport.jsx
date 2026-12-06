@@ -2,6 +2,10 @@
 // dueño (pestaña Precios, guardada solo en su navegador) en precio base real de
 // la web y de todas las tiendas. Primero muestra el plan; aplicar es otro paso.
 // Backend: POST /admin/store-pricing/import (lib/price-import.ts).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/store-pricing/import (toda escritura invalida la caché por prefijo)
+// Usa: adminOrders.js, adminStores.js, icons.jsx, priceStore.js, components/Feedback.jsx, i18n/LanguageContext.jsx
+// Lo usan: Stores.jsx, pricing/RulesView.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -12,6 +16,10 @@ import Icon from "./icons.jsx";
 
 const hasAny = (o) => o && ["frames", "cases", "lens", "materials", "treatments", "usage"].some((k) => o[k] && Object.keys(o[k]).length);
 
+/**
+ * Componente React `PriceImport`. Sin props. El contexto, los datos y las reglas están en la cabecera de este
+ * archivo.
+ */
 export default function PriceImport() {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

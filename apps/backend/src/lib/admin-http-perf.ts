@@ -1,3 +1,10 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: medición y adelgazado de las respuestas de /admin (T20), sin dependencias nuevas. `serverTiming` pone la cabecera Server-Timing en
+ *   cada respuesta de /admin (visible en la pestaña Red del navegador y, por Timing-Allow-Origin, en performance); `jsonCompression`
+ *   comprime con gzip o brotli (node:zlib) las respuestas JSON de GET de 1 KB o más.
+ * Se monta en api/middlewares.ts. No cambia el contenido de ninguna respuesta. Prueba: tests/admin-http-perf.test.ts.
+ */
 import { brotliCompress, constants as zc, gzip } from "node:zlib";
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 

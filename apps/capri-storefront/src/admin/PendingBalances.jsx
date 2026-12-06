@@ -29,6 +29,15 @@
 //     overdue  "1" | true → solo con más de 7 días de atraso; un número → más de esos días
 //     stage    "delivered" | "undelivered" → por si la venta ya se entregó (las filas `limited` no lo saben y no se filtran)
 //     seller   código de vendedor (va al servidor cuando el rol puede filtrar por vendedor; el vendedor solo ve lo suyo)
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `pendingbalances` (Cobros pendientes) · grupo Mi trabajo · todos los roles
+// Lee: GET /admin/pos/context, /admin/pos/sales (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/pos/sales/:id/payments (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, PosSales.jsx, StoreFilter.jsx, adminOrders.js, icons.jsx, lateness.js, posApi.js, ui.jsx,
+//      ui/dates.js y 4 más
+// Estilos: roles.css, screens.css
+// Lo usan: AdminDashboard.jsx, MySales.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -105,6 +114,10 @@ export function pendingFilters(params) {
   return { q, overdue, stage, seller };
 }
 
+/**
+ * Pantalla de pestaña `pendingbalances` (Cobros pendientes). Props: me, openSale, embedded, params. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function PendingBalances({ me, openSale, embedded = false, params }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();

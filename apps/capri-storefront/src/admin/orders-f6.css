@@ -1,11 +1,14 @@
 /* orders-f6.css — Pedidos (OrdersTab.jsx), F6. Solo lo que la pantalla necesita encima de ui/ y DataTable. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: OrdersTab.jsx
+*/
 .ord-f6 .ord-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--adm-sp-3, 12px); align-items: end; padding: var(--adm-sp-3, 12px); margin-bottom: var(--adm-sp-3, 12px); }
 .ord-f6 .ord-filters .adm-find { width: 100%; display: flex; }
 .ord-f6 .ord-filters .adm-find input { flex: 1; min-width: 0; }
 .ord-f6 .ord-filter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ord-f6 .ord-scope { display: inline-flex; align-items: center; gap: 6px; font-size: var(--adm-fs-sm, 13px); }
 .ord-f6 .ord-alldates { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--adm-fs-sm, 13px); }
-.ord-f6 .ord-seller-chip { margin-left: 6px; font-size: 10.5px; }
+.ord-f6 .ord-seller-chip { margin-left: 6px; font-size: var(--adm-fs-xs, 12px); }
 .ord-f6 .ord-deliv { display: inline-flex; align-items: center; gap: 5px; }
 .ord-f6 .adm-pager { padding: 10px 14px; }
 .ord-drawer-badge { margin: 0 0 12px; }

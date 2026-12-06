@@ -5,6 +5,8 @@
 // saldo). La fecha es LOCAL de quien mira — la óptica — por eso se arma con
 // `T00:00:00` sin zona: un "2026-10-20" prometido se cumple a las 00:00 de ese
 // día en el reloj de la tienda, no en UTC.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: PendingBalances.jsx, StoreOrders.jsx
 const DAY = 86400000;
 
 /** Medianoche local de hoy (o de `now`) en milisegundos. */

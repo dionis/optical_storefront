@@ -14,17 +14,27 @@
 // Precios y promociones son los de hoy. La venta guarda cuándo se registró de
 // verdad y quién. El servidor vuelve a comprobar todo (lib/sale-date.ts: nunca
 // futuro; hasta 366 días o lo que el dueño fije por rol).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, storeHours.js, i18n/LanguageContext.jsx
+// Estilos: sale-date.css
+// Lo usan: PosSale.jsx, pos/StepPayment.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { localClock } from "./storeHours.js";
 import "./sale-date.css";
 
+/**
+ * Estado inicial de la tarjeta «Fecha de la venta» (cerrada, sin fecha ni hora, el dinero se cuenta en la
+ * fecha de la venta, no entregada).
+ */
 export const EMPTY_SOLD_ON = { open: false, date: "", time: "", note: "", moneyOn: "sale", delivered: false, deliveredTouched: false };
 /** Más atrás que esto, se da por entregada (se puede quitar). */
 export const DELIVERED_AFTER_DAYS = 30;
 const daysBack = (ymd, today) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${ymd}T12:00:00Z`)) / 86400000);
+/** Largo máximo de la nota que explica por qué la venta lleva otra fecha. */
 export const SOLD_ON_NOTE_MAX = 200;
 const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+/** Fecha de hoy (YYYY-MM-DD) en la zona horaria de la tienda, no la del navegador. */
 export const todayIn = (timeZone, now = new Date()) => localClock(now, timeZone).ymd;
 
 /** Lo que impide registrar con esa fecha (clave del diccionario), o null. Misma regla que el servidor. */
@@ -47,6 +57,10 @@ export const soldOnBody = (v, today) =>
     ? { date: v.date, time: v.time || null, note: (v.note || "").trim() || null, money_on: v.moneyOn === "today" ? "today" : "sale", delivered: v.delivered === true }
     : null;
 
+/**
+ * Componente React `SaleDateCard`. Props: value, onChange, timeZone, maxDays, disabled, balance. El contexto,
+ * los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function SaleDateCard({ value, onChange, timeZone, maxDays = 366, disabled = false, balance = 0 }) {
   const { t, lang } = useLang();
   const today = todayIn(timeZone);

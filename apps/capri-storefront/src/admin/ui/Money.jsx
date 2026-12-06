@@ -17,6 +17,10 @@
 //   <Money v={null} />                           —
 //   <Money v={sales} dim={refreshing} />         atenuado mientras llega el dato nuevo
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/format.js, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { fmtMoney, fmtMoneyCents, isNum } from "./format.js";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";

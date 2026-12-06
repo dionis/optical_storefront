@@ -3,6 +3,8 @@
 // de mes y de año, años bisiestos y los dos cambios de horario de 2026.
 // Texas (America/Chicago) va a UTC−6 en invierno (CST) y UTC−5 en verano (CDT):
 // la medianoche UTC cae a las 18:00 de invierno y a las 19:00 de verano.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/dates.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {

@@ -1,4 +1,6 @@
 // Pruebas de ui/waterfallModel.js. Se corren con:  node --test src/admin/ui/waterfallModel.test.mjs
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/waterfallModel.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cascadeRows, fmtAcc, selfCheck, ruleKeys, CASCADE_ORDER, WF_NAME } from "./waterfallModel.js";

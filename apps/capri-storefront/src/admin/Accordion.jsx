@@ -7,6 +7,10 @@
 // <Accordion id="ventas" icon="sales" title="Ventas del período"
 //   summary={[{ label: "ventas", value: 27 }, { label: "total", value: "$4,320", strong: true }, { label: "vs. ayer", value: "+12%", tone: "good" }]}
 //   defaultOpen right={<ExportMenu …/>}>…</Accordion>
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx
+// Estilos: accordion.css
+// Lo usan: ExecutiveCosts.jsx, Patients.jsx
 import { useEffect, useState } from "react";
 import Icon from "./icons.jsx";
 import "./accordion.css";
@@ -29,6 +33,11 @@ export function SummaryPills({ items = [], className = "" }) {
   );
 }
 
+/**
+ * Componente React `Accordion`. Props: id, icon, title, subtitle, summary, badge, right, defaultOpen, open:
+ * controlled, onToggle, className, bodyClassName, children. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function Accordion({ id, icon, title, subtitle, summary = [], badge, right, defaultOpen = false, open: controlled, onToggle, className = "", bodyClassName = "", children }) {
   const [open, setOpen] = useState(() => (controlled ?? readOpen(id, defaultOpen)));
   useEffect(() => { if (controlled !== undefined) setOpen(controlled); }, [controlled]);

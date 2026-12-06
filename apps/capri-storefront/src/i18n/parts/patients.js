@@ -1,5 +1,13 @@
 // «Pacientes» (7-nov-2026, docs/PATIENTS.md): lista con totales y ficha de cada
 // paciente en acordeones. Español primero; inglés con las mismas claves.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 84 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pt.* (82), adm.tab.* (1), adm.audit.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: Patients.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.patients": "Pacientes",
@@ -23,7 +31,6 @@ export default {
     "adm.pt.examDueHint": "Su última receta tiene 12 meses o más: toca llamarlo para el examen anual.",
     "adm.pt.noneExam": "Nadie con el examen vencido en esta selección.",
     "adm.pt.agg": "{n} pacientes con compras · {total} en total · ticket promedio {avg}",
-    "adm.pt.rowNums": "compras: {n} · prom. {avg}",
     "adm.pt.never": "sin compras",
     "adm.pt.noName": "Sin nombre",
     "adm.pt.noMatch": "Nadie coincide con esa búsqueda.",
@@ -110,7 +117,6 @@ export default {
     "adm.pt.examDueHint": "Their last prescription is 12 months old or more: time to call them for the yearly exam.",
     "adm.pt.noneExam": "Nobody with an overdue exam in this selection.",
     "adm.pt.agg": "{n} patients with purchases · {total} in total · average ticket {avg}",
-    "adm.pt.rowNums": "purchases: {n} · avg. {avg}",
     "adm.pt.never": "no purchases",
     "adm.pt.noName": "No name",
     "adm.pt.noMatch": "Nobody matches that search.",

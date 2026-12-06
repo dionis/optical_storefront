@@ -1,3 +1,13 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: reglas puras (sin contenedor ni base de datos) de las solicitudes dejadas con el servidor inalcanzable (T14b; contrato
+ *   CONTRATO-T14-pedido-sin-conexion.md). Una solicitud NO es un pedido ni una venta: nada aquí cobra, valora o convierte; el personal
+ *   contacta al cliente y vende por el flujo normal.
+ * Rutas: POST /store/offline-requests (entrada pública idempotente) y /admin/offline-requests (lista, detalle, cambio de estado;
+ *   pestaña `offreq`). Estados en OFFLINE_STATUSES; `planStatusChange` valida el cambio; `offlineAccessFor` decide quién ve qué: dueño y superadmin ven todo con la receta; supervisor y encargado ven lista y detalle SIN receta y pueden cambiar el estado (son quienes llaman al cliente); el vendedor es rechazado (`forbidden_role`).
+ * Dato de salud: `lens_selection` puede traer la receta; se guarda tal cual, nunca se registra en logs ni sale en la lista; el detalle
+ *   la devuelve solo a dueño y superadmin. Módulo: modules/offline-request. Prueba: tests/offline-request.test.ts.
+ */
 import { z } from "zod";
 
 /**

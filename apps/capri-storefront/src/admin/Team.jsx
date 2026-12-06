@@ -9,6 +9,19 @@
 //     sesiones) y cada llamada a adminTeam.js con su mismo cuerpo. Rol y tiendas se siguen guardando al elegir (sin botón nuevo ni confirmación
 //     nueva). Las contraseñas temporales siguen siendo campos de texto como antes (diseño previo: la persona la recibe del dueño), nunca se
 //     precargan ni se muestran. docs-panel/ADMINISTRACION.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `team` (Equipo) · grupo Administración · dueño y superadmin
+// Lee: GET /admin/establishments, /admin/pos/terminals, /admin/sellers, /admin/team (rutas detectadas en el código; las
+//      de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/team/:id, DELETE /admin/team/:id/sessions, POST /admin/team, POST /admin/team/:id/owner, POST
+//          /admin/team/:id/password, POST /admin/team/:id/role, POST /admin/team/:id/status, POST /admin/team/:id/stores
+//          (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, StaffAvatar.jsx, StaffProfile.jsx, adminAuth.js, adminOrders.js, adminSellers.js, adminStores.js,
+//      adminTeam.js, finance/useDefaultCommission.js y 8 más
+// Estilos: admin-f8.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Reglas de roles intactas: canEditRole, canRemove, canMakeOwner y grantable (solo el dueño concede superadmin).
+//        Eliminar, desactivar y cerrar sesiones piden confirmación.
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -26,7 +39,7 @@ import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, typedEmail } from "../data/fieldRules.js";
 import PasswordInput from "../components/PasswordInput.jsx";
 import DataTable from "./DataTable.jsx";
-import { ActionMenu, Badge, Drawer, FormRow, PageHeader, Section } from "./ui/index.js";
+import { ActionMenu, Badge, Drawer, ErrorState, FormRow, PageHeader, Section } from "./ui/index.js";
 import "./admin-f8.css";
 
 const isAdminRole = (role) => role === "owner" || role === "superadmin";
@@ -416,7 +429,7 @@ export default function Team() {
         actions={<button type="button" className="ux-btn primary" disabled={demo} onClick={() => setDrawer("new")}><Icon name="plus" size={14} /> {t("adm.f8.team.add")}</button>}
       />
       {demo && <div className="adm-demo-banner">{t("adm.team.demoNote")}</div>}
-      {state === "error" && <div className="adm-demo-banner">{t("adm.err.team.loadFailed")}</div>}
+      {state === "error" && <ErrorState title={t("adm.err.team.loadFailed")} onRetry={load} />}
 
       <Section title={t("adm.team.listTitle", { n: team.length })} icon="user" flush>
         <DataTable

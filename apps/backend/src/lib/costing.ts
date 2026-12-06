@@ -1,3 +1,16 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: la hoja de costos de cada pedido (reglas del dueño + comisión del vendedor + costo manual) y su resumen por período. Reglas de costo
+ *   (`CostRule`) por tipo: armazón, lente, tratamiento, laboratorio, empaque, % del pedido, etc.; la comisión del vendedor y la de cobro
+ *   tienen claves reservadas (SELLER_COMMISSION_KEY, PAYMENT_FEE_KEY) y nunca son reglas; la meta de ganancia (PROFIT_TARGET_KEY, 30 %
+ *   por defecto) es una regla especial que da el precio sugerido.
+ * Orden del módulo: tipos y etiquetas → catálogo (marcas y lentes que las reglas pueden casar) → reglas por defecto y validación →
+ *   matemática pura (`computeCostSheet`, resumen) → ayudantes de contenedor (cargar reglas, guardar lote, hoja de un pedido) →
+ *   origen de cada línea (T18: desglose auditable).
+ * Reglas: `computeCostSheet` es pura; el costo manual del dueño (`order.metadata.cost_sheet`) REEMPLAZA los materiales calculados; el
+ *   armazón solo cuenta como costo en una tienda si su interruptor lo permite; el antirreflejo y el fotocromático salen de Tratamientos.
+ * Pantallas: «Rentabilidad» (Costs.jsx), ficha del pedido, «Productos y precios → Reglas». Rutas: /admin/costing/*, /admin/finance/rules/import.
+ */
 import type { IOrderModuleService, Logger, MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";

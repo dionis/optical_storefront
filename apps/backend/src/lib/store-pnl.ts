@@ -1,3 +1,11 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: el resultado mensual de cada tienda (HU-96), las comisiones de vendedores (HU-34) y la liquidación con tiendas de familia, socios o
+ *   consignación (HU-33). Solo ventas de caja; la web tiene sus hojas de costos en Rentabilidad.
+ * Reglas: ventas netas = totales de sale_fact menos impuesto; el resultado sigue la cascada única (finance-waterfall.ts) y su cuenta
+ *   debe cuadrar con el Estado mensual (store-month-statement.ts) y con /admin/finance/reconcile, al centavo.
+ * Pantalla: «Resultado por tienda» (StoreCosts.jsx; GET /admin/store-costs/pnl). Prueba: tests/accounting-reconciliation.test.ts.
+ */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { bucketSum, entityWaterfall, loadLedger, percentRulesCents, type LoadedLedger } from "./financial-statement";
 import { frameCostsLoaded } from "./frame-cost";

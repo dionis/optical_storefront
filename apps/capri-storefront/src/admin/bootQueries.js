@@ -3,14 +3,19 @@
 // sitio: la pantalla y el arranque piden EXACTAMENTE la misma URL (misma clave de
 // caché), así lo que el arranque pide por adelantado es lo que la pantalla luego
 // encuentra ya hecho (o en vuelo). Sin imports pesados: se carga en el primer trozo.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: periodStore.js
+// Lo usan: ExecutiveHub.jsx, StoreOrders.jsx, adminBoot.js
 import { ymd } from "./periodStore.js";
 
 /** Tamaño de página de la lista de ventas (el de useStoreSales). */
 export const PAGE_LIMIT = 200;
+/** Mueve un día YYYY-MM-DD n días (negativo = atrás). */
 export const shiftDay = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return ymd(d); };
 
 /** TTL de lo que cambia con el trabajo (ventas, pedidos, caja, insights) y de lo de referencia. */
 export const WORK_TTL = 30_000;
+/** Tiempo (ms) que se reutilizan los datos de referencia (tiendas, métodos de pago) antes de pedirlos de nuevo. */
 export const REFERENCE_TTL = 300_000;
 
 /** Lo que pide el Ejecutivo para un rango y una tienda: insights y, si no es la web, caja. */

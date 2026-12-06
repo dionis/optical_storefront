@@ -6,11 +6,18 @@
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo, y el estado, los efectos,
 // las validaciones y las llamadas al servidor siguen en PosSale.jsx, que le pasa lo que necesita por props.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: PosFramePhoto.jsx, pos/LensPicker.jsx, pos/posSaleRules.js, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import PosFramePhoto from "../PosFramePhoto.jsx";
 import { LensPicker, LensPresets } from "./LensPicker.jsx";
 import { isMulti, num } from "./posSaleRules.js";
 
+/**
+ * Componente React `StepLenses`. Props: lines, setLines, catalog, rxNew, noRx, pendingRx. El contexto, los
+ * datos y las reglas están en la cabecera de este archivo.
+ */
 export default function StepLenses({ lines, setLines, catalog, rxNew, noRx, pendingRx }) {
   const { t } = useLang();
   return (

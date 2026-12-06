@@ -28,6 +28,19 @@
 // centavo. Se abre desde las cinco tarjetas (Ingreso neto, Ganancia bruta, Margen de contribución, Resultado, Punto de
 // equilibrio), desde CADA celda de la tabla (la de una tienda abre el desglose de esa tienda; la del total, el de lo
 // que se ve) y desde «Ver el desglose de…». Qué pestaña abre cada fila lo decide `tabOfRow` (pnlBreakdownModel.js).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `storecosts` (Resultado por tienda) · grupo Tiendas · dueño y superadmin; cualquier rol con
+//           privilegio costs.view o costs.manage
+// Lee: GET /admin/pos/context, /admin/store-costs, /admin/store-costs/pnl (rutas detectadas en el código; las de lectura
+//      pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/store-costs/:id, POST /admin/store-costs, POST /admin/store-costs/:id (toda escritura invalida
+//          la caché por prefijo)
+// Usa: CostBreakdown.jsx, CostNameInput.jsx, DataTable.jsx, GlobalFilterBar.jsx, PnlBreakdown.jsx, Reconcile.jsx,
+//      SortTh.jsx, StoreFilter.jsx, adminApi.js y 10 más
+// Estilos: pnl-breakdown.css, screens.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Resultado por tienda con la cascada única; reserva para devoluciones 3 % como regla de porcentaje del dueño (no
+//        es una partida manual).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -64,6 +77,10 @@ const fileToDataUrl = (file) => new Promise((resolve, reject) => { const r = new
 /** Último día del mes «YYYY-MM» (para el desglose del costo del mes). */
 const monthEnd = (ym) => { const [y, mo] = String(ym).split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, "0")}`; };
 
+/**
+ * Pantalla de pestaña `storecosts` (Resultado por tienda). Props: me, go. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function StoreCosts({ me, go = null }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

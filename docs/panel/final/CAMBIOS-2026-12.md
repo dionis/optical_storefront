@@ -1,0 +1,80 @@
+# Qué cambió en el panel (programa «Panel de premio», 5 a 6-dic-2026)
+
+Resumen por fase. El detalle de cada lote está en `../docs-panel/*.md`; aquí van el resumen y las cifras de cierre (F9 y FD).
+
+## F1 · Auditoría (solo lectura)
+Inventario de las 35 pestañas, hallazgos de UX por pantalla, sistema de diseño propuesto, mapa contable (qué lleva el sistema y qué no) y plan de lotes. Documentos en `../` (`INVENTARIO`, `HALLAZGOS-UX`, `MAPA-CONTABLE`, `PLAN-DE-LOTES`, `CODIGO`).
+
+## F2 · Cimientos
+Carpeta `src/admin/ui/`: tokens (`tokens.css`), formato de dinero/porcentaje/fecha (`format.js`, `dates.js`), caché con dato anterior atenuado (`useAdminQuery` sobre `adminCache`), cifras (`Money`, `Pct`, `Delta`, `KpiCard`/`KpiRow`), estructura (`PageHeader`, `Section`, `Tabs`, `FormRow`), estados (`Badge`, `Chip`, `EmptyState`, `Skeleton`, `ErrorState`), superposiciones (`Drawer`, `Modal`, `ExportMenu`, `FilterBar`) y `DataTable` ampliado. Página de pruebas en `harness/ui.html`. Detalle: `../docs-panel/UI.md`.
+
+## F3 · Resumen del dueño y carcasa
+Una sola tienda y un solo buscador en la barra fija; periodo siempre visible; filtros del celular en un cajón; menú lateral que parte los nombres en dos líneas; resumen de bienvenida una vez al día. Ejecutivo, Estado de tienda, Panel de ventas y Cuadre migrados (5 KPIs + «Ver más»). Detalle: `../docs-panel/SHELL.md`.
+
+## F4 · Finanzas por tienda (dinero)
+Una cascada única (T18/T19/T21) en Estado de cuenta, Resultado por tienda, Rentabilidad y Ejecutivo. **Única diferencia de cifras autorizada:** la reserva para devoluciones (3 %) ahora resta: en el mes 2026-11 el margen de contribución pasa de 15,700.67 a 15,007.37 y el resultado de 6,618.06 a 5,924.76 (−693.30). Rentabilidad: «Ingreso neto» dejó de salir en $0.00. Informes nuevos: Antigüedad de cobros, Descuentos y anulaciones, Libro diario. Detalle: `../docs-panel/FINANZAS.md` y `CONTABILIDAD.md`.
+
+## FC · Contabilidad sin decisión del dueño
+Cuadre (`GET /admin/finance/reconcile`), antigüedad de cuentas por cobrar, punto de equilibrio unificado (`breakEvenCents`), fechas en la zona de la tienda (una venta de las 19:00 ya no cambia de día), depósitos de efectivo por sesión de caja, descuentos y anulaciones por vendedor, libro diario con las cuentas 4100 a 7900.
+
+## F5 · Caja y cobros diarios
+Fila-tarjeta móvil de tres niveles, totales al pie, «Cobrar» siempre visible, distinción entre 0 y sin datos. Detalle: `../docs-panel/CAJA.md`.
+
+## F6 · Venta y pedidos
+`PosSale` dividido en pasos **sin cambiar la lógica** (prueba: el guion de cuatro ventas graba las mismas peticiones antes y después). Pedidos con el filtro global; «Sin cambios disponibles» repetido: 69 → 0. Detalle: `../docs-panel/VENTA-Y-PEDIDOS.md`.
+
+## F7 · Comercial
+Productos y precios por sub-vista cargada a demanda; Promociones con vista previa del efecto; Vendedores con tarjeta compacta (≈ 40 % más baja); Referidos con `Drawer`; Punto de venta con etiquetas visibles. Prueba: guion de precios y costos con las mismas escrituras. Detalle: `../docs-panel/COMERCIAL.md`.
+
+## F8 · Administración
+Patrón común de configuración (`PageHeader`, `Section`, `FormRow`, `SaveButton`); Bitácora = Auditoría + Registro de operaciones; permisos y rutas intactos (16 escrituras idénticas byte a byte). Detalle: `../docs-panel/ADMINISTRACION.md`.
+
+## F9 · Pulido global (este cierre)
+
+Solo presentación y limpieza segura. Ninguna cifra, permiso ni escritura cambió.
+
+| Qué | Cifra |
+|---|---|
+| Tamaños de letra llevados a la escala (12/13/14/16/20/28) | 964 declaraciones `font-size` y 113 atajos `font:`; etiquetas de las gráficas SVG a 12 px; `<small>` ya no baja de 12 px |
+| Radios llevados a la escala (6/10/14) | 227 |
+| Colores de texto (verde/rojo/ámbar crudos → variantes `-dark` con contraste AA) | 59 declaraciones + 5 tokens ajustados (`--adm-faint`, `--adm-amber-dark`, `--adm-chart-axis`, `--adm-green-dark`, título lateral) + colores de etapa de pedidos y etiqueta VIP |
+| Movimiento reducido | Una regla global (`f9-pulido.css`); se descubrió y corrigió que en celular y tableta `html.adm-lite *` (60 ms) la anulaba: elementos con animación > 20 ms con la preferencia activada: 420 → 0 |
+| Foco visible | Botones-enlace de `all: unset` y campos: 34 controles sin anillo → 0 |
+| Objetivos táctiles en celular | Mínimo 40 px; casillas de 24 px; zona de toque invisible de 40 px en enlaces dentro de tablas. Dueño a 390 px: 257 → 6 incumplimientos (casillas de 24 px); supervisor, encargado y vendedor: 0 |
+| Textos de menos de 12 px | Dueño a 390 px: 888 → 0 (incluido el «?» de las ayudas, ahora de 12 px en un círculo de 18). Cuatro roles, 390 y 1440 px, claro y oscuro: 0 |
+| Contraste AA en oscuro y con color de tienda | Dueño, oscuro, 1440 px: 93 → 4 textos bajo AA (todos son excepciones de colores que elige el dueño); vendedor, claro: 289 → 19. Tokens nuevos `--adm-red-fill`, `--adm-accent-ink` en claro; chips y encabezados con `--adm-navy-fill`; botón primario con `--st-ink` |
+| Aviso que no cabía en el celular | El aviso «La venta se registrará con 5 dato(s) pendiente(s)» (`.dlg`, compartido con la tienda) medía más que un celular de 844 px y sus botones quedaban fuera de la pantalla sin forma de desplazarse. Con el panel en pantalla (`body:has(.adm-shell)`) ahora se limita al alto visible y se desplaza por dentro; la tienda pública no cambia. Lo descubrió el guion F6 a 390 px después de subir los tamaños de letra a la escala |
+| Alturas excesivas en celular | Libro diario muestra 50 filas (antes 200); Costos con «ver más» de 25 en 25; Ventas de tienda en páginas de 25 |
+| Pantallas fuera del sistema | «Mi perfil»: alineada solo con CSS (campos, foco, deshabilitado, foto) |
+| Estados | Pantalla de espera del acceso (`WaitCard`, `role="status"`); Caja, Punto de venta, Tiendas, Equipo, Promociones, Referidos, Mi perfil y Estado de cuenta: el aviso suelto pasó a `ErrorState` con «Reintentar»; sin pantalla en blanco ni «Cargando…» eterno |
+
+### Lo que se borró y cómo se demostró que estaba muerto
+- **CSS sin referencia: ~478 reglas y 33 listas de selectores.** Detección con clases escritas, concatenadas, plantillas `t-${x}` y sufijos tras `${}`. Una primera pasada borró clases dinámicas (`adm-team-form`, `exec-grid`, `pm-pill`, `pt-tier`); la huella de estilos calculados de todas las pestañas lo detectó, se restauró y se repitió con la detección corregida. **Prueba final:** huella de estilos antes/después, diferencias de CSS = 0 en todas las pestañas. CSS total: 976,308 → 959,442 bytes.
+- **`realAnalytics.js`**: ningún archivo lo importaba (ni estático ni dinámico); sus menciones en comentarios se corrigieron.
+- **204 claves de i18n** (es y en): sin referencia literal, sin prefijo dinámico posible; `check-i18n` verde (9,024 claves × 2).
+- **No se borró:** `ClinicalHistoryCard.jsx` y `clinical-history.css` (nunca conectados; decisión del dueño), `TryOn.disabled.jsx`, las 1287 claves con posible construcción dinámica ni los 102 `!important`.
+
+### Arranque (cierre eager de `AdminPage`, build de producción)
+Ver la tabla en `ARQUITECTURA.md` §7: JS eager 1238 → 1239 KB crudo, 282 → 282 KB gzip; JS total 4490 → 4472 KB; CSS 976,308 → 959,442 bytes; `catalog-data` se queda en el arranque (entra por la tienda pública).
+
+### Barrido final (después del último cambio de F9)
+Build de producción final, API simulada, **las 35 pestañas** con los cuatro roles (dueño, supervisor, encargado, vendedor) a 390 y 1440 px, en claro y oscuro (y el dueño en inglés): 0 pantallas con desborde horizontal, 0 pantallas de error, 0 claves sin traducir, 0 textos de menos de 12 px, 0 controles sin anillo de foco, 0 animaciones largas con movimiento reducido. Contraste y objetivos táctiles: ver la tabla.
+
+| Rol · ancho | Textos bajo AA (claro / oscuro) | Objetivos táctiles < 40 px (claro / oscuro) |
+|---|---|---|
+| Dueño · 390 | 4 / 4 | 6 / 6 |
+| Dueño · 1440 | 4 / 4 | 0 / 0 |
+| Supervisor · 390 y 1440 | 2 / 2 | 0 / 0 |
+| Encargado · 390 y 1440 | 2 / 2 | 0 / 0 |
+| Vendedor · 390 | 1 / 1 | 0 / 0 |
+| Vendedor · 1440 | 19 / 11 | 0 / 0 |
+
+(El conteo del vendedor repite el mismo texto en cada pestaña que lo lleva a su pantalla de inicio; son los textos sobre el color de su tienda. Todos los restantes son las excepciones de `PENDIENTES.md`.) Antes de F9 (dueño, 390 px): 888 textos pequeños, 85 bajo AA, 257 objetivos táctiles y 33 controles sin foco.
+
+## FD · Documentación
+- **Cabecera «Mapa del módulo»** en los 366 archivos de `src/admin/**`, `src/pages/AdminPage.jsx` e `src/i18n/parts/*`: qué es, pantalla y función, rutas que lee y escribe (sacadas del código), reglas del negocio y su origen, módulos relacionados. Las cabeceras viejas que mencionaban código ya retirado se actualizaron (`realAnalytics`, `AdminDashboard`).
+- **JSDoc** en 347 funciones exportadas que no lo tenían.
+- **Servidor:** bloque «Guía en español» en 18 módulos de `src/lib/*.ts`.
+- **Prueba de que solo son comentarios:** se quitan los comentarios con esbuild (`minify`, sin `legalComments`) y se compara cada archivo antes/después: panel **367 de 367 idénticos**, servidor **193 de 193 idénticos** (18 con texto distinto). Build final igual en tamaño y contenido al de F9 salvo hashes de nombre y `build_id`. CRLF intacto (41 archivos con CRLF, ninguno mezclado).
+- Dos tropiezos que las pruebas detectaron y se corrigieron (solo comentarios): una prueba del servidor (`web-photo-guard`) lee el texto de los módulos y falló porque una cabecera nombraba `web-photo-rule`; `check-i18n` falló porque un comentario de ejemplo se leyó como una familia dinámica vacía.
+- Esta carpeta (`docs-final/`).

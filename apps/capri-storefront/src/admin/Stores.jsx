@@ -2,6 +2,14 @@
 // (Op1, Op2, Op3…), cada una con su canal de venta. Backend: /admin/establishments.
 // Una de ellas puede ser LA TIENDA ONLINE (Tipo «Tienda online»): la web vende
 // a sus precios y los pedidos de la web son sus ventas (backend lib/online-store.ts).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `stores` (Tiendas) · grupo Tiendas · dueño y superadmin
+// Lee: GET /admin/establishments (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/establishments, POST /admin/establishments/:id (toda escritura invalida la caché por prefijo)
+// Usa: AddressInput.jsx, HelpTip.jsx, PriceImport.jsx, StoreAssortment.jsx, StoreHoursEditor.jsx, StorePricing.jsx,
+//      StoreTerminals.jsx, WebShowcaseCard.jsx, WebStoreCard.jsx y 10 más
+// Estilos: store-hours.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -22,6 +30,7 @@ import StoreHoursEditor from "./StoreHoursEditor.jsx";
 import { hoursStatus, weekLine, WEEKDAYS } from "./storeHours.js";
 import "./store-hours.css";
 import FieldError from "../components/FieldError.jsx";
+import { ErrorState } from "./ui/index.js"; // F9: error con «Reintentar» (antes un aviso suelto)
 import { LIMITS, phoneProblem, typedPhone } from "../data/fieldRules.js";
 
 const EMPTY = { name: "", address: "", phone: "" };
@@ -141,7 +150,7 @@ export default function Stores({ go = null }) {
       <div className="adm-head-row"><h2>{t("adm.stores.title")}</h2></div>
       <p className="adm-sub" style={{ marginTop: -8 }}>{t("adm.stores.intro")}</p>
       {demo && <div className="adm-demo-banner">{t("adm.stores.demoNote")}</div>}
-      {state === "error" && <div className="adm-demo-banner">{t("adm.err.stores.loadFailed")}</div>}
+      {state === "error" && <ErrorState title={t("adm.err.stores.loadFailed")} onRetry={load} />}
 
       <form className="adm-card" onSubmit={create}>
         <h3><Icon name="plus" size={16} />{t("adm.stores.newTitle")}</h3>

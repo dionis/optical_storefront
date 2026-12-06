@@ -8,6 +8,9 @@
 //   · LensPicker                    los selectores, con las mismas reglas que el asistente web.
 // Todos los importes los da el servidor (POST /admin/pos/quote); aquí solo se elige.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, icons.jsx, pos/posSaleRules.js, data/lensCatalog.js, data/lensPricing.js, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx, pos/StepLenses.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { defaultFinishFor } from "../../data/lensCatalog.js";
 import { FRAME_ONLY, PHOTO_COLORS, arGroupFor } from "../../data/lensPricing.js";
@@ -46,6 +49,10 @@ export function lensPresets(catalog, rxForm) {
   return list.filter(Boolean);
 }
 
+/**
+ * Componente React `LensPresets`. Props: line, onChange, catalog, rxForm. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export function LensPresets({ line, onChange, catalog, rxForm }) {
   const { t } = useLang();
   const presets = lensPresets(catalog, rxForm);

@@ -1,5 +1,13 @@
 // Fecha retroactiva al registrar una venta (SaleDateCard.jsx, PosSale.jsx,
 // SaleDetailPanel.jsx, PosSales.jsx; backend lib/sale-date.ts). Dueño, 18-nov-2026.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 59 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sdt.* (53), adm.err.* (5), adm.audit.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: SaleDateCard.jsx, PosSale.jsx, SaleDetailPanel.jsx, PosSales.jsx, PosConfig.jsx, pos/StepDone.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.sdt.title": "Fecha de la venta",
@@ -41,7 +49,6 @@ export default {
     "adm.sdt.notePh": "p. ej. sistema caído, venta anotada en papel",
     "adm.sdt.willBe": "La venta quedará con fecha {date}, {time}.",
     "adm.sdt.what1": "Cuenta ese día en informes, resultado, tableros y en el recibo.",
-    "adm.sdt.what2": "Lo que se cobra ahora entra en la caja de hoy (una caja cerrada no cambia).",
     "adm.sdt.what3": "Precios, descuentos y promociones: los de hoy. Queda registrado quién la puso y cuándo.",
     "adm.sdt.isToday": "Es la fecha de hoy: la venta se registra normal.",
     "adm.sdt.limit": "Puedes poner hasta {n} días atrás. La venta guarda cuándo se registró.",
@@ -51,7 +58,6 @@ export default {
     "adm.sdt.err.future": "No se puede poner una fecha futura.",
     "adm.sdt.err.tooOld": "Solo puedes poner hasta {max} días atrás (desde {min}). Si necesitas más, pídeselo a un encargado o al dueño.",
     "adm.sdt.confirmTitle": "¿Registrar con otra fecha?",
-    "adm.sdt.confirmMsg": "La venta quedará con fecha {date} a las {time}. El cobro de ahora entra en la caja de hoy.",
     "adm.sdt.confirmYes": "Sí, registrar con esa fecha",
     "adm.sdt.confirmNo": "Revisar",
     "adm.sdt.doneAs": "Registrada con fecha {date}",
@@ -104,7 +110,6 @@ export default {
     "adm.sdt.notePh": "e.g. system down, sale written on paper",
     "adm.sdt.willBe": "The sale will be dated {date}, {time}.",
     "adm.sdt.what1": "It counts on that day in reports, results, dashboards and on the receipt.",
-    "adm.sdt.what2": "What is collected now goes into today's register (a closed register never changes).",
     "adm.sdt.what3": "Prices, discounts and promotions: today's. Who set it and when is recorded.",
     "adm.sdt.isToday": "That is today: the sale is recorded as usual.",
     "adm.sdt.limit": "You can go back up to {n} days. The sale keeps when it was recorded.",
@@ -114,7 +119,6 @@ export default {
     "adm.sdt.err.future": "A future date is not allowed.",
     "adm.sdt.err.tooOld": "You can go back up to {max} days (from {min}). For more, ask a manager or the owner.",
     "adm.sdt.confirmTitle": "Record with another date?",
-    "adm.sdt.confirmMsg": "The sale will be dated {date} at {time}. What is collected now goes into today's register.",
     "adm.sdt.confirmYes": "Yes, record with that date",
     "adm.sdt.confirmNo": "Review",
     "adm.sdt.doneAs": "Recorded with date {date}",

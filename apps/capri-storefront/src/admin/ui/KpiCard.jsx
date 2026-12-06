@@ -17,6 +17,10 @@
 //            hint="vs período anterior" tone="pos" onClick={() => go("salesboard")} />
 //   <KpiCard label="Ganancia" loading />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/KpiRow.jsx, ui/index.js
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
 import { cx, useUiLang } from "./useUiLang.js";

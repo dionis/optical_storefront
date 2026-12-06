@@ -3,6 +3,14 @@
 // Petición del dueño (4-dic-2026): «si selecciona gris se ponga gris y si
 // selecciona marrón se ponga el marrón, y multilingüe». Los nombres de color
 // salen de PHOTO_COLORS (data/lensPricing.js), no de aquí.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 19 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            lens.px.* (19).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: components/PhotoChooser.jsx, pages/LensProcess.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "lens.px.title": "Lentes que se adaptan a la luz",

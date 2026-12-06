@@ -5,6 +5,14 @@
 // Los enlaces y marcadores viejos siguen funcionando: `?tab=audit` → `?tab=logbook&sub=changes` y `?tab=oplog` → `?tab=logbook&sub=ops`
 // (LEGACY_TABS en AdminDashboard.jsx; mapa en adminF8.js). Solo lectura: esta pantalla no escribe nada ni decide quién la ve (el menú y el
 // servidor siguen exigiendo dueño o superadmin, igual que antes en /admin/audit y /admin/operation-log). docs-panel/ADMINISTRACION.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `logbook` (Bitácora) · grupo Administración · dueño y superadmin (`?tab=audit` y `?tab=oplog`
+//           redirigen aquí)
+// Datos: no llama a la API por su cuenta: recibe todo por props desde la pantalla que lo monta.
+// Usa: AuditLog.jsx, OperationLog.jsx, adminF8.js, ui/index.js, i18n/LanguageContext.jsx
+// Estilos: admin-f8.css
+// Lo usan: AdminDashboard.jsx
+// Regla: Solo lectura. `/admin/audit` y `/admin/operation-log` solo responden a dueño y superadmin.
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { PageHeader, TabPanel, Tabs, useTabState } from "./ui/index.js";
 import AuditLog from "./AuditLog.jsx";
@@ -12,6 +20,10 @@ import OperationLog from "./OperationLog.jsx";
 import { logbookView } from "./adminF8.js";
 import "./admin-f8.css";
 
+/**
+ * Pantalla de pestaña `logbook` (Bitácora). Props: me, sub. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function Logbook({ me, sub }) {
   const { t } = useLang();
   const items = [

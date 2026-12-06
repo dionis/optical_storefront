@@ -45,6 +45,16 @@
 // Las claves que no vengan no cambian nada. `paramsKey(params)` resume las que
 // cuentan; los componentes reaccionan a ese resumen, no a la identidad del objeto.
 // ───────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `storeorders` (Pedidos de tienda) · sin entrada en el menú del dueño (allí se ve el Ejecutivo) ·
+//           supervisor y encargado
+// Lee: GET /admin/order-board, /admin/sales-analytics/sales (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/order-board/:id/stage (toda escritura invalida la caché por prefijo)
+// Usa: CostBreakdown.jsx, DataTable.jsx, GlobalFilterBar.jsx, SaleDetailPanel.jsx, StageBar.jsx, StoreFilter.jsx,
+//      adminApi.js, adminAuth.js, adminCache.js y 10 más
+// Estilos: exec.css
+// Lo usan: AdminDashboard.jsx, ExecutiveHub.jsx, SellerPanel.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -89,13 +99,19 @@ const PAGE_BATCH = 4;
 export const STAGE_FILTERS = ["pending", "shipped", "in_transit", "delivered", "voided"];
 /** Claves de `params` que esta lista entiende (ver el contrato de arriba). */
 export const PARAM_KEYS = ["seller", "stage", "q", "late", "period", "from", "to", "store", "order"];
+/**
+ * Clave estable de los parámetros de una consulta de pedidos de tienda; sirve para la caché (misma consulta,
+ * misma clave).
+ */
 export const paramsKey = (p) => JSON.stringify([...PARAM_KEYS, "_n"].map((k) => (p && p[k] != null ? String(p[k]) : "")));
 const STUCK_DAYS = 7;
 
 const pad = (n) => String(n).padStart(2, "0");
+/** Fecha local de un Date en formato YYYY-MM-DD. */
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-/** Local Date bounds of a "YYYY-MM-DD" range (what analytics.js / realAnalytics.js take). */
+/** Local Date bounds of a "YYYY-MM-DD" range (the kind of range analytics.js takes; realAnalytics.js, which mapped the order board, was removed in F9 as dead code). */
 export const datesOf = ({ from, to }) => ({ from: new Date(`${from}T00:00:00`), to: new Date(`${to}T23:59:59.999`) });
+/** Porcentaje con una decimal («68.7%»), o «—» si el valor falta o no es un número. */
 export const pct = (v) => (v == null || Number.isNaN(Number(v)) ? "—" : `${Math.round(Number(v) * 10) / 10}%`);
 const DAY_MS = 86400_000;
 
@@ -279,6 +295,7 @@ export function lateDaysOf(r, board, stage, now = Date.now()) {
   if (!board || !stage || stage === "delivered" || stage === "voided" || r.status === "voided") return null;
   return daysLate(board.promised_on, now);
 }
+/** True si un pedido lleva más días en su etapa de los que se toleran (ver `lateDaysOf`). */
 export const isLate = (r, board, stage, now = Date.now()) => lateDaysOf(r, board, stage, now) != null;
 
 // T18: «Costo» = solo materiales (la comisión del cobro es un gasto variable aparte).
@@ -288,10 +305,15 @@ const costOf = (r) => (r.waterfall ? r.waterfall.cogs : r.cost == null ? null : 
 export const saleNumber = (r, t) => r.number || (r.channel === "web" ? `${t("adm.ex.so.web")} ${String(r.order_id || "").slice(-6)}` : r.order_id);
 /** Lo que describe la venta (campos del servidor, con respaldo para filas antiguas sin ellos). */
 export const saleBrand = (r, t) => (r.frame_brand ? r.frame_brand : r.own_frame ? t("adm.rpt.ownFrame") : "");
+/** Modelo del armazón de una fila de pedido (vacío si no hay). */
 export const saleModel = (r) => r.frame_model || "";
+/** Color del armazón de una fila de pedido (vacío si no hay). */
 export const saleColor = (r) => r.frame_color || "";
+/** «Sí»/«No» según el pedido lleve receta, en el idioma activo; vacío si no se sabe. */
 export const saleRx = (r, t) => (r.has_rx == null ? "" : t(r.has_rx ? "adm.rpt.rx.yes" : "adm.rpt.rx.no"));
+/** «Sí»/«No» según el cliente traiga su propio armazón; vacío si no se sabe. */
 export const saleOwn = (r, t) => (r.own_frame == null ? "" : t(r.own_frame ? "adm.rpt.own.yes" : "adm.rpt.own.no"));
+/** Resumen del lente de la venta en el idioma activo (con respaldo al español). */
 export const saleLens = (r, { t, lang }) => (r.lens_summary ? r.lens_summary[lang] || r.lens_summary.es || "" : r.has_rx === false ? t("adm.rpt.frameOnly") : "");
 
 /**

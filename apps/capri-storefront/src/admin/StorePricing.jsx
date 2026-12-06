@@ -9,6 +9,14 @@
 // como pidió el dueño. Esta pantalla se mantiene solo por el botón «Precios»
 // de Tiendas y por el historial y la vista previa, que el panel nuevo todavía
 // no reproduce; cuando Tiendas deje de abrirla, se puede borrar.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/store-assortment/:id/products, /admin/store-pricing/:id, /admin/store-pricing/:id/preview (rutas
+//      detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/store-pricing/:id/adjustment, POST /admin/store-pricing/:id/exact, POST
+//          /admin/store-pricing/:id/minimum (toda escritura invalida la caché por prefijo)
+// Usa: AdminFrameCard.jsx, adminOrders.js, adminStores.js, icons.jsx, components/Feedback.jsx, data/catalogStore.js,
+//      i18n/LanguageContext.jsx
+// Lo usan: Stores.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -302,7 +310,7 @@ export default function StorePricing({ store, onClose }) {
                           {" → "}
                           <b>{histValue(h, t, fmt)}</b>
                           {h.valid_to && (
-                            <div className="muted" style={{ fontSize: 11 }}>
+                            <div className="muted" style={{ fontSize: 12 }}>
                               {h.replaced_by
                                 ? t("adm.pricing.hist.replacedOn", { d: shortDate(h.valid_to, lang) })
                                 : t("adm.pricing.hist.removedBy", { d: shortDate(h.valid_to, lang), who: closer })}

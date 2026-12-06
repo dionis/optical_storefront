@@ -5,6 +5,9 @@
 // demás se CALCULA aquí con las mismas reglas del libro (model.js: la
 // frecuencia llevada al mes, el reparto de un compartido, importe × ventas),
 // para que la guía nunca enseñe una suma que el panel no haría. Puro.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: finance/model.js
+// Lo usan: AccountingGuide.jsx
 import { F1120S, monthlyOf, SCHEDULE_C, taxOf } from "./model.js";
 
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;

@@ -1,9 +1,14 @@
 // Dónde se usa: Vendedores (/admin), panel público del vendedor (/vendedor) y
 // Ejecutivo — iconos por red social y el bloque "un enlace por red" compartido.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminSellers.js, icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: ExecutiveCosts.jsx, ReferralDetailPanel.jsx, Referrals.jsx, SellerPanel.jsx, Sellers.jsx,
+//          pages/SellerDashboard.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { shareLinks } from "./adminSellers.js";
 
+/** Icono de cada red de origen de una venta atribuida. */
 export const SOURCE_ICON = { instagram: "instagram", facebook: "facebook", tiktok: "tiktok", youtube: "youtube", whatsapp: "whatsapp", telegram: "message", x: "share", email: "mail", link: "link", other: "globe", counter: "store" };
 
 /**
@@ -12,6 +17,10 @@ export const SOURCE_ICON = { instagram: "instagram", facebook: "facebook", tikto
  * que la trajo. Cada fila: compartir + copiar solo el enlace + ventas.
  */
 export const SOURCES = ["tiktok", "instagram", "facebook", "youtube", "whatsapp", "telegram", "x", "email"];
+/**
+ * Componente React `SocialLinks`. Props: seller, text, stat, onCopy, big. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export function SocialLinks({ seller, text, stat, onCopy, big = false }) {
   const { t } = useLang();
   const links = seller.social_links || {};

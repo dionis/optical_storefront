@@ -7,6 +7,15 @@
 // F8 (6-dic-2026): solo la cabecera pasa a <PageHeader> (título + subtítulo + «Añadir recarga» como acción principal visible, la nota de
 // estimación como ayuda). Los formularios de recarga/alerta, sus llamadas (saveAlert, addCreditEntry, deleteAlert, deleteCreditEntry) y
 // la confirmación al borrar NO se tocan. docs-panel/ADMINISTRACION.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `aiusage` (Consumo IA) · grupo Administración · dueño y superadmin
+// Lee: GET /admin/ai-usage (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/ai-usage/alerts/:id, DELETE /admin/ai-usage/entries/:id, POST /admin/ai-usage/entries (toda
+//          escritura invalida la caché por prefijo)
+// Usa: adminAuth.js, aiUsage.js, charts.jsx, icons.jsx, ui.jsx, ui/index.js, components/Feedback.jsx,
+//      i18n/LanguageContext.jsx
+// Estilos: admin-f8.css, ai-usage.css
+// Lo usan: AdminDashboard.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -153,6 +162,10 @@ function alertText(a, t, lang) {
   return t(`adm.ai.rule.${a.unit}`, { provider: t(`adm.ai.provider.${a.provider}`), value });
 }
 
+/**
+ * Pantalla de pestaña `aiusage` (Consumo IA). Sin props. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function AiUsage() {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();

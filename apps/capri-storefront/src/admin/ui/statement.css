@@ -4,6 +4,9 @@
    debajo; cifras tabulares; negativos entre paréntesis (los pone fmtAcc).
    Solo variables --adm-*: el modo oscuro sale solo.
    ============================================================================ */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: ui/StatementTable.jsx
+*/
 .ux-st-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 .ux-st { width: 100%; border-collapse: collapse; font-size: var(--adm-fs-sm); color: var(--adm-ink); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 .ux-st-cap, .ux-st-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -40,4 +43,3 @@
 /* Resultado por tienda (F4): fila de accesos a los desgloses y separación de las tarjetas. */
 .sc-detail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-2); margin-top: var(--adm-sp-3); font-size: var(--adm-fs-xs); color: var(--adm-muted); }
 .sc-kpis-f4 { margin-bottom: var(--adm-sp-3); }
-.ux-st-wrap + .ux-st-wrap { margin-top: var(--adm-sp-4); }

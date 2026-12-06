@@ -15,6 +15,10 @@
 //   <Chip label="Atrasadas" value={12} selected={only} onClick={() => setOnly(!only)} />
 //   <Chip value="Vendedor: Ana" onRemove={() => setSeller("")} />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import Icon from "../icons.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";

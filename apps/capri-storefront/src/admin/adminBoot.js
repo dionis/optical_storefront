@@ -14,6 +14,10 @@
 //    dispara lecturas que su rol no puede ver. Se sabe el rol por la pista
 //    guardada la última vez (`adm_role_hint`, solo ayuda a adelantarse: el
 //    servidor sigue decidiendo) y, si no hay pista, en cuanto llega `team/me`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/team/me (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: ExecutiveHub.jsx, adminApi.js, adminAuth.js, adminTeam.js, backendFeatures.js, bootQueries.js, periodStore.js
+// Lo usan: main.jsx, pages/AdminPage.jsx
 import { adminGet, getSession } from "./adminApi.js";
 import { isDemoLogin } from "./adminAuth.js";
 import { fetchMe } from "./adminTeam.js";
@@ -33,6 +37,10 @@ export function readRoleHint(user) {
     return h && h.u && h.u === user ? h : null;
   } catch { return null; }
 }
+/**
+ * Recuerda en localStorage si la última persona era dueño o no, para que el arranque pida primero las lecturas
+ * correctas (solo una pista de rendimiento: el servidor decide los permisos).
+ */
 export function saveRoleHint(user, me) {
   try { localStorage.setItem(HINT_KEY, JSON.stringify({ u: user, owner: Boolean(me && me.is_admin !== false) })); } catch { /* noop */ }
 }

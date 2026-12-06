@@ -4,6 +4,15 @@
 // en src/data/policies/ para mantenerlo separado de la presentación.
 // Regla de oro: aquí no se afirma nada que no salga de los textos del dueño
 // (fi.ship, fi.gar, fi.upload, fi.rx, fi.contact) o del código.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 49 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            pol.doc.* (24), pol.index.* (4), pol.crumb.* (3), pol.doubt.* (3), pol.badge.* (3).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: pages/Policies.jsx, components/policy/Closing.jsx, pages/PolicyPage.jsx, components/policy/Detail.jsx,
+//          components/Footer.jsx, components/FooterInfo.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "pol.crumb.aria": "Ruta de navegación",

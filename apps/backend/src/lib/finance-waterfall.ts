@@ -1,3 +1,21 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: LA cuenta única (T18/T19/T21) del dinero de una venta. Puro y en centavos enteros: no lee la base de datos (eso lo hace
+ *   finance-waterfall-data.ts) ni formatea; la pantalla solo pinta lo que sale de aquí.
+ * Cascada: venta bruta (cobrado por artículos y envío, con impuesto) − impuesto = ingreso neto − costo de lo vendido = ganancia bruta
+ *   − gastos variables (comisión del vendedor + comisión de cobro + reglas de % del dueño, p. ej. «Reserva para devoluciones», + costos
+ *   manuales) = margen de contribución − gastos fijos = resultado. Los fijos solo existen a nivel de tienda y mes (no por venta).
+ * Reglas del negocio: el costo (línea 4) es SOLO material (armazón, lentes, tratamientos, laboratorio, empaque, reglas fijas por pedido,
+ *   recargo de laboratorio, artículos «por venta» de la tienda —T19— o el costo manual que el dueño haya puesto al pedido); la comisión
+ *   del vendedor sale de commission-pct.ts (perfil → ficha del vendedor → % por defecto del dueño); la del cobro, de los pagos
+ *   registrados; las reglas de % del dueño se aplican sobre el ingreso neto. `allocate` reparte un total entre partes por MAYOR RESTO
+ *   para que la suma de las partes sea exactamente el total, al centavo.
+ * Quién lo usa: finance-waterfall-data.ts (carga los hechos y arma el contexto), financial-statement.ts, store-pnl.ts,
+ *   store-month-statement.ts, pnl-breakdown.ts, sales-insights.ts, store-period.ts y las rutas /admin/costing/summary y
+ *   /admin/finance/reconcile (el «juez» que compara Ejecutivo, pedidos y libro).
+ * Privacidad: `redactWaterfall` quita costos y ganancias para quien no tiene permiso (el vendedor solo ve su comisión).
+ * Prueba: tests/finance-waterfall-parity.test.ts (la misma venta da la misma cifra en todas las pantallas).
+ */
 import { isPaymentFeeRule, isProfitTargetRule, normalizeMatchKey, rulesInStore, type CostRule } from "./costing";
 import type { CostToggleRow } from "./store-cost-toggle";
 

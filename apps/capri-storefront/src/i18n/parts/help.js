@@ -4,6 +4,14 @@
 // opcionales, example y pitfalls. Se aplanan a `adm.help.<tema>.<campo>`; los
 // pasos y los errores frecuentes van separados por "\n" (HelpTip los lista).
 // Español primero; inglés con las mismas claves.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 92 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.help.* (22), pos.rx.* (12), exec.kpi.* (6), pos.step.* (5), exec.sellers.* (3).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: HelpTip.jsx, ExecutiveHub.jsx, ExecutiveCosts.jsx, PosRx.jsx, pos/posSaleRules.js, SellerPanel.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 
 const UI = {
   es: {

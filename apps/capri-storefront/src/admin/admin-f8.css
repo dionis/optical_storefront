@@ -3,6 +3,10 @@
    Dónde se usa: Setup, Security, AiUsage, Team, CatalogSync, AlertRules, Logbook/AuditLog y la cabecera de «Mi perfil».
    Solo usa los tokens del sistema (ui/tokens.css), así que cambia solo en oscuro. El botón «Guardar» con estado vive en ui/ui.css.
    ───────────────────────────────────────────────────────────────────────────── */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: AdminDashboard.jsx, AiUsage.jsx, AlertRules.jsx, AuditLog.jsx, CatalogSync.jsx, Logbook.jsx,
+                Security.jsx, Setup.jsx y 1 más
+*/
 .f8-page { display: grid; gap: var(--adm-sp-5); align-content: start; }
 .f8-page { min-width: 0; max-width: 100%; }
 .f8-page > * { margin: 0; min-width: 0; max-width: 100%; }

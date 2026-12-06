@@ -1,8 +1,15 @@
 // Dónde se usa: StoreMonthStatement.jsx (CSV e impresión). Convierte el documento que manda el servidor
 // (GET /admin/store-costs/statement) en filas planas y en el HTML de la hoja carta. No calcula ninguna
 // cifra contable: solo ordena, rotula y da formato lo que el servidor ya trae.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/format.js
+// Lo usan: StoreAccounts.jsx, StoreMonthStatement.jsx
 import { fmtPct, tPlural } from "./ui/format.js";
 
+/**
+ * Tipos de costo de lo vendido del estado mensual: armazón, lente, fotocromático, antirreflejo, laboratorio,
+ * por venta, otros.
+ */
 export const COST_TYPES = ["frame", "lens", "photo", "ar", "lab", "per_sale", "other"];
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -12,23 +19,28 @@ export const variableLabel = (line, t) => {
   const s = t(k);
   return s !== k ? s : line.label;
 };
+/** Texto traducido de una categoría de gasto; si no hay traducción, la clave tal cual. */
 export const categoryLabel = (c, t) => { const k = `adm.sms.cat.${c}`; const s = t(k); return s !== k ? s : c; };
+/** Nombre de una partida o «sin descripción». */
 export const itemName = (it, t) => it.description || t("adm.sms.noDesc");
 
 /** Importe contable: negativo entre paréntesis. */
 export const acc = (v, m) => (v === null || v === undefined ? "—" : Number(v) < 0 ? `(${m(Math.abs(Number(v)))})` : m(Number(v)));
 /** UN solo formato de porcentaje en el panel (ui/format.js): «68.7%», sin espacio. */
 export const pctText = (v) => fmtPct(v);
+/** Fecha larga legible de un día ISO en el idioma activo, o «—». */
 export const dayText = (iso, lang) => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "—";
   const d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   return d.toLocaleDateString(lang === "en" ? "en-US" : "es-US", { month: "short", day: "numeric", year: "numeric" });
 };
+/** Fecha corta de un día ISO en el idioma activo, o vacío. */
 export const shortDay = (iso, lang) => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "";
   const d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   return d.toLocaleDateString(lang === "en" ? "en-US" : "es-US", { month: "short", day: "numeric" });
 };
+/** Nombre del mes de un «YYYY-MM» en el idioma activo. */
 export const monthLabel = (ym, lang) => {
   if (!/^\d{4}-\d{2}$/.test(ym || "")) return ym || "";
   const s = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString(lang === "en" ? "en-US" : "es-US", { month: "long", year: "numeric" });

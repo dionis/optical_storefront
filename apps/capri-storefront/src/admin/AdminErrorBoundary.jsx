@@ -15,6 +15,9 @@
 //
 // Es un componente de clase a propósito: `componentDidCatch` /
 // `getDerivedStateFromError` no tienen equivalente en hooks.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx, lib/chunkReload.js
+// Lo usan: AdminShell.jsx
 import { Component } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -56,6 +59,12 @@ function CrashNotice({ error, onRetry }) {
   );
 }
 
+/**
+ * Frontera de errores del panel: si una pestaña falla al pintar, muestra un aviso con «Reintentar» en vez de
+ * dejar la pantalla en blanco (el resto del panel sigue usable). Si el fallo es un trozo de código caducado
+ * (despliegue nuevo), recarga sola una vez y vuelve a la misma pestaña. Se monta en AdminDashboard.jsx
+ * alrededor de cada pestaña.
+ */
 export default class AdminErrorBoundary extends Component {
   constructor(props) {
     super(props);

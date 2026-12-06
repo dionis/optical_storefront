@@ -1,0 +1,603 @@
+# Pantallas del panel (una ficha por pestaña)
+
+Generado el 2026-12-06 a partir de la lectura del código (cabeceras «Mapa del módulo»), del menú por rol (`navGroupsFor`) y de la matriz de capturas de F9 (4 roles × 390/768/1440/1920 × claro/oscuro, español). Las capturas son del mundo simulado del arnés (`harness/panel-mock`): los números no son datos reales. Imagen grande = 1440 px (arriba de la pantalla), imagen chica = 390 px (celular).
+
+La columna «Quién la ve» sale de comparar, en la matriz, el título que cada rol ve al abrir la pestaña con el que ve el dueño (si no la puede ver, el panel lo lleva a su pantalla de inicio). Roles: **dueño/superadmin** ve todo; **supervisor** y **encargado** ven Mi trabajo + lo suyo de Resumen/Tiendas/Comercial según privilegio; **vendedor** solo Mi trabajo.
+
+## Índice
+
+| Pestaña | Grupo | Quién la ve (en la matriz) |
+|---|---|---|
+| [Ejecutivo](#exec) (`exec`) | Resumen | dueño/superadmin, supervisor, encargado |
+| [Cuadre](#reconcile) (`reconcile`) | Resumen | dueño/superadmin |
+| [Antigüedad de cobros](#receivablesaging) (`receivablesaging`) | Mi trabajo | dueño/superadmin, supervisor, encargado, vendedor |
+| [Descuentos y anulaciones](#discountsvoids) (`discountsvoids`) | Tiendas | dueño/superadmin |
+| [Libro diario](#journal) (`journal`) | Tiendas | dueño/superadmin, encargado |
+| [Estado de tienda](#storestatus) (`storestatus`) | Resumen | dueño/superadmin, supervisor, encargado |
+| [Panel de ventas](#salesboard) (`salesboard`) | Resumen | dueño/superadmin, supervisor, encargado |
+| [Nueva venta](#pos) (`pos`) | Mi trabajo | dueño/superadmin, supervisor, encargado, vendedor |
+| [Ventas de tienda](#possales) (`possales`) | Mi trabajo | dueño/superadmin, supervisor, encargado |
+| [Caja](#cash) (`cash`) | Mi trabajo | dueño/superadmin, supervisor, encargado, vendedor |
+| [Mi panel](#mysales) (`mysales`) | Mi trabajo | dueño/superadmin, supervisor, encargado, vendedor |
+| [Cobros pendientes](#pendingbalances) (`pendingbalances`) | Mi trabajo | dueño/superadmin, supervisor, encargado, vendedor |
+| [Aprobaciones](#approvals) (`approvals`) | Mi trabajo | dueño/superadmin |
+| [Tiendas](#stores) (`stores`) | Tiendas | dueño/superadmin |
+| [Resultado por tienda](#storecosts) (`storecosts`) | Tiendas | dueño/superadmin, encargado |
+| [Contabilidad por categorías](#finreport) (`finreport`) | Tiendas | dueño/superadmin |
+| [Estado de cuenta](#statement) (`statement`) | Tiendas | dueño/superadmin, supervisor, encargado |
+| [Punto de venta](#posconfig) (`posconfig`) | Tiendas | dueño/superadmin, encargado |
+| [Pedidos](#orders) (`orders`) | Comercial | dueño/superadmin |
+| [Solicitudes sin conexión](#offreq) (`offreq`) | Comercial | dueño/superadmin, supervisor, encargado |
+| [Pacientes](#patients) (`patients`) | Comercial | dueño/superadmin, supervisor, encargado |
+| [Productos y precios](#products) (`products`) | Comercial | dueño/superadmin |
+| [Rentabilidad](#costs) (`costs`) | Comercial | dueño/superadmin |
+| [Promociones](#promotions) (`promotions`) | Comercial | dueño/superadmin |
+| [Vendedores](#sellers) (`sellers`) | Comercial | dueño/superadmin |
+| [Referidos / Promotores](#referrals) (`referrals`) | Comercial | dueño/superadmin |
+| [Configuración de la óptica](#setup) (`setup`) | Administración | dueño/superadmin |
+| [Equipo](#team) (`team`) | Administración | dueño/superadmin |
+| [Sincronización](#catalogsync) (`catalogsync`) | Administración | dueño/superadmin |
+| [Alertas](#alerts) (`alerts`) | Administración | dueño/superadmin, supervisor |
+| [Bitácora](#logbook) (`logbook`) | Administración | dueño/superadmin |
+| [Seguridad](#security) (`security`) | Administración | dueño/superadmin |
+| [Consumo IA](#aiusage) (`aiusage`) | Administración | dueño/superadmin |
+| [Pedidos de tienda](#storeorders) (`storeorders`) | (sin menú: se llega por enlace) | dueño/superadmin, supervisor, encargado (por enlace desde el Ejecutivo) |
+| [Mi perfil](#profile) (`profile`) | Mi trabajo | todos (el dueño y el superadmin la abren desde la cabecera, sin entrada de menú) |
+
+---
+
+<a id="exec"></a>
+## Ejecutivo (`exec`)
+
+- **Archivo:** `src/admin/ExecutiveHub.jsx` · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin, supervisor, encargado
+- **Ficha:** grupo Resumen · dueño y superadmin; supervisor y encargado (sobre sus tiendas)
+- **Lee:** `/admin/sales-analytics/summary`, `/admin/sellers`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Cascada Ventas → Costo → Ganancia bruta → Margen; «Resultado» necesita fijos mensuales y NO sale aquí (está en Resultado por tienda y Estado mensual).
+- **Módulos relacionados:** `AdminShell.jsx`, `BacklogStrip.jsx`, `CostBreakdown.jsx`, `EmptyPeriod.jsx`, `Executive.jsx`, `ExecutiveCosts.jsx`, `GlobalFilterBar.jsx`, `HelpTip.jsx`
+
+![Ejecutivo a 1440 px](capturas/exec-1440.jpg)
+
+![Ejecutivo a 390 px](capturas/exec-390.jpg)
+
+---
+
+<a id="reconcile"></a>
+## Cuadre (`reconcile`)
+
+- **Archivo:** `src/admin/Reconcile.jsx` · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin
+- **Ficha:** grupo Resumen · solo dueño y superadmin (más la franja «Cuadra ✔» del Ejecutivo)
+- **Lee:** `/admin/finance/reconcile`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Juez de la cascada: GET /admin/finance/reconcile compara Ejecutivo, pedidos y libro al centavo. Solo dueño y superadmin.
+- **Módulos relacionados:** `StoreFilter.jsx`, `icons.jsx`, `periodStore.js`
+
+![Cuadre a 1440 px](capturas/reconcile-1440.jpg)
+
+![Cuadre a 390 px](capturas/reconcile-390.jpg)
+
+---
+
+<a id="receivablesaging"></a>
+## Antigüedad de cobros (`receivablesaging`)
+
+- **Archivo:** `src/admin/ReceivablesAging.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin, supervisor, encargado, vendedor
+- **Ficha:** grupo Mi trabajo · todos los roles
+- **Lee:** `/admin/finance/receivables-aging`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Antigüedad de saldos: 0–30, 31–60, 61–90 y +90 días; su total es el «Por cobrar» de Cobros pendientes.
+- **Módulos relacionados:** `GlobalFilterBar.jsx`, `StoreFilter.jsx`, `periodStore.js`
+
+![Antigüedad de cobros a 1440 px](capturas/receivablesaging-1440.jpg)
+
+![Antigüedad de cobros a 390 px](capturas/receivablesaging-390.jpg)
+
+---
+
+<a id="discountsvoids"></a>
+## Descuentos y anulaciones (`discountsvoids`)
+
+- **Archivo:** `src/admin/DiscountsVoids.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin
+- **Ficha:** grupo Tiendas · solo dueño y superadmin
+- **Lee:** `/admin/finance/discounts-voids`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Descuento medio en dos formas: ponderado (Σ descuento ÷ Σ venta) y simple (promedio de los %); anuladas y eliminadas por separado.
+- **Módulos relacionados:** `GlobalFilterBar.jsx`, `StoreFilter.jsx`, `periodStore.js`
+
+![Descuentos y anulaciones a 1440 px](capturas/discountsvoids-1440.jpg)
+
+![Descuentos y anulaciones a 390 px](capturas/discountsvoids-390.jpg)
+
+---
+
+<a id="journal"></a>
+## Libro diario (`journal`)
+
+- **Archivo:** `src/admin/Journal.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin, encargado
+- **Ficha:** grupo Tiendas · dueño y superadmin; privilegio costs.view/manage
+- **Lee:** `/admin/store-costs/journal`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Libro diario en partida simple: Haber − Debe = resultado del mes, que debe igualar al Estado mensual.
+- **Módulos relacionados:** `GlobalFilterBar.jsx`, `StoreFilter.jsx`, `periodStore.js`
+
+![Libro diario a 1440 px](capturas/journal-1440.jpg)
+
+![Libro diario a 390 px](capturas/journal-390.jpg)
+
+---
+
+<a id="storestatus"></a>
+## Estado de tienda (`storestatus`)
+
+- **Archivo:** `src/admin/StoreStatus.jsx` · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin, supervisor, encargado
+- **Ficha:** grupo Resumen · dueño y superadmin; supervisor y encargado la tienen de inicio
+- **Lee:** `/admin/store-status`
+- **Escribe:** ninguna (solo lectura)
+- **Módulos relacionados:** `GlobalFilterBar.jsx`, `ReportDoc.jsx`, `SortTh.jsx`, `StoreFilter.jsx`, `adminF8.js`, `adminOrders.js`, `icons.jsx`, `useSortable.js`
+
+![Estado de tienda a 1440 px](capturas/storestatus-1440.jpg)
+
+![Estado de tienda a 390 px](capturas/storestatus-390.jpg)
+
+---
+
+<a id="salesboard"></a>
+## Panel de ventas (`salesboard`)
+
+- **Archivo:** `src/admin/SalesBoard.jsx` · **Grupo del menú:** Resumen · **Ve:** dueño/superadmin, supervisor, encargado
+- **Ficha:** grupo Resumen · dueño, superadmin, supervisor y encargado
+- **Lee:** `/admin/pos/context`, `/admin/sales-analytics/insights`, `/admin/sales-analytics/sales`, `/admin/sales-analytics/summary`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - La ganancia de series y filas de `insights` se nombra «Antes de reserva» hasta que el servidor mande el `waterfall` por fila.
+- **Módulos relacionados:** `CostBreakdown.jsx`, `GlobalFilterBar.jsx`, `HelpTip.jsx`, `SortTh.jsx`, `StoreFilter.jsx`, `adminApi.js`, `adminOrders.js`, `charts.jsx`
+
+![Panel de ventas a 1440 px](capturas/salesboard-1440.jpg)
+
+![Panel de ventas a 390 px](capturas/salesboard-390.jpg)
+
+---
+
+<a id="pos"></a>
+## Nueva venta (`pos`)
+
+- **Archivo:** `src/admin/PosSale.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin, supervisor, encargado, vendedor
+- **Ficha:** grupo Mi trabajo · todos los roles
+- **Lee:** `/admin/pos/context`, `/admin/pos/customers`, `/admin/pos/customers/:id`, `/admin/pos/discount-approvals/:id`, `/admin/pos/sales/:id`
+- **Escribe:** `POST /admin/pos/discount-approvals`, `POST /admin/pos/prescriptions/ocr`, `POST /admin/pos/quote`, `POST /admin/pos/sales`, `POST /admin/pos/sales/:id/wearing-photo`
+- **Reglas del negocio:**
+  - El servidor es la única verdad de importes (POST /admin/pos/quote); un descuento por encima del límite del rol devuelve `needs_approval`. La venta se crea con `idempotency_key`.
+- **Módulos relacionados:** `AdminFrameCard.jsx`, `PosFrameCard.jsx`, `SaleDateCard.jsx`, `SaleDetailPanel.jsx`, `adminOrders.js`, `icons.jsx`, `pos/LensPicker.jsx`, `pos/PosHead.jsx`
+
+![Nueva venta a 1440 px](capturas/pos-1440.jpg)
+
+![Nueva venta a 390 px](capturas/pos-390.jpg)
+
+---
+
+<a id="possales"></a>
+## Ventas de tienda (`possales`)
+
+- **Archivo:** `src/admin/PosSales.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin, supervisor, encargado
+- **Ficha:** grupo Mi trabajo · todos los roles
+- **Lee:** `/admin/pos/context`, `/admin/pos/customers`, `/admin/pos/sales`, `/admin/sales-analytics/sales`
+- **Escribe:** `POST /admin/pos/sales/:id/restore`
+- **Módulos relacionados:** `DataTable.jsx`, `SaleDetailPanel.jsx`, `StoreFilter.jsx`, `adminApi.js`, `adminOrders.js`, `icons.jsx`, `posApi.js`, `ui.jsx`
+
+![Ventas de tienda a 1440 px](capturas/possales-1440.jpg)
+
+![Ventas de tienda a 390 px](capturas/possales-390.jpg)
+
+---
+
+<a id="cash"></a>
+## Caja (`cash`)
+
+- **Archivo:** `src/admin/PosCash.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin, supervisor, encargado, vendedor
+- **Ficha:** grupo Mi trabajo · todos los roles
+- **Lee:** `/admin/pos/cash-sessions`, `/admin/pos/context`
+- **Escribe:** `POST /admin/pos/cash-sessions`, `POST /admin/pos/cash-sessions/:id/email`, `POST /admin/pos/cash-sessions/:id/movement`
+- **Módulos relacionados:** `CashClosePanel.jsx`, `CashDeposits.jsx`, `CashMovementPanel.jsx`, `CashReport.jsx`, `DataTable.jsx`, `HelpTip.jsx`, `SaleDetailPanel.jsx`, `StoreFilter.jsx`
+
+![Caja a 1440 px](capturas/cash-1440.jpg)
+
+![Caja a 390 px](capturas/cash-390.jpg)
+
+---
+
+<a id="mysales"></a>
+## Mi panel (`mysales`)
+
+- **Archivo:** `src/admin/MySales.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin, supervisor, encargado, vendedor
+- **Ficha:** grupo Mi trabajo · todos; es la de inicio del vendedor
+- **Lee:** `/admin/sales-analytics/me`, `/admin/sales-analytics/sales`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Regla del dueño: el vendedor no ve el estado general de nada, solo sus ventas, lo que va a cobrar y su comisión.
+- **Módulos relacionados:** `DataTable.jsx`, `GlobalFilterBar.jsx`, `PendingBalances.jsx`, `StoreFilter.jsx`, `adminOrders.js`, `icons.jsx`, `periodStore.js`
+
+![Mi panel a 1440 px](capturas/mysales-1440.jpg)
+
+![Mi panel a 390 px](capturas/mysales-390.jpg)
+
+---
+
+<a id="pendingbalances"></a>
+## Cobros pendientes (`pendingbalances`)
+
+- **Archivo:** `src/admin/PendingBalances.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin, supervisor, encargado, vendedor
+- **Ficha:** grupo Mi trabajo · todos los roles
+- **Lee:** `/admin/pos/context`, `/admin/pos/sales`
+- **Escribe:** `POST /admin/pos/sales/:id/payments`
+- **Módulos relacionados:** `DataTable.jsx`, `PosSales.jsx`, `StoreFilter.jsx`, `adminOrders.js`, `icons.jsx`, `lateness.js`, `posApi.js`, `ui.jsx`
+
+![Cobros pendientes a 1440 px](capturas/pendingbalances-1440.jpg)
+
+![Cobros pendientes a 390 px](capturas/pendingbalances-390.jpg)
+
+---
+
+<a id="approvals"></a>
+## Aprobaciones (`approvals`)
+
+- **Archivo:** `src/admin/PosApprovals.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** dueño/superadmin
+- **Ficha:** grupo Mi trabajo · solo dueño y superadmin
+- **Lee:** `/admin/establishments`, `/admin/pos/discount-approvals`, `/admin/team`
+- **Escribe:** `POST /admin/pos/discount-approvals/:id/decide`
+- **Reglas del negocio:**
+  - Un descuento por encima del límite del rol necesita aprobación del dueño: Aprobar/Rechazar con nota (decideApproval).
+- **Módulos relacionados:** `DataTable.jsx`, `StoreFilter.jsx`, `adminOrders.js`, `adminStores.js`, `adminTeam.js`, `icons.jsx`, `posApi.js`
+
+![Aprobaciones a 1440 px](capturas/approvals-1440.jpg)
+
+![Aprobaciones a 390 px](capturas/approvals-390.jpg)
+
+---
+
+<a id="stores"></a>
+## Tiendas (`stores`)
+
+- **Archivo:** `src/admin/Stores.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin
+- **Ficha:** grupo Tiendas · dueño y superadmin
+- **Lee:** `/admin/establishments`
+- **Escribe:** `POST /admin/establishments`, `POST /admin/establishments/:id`
+- **Módulos relacionados:** `AddressInput.jsx`, `HelpTip.jsx`, `PriceImport.jsx`, `StoreAssortment.jsx`, `StoreHoursEditor.jsx`, `StorePricing.jsx`, `StoreTerminals.jsx`, `WebShowcaseCard.jsx`
+
+![Tiendas a 1440 px](capturas/stores-1440.jpg)
+
+![Tiendas a 390 px](capturas/stores-390.jpg)
+
+---
+
+<a id="storecosts"></a>
+## Resultado por tienda (`storecosts`)
+
+- **Archivo:** `src/admin/StoreCosts.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin, encargado
+- **Ficha:** grupo Tiendas · dueño y superadmin; cualquier rol con privilegio costs.view o costs.manage
+- **Lee:** `/admin/pos/context`, `/admin/store-costs`, `/admin/store-costs/pnl`
+- **Escribe:** `DELETE /admin/store-costs/:id`, `POST /admin/store-costs`, `POST /admin/store-costs/:id`
+- **Reglas del negocio:**
+  - Resultado por tienda con la cascada única; reserva para devoluciones 3 % como regla de porcentaje del dueño (no es una partida manual).
+- **Módulos relacionados:** `CostBreakdown.jsx`, `CostNameInput.jsx`, `DataTable.jsx`, `GlobalFilterBar.jsx`, `PnlBreakdown.jsx`, `Reconcile.jsx`, `SortTh.jsx`, `StoreFilter.jsx`
+
+![Resultado por tienda a 1440 px](capturas/storecosts-1440.jpg)
+
+![Resultado por tienda a 390 px](capturas/storecosts-390.jpg)
+
+---
+
+<a id="finreport"></a>
+## Contabilidad por categorías (`finreport`)
+
+- **Archivo:** `src/admin/FinanceReport.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin
+- **Ficha:** grupo Tiendas · dueño y superadmin
+- **Lee:** `/admin/finance/category-report`
+- **Escribe:** ninguna (solo lectura)
+- **Módulos relacionados:** `GlobalFilterBar.jsx`, `StoreFilter.jsx`, `adminOrders.js`, `finance/categoryReport.js`, `finance/model.js`, `icons.jsx`, `periodStore.js`
+
+![Contabilidad por categorías a 1440 px](capturas/finreport-1440.jpg)
+
+![Contabilidad por categorías a 390 px](capturas/finreport-390.jpg)
+
+---
+
+<a id="statement"></a>
+## Estado de cuenta (`statement`)
+
+- **Archivo:** `src/admin/StoreStatement.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin, supervisor, encargado
+- **Ficha:** grupo Tiendas · dueño y superadmin; supervisor y encargado sobre sus tiendas
+- **Lee:** `/admin/pos/context`, `/admin/pos/statement`
+- **Escribe:** ninguna (solo lectura)
+- **Módulos relacionados:** `GlobalFilterBar.jsx`, `HelpTip.jsx`, `ReportDoc.jsx`, `SaleDetailPanel.jsx`, `SortTh.jsx`, `StoreFilter.jsx`, `StoreMonthStatement.jsx`, `adminOrders.js`
+
+![Estado de cuenta a 1440 px](capturas/statement-1440.jpg)
+
+![Estado de cuenta a 390 px](capturas/statement-390.jpg)
+
+---
+
+<a id="posconfig"></a>
+## Punto de venta (`posconfig`)
+
+- **Archivo:** `src/admin/PosConfig.jsx` · **Grupo del menú:** Tiendas · **Ve:** dueño/superadmin, encargado
+- **Ficha:** grupo Tiendas · dueño y superadmin; encargado o privilegio payments.manage
+- **Lee:** `/admin/pos/context`, `/admin/pos/insurance-claims`, `/admin/pos/payment-methods`, `/admin/pos/settings`
+- **Escribe:** `POST /admin/pos/insurance-claims/:id`, `POST /admin/pos/payment-methods`, `POST /admin/pos/payment-methods/:id`, `POST /admin/pos/settings`, `POST /admin/pos/terminals`, `POST /admin/pos/terminals/:id`
+- **Módulos relacionados:** `HelpTip.jsx`, `LabSurcharges.jsx`, `adminOrders.js`, `icons.jsx`, `posApi.js`
+
+![Punto de venta a 1440 px](capturas/posconfig-1440.jpg)
+
+![Punto de venta a 390 px](capturas/posconfig-390.jpg)
+
+---
+
+<a id="orders"></a>
+## Pedidos (`orders`)
+
+- **Archivo:** `src/admin/OrdersTab.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
+- **Ficha:** grupo Comercial · dueño y superadmin
+- **Lee:** `/admin/costing/orders/:id`, `/admin/order-board`, `/admin/prescriptions/:id`
+- **Escribe:** `POST /admin/order-board/:id/note`, `POST /admin/order-board/:id/stage`, `POST /admin/order-board/:id/tracking`
+- **Módulos relacionados:** `CostBreakdown.jsx`, `DataTable.jsx`, `GlobalFilterBar.jsx`, `StoreFilter.jsx`, `adminCosting.js`, `adminOrders.js`, `icons.jsx`, `periodStore.js`
+
+![Pedidos a 1440 px](capturas/orders-1440.jpg)
+
+![Pedidos a 390 px](capturas/orders-390.jpg)
+
+---
+
+<a id="offreq"></a>
+## Solicitudes sin conexión (`offreq`)
+
+- **Archivo:** `src/admin/OfflineRequests.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin, supervisor, encargado
+- **Ficha:** grupo Comercial · dueño, superadmin, supervisor y encargado
+- **Lee:** `/admin/offline-requests`, `/admin/offline-requests/:id`
+- **Escribe:** `POST /admin/offline-requests/:id/status`
+- **Módulos relacionados:** `DataTable.jsx`, `adminAuth.js`, `adminOrders.js`, `offlineRequestsApi.js`
+
+![Solicitudes sin conexión a 1440 px](capturas/offreq-1440.jpg)
+
+![Solicitudes sin conexión a 390 px](capturas/offreq-390.jpg)
+
+---
+
+<a id="patients"></a>
+## Pacientes (`patients`)
+
+- **Archivo:** `src/admin/Patients.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin, supervisor, encargado
+- **Ficha:** grupo Comercial · dueño, superadmin, supervisor y encargado
+- **Lee:** `/admin/patients`, `/admin/patients/:id`
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Dato de salud: la receta se muestra solo con el permiso que ya existía y cada apertura queda en Auditoría (`patient.view`); no se exporta ni se imprime; nada de pacientes en localStorage/sessionStorage.
+- **Módulos relacionados:** `Accordion.jsx`, `DataTable.jsx`, `StoreFilter.jsx`, `VisualAcuityCard.jsx`, `adminOrders.js`, `icons.jsx`, `posApi.js`
+
+![Pacientes a 1440 px](capturas/patients-1440.jpg)
+
+![Pacientes a 390 px](capturas/patients-390.jpg)
+
+---
+
+<a id="products"></a>
+## Productos y precios (`products`)
+
+- **Archivo:** `src/admin/PricingPanel.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
+- **Ficha:** grupo Comercial · dueño y superadmin
+- **Lee:** ninguna
+- **Escribe:** ninguna (solo lectura)
+- **Módulos relacionados:** `StoreFilter.jsx`, `pricing/PriceMatrix.jsx`, `pricing/RulesView.jsx`, `pricing/useSub.js`
+
+![Productos y precios a 1440 px](capturas/products-1440.jpg)
+
+![Productos y precios a 390 px](capturas/products-390.jpg)
+
+---
+
+<a id="costs"></a>
+## Rentabilidad (`costs`)
+
+- **Archivo:** `src/admin/Costs.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
+- **Ficha:** grupo Comercial · dueño y superadmin
+- **Lee:** `/admin/costing/orders/:id`, `/admin/costing/rules`, `/admin/costing/summary`
+- **Escribe:** `DELETE /admin/costing/rules/:id`, `PUT /admin/costing/orders/:id`, `PUT /admin/costing/rules`
+- **Módulos relacionados:** `CostBreakdown.jsx`, `ExecutiveCosts.jsx`, `Reconcile.jsx`, `StoreFilter.jsx`, `adminAuth.js`, `adminCosting.js`, `adminOrders.js`, `exportUtils.js`
+
+![Rentabilidad a 1440 px](capturas/costs-1440.jpg)
+
+![Rentabilidad a 390 px](capturas/costs-390.jpg)
+
+---
+
+<a id="promotions"></a>
+## Promociones (`promotions`)
+
+- **Archivo:** `src/admin/Promotions.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
+- **Ficha:** grupo Comercial · dueño y superadmin
+- **Lee:** `/admin/establishments`, `/admin/store-promotions`
+- **Escribe:** `DELETE /admin/store-promotions/:id`, `POST /admin/store-promotions`, `POST /admin/store-promotions/:id`
+- **Reglas del negocio:**
+  - Una promoción NO es un descuento: no pide aprobación y la vista previa usa la misma `promoEffect` que la lista, la caja y el recibo.
+- **Módulos relacionados:** `adminAuth.js`, `adminOrders.js`, `adminPromotions.js`, `adminStores.js`, `icons.jsx`
+
+![Promociones a 1440 px](capturas/promotions-1440.jpg)
+
+![Promociones a 390 px](capturas/promotions-390.jpg)
+
+---
+
+<a id="sellers"></a>
+## Vendedores (`sellers`)
+
+- **Archivo:** `src/admin/Sellers.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
+- **Ficha:** grupo Comercial · dueño y superadmin
+- **Lee:** `/admin/establishments`, `/admin/pos/terminals`, `/admin/sellers`, `/admin/sellers/stats`
+- **Escribe:** `DELETE /admin/sellers/:id`, `PATCH /admin/sellers/:id`, `POST /admin/sellers`, `POST /admin/sellers/:id/rotate-link`
+- **Reglas del negocio:**
+  - Comisión por defecto del dueño; cada vendedor puede tener la suya; un enlace por red social atribuye la venta al vendedor y a la red.
+- **Módulos relacionados:** `AddressChoice.jsx`, `AddressInput.jsx`, `GlobalFilterBar.jsx`, `SellerPanel.jsx`, `StoreFilter.jsx`, `adminAuth.js`, `adminOrders.js`, `adminSellers.js`
+
+![Vendedores a 1440 px](capturas/sellers-1440.jpg)
+
+![Vendedores a 390 px](capturas/sellers-390.jpg)
+
+---
+
+<a id="referrals"></a>
+## Referidos / Promotores (`referrals`)
+
+- **Archivo:** `src/admin/Referrals.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
+- **Ficha:** grupo Comercial · dueño y superadmin; privilegio referrals.manage
+- **Lee:** `/admin/referrals`, `/admin/referrals/:id`, `/admin/referrals/stats`
+- **Escribe:** `DELETE /admin/referrals/:id`, `PATCH /admin/referrals/:id`, `POST /admin/referrals`, `POST /admin/referrals/:id/rotate-link`, `POST /admin/referrals/photo`
+- **Módulos relacionados:** `GlobalFilterBar.jsx`, `PayoutAccountFields.jsx`, `ReferralDetailPanel.jsx`, `adminAuth.js`, `adminOrders.js`, `adminReferrals.js`, `adminSellers.js`, `icons.jsx`
+
+![Referidos / Promotores a 1440 px](capturas/referrals-1440.jpg)
+
+![Referidos / Promotores a 390 px](capturas/referrals-390.jpg)
+
+---
+
+<a id="setup"></a>
+## Configuración de la óptica (`setup`)
+
+- **Archivo:** `src/admin/Setup.jsx` · **Grupo del menú:** Administración · **Ve:** dueño/superadmin
+- **Ficha:** grupo Administración · dueño y superadmin
+- **Lee:** `/admin/tenant`, `/admin/tenant/setup`
+- **Escribe:** `POST /admin/tenant`
+- **Módulos relacionados:** `BrandEditor.jsx`, `adminAuth.js`, `adminOrders.js`, `adminTenant.js`
+
+![Configuración de la óptica a 1440 px](capturas/setup-1440.jpg)
+
+![Configuración de la óptica a 390 px](capturas/setup-390.jpg)
+
+---
+
+<a id="team"></a>
+## Equipo (`team`)
+
+- **Archivo:** `src/admin/Team.jsx` · **Grupo del menú:** Administración · **Ve:** dueño/superadmin
+- **Ficha:** grupo Administración · dueño y superadmin
+- **Lee:** `/admin/establishments`, `/admin/pos/terminals`, `/admin/sellers`, `/admin/team`
+- **Escribe:** `DELETE /admin/team/:id`, `DELETE /admin/team/:id/sessions`, `POST /admin/team`, `POST /admin/team/:id/owner`, `POST /admin/team/:id/password`, `POST /admin/team/:id/role`, `POST /admin/team/:id/status`, `POST /admin/team/:id/stores`
+- **Reglas del negocio:**
+  - Reglas de roles intactas: canEditRole, canRemove, canMakeOwner y grantable (solo el dueño concede superadmin). Eliminar, desactivar y cerrar sesiones piden confirmación.
+- **Módulos relacionados:** `DataTable.jsx`, `StaffAvatar.jsx`, `StaffProfile.jsx`, `adminAuth.js`, `adminOrders.js`, `adminSellers.js`, `adminStores.js`, `adminTeam.js`
+
+![Equipo a 1440 px](capturas/team-1440.jpg)
+
+![Equipo a 390 px](capturas/team-390.jpg)
+
+---
+
+<a id="catalogsync"></a>
+## Sincronización (`catalogsync`)
+
+- **Archivo:** `src/admin/CatalogSync.jsx` · **Grupo del menú:** Administración · **Ve:** dueño/superadmin
+- **Ficha:** grupo Administración · dueño y superadmin
+- **Lee:** `/admin/catalog-sync`, `/admin/catalog-sync/runs/:id`
+- **Escribe:** `POST /admin/catalog-sync/runs`, `POST /admin/catalog-sync/runs/:id/cancel`, `POST /admin/catalog-sync/settings`
+- **Módulos relacionados:** `DataTable.jsx`, `adminAuth.js`, `adminF8.js`, `adminOrders.js`, `catalogSync.js`, `icons.jsx`
+
+![Sincronización a 1440 px](capturas/catalogsync-1440.jpg)
+
+![Sincronización a 390 px](capturas/catalogsync-390.jpg)
+
+---
+
+<a id="alerts"></a>
+## Alertas (`alerts`)
+
+- **Archivo:** `src/admin/AlertRules.jsx` · **Grupo del menú:** Administración · **Ve:** dueño/superadmin, supervisor
+- **Ficha:** grupo Administración · dueño y superadmin; el supervisor, solo las suyas
+- **Lee:** `/admin/pos/context`, `/admin/sales-alerts/deliveries`, `/admin/sales-alerts/rules`, `/admin/team`
+- **Escribe:** ninguna (solo lectura)
+- **Módulos relacionados:** `DataTable.jsx`, `adminApi.js`, `adminF8.js`, `adminTeam.js`, `icons.jsx`, `posApi.js`
+
+![Alertas a 1440 px](capturas/alerts-1440.jpg)
+
+![Alertas a 390 px](capturas/alerts-390.jpg)
+
+---
+
+<a id="logbook"></a>
+## Bitácora (`logbook`)
+
+- **Archivo:** `src/admin/Logbook.jsx` · **Grupo del menú:** Administración · **Ve:** dueño/superadmin
+- **Ficha:** grupo Administración · dueño y superadmin (`?tab=audit` y `?tab=oplog` redirigen aquí)
+- **Lee:** ninguna
+- **Escribe:** ninguna (solo lectura)
+- **Reglas del negocio:**
+  - Solo lectura. `/admin/audit` y `/admin/operation-log` solo responden a dueño y superadmin.
+- **Módulos relacionados:** `AuditLog.jsx`, `OperationLog.jsx`, `adminF8.js`
+
+![Bitácora a 1440 px](capturas/logbook-1440.jpg)
+
+![Bitácora a 390 px](capturas/logbook-390.jpg)
+
+---
+
+<a id="security"></a>
+## Seguridad (`security`)
+
+- **Archivo:** `src/admin/Security.jsx` · **Grupo del menú:** Administración · **Ve:** dueño/superadmin
+- **Ficha:** grupo Administración · dueño y superadmin
+- **Lee:** `/admin/security-status`
+- **Escribe:** `POST /admin/maintenance/purge-orders`
+- **Reglas del negocio:**
+  - Nunca muestra un secreto: el servidor solo dice pasa/no pasa. La zona de peligro exige informe previo y la frase exacta `BORRAR PEDIDOS`.
+- **Módulos relacionados:** `adminApi.js`, `adminAuth.js`, `adminOrders.js`, `icons.jsx`
+
+![Seguridad a 1440 px](capturas/security-1440.jpg)
+
+![Seguridad a 390 px](capturas/security-390.jpg)
+
+---
+
+<a id="aiusage"></a>
+## Consumo IA (`aiusage`)
+
+- **Archivo:** `src/admin/AiUsage.jsx` · **Grupo del menú:** Administración · **Ve:** dueño/superadmin
+- **Ficha:** grupo Administración · dueño y superadmin
+- **Lee:** `/admin/ai-usage`
+- **Escribe:** `DELETE /admin/ai-usage/alerts/:id`, `DELETE /admin/ai-usage/entries/:id`, `POST /admin/ai-usage/entries`
+- **Módulos relacionados:** `adminAuth.js`, `aiUsage.js`, `charts.jsx`, `icons.jsx`, `ui.jsx`
+
+![Consumo IA a 1440 px](capturas/aiusage-1440.jpg)
+
+![Consumo IA a 390 px](capturas/aiusage-390.jpg)
+
+---
+
+<a id="storeorders"></a>
+## Pedidos de tienda (`storeorders`)
+
+- **Archivo:** `src/admin/StoreOrders.jsx` · **Grupo del menú:** (sin menú: se llega por enlace) · **Ve:** dueño/superadmin, supervisor, encargado (por enlace desde el Ejecutivo)
+- **Ficha:** sin entrada en el menú del dueño (allí se ve el Ejecutivo) · supervisor y encargado
+- **Lee:** `/admin/order-board`, `/admin/sales-analytics/sales`
+- **Escribe:** `POST /admin/order-board/:id/stage`
+- **Módulos relacionados:** `CostBreakdown.jsx`, `DataTable.jsx`, `GlobalFilterBar.jsx`, `SaleDetailPanel.jsx`, `StageBar.jsx`, `StoreFilter.jsx`, `adminApi.js`, `adminAuth.js`
+
+![Pedidos de tienda a 1440 px](capturas/storeorders-1440.jpg)
+
+![Pedidos de tienda a 390 px](capturas/storeorders-390.jpg)
+
+---
+
+<a id="profile"></a>
+## Mi perfil (`profile`)
+
+- **Archivo:** `src/admin/StaffProfile.jsx` · **Grupo del menú:** Mi trabajo · **Ve:** todos (el dueño y el superadmin la abren desde la cabecera, sin entrada de menú)
+- **Ficha:** todos los roles (en el menú del dueño va oculta: se abre desde la cabecera) y editor de perfil de cada persona en Equipo
+- **Lee:** `/admin/team/:id/profile`, `/admin/team/me/profile`
+- **Escribe:** `DELETE /admin/team/me/sessions`, `POST /admin/team/:id/profile`, `POST /admin/team/me/profile`, `POST /admin/team/password`
+- **Módulos relacionados:** `AddressChoice.jsx`, `AddressInput.jsx`, `adminAuth.js`, `adminTeam.js`, `icons.jsx`
+
+![Mi perfil a 1440 px](capturas/profile-1440.jpg)
+
+![Mi perfil a 390 px](capturas/profile-390.jpg)
+

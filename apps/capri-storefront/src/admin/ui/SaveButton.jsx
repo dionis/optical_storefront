@@ -11,6 +11,10 @@
 //   const save = async (e) => { e.preventDefault(); sv.begin(); try { await guardar(); sv.done(); } catch { sv.fail(); } };
 //   <form onSubmit={save}> … <SaveButton status={sv.status}>{t("adm.setup.save")}</SaveButton> </form>
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: CatalogSync.jsx, Setup.jsx, ui/index.js
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "../icons.jsx";
 import { cx, useUiLang } from "./useUiLang.js";

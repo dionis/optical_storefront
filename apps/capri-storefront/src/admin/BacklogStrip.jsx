@@ -27,6 +27,11 @@
 // falla, las cifras quedan en «—» y los botones siguen llevando a su pantalla.
 //
 //   <BacklogStrip me={me} go={go} />
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/start-map (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: AdminShell.jsx, HelpTip.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js, icons.jsx, i18n/LanguageContext.jsx
+// Estilos: backlog-strip.css
+// Lo usan: ExecutiveHub.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -74,6 +79,10 @@ function Cell({ icon, label, value, sub, tone = "", zero = false, loading = fals
   );
 }
 
+/**
+ * Componente React `BacklogStrip`. Props: me, go. El contexto, los datos y las reglas están en la cabecera de
+ * este archivo.
+ */
 export default function BacklogStrip({ me, go }) {
   const { t, lang } = useLang();
   const { storeId, isAll } = useStoreFilter(me);

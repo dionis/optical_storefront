@@ -1,0 +1,100 @@
+/* ============================================================================
+   f9-pulido.css — F9 «Pulido global» del panel (6-dic-2026). La ÚLTIMA hoja del armazón.
+   ----------------------------------------------------------------------------
+   Para qué sirve: lo que se arregla para TODAS las pantallas a la vez y que no
+   cabe en la hoja de cada una:
+     1. Movimiento reducido: con `prefers-reduced-motion: reduce` ninguna transición
+        ni animación del panel dura más de un instante (antes solo 28 reglas sueltas
+        cubrían 158 `transition`).
+     2. Foco visible en todo control: anillo del acento para los botones «de texto»
+        que se escribían con `all: unset` y se quedaban sin ninguno.
+     3. Objetivos táctiles ≥ 40 px en teléfono (≤ 768 px) sin cambiar el dibujo:
+        controles con altura mínima y, en los enlaces-botón de una tabla o de una frase,
+        una zona de toque invisible (::after) que rodea el texto.
+   Cuándo se carga: la importa AdminShell.jsx después de shell-f3.css; la ven las 35
+   pantallas. No toca la tienda pública ni los documentos impresos (`#adm-print-root`).
+   Reglas: solo tokens --adm-*; ningún hex.
+   ============================================================================ */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: AdminShell.jsx
+*/
+
+/* ── 1. Movimiento reducido ─────────────────────────────────────────────────
+   Un instante (1 ms) y no «0»: así los eventos `transitionend`/`animationend` que
+   algún componente espere se siguen disparando. Los giros infinitos (spinner,
+   esqueleto) se detienen: el texto «Cargando…» sigue ahí. */
+@media (prefers-reduced-motion: reduce) {
+  /* `html` delante: en celular y tableta `html.adm-lite *` (responsive.css) fija 60 ms con más peso que `.adm-shell *`. */
+  html .adm-shell, html .adm-shell *, html .adm-shell *::before, html .adm-shell *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── 2. Foco visible ────────────────────────────────────────────────────────
+   Botones-enlace de cifra (`.brk-link`, `.pb-num button`, `.pb-link`, `.rc-link`,
+   `.cb-trigger`): se escriben sin borde ni fondo y no tenían ningún indicador. */
+.adm-shell :is(.brk-link, .pb-num button, .pb-link, .rc-link, .cb-trigger, .bl-go):focus-visible {
+  outline: 2px solid var(--adm-accent);
+  outline-offset: 2px;
+  border-radius: var(--adm-r-sm, 6px);
+}
+/* Campo de búsqueda de tablas y cualquier control cuyo borde ya no cambia: anillo estándar. */
+.adm-shell :is(input, select, textarea):focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 1px; }
+
+/* ── 3. Objetivos táctiles en teléfono ─────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Controles de formulario y botones: 40 px de alto mínimo (min-height gana a cualquier `height`). */
+  .adm-shell :is(select, button, summary, [role="button"], [role="tab"],
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"])):not(.adm-nav-item):not(.adm-help-btn):not(.adm-link) {
+    min-height: 40px;
+  }
+  .adm-shell :is(button, [role="button"]):not(.adm-nav-item):not(.adm-help-btn) { min-width: 40px; }
+  /* Casillas y botones de opción: 24 px de lado (mínimo de WCAG 2.2 · 2.5.8) con aire alrededor; el
+     contorno entero de la fila-etiqueta es el que se toca. */
+  .adm-shell input[type="checkbox"], .adm-shell input[type="radio"] { width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex: none; margin: 8px; }
+  .adm-shell input[type="color"] { min-width: 40px; }
+  /* Enlaces-botón dentro de una tabla o de una frase: el dibujo no crece (rompería la línea);
+     la zona de toque sí, con un ::after invisible de 40 px de alto. */
+  .adm-shell :is(.brk-link, .cb-trigger, .rc-link, .pb-link, .pb-num button, td button.adm-link, .adm-link-btn, .web-store-link) {
+    position: relative; min-height: 0; min-width: 0;
+  }
+  .adm-shell :is(.brk-link, .cb-trigger, .rc-link, .pb-link, .pb-num button, td button.adm-link, .adm-link-btn, .web-store-link)::after {
+    content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: 40px; transform: translateY(-50%);
+  }
+}
+
+/* ── 4. Texto pequeño ─────────────────────────────────────────────────────── */
+/* `<small>` hereda `font-size: smaller` (83 % del padre): dentro de tablas de 12–14 px quedaba en 10–11,7 px.
+   Se conserva la proporción cuando ya llega a 12 px y se sube a 12 px cuando no (escala --adm-fs-xs). */
+.adm-shell small, .ux-overlay small { font-size: max(.833em, var(--adm-fs-xs, 12px)); }
+
+/* ── 5. «Mi perfil» y el editor de personas de Equipo (StaffProfile.jsx) ─────────────────────────── */
+/* Esta pantalla se escribió antes del sistema de diseño: sus campos salían con el aspecto del navegador
+   (borde negro, lista nativa) y sus grupos con el marco de `<fieldset>` en dorado. Solo se alinean con los
+   tokens: no cambia ningún campo, texto, permiso ni envío. */
+.adm-profile-group { border-color: var(--adm-line); border-radius: var(--adm-r-lg, 14px); background: var(--adm-surface); padding: 12px 16px 16px; }
+.adm-profile-group legend { color: var(--adm-muted); padding: 0 8px; }
+.adm-photo-group { border-color: var(--adm-line); }
+.adm-profile-grid label span { font-size: var(--adm-fs-xs, 12px); }
+.adm-profile-group :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  min-height: var(--adm-ctl-h, 36px); padding: 6px 10px; font: inherit; font-size: var(--adm-fs-md, 14px);
+  color: var(--adm-ink); background: var(--adm-surface); border: 1px solid var(--adm-line); border-radius: var(--adm-r-sm, 6px);
+  transition: border-color var(--adm-dur-1, .12s), box-shadow var(--adm-dur-1, .12s);
+}
+.adm-profile-group textarea { min-height: 80px; resize: vertical; }
+.adm-profile-group :is(input, select, textarea):focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 1px; border-color: var(--adm-accent); }
+.adm-profile-group[disabled] :is(input, select, textarea) { background: var(--adm-surface-2); color: var(--adm-muted); cursor: not-allowed; }
+.adm-profile-grid label.bad :is(input, select) { border-color: var(--adm-neg, var(--adm-red)); }
+.adm-photo-preview { border-color: var(--adm-line); }
+
+/* ── 6. Avisos (`.dlg`, de la tienda y del panel) más altos que la pantalla ──────────────
+   «La venta se registrará con 5 dato(s) pendiente(s)» en un celular de 844 px de alto deja
+   los botones por debajo del borde y el aviso no se desplazaba: no se podía confirmar.
+   Solo mientras el panel está en pantalla (`body:has(.adm-shell)`): la tienda pública no
+   cambia. El aviso se limita al alto visible y se desplaza por dentro. */
+body:has(.adm-shell) .dlg { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }

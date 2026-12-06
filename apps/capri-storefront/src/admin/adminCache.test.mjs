@@ -1,6 +1,8 @@
 // Pruebas de la capa de caché del panel. Se corren con:
 //   node --test src/admin/adminCache.test.mjs
 // Sin navegador: sessionStorage no existe en Node (la caché debe vivir sin él).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminCache.js
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { configureCache, cachedGet, invalidate, clearCache, peek, subscribe } from "./adminCache.js";

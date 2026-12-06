@@ -5,6 +5,15 @@
 // `adm.err.fin.<reason>` y la ayuda `adm.help.fin.*` (HelpTip lee
 // `adm.help.<tema>.title/short/what/how/why/example`). Español primero; inglés
 // con las mismas claves (scripts/check-i18n.mjs falla si falta una).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 546 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.fin.* (507), fin.st.* (13), fin.acc.* (7), fin.kpi.* (3), fin.monthly.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: AccountingGuide.jsx, pricing/CostsSection.jsx, finance/rulesXlsx.js, finance/RulesIO.jsx,
+//          pricing/CommissionsSection.jsx, pricing/RulesView.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 
 const TAX_ES = {
   cost_of_goods: "Costo de mercancía",

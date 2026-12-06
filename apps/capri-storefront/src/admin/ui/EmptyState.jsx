@@ -13,6 +13,10 @@
 //     hint="Prueba otro período; lo anterior sigue ahí."
 //     action={<button className="ux-btn" onClick={() => setPeriod("lastMonth")}>Ver mes pasado</button>} />
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import Icon from "../icons.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
 import "./ui.css";

@@ -7,6 +7,9 @@
 // Movido TAL CUAL desde PosSale.jsx (F6, 6-dic-2026): el JSX es el mismo, y el estado, los efectos,
 // las validaciones y las llamadas al servidor siguen en PosSale.jsx, que le pasa lo que necesita por props.
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, adminPromotions.js, icons.jsx, pos/OpticalChange.jsx, pricing/promo.js, i18n/LanguageContext.jsx
+// Lo usan: PosSale.jsx
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
@@ -14,6 +17,11 @@ import OpticalChange from "./OpticalChange.jsx";
 import { promoOf } from "../pricing/promo.js";
 import { promoEffect } from "../adminPromotions.js";
 
+/**
+ * Componente React `StepPrice`. Props: frameCards, q, qStatus, store, promoId, setPromoId, promoRef,
+ * setPromoRef, promo, promoWaitsRef, custInfo, discount, setDiscount, ctx, m, busy, askApproval, approval,
+ * reason, setReason. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function StepPrice({ frameCards, q, qStatus, store, promoId, setPromoId, promoRef, setPromoRef, promo, promoWaitsRef, custInfo, discount, setDiscount, ctx, m, busy, askApproval, approval, reason, setReason }) {
   const { t } = useLang();
   return (

@@ -1,5 +1,7 @@
 // Pruebas de ui/useAdminQuery.js (controlador sin React) sobre adminCache.js. Se corren con:
 //   node --test src/admin/ui/useAdminQuery.test.mjs
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminCache.js, ui/useAdminQuery.js
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { configureCache, clearCache, invalidate } from "../adminCache.js";

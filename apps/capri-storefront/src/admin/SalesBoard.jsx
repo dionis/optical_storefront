@@ -20,6 +20,16 @@
 // AdminShell: useStoreFilter + usePeriodFilter), y exportar se registra en esa
 // misma barra (useRegisterExport). Aquí queda solo lo propio del tablero: la
 // granularidad de la serie, el vendedor, comparar y los filtros finos.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `salesboard` (Panel de ventas) · grupo Resumen · dueño, superadmin, supervisor y encargado
+// Lee: GET /admin/pos/context, /admin/sales-analytics/insights, /admin/sales-analytics/sales,
+//      /admin/sales-analytics/summary (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: CostBreakdown.jsx, GlobalFilterBar.jsx, HelpTip.jsx, SortTh.jsx, StoreFilter.jsx, adminApi.js, adminOrders.js,
+//      charts.jsx, icons.jsx y 7 más
+// Estilos: sales-board.css
+// Lo usan: AdminDashboard.jsx, SellerPanel.jsx
+// Regla: La ganancia de series y filas de `insights` se nombra «Antes de reserva» hasta que el servidor mande el
+//        `waterfall` por fila.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useAdminLensCatalog } from "../data/lensCatalog.js";

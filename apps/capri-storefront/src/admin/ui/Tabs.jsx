@@ -15,6 +15,10 @@
 //   <Tabs idBase="stm" items={items} value={sub.value} onChange={sub.set} ariaLabel="Estado mensual" />
 //   <TabPanel idBase="stm" value="month" current={sub.value}><Month /></TabPanel>
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, ui/useUiLang.js
+// Estilos: ui/ui.css
+// Lo usan: ui/index.js
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "../icons.jsx";
 import { cx } from "./useUiLang.js";

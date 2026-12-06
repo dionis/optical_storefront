@@ -13,6 +13,9 @@
 //     Esta acción no se puede deshacer.
 //   </Modal>
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/Overlay.jsx
+// Lo usan: ui/index.js
 import Overlay from "./Overlay.jsx";
 
 /**

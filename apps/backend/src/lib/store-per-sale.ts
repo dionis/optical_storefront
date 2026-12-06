@@ -1,3 +1,15 @@
+/*
+ * ── Guía en español (FD · 6-dic-2026) ──
+ * Qué es: decide qué artículos «por venta» de Costos de tienda (estuche, líquido limpiador, bolsa…) lleva CADA venta. Son material que se
+ *   entrega con la venta, así que son costo de lo vendido de ESA venta (línea 4 de la cascada) y no un gasto variable mensual (T19).
+ * Reglas: lo lleva si el artículo está activo, es `per_sale`, está vigente en el MES de la venta, pertenece a la tienda de la venta (o a
+ *   ninguna: compartido, se cobra en cada tienda sobre las ventas de esa tienda) y la venta tiene tienda (la de caja o la tienda en
+ *   línea; una web sin tienda en línea configurada no lleva nada). Si el artículo se apaga por tienda o es armazón propio, la venta lo
+ *   salta y el veredicto dice por qué (ITEM_OFF_REASON, OWN_FRAME_REASON, NO_FRAME_REASON).
+ * Quién lo usa: finance-waterfall-data.ts, financial-statement.ts, sales-insights.ts y las rutas /admin/costing/orders/:id y
+ *   /admin/finance/reconcile. Es puro: lo comparten el libro, el Ejecutivo, la ficha del pedido y el resumen de costos.
+ * Prueba: tests/finance-waterfall-parity.test.ts.
+ */
 import { inValidity, monthlyCharge, perSaleCharge, type CostItemLike } from "./store-costs";
 import { isEnabled, type CostToggleRow } from "./store-cost-toggle";
 

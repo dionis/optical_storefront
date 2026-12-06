@@ -6,6 +6,11 @@
 //   · depositState — cuánto del efectivo contado ya se depositó (nada / parcial / completo);
 //   · hasFigure / orDash — distinguir «0 real» de «sin dato» (regla del programa: jamás $0.00 por falta de dato).
 // No lee ni escribe nada: el servidor decide (lib/cash.ts, lib/cash-deposit.ts); esto solo ordena lo que se ve.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: ui/dates.js
+// Lo usan: CashClosePanel.jsx, CashDeposits.jsx, PosCash.jsx, cashModel.test.mjs
+// Regla: Diferencia de caja = contado − esperado; con diferencia que exija aprobación la sesión queda
+//        `pending_approval`. Sin cifra real se muestra «—», nunca 0.
 import { diffDaysYmd, todayYmd, ymdIn } from "./ui/dates.js";
 
 /** Centavos enteros de un importe en dólares. */
