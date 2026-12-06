@@ -32,7 +32,7 @@ import { isDemoLogin } from "./adminAuth.js";
 import { money } from "./adminOrders.js";
 import { fetchStores } from "./adminStores.js";
 import Icon from "./icons.jsx";
-import { Badge, ErrorState, FormRow, PageHeader, Section } from "./ui/index.js";
+import { Badge, ErrorState, FormRow, PageHeader, Section, useToastRetry, useToggleQueue } from "./ui/index.js";
 import { createPromotion, deletePromotion, fetchPromotions, promoEffect, togglePromotion, updatePromotion } from "./adminPromotions.js";
 import "./store-hours.css";
 import "./promotions.css";
@@ -139,6 +139,8 @@ function PromoForm({ initial, stores, onCancel, onSave, busy }) {
 export default function Promotions() {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
+  const failToast = useToastRetry();
+  const toggles = useToggleQueue();
   const demo = isDemoLogin();
   const [list, setList] = useState([]);
   const [stores, setStores] = useState([]);
@@ -157,6 +159,19 @@ export default function Promotions() {
 
   const storeCode = useMemo(() => Object.fromEntries(stores.map((s) => [s.id, s.code])), [stores]);
 
+  // F11 · 0.A: el interruptor de una promoción se mueve en el mismo fotograma y la escritura de siempre (togglePromotion) va por
+  // detrás; la lista que devuelve el servidor (con el estado calculado) la sustituye al llegar. Si falla, vuelve y ofrece «Reintentar».
+  const flipPromo = (p) => {
+    const put = (v) => setList((l) => l.map((x) => (x.id === p.id ? { ...x, is_active: v } : x)));
+    toggles.run(`promo:${p.id}`, !p.is_active, {
+      base: Boolean(p.is_active),
+      apply: put,
+      revert: put,
+      send: async (v) => { const r = await togglePromotion(p.id, v); if (r?.promotions) setList(r.promotions); },
+      onSaved: (v) => toast({ tone: "success", title: t(v ? "adm.promo.turnedOn" : "adm.promo.turnedOff", { name: p.name }) }),
+      onFail: (e, retry) => failToast(t(e.message), retry),
+    });
+  };
   const run = async (fn, ok) => {
     setBusy(true);
     try {
@@ -219,7 +234,7 @@ export default function Promotions() {
                   <span className="pr-effect">{promoEffect(p, t, m)}</span>
                 </div>
                 <Badge tone={STATE_TONE[p.state] || "neutral"} dot>{t(`adm.promo.state.${p.state}`)}</Badge>
-                <button type="button" role="switch" aria-checked={p.is_active} className={`sh-switch ${p.is_active ? "on" : ""}`} disabled={demo || busy} onClick={() => run(() => togglePromotion(p.id, !p.is_active), t(p.is_active ? "adm.promo.turnedOff" : "adm.promo.turnedOn", { name: p.name }))} title={t(p.is_active ? "adm.promo.turnOff" : "adm.promo.turnOn")}>
+                <button type="button" role="switch" aria-checked={p.is_active} className={`sh-switch ${p.is_active ? "on" : ""}`} disabled={demo} aria-busy={toggles.isPending(`promo:${p.id}`) || undefined} onClick={() => flipPromo(p)} title={t(p.is_active ? "adm.promo.turnOff" : "adm.promo.turnOn")}>
                   <span aria-hidden="true" />{t(p.is_active ? "adm.promo.on" : "adm.promo.off")}
                 </button>
               </div>

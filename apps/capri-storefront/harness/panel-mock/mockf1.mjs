@@ -67,7 +67,39 @@ function posContext() {
   return { role: r.role, is_admin: r.is_admin, seller_code: r.seller_code, seller_block: null, assigned: mode.role === "manager" || mode.role === "seller" ? { establishment_id: r.stores[0], terminal_id: "t_" + r.stores[0] } : null, privileges: r.privileges, stores: mine.map((s) => ({ ...s, terminals: [{ id: "t_" + s.id, code: "T1", name: "Caja 1", receipt_locale: "es", ticket_locale: "en" }], payment_methods: ["cash", "credit", "debit", "zelle", "insurance"], promotions: [] })), payment_methods: [{ code: "cash", name: { es: "Efectivo", en: "Cash" }, is_active: true, fee_pct: 0, builtin: true, kind: "cash", counts_as_cash: true, reference_fields: [] }, { code: "credit", name: { es: "Tarjeta de crédito", en: "Credit card" }, is_active: true, fee_pct: 2.9, fee_fixed_cents: 30, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }, { key: "auth_no", required: false }] }, { code: "debit", name: { es: "Débito", en: "Debit" }, is_active: true, fee_pct: 1.5, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }] }, { code: "zelle", name: { es: "Zelle", en: "Zelle" }, is_active: true, fee_pct: 0, builtin: true, kind: "transfer", reference_fields: [{ key: "confirmation", required: true }, { key: "sender", required: false }] }, { code: "insurance", name: { es: "Seguro (VSP)", en: "Insurance (VSP)" }, is_active: true, fee_pct: 0, builtin: true, kind: "insurance", receivable: true, reference_fields: [{ key: "payer", required: true }, { key: "member_id", required: true }] }], discount_limit_pct: 100, can_void: true, void_reasons: ["error", "return"], optical_thresholds: {}, timezone: "America/Chicago", backdate_max_days: 30, settings: {} };
 }
 
+// F10: «Entradas posteriores al mes» del estado mensual (late_entries). Forma real del servidor (lib/late-entries.ts). Dos entradas de
+// noviembre ya registradas; cada POST /admin/pos/sales con sold_on de un mes anterior al actual suma otra (así el guion f10-ticket
+// comprueba que al volver el estado se pide de nuevo y trae la venta nueva). `lateLog.statements` cuenta las lecturas del estado.
+export const lateLog = { statements: 0, posted: [] };
+const LATE0 = [
+  { store: "est_02", sale_id: "poss_l1", number: "OP2-000118", display_id: 118, sold_date_local: "2026-11-14", recorded_at: "2026-12-02T16:20:00.000Z", recorded_date_local: "2026-12-02", recorded_by_name: "Daniela Ruiz", days_late: 2, gross_cents: 24500, net_cents: 23000, money_on: "sale", note: "Venta anotada en papel", voided: false },
+  { store: "est_01", sale_id: "poss_l2", number: "OP1-000093", display_id: 93, sold_date_local: "2026-11-22", recorded_at: "2026-12-04T14:05:00.000Z", recorded_date_local: "2026-12-04", recorded_by_name: "Marilin García", days_late: 4, gross_cents: 16700, net_cents: 15700, money_on: "today", note: null, voided: false },
+  { store: "est_01", sale_id: "poss_l3", number: "OP1-000094", display_id: 94, sold_date_local: "2026-11-25", recorded_at: "2026-12-05T15:00:00.000Z", recorded_date_local: "2026-12-05", recorded_by_name: "Marilin García", days_late: 5, gross_cents: 5000, net_cents: 5000, money_on: "sale", note: "Duplicada", voided: true },
+];
+function lateOf(q) {
+  const from = q.from || "2026-12", to = q.to || from;
+  const list = [...LATE0, ...lateLog.posted].filter((i) => (q.store === "all" || !q.store || i.store === q.store) && i.sold_date_local.slice(0, 7) >= from && i.sold_date_local.slice(0, 7) <= to);
+  const live = list.filter((i) => !i.voided);
+  return { count: live.length, gross_cents: live.reduce((a, i) => a + i.gross_cents, 0), net_cents: live.reduce((a, i) => a + i.net_cents, 0), voided_count: list.length - live.length, items: list.map(({ store, ...r }) => r).sort((a, b) => (a.recorded_at < b.recorded_at ? 1 : -1)) };
+}
+
 export function respond(method, p, u) {
+  const q = Object.fromEntries(u.searchParams);
+  if (method === "POST" && p === "/admin/pos/sales") {
+    try {
+      const b = JSON.parse(globalThis.__body || "{}");
+      if (b.sold_on?.date && b.sold_on.date.slice(0, 7) < TODAY.slice(0, 7)) lateLog.posted.push({ store: b.store, sale_id: "poss_new" + lateLog.posted.length, number: "OP2-0009" + (lateLog.posted.length + 1), display_id: null, sold_date_local: b.sold_on.date, recorded_at: new Date().toISOString(), recorded_date_local: TODAY, recorded_by_name: "Ana Lugo", days_late: 6, gross_cents: 30000, net_cents: 30000, money_on: b.sold_on.money_on || "sale", note: b.sold_on.note || null, voided: false });
+    } catch { /* cuerpo ilegible: no se anota */ }
+  }
+  const r = respondBase(method, p, u);
+  if (method === "GET" && p === "/admin/store-costs/statement" && !mode.fail && r.status === 200) {
+    lateLog.statements += 1;
+    return { ...r, body: JSON.stringify({ ...JSON.parse(r.body), late_entries: lateOf(q) }) };
+  }
+  return r;
+}
+
+function respondBase(method, p, u) {
   const q = Object.fromEntries(u.searchParams);
   if (mode.fail && method === "GET" && !["/admin/team/me", "/version"].includes(p)) return j({ message: "boom" }, 500);
   if (p === "/admin/team/me") { const r = ROLES[mode.role] || ROLES.owner; return j({ ...r, must_change_password: false, email: mode.role + "@opticaelrancho.com", first_name: "Ana", last_name: mode.role === "owner" ? "Lugo" : mode.role, id: "u_" + mode.role }); }

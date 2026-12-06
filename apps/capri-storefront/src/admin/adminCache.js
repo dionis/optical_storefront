@@ -38,7 +38,7 @@
 // Lo usan: OmniSearch.jsx, StoreAccounts.jsx, StoreMonthStatement.jsx, StoreOrders.jsx, adminApi.js,
 //          adminCache.test.mjs, backendFeatures.js, posApi.js y 4 más
 // Regla: Se cachea solo lectura (GET) y por ruta+consulta; datos de personas (patient, customer, offline-requests,
-//        order-board, ventas) van SOLO en memoria (MEMORY_ONLY), nunca en sessionStorage/localStorage.
+//        order-board, ventas, y desde F10 el estado mensual, cuyo rastro «Entradas posteriores al mes» lleva notas de texto libre) van SOLO en memoria (MEMORY_ONLY), nunca en sessionStorage/localStorage.
 // Regla: Toda escritura invalida por prefijo (invalidate([...]) con UNA llamada); las lecturas de caja y cobros usan
 //        `fresh: true` (T20).
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -82,7 +82,7 @@ const mine = (e) => (e.s || "") === scopeNow();
  * guardan en sessionStorage: solo en memoria, y se van al recargar. Lo demás (cifras agregadas, catálogos de
  * referencia) sí puede persistir dentro de la pestaña.
  */
-const MEMORY_ONLY = /patient|customer|prescription|payroll|payout|\/pos\/sales|order-board|\/sales-analytics\/sales|offline-requests|\/team|\/sellers|cash/i;
+const MEMORY_ONLY = /patient|customer|prescription|payroll|payout|\/pos\/sales|order-board|\/sales-analytics\/sales|offline-requests|store-costs\/statement|\/team|\/sellers|cash/i;
 const writeLs = (url, entry) => {
   if (MEMORY_ONLY.test(url)) return;
   try {

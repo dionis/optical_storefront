@@ -535,3 +535,7 @@
 .pm-cell.is-saving::after { content: ""; position: absolute; right: 5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; border: 2px solid var(--adm-line); border-top-color: var(--adm-accent); animation: pm-f7-spin .7s linear infinite; }
 @keyframes pm-f7-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pm-cell.is-saving::after { animation: none; } }
+
+/* F11 · 0.A — «guardando» sutil en los interruptores optimistas: nada se bloquea, solo se atenúa un poco y respira. */
+.pm-sw input[aria-busy="true"], .pm-eye[data-saving] { opacity: .72; animation: ux-saving-pulse 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pm-sw input[aria-busy="true"], .pm-eye[data-saving] { animation: none; } }

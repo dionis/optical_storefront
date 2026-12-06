@@ -14,9 +14,18 @@
 // canónica (`adm.wf.*` = `adm.sms.r.*`, los mismos de Resultado por tienda y Rentabilidad). Las cifras NO cambiaron: salen
 // del documento del servidor tal cual. Un solo formato de porcentaje (ui/format.js). Debajo del estado, la banda
 // «Cuadra ✔» (ReconcileBand) sobre la misma tienda y los mismos meses.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+//
+// F10 (6-dic-2026) «Mes abierto y ticket atrasado» · LOS MESES NO SE CONGELAN (dueño, 6-dic-2026: «los meses, los cierres de mes o
+// el reporte del mes sí tiene que poder modificarse […] hay que facilitar la inserción del ticket de venta en el mes que
+// corresponde»). Este estado se recalcula siempre: no hay «cierre de mes» ni nada que bloquee. Cambios de esta pantalla:
+//   · «Agregar ticket atrasado» (AddLateTicketButton.jsx) en la cabecera: abre Nueva venta con el último día del mes mostrado.
+//     Pide una tienda concreta (con «Consolidado» pide elegirla en los chips de arriba).
+//   · «Mes abierto»: insignia junto al título con su ayuda (las cifras cambian si se agrega o anula una venta del mes).
+//   · «Entradas posteriores al mes» (LateEntriesSection.jsx): el rastro de lo que entró después de terminar el mes
+//     (`late_entries` del servidor; solo lectura e informativo: no cambia ninguna cifra de este estado).
+// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
 // Lee: GET /admin/pos/context (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
-// Usa: CostBreakdown.jsx, GlobalFilterBar.jsx, Reconcile.jsx, StoreAccounts.jsx, StoreFilter.jsx, adminApi.js,
+// Usa: AddLateTicketButton.jsx, LateEntriesSection.jsx, ui/useLazySalePanel.jsx, CostBreakdown.jsx, GlobalFilterBar.jsx, Reconcile.jsx, StoreAccounts.jsx, StoreFilter.jsx, adminApi.js,
 //      adminCache.js, adminOrders.js, exportUtils.js y 9 más
 // Estilos: store-month-statement.css
 // Lo usan: StoreStatement.jsx
@@ -34,6 +43,11 @@ import { usePeriodFilter } from "./periodStore.js";
 import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import { downloadText, printHtml as printDocument, rowsToCsv } from "./exportUtils.js";
 import CostBreakdown from "./CostBreakdown.jsx";
+import AddLateTicketButton from "./AddLateTicketButton.jsx";
+import LateEntriesSection from "./LateEntriesSection.jsx";
+import HelpTip from "./HelpTip.jsx";
+import { Badge } from "./ui/index.js";
+import { useLazySalePanel } from "./ui/useLazySalePanel.jsx";
 import { fmtPct, tPlural } from "./ui/format.js";
 import { TENANT } from "../config/tenant.js";
 import { acc, categoryLabel, csvOf, dayText, itemName, monthLabel, originalText, pctText, periodText, printDoc, resultRows, scopeName, shortDay } from "./storeMonthStatementModel.js";
@@ -103,6 +117,7 @@ export default function StoreMonthStatement({ me, go }) {
   const [ctx, setCtx] = useState(null);
   useEffect(() => { posContext().then(setCtx).catch(() => setCtx({ stores: [] })); }, []);
   const who = me || (ctx ? { is_admin: ctx.is_admin, role: ctx.role } : undefined);
+  const salePanel = useLazySalePanel({ me: who, ctx });
   const sf = useStoreFilter(who);
   const per = usePeriodFilter();
   const stores = useMemo(() => (ctx?.stores || []).filter((s) => s.id).map((s) => ({ ...s, color: s.color || defaultColorForStore(s.name) })), [ctx]);
@@ -198,10 +213,11 @@ export default function StoreMonthStatement({ me, go }) {
     <div className="sms-root" data-testid="store-month-statement">
       <div className="sms-top">
         <div>
-          <h2>{t("adm.sms.title")}</h2>
+          <h2>{t("adm.sms.title")} <Badge tone="neutral" icon="calendar" className="sms-open-badge">{t("adm.late.open")}</Badge><HelpTip variant="info" title={t("adm.late.open")} body={t("adm.late.openHelp")} /></h2>
           <p className="adm-sub">{t("adm.sms.sub")}</p>
         </div>
         <div className="sms-actions adm-noprint">
+          <AddLateTicketButton me={who} go={go} month={span.to} storeId={store === "all" ? "" : store} from={{ tab: "statement" }} className="adm-btn primary" />
           <button type="button" className="adm-btn" onClick={tab === "accounts" && accExport ? accExport.pdf : doPrint} disabled={!data}><Icon name="printer" size={14} /> {t("adm.sms.print")}</button>
           <button type="button" className="adm-btn ghost" onClick={tab === "accounts" && accExport ? accExport.csv : doCsv} disabled={!data}><Icon name="download" size={14} /> {t("adm.sms.csv")}</button>
         </div>
@@ -393,7 +409,8 @@ export default function StoreMonthStatement({ me, go }) {
           )}
 
           {/* ───────── avisos y cuadre ───────── */}
-          {tab === "state" && (
+          {tab === "state" && (<>
+          <LateEntriesSection data={data.late_entries ?? null} onOpenSale={(id) => salePanel.open(id)} scopeName={scopeName(data, t)} span={span} />
           <section className="sms-block notes" aria-labelledby="sms-b4">
             <div className="sms-block-head"><div><h3 id="sms-b4">{t("adm.sms.notes")}</h3></div></div>
             <p className={`sms-recon-state ${data.ok_reconciles ? "ok" : "bad"}`} role="status" data-testid="sms-reconciles">
@@ -402,10 +419,11 @@ export default function StoreMonthStatement({ me, go }) {
             {!data.ok_reconciles && <ul className="sms-notes">{data.reconciliation.differences.map((x) => <li key={x.id}>{t("adm.sms.recon.check", { id: x.id, a: m(x.a), b: m(x.b), d: acc(x.diff, m) })}</li>)}</ul>}
             <ul className="sms-notes">{data.notes.map((n) => <li key={n.code} className={n.severity}>{n.text}</li>)}</ul>
           </section>
-          )}
+          </>)}
         </div>
       )}
       </div>
+      {salePanel.panel}
     </div>
   );
 }

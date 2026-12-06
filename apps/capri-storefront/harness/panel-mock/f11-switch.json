@@ -1,0 +1,169 @@
+{
+ "lag": 1500,
+ "w": 1440,
+ "rows": [
+  {
+   "name": "1 exposición montura/tienda",
+   "ok": {
+    "ms": 36.90000000037253,
+    "before": "true",
+    "after": "false",
+    "final": "false",
+    "skeleton": [],
+    "scrollJump": 0,
+    "topJump": 0
+   },
+   "writes": [
+    "POST /admin/store-assortment/est_01/rule"
+   ],
+   "fail": {
+    "ms": 13.799999999813735,
+    "moved": "true",
+    "reverted": true,
+    "value": "false",
+    "retryButtons": 1,
+    "toasts": [
+     "✕No se pudo guardar el cambio de catálogo.Reintentar×"
+    ]
+   }
+  },
+  {
+   "name": "2 «TODAS» de una marca",
+   "ok": {
+    "ms": 28,
+    "before": "true",
+    "after": "false",
+    "final": "false",
+    "skeleton": [],
+    "scrollJump": 0,
+    "topJump": 247
+   },
+   "writes": [
+    "POST /admin/catalog/brands/di-caprio"
+   ],
+   "fail": {
+    "ms": 26.100000000093132,
+    "moved": "false",
+    "reverted": true,
+    "value": "true",
+    "retryButtons": 1,
+    "toasts": [
+     "✕No se pudo guardar.Reintentar×"
+    ]
+   }
+  },
+  {
+   "name": "3 «Se cobra» de una regla",
+   "ok": {
+    "ms": 2.5,
+    "before": "true",
+    "after": "false",
+    "final": "false",
+    "skeleton": [],
+    "scrollJump": 0,
+    "topJump": 0
+   },
+   "writes": [
+    "POST /admin/pricing/costs/toggle"
+   ],
+   "fail": {
+    "ms": 3.8999999999068677,
+    "moved": "true",
+    "reverted": true,
+    "value": "false",
+    "retryButtons": 1,
+    "toasts": [
+     "CuadraEjecutivo y pedidos dan lo mismo (el estado de resulta",
+     "✕No se pudo guardar. Inténtalo otra vez.Reintentar×"
+    ]
+   }
+  },
+  {
+   "name": "4 «Activo» de una partida de costo",
+   "ok": {
+    "ms": 2.1000000000931323,
+    "before": "true",
+    "after": "false",
+    "final": "true",
+    "skeleton": [],
+    "scrollJump": 0,
+    "topJump": 0
+   },
+   "writes": [
+    "POST /admin/store-costs/c3",
+    "POST /admin/store-costs/c3"
+   ],
+   "fail": {
+    "ms": 3.1000000000931323,
+    "moved": "false",
+    "reverted": true,
+    "value": "true",
+    "retryButtons": 1,
+    "toasts": [
+     "CuadraEjecutivo y pedidos dan lo mismo (el estado de resulta",
+     "✕No se pudo guardar. Inténtalo otra vez.Reintentar×",
+     "✕No se pudo guardar. Inténtalo otra vez.×"
+    ]
+   }
+  },
+  {
+   "name": "5 alerta (casilla del cajón + Guardar)",
+   "ok": {
+    "ms": 2.5,
+    "before": "true",
+    "after": "false",
+    "final": "false",
+    "skeleton": [],
+    "scrollJump": 0,
+    "topJump": 0
+   },
+   "post": {
+    "skeletonAfterSave": []
+   },
+   "writes": [
+    "POST /admin/sales-alerts/rules/ar1"
+   ],
+   "failSave": {
+    "skeletonAfterSave": [],
+    "toastsAfter": [
+     "✕No se pudo completar la operación.×"
+    ],
+    "drawerOpen": true
+   },
+   "fail": {
+    "ms": 1.7000000001862645,
+    "moved": "true",
+    "reverted": false,
+    "value": "true",
+    "retryButtons": 0,
+    "toasts": []
+   }
+  },
+  {
+   "name": "6 persona del equipo (Desactivar)",
+   "ok": {
+    "ms": 14,
+    "before": "false",
+    "after": "true",
+    "final": "true",
+    "skeleton": [],
+    "scrollJump": 0,
+    "topJump": 0
+   },
+   "writes": [
+    "POST /admin/team/u_3/status"
+   ],
+   "fail": {
+    "ms": 10.899999999906868,
+    "moved": "true",
+    "reverted": true,
+    "value": "false",
+    "retryButtons": 1,
+    "toasts": [
+     "✕No se pudo cambiar el estado.Reintentar×"
+    ]
+   }
+  }
+ ],
+ "errs": []
+}

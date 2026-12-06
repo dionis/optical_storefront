@@ -95,6 +95,7 @@ Importar siempre del barril `ui/index.js`.
 | Tabla | `DataTable` (fuera de `ui/`): orden, columnas plegables, totales, tarjeta móvil de 3 niveles | Props opt-in `pageSize`, `pageSizes`, `densityToggle`, `cards`. |
 | Datos | `useAdminQuery`, `format.js`, `dates.js` | Zona horaria de la tienda (America/Chicago), no UTC. |
 | Guardado | `SaveButton` + `useSaveStatus` | Guardar → Guardando… → Guardado / Reintentar (región `role="status"`). |
+| Interruptores | `Toggle`, `useToggleQueue`, `useOptimisticToggle`, `useToastRetry` | Cambian en el mismo fotograma del clic (`apply` síncrono), «guardando» sutil (atenuado, sin bloquear), una escritura en vuelo por interruptor y último estado gana, error → vuelve atrás + aviso «Reintentar». `Toggle` reemplaza al `.fin-tog` de finanzas. |
 
 ## 6. Accesibilidad y adaptación (lo que F9 dejó medido)
 

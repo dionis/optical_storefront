@@ -14,12 +14,20 @@
 // Precios y promociones son los de hoy. La venta guarda cuándo se registró de
 // verdad y quién. El servidor vuelve a comprobar todo (lib/sale-date.ts: nunca
 // futuro; hasta 366 días o lo que el dueño fije por rol).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
-// Usa: icons.jsx, storeHours.js, i18n/LanguageContext.jsx
+//
+// F10 (6-dic-2026) «Mes abierto y ticket atrasado»: LOS MESES NO SE CONGELAN (dueño, 6-dic-2026): un ticket que faltó se
+// agrega en el mes que corresponde y el informe de ese mes se recalcula. Por eso la tarjeta gana el atajo «Mes pasado», un
+// selector rápido de mes (los últimos 12; pone el último día del mes elegido) y una línea que dice a qué MES CONTABLE entra
+// la venta («Entra en el estado de noviembre de 2026») y, si el cobro entra hoy, en qué caja (otra línea). Ningún valor de
+// serie ni el cuerpo que se manda al servidor cambió. Las cuentas de calendario están en lateTicket.js. La misma tarjeta se
+// abre desde la franja fija de Nueva venta (pos/PosDateStrip.jsx): hay un solo estado `soldOn`.
+// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
+// Usa: icons.jsx, lateTicket.js, storeHours.js, i18n/LanguageContext.jsx
 // Estilos: sale-date.css
-// Lo usan: PosSale.jsx, pos/StepPayment.jsx
+// Lo usan: PosSale.jsx, pos/StepPayment.jsx, pos/PosDateStrip.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
+import { bookingOf, lastMonthEnd, lateMonthOptions, monthName, monthOnly, monthOfYmd } from "./lateTicket.js";
 import { localClock } from "./storeHours.js";
 import "./sale-date.css";
 
@@ -74,6 +82,8 @@ export default function SaleDateCard({ value, onChange, timeZone, maxDays = 366,
   const fmt = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-US" : "es-US", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const back = value.open && value.date && value.date !== today;
   const problem = soldOnProblem(value, today, maxDays);
+  const months = lateMonthOptions(today);
+  const book = bookingOf(value, today);
   return (
     <fieldset className={`sdt-card ${back ? "is-back" : ""}`}>
       <legend><Icon name="calendar" size={13} /> {t("adm.sdt.title")}</legend>
@@ -89,6 +99,18 @@ export default function SaleDateCard({ value, onChange, timeZone, maxDays = 366,
               const d = addDays(today, -n);
               return <button key={n} type="button" className={value.date === d ? "on" : ""} disabled={disabled} onClick={() => set({ date: d })}>{t(`adm.sdt.q${n}`)}</button>;
             })}
+            {/* F10: el último día del mes pasado y un mes cualquiera de los últimos 12 (pone su último día). */}
+            {(() => {
+              const lm = lastMonthEnd(today);
+              return lm >= min ? <button type="button" className={value.date === lm ? "on" : ""} disabled={disabled} onClick={() => set({ date: lm })}>{t("adm.sdt.qLastMonth")}</button> : null;
+            })()}
+            <label className="sdt-month">
+              <span className="adm-sr">{t("adm.sdt.monthPick")}</span>
+              <select value={monthOfYmd(value.date)} disabled={disabled} aria-label={t("adm.sdt.monthPick")} onChange={(e) => { const o = months.find((x) => x.ym === e.target.value); if (o) set({ date: o.date }); }}>
+                <option value="">{t("adm.sdt.monthPh")}</option>
+                {months.map((o) => <option key={o.ym} value={o.ym} disabled={o.date < min}>{monthName(o.ym, lang)}</option>)}
+              </select>
+            </label>
           </div>
           <div className="sdt-fields">
             <label>{t("adm.sdt.date")}
@@ -130,6 +152,13 @@ export default function SaleDateCard({ value, onChange, timeZone, maxDays = 366,
             </div>
           ) : (
             <p className="sdt-msg">{t("adm.sdt.isToday")}</p>
+          )}
+          {/* F10: a qué mes contable entra la venta, y, si el cobro entra hoy, en qué caja (puede ser otro mes). */}
+          {!problem && value.date && (
+            <p className="sdt-book" role="status" data-testid="sdt-book">
+              <span><Icon name="clipboard" size={13} /> {t("adm.sdt.bookIn", { month: monthName(book.month, lang) })}</span>
+              {book.moneyToday && <span><Icon name="wallet" size={13} /> {t("adm.sdt.bookMoney", { month: monthOnly(book.moneyMonth, lang) })}</span>}
+            </p>
           )}
           <div className="sdt-row end">
             <small className="muted">{t("adm.sdt.limit", { n: maxDays })}</small>

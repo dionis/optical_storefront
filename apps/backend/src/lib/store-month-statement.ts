@@ -29,6 +29,12 @@
  * The validity is read by month, like the engine (an item ending on the 10th still counts the whole last month).
  * Per-sale items are material handed over with a sale (cost of goods): they have no payment of their own here.
  * A shared item pays the store's share with the SAME weights the ledger used for its accrual.
+ *
+ * THE MONTHS ARE NOT FROZEN (owner, 6-dic-2026: «los meses, los cierres de mes o el reporte del mes sí tiene que poder
+ * modificarse […] hay que facilitar la inserción del ticket de venta en el mes que corresponde»): this document is
+ * recomputed on every request and nothing here blocks a month. In exchange, `late_entries` (lib/late-entries.ts) is the
+ * audit trail: which sales entered a month AFTER it ended, when and who. It is read only and informative — a subset of
+ * sales already counted in section A — so it changes no figure and no reconciliation.
  */
 /*
  * ── Guía en español (FD · 6-dic-2026) ──
@@ -40,8 +46,10 @@
  *   devuelve /admin/store-costs/pnl) y con la cascada.
  * Reglas: el punto de equilibrio sale de breakEvenCents() de store-costs.ts (el mismo en las tres pantallas); una partida compartida
  *   cobra a cada tienda su parte y a la cadena una sola vez; nada aquí se llama «pagado»: el sistema no registra pagos a proveedores.
+ * F10 (6-dic-2026): los meses NO se congelan (decisión del dueño). `late_entries` = rastro de las ventas que entraron a un mes
+ *   después de terminar (lib/late-entries.ts): solo lectura, informativo, no cambia ninguna cifra; null = no se pudo leer.
  * Quién lo usa: rutas /admin/store-costs/statement y /admin/store-costs/journal, store-accounts.ts y journal.ts.
- * Pruebas: tests/store-month-statement.test.ts, tests/break-even-unified.test.ts, tests/pnl-breakdown.test.ts.
+ * Pruebas: tests/store-month-statement.test.ts, tests/break-even-unified.test.ts, tests/pnl-breakdown.test.ts, tests/late-entries.test.ts.
  */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { COST_TYPES, type CostType } from "./costing";
@@ -49,6 +57,7 @@ import { localParts } from "./alerts";
 import { emptyParts, type Waterfall } from "./finance-waterfall";
 import { bucketSum, cogsTypeOfConcept, lastDayOf, loadLedger, type CostCharge, type EntityMonth, type LedgerItem } from "./financial-statement";
 import { PosError } from "./pos-data";
+import { loadLateEntries, type LateEntries } from "./late-entries";
 import { isEnabled, type CostToggleRow } from "./store-cost-toggle";
 import { loadPeriod, sumEntities, type PeriodData } from "./store-period";
 import { allocateShared, breakEvenCents, COST_CATEGORIES, inValidity, MONTHLY_FACTOR, monthlyCharge, spreadCents, type CostFrequency } from "./store-costs";
@@ -233,6 +242,11 @@ export interface StoreMonthStatement {
   notes: StmtNote[];
   reconciliation: { ok_reconciles: boolean; checks: StmtCheck[]; differences: StmtCheck[] };
   ok_reconciles: boolean;
+  /**
+   * F10: sales of the span that entered AFTER their month ended (the months are never frozen). Read only and informative:
+   * a subset of sales already counted above, it changes no figure. Added by `storeStatement`; null = it could not be read.
+   */
+  late_entries?: LateEntries | null;
 }
 
 // ── Pure helpers: cost of goods by type ──────────────────────────────────────
@@ -787,7 +801,11 @@ export function buildStoreMonthStatement(input: StatementInput): StoreMonthState
  * span of the same length beside it. A single month of a single store is the plain monthly statement.
  */
 export async function storeStatement(container: MedusaContainer, args: { store: string; from: string; to: string; scopeIds: string[] | null }): Promise<StoreMonthStatement> {
-  return statementOfPeriod(await loadPeriod(container, args));
+  const P = await loadPeriod(container, args);
+  const doc = statementOfPeriod(P);
+  // F10: the trail of entries after the month ended, over the SAME stores the statement covers (consolidated = all of them).
+  const late = await loadLateEntries(container, { from: P.months[0], to: P.months[P.months.length - 1], storeIds: P.stores.map((x) => x.id) }).catch(() => null);
+  return { ...doc, late_entries: late };
 }
 
 /** The statement of an already loaded span (the accounts view builds on the same load). Pure. */

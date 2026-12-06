@@ -5,6 +5,7 @@
 // Escribe (por los componentes hijos, sin cambios): POST /admin/pricing/frames/rule · /lens · /band · /commissions · /costs/toggle · /taxes,
 // POST /admin/store-costs, PUT /admin/costing/rules, POST /admin/finance/rules/import.
 // ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 · 0: tarjeta «Qué cuenta como costo en cada tienda» arriba (FrameCostCard) y cifras derivadas atenuadas (is-revalidating) mientras se relee en segundo plano.
 // Lee: GET /admin/finance/rules, /admin/pricing/overview (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
 // Usa: AccountingGuide.jsx, Costs.jsx, FinancialStatement.jsx, FiscalReport.jsx, GlobalFilterBar.jsx, HelpTip.jsx,
@@ -28,6 +29,8 @@ import { BandBlock, RuleRow } from "./FramesSection.jsx";
 import { AdjustRow } from "./lensShared.jsx";
 import CommissionsSection from "./CommissionsSection.jsx";
 import CostsAccordions from "./CostsSection.jsx";
+import { FrameCostCard } from "./FrameCostSwitch.jsx";
+import { useFramesWithoutSales } from "./frameCost.js";
 import AccountingGuide from "../AccountingGuide.jsx";
 import FiscalReport from "../FiscalReport.jsx";
 import FinAcc, { useOpenSet } from "../finance/Accordion.jsx";
@@ -61,6 +64,8 @@ export default function RulesView({ me, sellers, go, params = null }) {
   // Costos, comisiones e impuestos: GET /admin/finance/rules (los acordeones).
   const [fin, setFin] = useState(null);
   const [finState, setFinState] = useState("loading");
+  // F11: mientras se relee en segundo plano tras guardar, las cifras derivadas siguen con el valor viejo, atenuadas (nunca en cero).
+  const [revalidating, setRevalidating] = useState(false);
   // ?sub=rules-statement abre directamente el estado de resultados (enlace del Ejecutivo).
   const [showStatement, setShowStatement] = useState(() => String(params?.sub || "") === "rules-statement");
   // «Informe fiscal»: período → PDF para el contador (FiscalReport.jsx).
@@ -70,6 +75,9 @@ export default function RulesView({ me, sellers, go, params = null }) {
   const [open, toggleAcc] = useOpenSet(["fixed", "commissions"]);
   const ref = useRef(null);
   const demo = isDemoLogin();
+  // Tarjeta «Qué cuenta como costo en cada tienda»: las tiendas activas que ya conoce la lectura de costos.
+  const cardStores = useMemo(() => (fin?.stores ? fin.stores.filter((x) => x.active !== false) : null), [fin?.stores]);
+  const noFrames = useFramesWithoutSales(useMemo(() => (cardStores || []).map((x) => x.id), [cardStores]), Boolean(cardStores));
 
   // Solo la última petición de cada lectura pinta: al cambiar de tienda deprisa
   // (o releer tras guardar y cambiar), la respuesta lenta de la anterior se descarta.
@@ -85,9 +93,11 @@ export default function RulesView({ me, sellers, go, params = null }) {
   useEffect(load, [load]);
   const loadFin = useCallback(() => {
     const seq = ++finSeq.current;
+    setRevalidating(true);
     fetchFinanceRules(scope)
       .then((d) => { if (seq === finSeq.current) { setFin(d); setFinState("ok"); } })
-      .catch((err) => { if (seq === finSeq.current) setFinState(err.message || "adm.err.fin.load_failed"); });
+      .catch((err) => { if (seq === finSeq.current) setFinState(err.message || "adm.err.fin.load_failed"); })
+      .finally(() => { if (seq === finSeq.current) setRevalidating(false); });
   }, [scope]);
   useEffect(() => { loadFin(); }, [loadFin]);
   // Una escritura de costos o comisiones: se relee la vista (los totales
@@ -275,7 +285,8 @@ export default function RulesView({ me, sellers, go, params = null }) {
   ] : [];
 
   return (
-    <div className="pp-rules fin-view" ref={ref}>
+    <div className={`pp-rules fin-view ${revalidating ? "is-revalidating" : ""}`} ref={ref} aria-busy={revalidating || undefined}>
+      <FrameCostCard stores={cardStores} noFrames={noFrames} canEdit={me?.is_admin !== false} onIdle={loadFin} />
       <div className="pp-meta fin-top">
         {/* El «maestro vs. variación de tienda» va en la pastilla de ámbito: se
             elige con el selector de tienda de arriba. */}

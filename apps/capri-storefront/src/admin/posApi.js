@@ -46,8 +46,8 @@ const qs = (o) => {
 const cached = (path, ttl, fallback) => cachedGet(path, { ttl, fetcher: () => call(path, { raw: true }, fallback) });
 /** Tras una mutación: olvida esas lecturas y vuelve a pedir las que estén en pantalla. */
 const after = (prefixes) => (r) => { invalidate(prefixes); return r; };
-/** Lo que cambia al registrar, cobrar, entregar o anular una venta. */
-const SALE_READS = ["/admin/pos/sales", "/admin/sales-analytics", "/admin/pos/cash", "/admin/pos/statement", "/admin/order-board", "/admin/store-costs/pnl", "/admin/pos/start-map", "/admin/pos/customers", "/admin/patients"];
+/** Lo que cambia al registrar, cobrar, entregar o anular una venta. F10: también los informes del mes (estado mensual, partidas, libro, finanzas): un ticket atrasado cambia SU mes y no se congela ninguno. */
+const SALE_READS = ["/admin/pos/sales", "/admin/sales-analytics", "/admin/pos/cash", "/admin/pos/statement", "/admin/order-board", "/admin/store-costs/pnl", "/admin/store-costs/statement", "/admin/store-costs/accounts", "/admin/store-costs/journal", "/admin/finance", "/admin/pos/start-map", "/admin/pos/customers", "/admin/patients"];
 const CASH_READS = ["/admin/pos/cash", "/admin/pos/start-map"];
 const CONTEXT_READS = ["/admin/pos/context", "/admin/pos/terminals", "/admin/pos/payment-methods", "/admin/pos/settings", "/admin/establishments"];
 // T20: datos de referencia 5 min, de trabajo 30 s (y cualquier escritura vacía todo: adminApi.adminFetch).

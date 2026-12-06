@@ -24,7 +24,10 @@
 // en tarjeta móvil de 3 niveles (cliente · saldo · nº/fecha/estado), Badge de estado, Skeleton/ErrorState y useAdminQuery
 // con `fresh`: la lista de ventas NO se sirve de la caché (regla T20, cobrar o anular la cambia al instante). Mismas
 // columnas, mismos filtros, misma exportación y mismas llamadas; sin respuesta se pinta «—», nunca ceros.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F10 (6-dic-2026): con el período global en un mes o rango PASADO, la cabecera lleva «Agregar ticket atrasado»
+// (AddLateTicketButton.jsx): abre Nueva venta con el último día de ese mes. Ojo: esta lista NO filtra por el período global (pide
+// las ventas más recientes de la tienda); el botón solo usa ese período para saber a qué mes agregar. Los meses no se congelan.
+// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
 // Pantalla: pestaña `possales` (Ventas de tienda) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/pos/context, /admin/pos/customers, /admin/pos/sales, /admin/sales-analytics/sales (rutas detectadas en
 //      el código; las de lectura pasan por useAdminQuery/adminCache)
@@ -46,6 +49,10 @@ import DataTable, { tableSpecFrom } from "./DataTable.jsx";
 import { useColumns } from "./useColumns.js";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
+import { usePeriodFilter } from "./periodStore.js";
+import AddLateTicketButton from "./AddLateTicketButton.jsx";
+import { periodMonth } from "./lateTicket.js";
+import { todayYmd } from "./ui/dates.js";
 import { ExportMenu } from "./ui.jsx";
 import "./screens.css";
 
@@ -197,7 +204,7 @@ function DeletedSales({ store, storeById, onRestored }) {
 /** Props: `me` (GET /admin/team/me) para el filtro de tienda global; sin él se deduce del contexto del POS.
  *  `params.number` (de la URL, `?tab=possales&number=Op2-000147`) precarga el filtro por número y abre esa
  *  venta: es el enlace que llevan los avisos por correo (p. ej. «anulación solicitada»). */
-export default function PosSales({ me, params }) {
+export default function PosSales({ me, params, go = null }) {
   const { t, lang } = useLang();
   const [ctx, setCtx] = useState(null);
   const [ctxFailed, setCtxFailed] = useState(false);
@@ -207,6 +214,8 @@ export default function PosSales({ me, params }) {
   const who = me || (ctx ? { is_admin: ctx.is_admin, role: ctx.role } : undefined);
   const { storeId, isAll, isWeb } = useStoreFilter(who);
   const store = isAll || isWeb ? "" : storeId;
+  const per = usePeriodFilter();
+  const pastMonth = periodMonth(per.period, per.from, per.to);
   const [custQ, setCustQ] = useState("");
   const [custHits, setCustHits] = useState([]);
   const [customer, setCustomer] = useState(null);
@@ -355,7 +364,8 @@ export default function PosSales({ me, params }) {
 
   return (
     <div className="adm-section pos">
-      <PageHeader title={t("adm.tab.possales")} icon="receipt" subtitle={ctx && !ctx.is_admin && ctx.role === "seller" ? t("adm.pos.sales.subSeller") : t("adm.pos.sales.sub")} />
+      <PageHeader title={t("adm.tab.possales")} icon="receipt" subtitle={ctx && !ctx.is_admin && ctx.role === "seller" ? t("adm.pos.sales.subSeller") : t("adm.pos.sales.sub")}
+        actions={pastMonth && pastMonth < todayYmd().slice(0, 7) ? <AddLateTicketButton me={who} go={go} month={pastMonth} storeId={store} from={{ tab: "possales" }} /> : null} />
       <KpiRow loading={!ctx || q.loading} dim={q.dim} more={false} label={t("adm.tab.possales")} items={[
         { key: "n", label: t("adm.scr.count"), value: noData ? "—" : sums.n },
         { key: "t", label: t("adm.scr.total"), value: noData ? "—" : money(sums.total, "usd", lang), size: "lg" },

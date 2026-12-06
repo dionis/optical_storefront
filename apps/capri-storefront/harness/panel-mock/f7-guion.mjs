@@ -60,9 +60,9 @@ const se = page.locator('input[aria-label="Se cobra en cada venta de esta tienda
 await se.scrollIntoViewIfNeeded();
 await se.evaluate((el) => el.click()); await wait(900); mark("4a «Se cobra» de la regla: apagado");
 await page.locator('input[aria-label="Se cobra en cada venta de esta tienda"]').first().evaluate((el) => el.click()); await wait(900); mark("4b «Se cobra» de la regla: encendido");
-const fc = page.locator('[data-testid="frame-cost-row"] input[type=checkbox]').first();
+const fc = page.locator('[data-testid="frame-cost-toggle-est_02"] input[type=checkbox]').first();
 await fc.evaluate((el) => el.click()); await wait(900); mark("4c «Costo de la montura»: apagado");
-await page.locator('[data-testid="frame-cost-row"] input[type=checkbox]').first().evaluate((el) => el.click()); await wait(900); mark("4d «Costo de la montura»: encendido");
+await page.locator('[data-testid="frame-cost-toggle-est_02"] input[type=checkbox]').first().evaluate((el) => el.click()); await wait(900); mark("4d «Costo de la montura»: encendido");
 // 5 Comisión
 const com = page.locator('input[aria-label^="Comisión % · Daniela Ruiz"]').first();
 await com.scrollIntoViewIfNeeded(); await com.fill("6"); await com.blur(); await wait(2500); mark("5a comisión de Daniela Ruiz = 6 %");

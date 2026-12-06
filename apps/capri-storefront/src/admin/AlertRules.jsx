@@ -8,6 +8,7 @@
 // pinta (adminF8.js): qué se envía, a quién y cuándo lo decide el servidor y no cambia. Mismas llamadas y cuerpos:
 // GET /admin/sales-alerts/rules · GET …/deliveries · POST …/rules · POST …/rules/:id. docs-panel/ADMINISTRACION.md.
 // ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 · 0: tras guardar, la lista se relee en silencio (sin esqueleto): las filas no desaparecen.
 // Pantalla: pestaña `alerts` (Alertas) · grupo Administración · dueño y superadmin; el supervisor, solo las suyas
 // Lee: GET /admin/pos/context, /admin/sales-alerts/deliveries, /admin/sales-alerts/rules, /admin/team (rutas detectadas
 //      en el código; las de lectura pasan por useAdminQuery/adminCache)
@@ -125,8 +126,9 @@ export default function AlertRules({ me = null }) {
   const [deliveries, setDeliveries] = useState([]);
   const [state, setState] = useState("loading");
 
-  const load = () => {
-    setState("loading");
+  // `quiet`: releer SIN tapar la lista con el esqueleto (F11: tras guardar, las filas se quedan donde están).
+  const load = (quiet = false) => {
+    if (!quiet) setState("loading");
     Promise.all([adminFetch("/admin/sales-alerts/rules"), adminFetch("/admin/sales-alerts/deliveries")])
       .then(([r, d]) => { setRules(r.rules || []); setCanSchedule(Boolean(r.can_schedule)); setDeliveries(d.deliveries || []); setState("ok"); })
       .catch(() => setState("error"));
@@ -148,7 +150,7 @@ export default function AlertRules({ me = null }) {
       await adminFetch(editing === "new" ? "/admin/sales-alerts/rules" : `/admin/sales-alerts/rules/${encodeURIComponent(editing)}`, { method: "POST", body: rule });
       toast({ tone: "success", title: t("adm.alerts.saved") });
       setEditing(null);
-      load();
+      load(true);
     } catch (e) { toast({ tone: "error", title: t(errKey(e)) }); }
   };
   const ruleName = (id) => rules.find((r) => r.id === id)?.name || "…";
@@ -187,7 +189,7 @@ export default function AlertRules({ me = null }) {
         subtitle={t("adm.alerts.sub")}
         actions={<button type="button" className="ux-btn primary" onClick={() => setEditing("new")}><Icon name="plus" size={14} /> {t("adm.alerts.new")}</button>}
       />
-      {state === "error" && <ErrorState error={t("adm.err.pos.generic")} onRetry={load} />}
+      {state === "error" && <ErrorState error={t("adm.err.pos.generic")} onRetry={() => load()} />}
 
       <Section title={t("adm.f8.alerts.rulesTitle", { n: rules.length })} subtitle={t("adm.f8.alerts.rulesSub")} icon="bell" flush>
         <DataTable id="alert-rules" cols={ruleCols} rows={sorted} rowKey="id" cards loading={state === "loading"} skeleton

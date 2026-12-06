@@ -1,4 +1,5 @@
 // F8: exporta SaveButton y useSaveStatus.
+// F11 (parte 0): exporta Toggle, useOptimisticToggle / useToggleQueue (interruptores que cambian en el mismo fotograma) y useToastRetry.
 // ─────────────────────────────────────────────────────────────────────────────
 // ui/index.js — la puerta única del sistema de diseño del panel.
 //
@@ -33,6 +34,9 @@ export { default as Modal } from "./Modal.jsx";
 export { default as ExportMenu } from "./ExportMenu.jsx";
 export { default as ActionMenu } from "./ActionMenu.jsx";
 export { default as SaveButton, useSaveStatus } from "./SaveButton.jsx";
+export { default as Toggle } from "./Toggle.jsx";
+export { createToggleQueue, useToggleQueue, useOptimisticToggle } from "./useOptimisticToggle.js";
+export { useToastRetry } from "./toastRetry.jsx";
 export { default as FilterBar } from "./FilterBar.jsx";
 export { default as StatementTable } from "./StatementTable.jsx";
 export { default as Waterfall } from "./Waterfall.jsx";

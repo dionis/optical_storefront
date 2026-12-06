@@ -12,7 +12,11 @@
 //   LensPicker · OpticalChange         piezas de los pasos Lentes y Precio
 //   posSaleRules.js · useKeyboardInset.js   constantes y funciones puras
 // Documentación del flujo y de las llamadas al servidor: docs-panel/VENTA-Y-PEDIDOS.md.
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F10 (6-dic-2026) «Mes abierto y ticket atrasado»: LOS MESES NO SE CONGELAN (dueño, 6-dic-2026). Nueva venta acepta `params.late`
+// ({ date, store, month, from }) que le manda el botón «Agregar ticket atrasado» de los informes del mes: abre con la fecha ya
+// puesta (un solo estado `soldOn`), muestra la franja fija pos/PosDateStrip.jsx en todos los pasos y, al registrar, dice a qué
+// mes entró y ofrece volver a la pantalla de origen con ese mes. El cuerpo de POST /admin/pos/sales es el de siempre.
+// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
 // Pantalla: pestaña `pos` (Nueva venta) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/pos/context, /admin/pos/customers, /admin/pos/customers/:id, /admin/pos/discount-approvals/:id,
 //      /admin/pos/sales/:id (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
@@ -75,6 +79,11 @@ import StepLenses from "./pos/StepLenses.jsx";
 import StepPrice from "./pos/StepPrice.jsx";
 import StepPayment from "./pos/StepPayment.jsx";
 import StepDone from "./pos/StepDone.jsx";
+import PosDateStrip from "./pos/PosDateStrip.jsx";
+import { canOpenTab } from "./lateTicketAccess.js";
+import { lateSoldOn, monthOfYmd } from "./lateTicket.js";
+import { setPeriodState } from "./periodStore.js";
+import { monthEndYmd } from "./ui/dates.js";
 
 // Los dos nombres que este módulo exportaba antes de partirse siguen disponibles desde aquí.
 export { ageFrom } from "./pos/posSaleRules.js";
@@ -82,9 +91,9 @@ export { lensPresets } from "./pos/LensPicker.jsx";
 
 /**
  * Pantalla de pestaña `pos` (Nueva venta). Props: me. El contexto, los datos y las reglas están en la cabecera
- * de este archivo.
+ * de este archivo. F10: `params.late` y `go` (ver la cabecera).
  */
-export default function PosSale({ me }) {
+export default function PosSale({ me, params = null, go = null }) {
   const { t, lang } = useLang();
   const { toast, dialog, confirm } = useFeedback();
   const [ctx, setCtx] = useState(null);
@@ -186,10 +195,14 @@ export default function PosSale({ me }) {
         setCtx(c);
         // The store picked in the panel's global filter wins over the last one
         // sold in: opening the POS must not move the global picker back.
-        const picked = read("adm_active_store");
+        const late = params?.late || null;
+        const picked = (late?.store && c.stores.some((x) => x.id === late.store) ? late.store : "") || read("adm_active_store");
         const saved = read("pos_store");
         const s = c.stores.find((x) => x.id === picked) || c.stores.find((x) => x.id === saved) || c.stores[0];
         if (s) setStoreId(s.id);
+        // F10: el botón «Agregar ticket atrasado» trae el día; con hoy (o futuro) no hay atraso y la venta es normal.
+        const so = late?.date ? lateSoldOn(late.date, todayIn(c.timezone)) : null;
+        if (so) setSoldOn(so);
       })
       .catch((e) => setCtxError(e.message));
   }, []);
@@ -704,6 +717,17 @@ export default function PosSale({ me }) {
     } finally { setBusy(false); }
   };
 
+  // F10: tras un ticket atrasado, «Ver el estado de ese mes»: el período global pasa a ese mes y se vuelve a la pantalla de origen
+  // (la de donde salió el botón; por defecto el Estado de cuenta, vista mensual). Sin esa pantalla en el menú no se ofrece.
+  const origin = params?.late?.from?.tab ? params.late.from : { tab: "statement" };
+  const viewMonth = go && canOpenTab(me, origin.tab) ? (date) => {
+    const first = `${monthOfYmd(date)}-01`;
+    setPeriodState({ period: "range", from: first, to: monthEndYmd(first) }, { explicit: true });
+    if (storeId) setActiveStore(storeId);
+    if (origin.tab === "statement") { try { localStorage.setItem("adm_statement_view", "month"); } catch { /* sin almacenamiento */ } }
+    go(origin.tab, origin.sub ? { sub: origin.sub } : {});
+  } : null;
+
   const reset = () => {
     idem.current = null;
     acked.current.clear();
@@ -734,7 +758,8 @@ export default function PosSale({ me }) {
     <div className="adm-section pos" ref={rootRef}>
       <PosHead ctx={ctx} storeId={storeId} setStoreId={setStoreId} step={step} stepName={stepName} store={store} terminalId={terminalId} setTerminalId={setTerminalId} terminal={terminal} afterHours={afterHours} />
 
-      <PosStepper stepName={stepName} step={step} maxStep={maxStep} busy={busy} canPass={canPass} jumpTo={jumpTo} q={q} qStatus={qStatus} lines={lines} catalog={catalog} m={m} />
+      <PosStepper stepName={stepName} step={step} maxStep={maxStep} busy={busy} canPass={canPass} jumpTo={jumpTo} q={q} qStatus={qStatus} lines={lines} catalog={catalog} m={m}
+        strip={<PosDateStrip soldOn={soldOn} setSoldOn={setSoldOn} timeZone={ctx?.timezone} maxDays={ctx?.backdate_max_days ?? 366} balance={payState.balance} busy={busy} />} />
 
       <div className={`adm-card pos-card ${frameListOpen ? "ac-open" : ""}`}>
         {stepName === "customer" && (
@@ -762,7 +787,7 @@ export default function PosSale({ me }) {
         )}
 
         {stepName === "done" && result && (
-          <StepDone result={result} wearSaved={wearSaved} terminal={terminal} salePanel={salePanel} m={m} reset={reset} />
+          <StepDone result={result} wearSaved={wearSaved} terminal={terminal} salePanel={salePanel} m={m} reset={reset} onViewMonth={viewMonth} />
         )}
       </div>
 

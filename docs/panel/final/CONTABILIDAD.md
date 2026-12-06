@@ -24,6 +24,9 @@ Reglas que fija el dueño y que cambian las cifras:
 - **Comisión del cobro**: web = % de lo pagado + tarifa fija de la pasarela; caja = la registrada en cada pago.
 - **Reglas de porcentaje** (pestaña Productos y precios → Reglas y comisiones): se aplican sobre el ingreso neto de cada pedido y se redondean por pedido (`percentRuleCents`). La «Reserva para devoluciones» (3 %) es una de ellas, **no** una partida manual.
 - **Costo de la montura por tienda**: un interruptor por tienda; apagado, la montura deja de ser costo allí (p. ej. tiendas de consignación).
+  - **Dónde está el interruptor** (F11 · parte 0, 6-dic-2026): (1) en **Productos y precios → Monturas**, en la cabecera de cada tienda, bajo su nombre («Costo de montura: se cuenta / no se cuenta»); (2) en **Reglas y comisiones**, tarjeta de arriba **«Qué cuenta como costo en cada tienda»**, fila «Costo de la montura» con un interruptor por tienda (también con «Todas las tiendas» elegido; ya no sale «—»). Los dos escriben lo mismo (`POST /admin/pricing/costs/toggle { kind:"rule", ref_id:"frame_cost:all", store, enabled }`) y se mueven al instante.
+  - **Qué hace**: solo decide si el costo de la montura cuenta como costo de lo vendido EN ESA tienda (costo de lo vendido, ganancia y estado de resultados). No cambia precios ni lo que paga el cliente.
+  - **Aviso de incoherencia** (solo lectura, no apaga nada): si en una tienda todas las monturas están descontinuadas, ocultas, apagadas para la cadena o a precio 0 y su costo se está contando, sale «En esta tienda no se vende ninguna montura, pero su costo se está contando» con el botón «No contar». Lo decide la persona; el servidor deja en la bitácora quién y cuándo.
 - **«Se cobra»** por regla y tienda: si un costo por venta se carga en esa tienda.
 - **Costo manual del pedido** (`order.metadata.cost_sheet`): sustituye los materiales calculados; los gastos variables siguen.
 - **Redondeo web** (5-dic-2026): los precios de la tienda en línea terminan en .00 o .50; cada parte se redondea por separado (`lib/web-rounding.ts`). Las cajas físicas conservan los centavos exactos.
@@ -98,7 +101,7 @@ Base de cada cuenta: **devengado** (lo que el período consumió o ganó). `cash
 | Compras e inventario | **Falta** | El costo es estándar al vender: sin existencias, mermas ni rotación |
 | Nómina | **Falta** | Solo las categorías de costo «Sueldos y nómina». **No se encontró ningún módulo cifrado de nómina** en el panel ni en el servidor revisado; el programa lo menciona: confirmar con el dueño dónde está |
 | Presupuesto vs real; conversión | **Falta** | Hay meta de ventas por vendedor y objetivo de ganancia del 30 % en Rentabilidad |
-| **Cierre de período** | **Falta — riesgo alto** | Nada bloquea un mes: cambiar una regla de costo reescribe el pasado |
+| **Cierre de período** | **Decidido: no se cierra** (dueño, 6-dic-2026) | Los meses no se congelan. Un ticket atrasado entra en el mes de su fecha; el estado mensual lo marca «Mes abierto» y lista las «Entradas posteriores al mes» (`late_entries`, solo lectura). Cambiar una regla de costo sigue reescribiendo el pasado, a propósito |
 | Balance general | **Falta** | Sin activos, pasivos ni patrimonio |
 | Exportación para el contador | Parcial | PDF/Excel/CSV por categoría fiscal (IRS `tax_category`) y libro diario; falta formato de asientos tipo QuickBooks |
 | Pista de auditoría | Parcial | Bitácora «Cambios» y «Operaciones»; sin «valor anterior → nuevo» legible en reglas de costo y precio |
@@ -111,3 +114,12 @@ Las brechas ordenadas por riesgo y las decisiones que dependen del dueño están
 - En el Panel de ventas y en Vendedores, la ganancia de las series se rotula «**Antes de reserva**» porque el servidor aún no manda el `waterfall` por fila.
 - El Estado de tienda con «Todas las tiendas» muestra una sección por tienda física; el Estado de cuenta ofrece «Consolidado».
 - Las cifras del simulador (p. ej. Venta bruta $29,660 del Ejecutivo del 1-nov al 5-dic frente al Ingreso neto $5,985 de diciembre) **no son comparables**: rangos distintos y datos de prueba.
+
+## 8. Meses abiertos y tickets atrasados (F10, 6-dic-2026)
+
+**Decisión del dueño: los meses no se congelan.** No hay bloqueo de período en el servidor ni en el panel. Una venta con fecha de un mes ya pasado (`sold_on` en `POST /admin/pos/sales`, hasta el límite de días atrás de la tienda) cuenta en ese mes en el estado de resultados, la contabilidad por categorías, las ventas de caja y el libro diario. El cobro entra en la caja del día de la venta, o en la de hoy si se elige «Hoy» (`money_on`).
+
+- **Qué mes es:** siempre el mes en hora de la tienda (America/Chicago), con las utilidades que ya existían (`localParts`, `zonedInstant`).
+- **Entradas posteriores al mes** (`late_entries` en `GET /admin/store-costs/statement`, también consolidado): ventas cuyo día de registro cae en un mes posterior al de su fecha. Informativo y de solo lectura; no cambia ninguna cifra. Las ventas anuladas se listan marcadas y no suman al conteo ni a los totales (`voided_count` las cuenta aparte). `days_late` cuenta desde el último día del mes. Máximo 200 filas. Si la lectura falla, el campo viene `null` y el estado sigue igual.
+- **Cifras:** bruto y neto salen de `sale_fact` (ventas activas); si no hay fila, del total de la venta.
+- **Panel:** «Agregar ticket atrasado» (Estado mensual, Partidas, Contabilidad por categorías con un solo mes, Ventas de caja) abre Nueva venta con la fecha del último día del mes mostrado (hoy si es el mes actual). La franja «Ticket con fecha…» se ve en todos los pasos; «Cambiar» abre la misma tarjeta de fecha, con «Mes pasado» y un selector de 12 meses.

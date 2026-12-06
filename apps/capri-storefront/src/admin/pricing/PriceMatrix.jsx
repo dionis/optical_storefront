@@ -40,6 +40,7 @@
 //   tratamiento). Alta/edición de marca con logo y de modelo con la ficha
 //   completa de la tienda online (matrix/BrandDialog.jsx, FrameDialog.jsx).
 // ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 · 0: interruptores (ojo, marca por tienda, TODAS, casillas de lentes) inmediatos con ui/useOptimisticToggle; cabecera de Monturas con «Costo de montura» (FrameCostSwitch) y su aviso de incoherencia.
 // Escribe: DELETE /admin/catalog/brands, POST /admin/products/:id, POST /admin/store-assortment/:id/rule (toda escritura
 //          invalida la caché por prefijo)
 // Usa: GlobalFilterBar.jsx, adminOrders.js, adminStores.js, catalogAdmin.js, catalogSync.js, exportXlsx.js, icons.jsx,
@@ -73,10 +74,14 @@ import RowActions from "./matrix/RowActions.jsx";
 import { BrandLogo, Thumb } from "./matrix/Media.jsx";
 import {
   MATRIX_SECTIONS, brandCell, brandOff, brandScope, costTone, orderOff, rowHiddenSome, groupOff, filterGroups, finalCents, groupLabel, groupStats, isBrandGroup, marginOf,
-  patchCell, removeRow, replaceGroup, replaceRow, rowKind, rowTitle, slugify, sourceKey, sourceTone, treatmentCode, usd, withRegistry,
+  groupExposure, patchCell, removeRow, replaceGroup, replaceRow, rowKind, rowTitle, setGroupExposure, slugify, sourceKey, sourceTone, storesWithoutFrames, treatmentCode, usd, withRegistry,
 } from "./matrix/model.js";
 import { matrixWorkbook, workbookToImport } from "./matrix/matrixXlsx.js";
 import useFitHeight from "../useFitHeight.js";
+import { useToggleQueue } from "../ui/useOptimisticToggle.js";
+import { useToastRetry } from "../ui/toastRetry.jsx";
+import { FrameCostSwitch, FrameCostWarnings } from "./FrameCostSwitch.jsx";
+import { useFrameCost } from "./frameCost.js";
 import "./price-matrix.css";
 
 const OPEN_KEY = (section) => `adm_pm_open_${section}`;
@@ -143,6 +148,15 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
   const [flash, setFlash] = useState(null); // row key just created
   const tableRef = useRef(null);
   const fileRef = useRef(null);
+  // F11 · 0.A — interruptores inmediatos: el control cambia en el mismo fotograma del clic y la escritura (la misma de
+  // siempre) va por detrás, una a la vez por interruptor y en orden. Si falla, vuelve atrás y avisa con «Reintentar».
+  // Los que dependen de reglas del servidor (marca por tienda, TODAS, familia de lentes) piden UNA relectura silenciosa
+  // cuando ya no queda ninguna escritura en camino (`reloadAfter`), sin tapar la pantalla.
+  const failToast = useToastRetry();
+  const reloadAfter = useRef(false);
+  const loadRef = useRef(null);
+  const toggles = useToggleQueue({ onIdle: () => { if (reloadAfter.current) { reloadAfter.current = false; loadRef.current?.(true); } } });
+  const { writes } = toggles;
 
   const isFrames = section === "frames" || section === "cases";
   const isLensOrTreat = section === "lenses" || section === "treatments";
@@ -166,9 +180,14 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setState("loading");
+    const clicks = writes();
     try {
       const [d] = await Promise.all([fetchMatrix(section, { q: serverQ }), silent ? null : loadBrands()]);
+      // Una relectura silenciosa que salió ANTES de un clic de interruptor trae datos más viejos que la pantalla: no se
+      // pinta (pisaría el control que acaba de moverse); la siguiente, al quedar todo guardado, sí.
+      if (silent && writes() !== clicks) return d;
       setData(d);
+      setRuleOv({});
       setGroups(Array.isArray(d?.groups) ? d.groups : []);
       setState("ok");
       return d;
@@ -177,7 +196,8 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
       else toast({ tone: "error", title: t(e.message || "adm.err.pricing.load_failed") });
       return null;
     }
-  }, [section, serverQ, loadBrands]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [section, serverQ, loadBrands, writes]); // eslint-disable-line react-hooks/exhaustive-deps
+  loadRef.current = load;
   useEffect(() => { load(); }, [load]);
 
   const allStores = useMemo(() => (Array.isArray(data?.stores) ? data.stores : []), [data]);
@@ -189,6 +209,15 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
   const picked = onlyStore && allStores.some((s) => s.id === onlyStore) ? onlyStore : null;
   const storeIds = useMemo(() => stores.map((s) => s.id), [stores]);
   const costAccess = Boolean(data?.cost_access);
+  // F11 · 0.B — «Costo de montura» de cada tienda, en su cabecera (solo Monturas). Se lee en paralelo y en segundo plano
+  // (una lectura de reglas por tienda, con caché); la tabla no espera. Solo quien edita reglas lo mueve; el resto lo ve como texto.
+  const framesCost = section === "frames" && costAccess;
+  const canRules = costAccess && me?.is_admin !== false;
+  const fc = useFrameCost(stores, { enabled: framesCost });
+  // Tiendas donde no se vende ninguna montura (todas ocultas o a cero) aunque su costo se cuente: aviso, nunca se apaga solo.
+  const noFrames = useMemo(() => (framesCost && !truncated && !serverQ ? storesWithoutFrames(groups, storeIds) : new Set()), [framesCost, truncated, serverQ, groups, storeIds]);
+  const showFc = framesCost && fc.status !== "error";
+  const warnStores = stores.filter((s) => noFrames.has(s.id) && fc.counted(s.id) === true);
 
   // The registry adds the logo and the brands that have no model yet.
   const viewGroups = useMemo(() => withRegistry(groups, brands, section), [groups, brands, section]);
@@ -269,75 +298,68 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
     }
   };
 
+  // Los interruptores de abajo se mueven en el mismo fotograma del clic (F11 · 0.A): `toggles.run` aplica el cambio
+  // al instante y envía la MISMA escritura de siempre por detrás, una a la vez por interruptor y en orden. Ya no se
+  // bloquean con `busy`; el aviso de éxito y el de error son los mismos, el de error ahora con «Reintentar».
+  const [ruleOv, setRuleOv] = useState({}); // marca sin modelos: su interruptor por tienda (solo existe en la vista)
+
   /** Per-store switch for one lens cell or treatment row (physical stores and online store). */
-  const toggleStoreOption = async (row, store) => {
-    const k = `sw:${row.key}:${store.id}`;
-    if (busy) return;
+  const toggleStoreOption = (row, store) => {
     const next = row.stores?.[store.id]?.exposed === false;
-    setBusy(k);
-    setGroups((g) => patchCell(g, row.key, store.id, { exposed: next }));
-    try {
-      await setStoreLensToggle({ store: store.id, kind: rowKind(row, section), key: row.key, enabled: next });
-    } catch (e) {
-      setGroups((g) => patchCell(g, row.key, store.id, { exposed: !next }));
-      toast({ tone: "error", title: errTitle(e) });
-    } finally {
-      setBusy("");
-    }
+    const put = (v) => setGroups((g) => patchCell(g, row.key, store.id, { exposed: v }));
+    toggles.run(`sw:${row.key}:${store.id}`, next, {
+      base: !next,
+      apply: put,
+      revert: put,
+      send: (v) => setStoreLensToggle({ store: store.id, kind: rowKind(row, section), key: row.key, enabled: v }),
+      onFail: (e, retry) => failToast(errTitle(e), retry),
+    });
   };
 
   /** Per-store switch for a whole lens design or treatment family (photo / ar). */
-  const toggleStoreGroup = async (group, store, visible) => {
-    const k = `swg:${group.key}:${store.id}`;
-    if (busy) return;
-    setBusy(k);
-    try {
-      await setStoreLensToggle({
-        store: store.id,
-        kind: section === "lenses" ? "design" : "treatment_group",
-        key: group.key,
-        enabled: !visible,
-      });
-      await load(true);
-      const label = groupLabel(group, t, lang);
-      toast({ tone: "success", title: t(visible ? "adm.pm.optGroupHidden" : "adm.pm.optGroupShown", { name: label, store: store.code }) });
-    } catch (e) {
-      toast({ tone: "error", title: errTitle(e) });
-    } finally {
-      setBusy("");
-    }
+  const toggleStoreGroup = (group, store, visible) => {
+    const snap = groupExposure(groups, group.key, store.id);
+    const put = (v) => setGroups((g) => setGroupExposure(g, group.key, store.id, v));
+    const label = groupLabel(group, t, lang);
+    reloadAfter.current = true;
+    toggles.run(`swg:${group.key}:${store.id}`, !visible, {
+      base: visible,
+      apply: put,
+      revert: (back) => put(back === visible ? snap : back),
+      send: (v) => setStoreLensToggle({ store: store.id, kind: section === "lenses" ? "design" : "treatment_group", key: group.key, enabled: v }),
+      onSaved: (v) => toast({ tone: "success", title: t(v ? "adm.pm.optGroupShown" : "adm.pm.optGroupHidden", { name: label, store: store.code }) }),
+      onFail: (e, retry) => failToast(errTitle(e), retry),
+    });
   };
 
-  const toggleExposure = async (row, store) => {
-    const k = `eye:${row.key}:${store.id}`;
-    if (busy) return;
+  const toggleExposure = (row, store) => {
     const next = row.stores?.[store.id]?.exposed === false;
-    setBusy(k);
-    setGroups((g) => patchCell(g, row.key, store.id, { exposed: next }));
-    try {
-      await setAssortmentRule(store.id, { scope: "product", target: row.product_id || row.key, exposed: next });
-    } catch (e) {
-      setGroups((g) => patchCell(g, row.key, store.id, { exposed: !next }));
-      toast({ tone: "error", title: t(e.message || "adm.err.assortment.saveFailed") });
-    } finally {
-      setBusy("");
-    }
+    const put = (v) => setGroups((g) => patchCell(g, row.key, store.id, { exposed: v }));
+    toggles.run(`eye:${row.key}:${store.id}`, next, {
+      base: !next,
+      apply: put,
+      revert: put,
+      send: (v) => setAssortmentRule(store.id, { scope: "product", target: row.product_id || row.key, exposed: v }),
+      onFail: (e, retry) => failToast(t(e.message || "adm.err.assortment.saveFailed"), retry),
+    });
   };
 
-  const toggleBrand = async (group, store, visible) => {
-    const k = `brand:${group.key}:${store.id}`;
-    if (busy) return;
-    setBusy(k);
-    try {
-      await setAssortmentRule(store.id, { scope: "brand", target: group.key, exposed: !visible });
-      // Model rules win over the brand rule: the server says what is exposed now.
-      await load(true);
-      toast({ tone: "success", title: t(visible ? "adm.pm.brandHidden" : "adm.pm.brandShown", { brand: group.label, store: store.code }) });
-    } catch (e) {
-      toast({ tone: "error", title: t(e.message || "adm.err.assortment.saveFailed") });
-    } finally {
-      setBusy("");
-    }
+  const toggleBrand = (group, store, visible) => {
+    const empty = !(group.rows || []).length;
+    const snap = groupExposure(groups, group.key, store.id);
+    const put = (v) => {
+      if (empty) setRuleOv((o) => ({ ...o, [`${group.key}:${store.id}`]: v }));
+      else setGroups((g) => setGroupExposure(g, group.key, store.id, v));
+    };
+    reloadAfter.current = true; // un modelo con regla propia manda sobre la marca: el servidor dice qué se vende ahora
+    toggles.run(`brand:${group.key}:${store.id}`, !visible, {
+      base: visible,
+      apply: put,
+      revert: (back) => put(empty || back !== visible ? back : snap),
+      send: (v) => setAssortmentRule(store.id, { scope: "brand", target: group.key, exposed: v }),
+      onSaved: (v) => toast({ tone: "success", title: t(v ? "adm.pm.brandShown" : "adm.pm.brandHidden", { brand: group.label, store: store.code }) }),
+      onFail: (e, retry) => failToast(t(e.message || "adm.err.assortment.saveFailed"), retry),
+    });
   };
 
   /**
@@ -345,27 +367,28 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
    * The stores' own switches are kept and rule again when it is switched back on.
    */
   const toggleChain = async (group, label) => {
-    const k = `chain:${group.key}`;
-    if (busy) return;
     const turnOff = !brandOff(group);
     if (turnOff && !(await confirm({ tone: "danger", title: t("adm.pm.chainOffQ", { brand: label }), message: t("adm.pm.chainOffMsg") }))) return;
-    setBusy(k);
-    try {
-      const res = await updateCatalogBrand(group.key, { active: !turnOff });
-      const saved = { ...(res?.brand || {}), slug: group.key, active: !turnOff };
+    const put = (on) => {
       setBrands((list) => {
         const all = list || [];
-        return all.some((b) => b.slug === group.key) ? all.map((b) => (b.slug === group.key ? { ...b, ...saved } : b)) : [...all, { name: label, models: (group.rows || []).length, ...saved }];
+        return all.some((b) => b.slug === group.key) ? all.map((b) => (b.slug === group.key ? { ...b, active: on } : b)) : [...all, { name: label, models: (group.rows || []).length, slug: group.key, active: on }];
       });
-      setGroups((list) => list.map((g) => (g.key === group.key ? { ...g, active: !turnOff } : g)));
-      // Every model's exposure changes: the server says what each store sells now.
-      await load(true);
-      toast({ tone: "success", title: t(turnOff ? "adm.pm.chainOffDone" : "adm.pm.chainOnDone", { brand: label }) });
-    } catch (e) {
-      toast({ tone: "error", title: errTitle(e) });
-    } finally {
-      setBusy("");
-    }
+      setGroups((list) => list.map((g) => (g.key === group.key ? { ...g, active: on } : g)));
+    };
+    reloadAfter.current = true; // cada modelo cambia de exposición: el servidor dice qué vende cada tienda ahora
+    toggles.run(`chain:${group.key}`, !turnOff, {
+      base: turnOff,
+      apply: put,
+      revert: put,
+      send: async (on) => {
+        const res = await updateCatalogBrand(group.key, { active: on });
+        const saved = { ...(res?.brand || {}), slug: group.key, active: on };
+        setBrands((list) => (list || []).map((b) => (b.slug === group.key ? { ...b, ...saved } : b)));
+      },
+      onSaved: (on) => toast({ tone: "success", title: t(on ? "adm.pm.chainOnDone" : "adm.pm.chainOffDone", { brand: label }) }),
+      onFail: (e, retry) => failToast(errTitle(e), retry),
+    });
   };
 
   const toggleStatus = async (row) => {
@@ -443,21 +466,18 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
    * Show or hide a lens cell: a work the shop does not do for now is switched
    * off, not deleted — its prices and cost stay for when it comes back.
    */
-  const toggleLensCell = async (row) => {
-    if (busy) return;
+  const toggleLensCell = (row) => {
     const next = row.active === false;
     const name = rowTitle(row, t, lang);
-    setBusy(`act:${row.key}`);
-    setGroups((g) => patchCell(g, row.key, null, { active: next }));
-    try {
-      await setLensCellActive(row.design_code, row.material_code, row.finish, next);
-      toast({ tone: "success", title: t(next ? "adm.pm.lens.shown" : "adm.pm.lens.hidden", { name }) });
-    } catch (e) {
-      setGroups((g) => patchCell(g, row.key, null, { active: !next }));
-      toast({ tone: "error", title: errTitle(e) });
-    } finally {
-      setBusy("");
-    }
+    const put = (v) => setGroups((g) => patchCell(g, row.key, null, { active: v }));
+    toggles.run(`act:${row.key}`, next, {
+      base: !next,
+      apply: put,
+      revert: put,
+      send: (v) => setLensCellActive(row.design_code, row.material_code, row.finish, v),
+      onSaved: (v) => toast({ tone: "success", title: t(v ? "adm.pm.lens.shown" : "adm.pm.lens.hidden", { name }) }),
+      onFail: (e, retry) => failToast(errTitle(e), retry),
+    });
   };
 
   /** A material stops being offered in a design (its row goes; past sales keep their figures). */
@@ -713,11 +733,13 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
         <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={onFile} />
       </div>
 
+      {framesCost && <FrameCostWarnings stores={warnStores} canEdit={canRules} onStop={(st) => fc.set(st, false)} />}
+
       {truncated && <p className="pm-note"><Icon name="info" size={12} /> {t("adm.pm.truncated")}</p>}
 
       <div className="pm-card">
         <div className="pm-scroll" ref={tableRef}>
-          <table className={`pm-table ${costAccess ? "has-cost" : ""}`} style={{ "--pm-n": stores.length }}>
+          <table className={`pm-table ${costAccess ? "has-cost" : ""}`} style={{ "--pm-n": stores.length, ...(showFc ? { "--pm-h1": warnStores.length ? "104px" : "66px" } : null) }}>
             <colgroup>
               <col className="pm-w-art" />
               {costAccess && <col className="pm-w-cost" />}
@@ -732,6 +754,9 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                 {stores.map((s) => (
                   <th key={s.id} colSpan={2} scope="colgroup" data-store={s.id} className={`pm-store ${picked === s.id ? "is-picked" : ""}`} style={{ "--st": s.color || "var(--adm-accent)" }} title={`${s.code} · ${s.name}`}>
                     <span className="pm-store-n"><b>{s.code}</b> {s.name}</span>
+                    {showFc && (
+                      <FrameCostSwitch variant="head" store={s} counted={fc.counted(s.id)} saving={fc.saving(s.id)} canEdit={canRules} onChange={(v) => fc.set(s, v)} warn={noFrames.has(s.id)} />
+                    )}
                   </th>
                 ))}
               </tr>
@@ -788,7 +813,7 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                               type="checkbox"
                               role="switch"
                               checked={!chainOff}
-                              disabled={busy === `chain:${g.key}`}
+                              aria-busy={toggles.isPending(`chain:${g.key}`) || undefined}
                               onChange={() => toggleChain(g, label)}
                               aria-label={t("adm.pm.chainAria", { brand: label })}
                             />
@@ -844,7 +869,7 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                                     type="checkbox"
                                     role="switch"
                                     checked={grpVisible}
-                                    disabled={busy === gk}
+                                    aria-busy={toggles.isPending(gk) || undefined}
                                     onChange={() => toggleStoreGroup(g, s, grpVisible)}
                                     aria-label={t("adm.pm.optGroupAria", { name: label, store: s.code })}
                                   />
@@ -858,7 +883,7 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                       const k = `brand:${g.key}:${s.id}`;
                       const bc = brandCell(g, s.id);
                       const fin = bc.priceCents != null && bc.pct ? Math.round(bc.priceCents * (1 - bc.pct / 100)) : null;
-                      const visible = (g.rows || []).length ? Boolean(ps.visible) : g.stores?.[s.id]?.brand_rule !== false;
+                      const visible = (g.rows || []).length ? Boolean(ps.visible) : (ruleOv[`${g.key}:${s.id}`] ?? g.stores?.[s.id]?.brand_rule) !== false;
                       return (
                         <Fragment key={s.id}>
                           <td className={`pm-gh-store pm-c-price ${visible ? "" : "is-hidden"}`} style={st}>
@@ -879,7 +904,8 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                                   type="checkbox"
                                   role="switch"
                                   checked={visible && !chainOff}
-                                  disabled={busy === k || chainOff}
+                                  disabled={chainOff}
+                                  aria-busy={toggles.isPending(k) || undefined}
                                   onChange={() => toggleBrand(g, s, visible)}
                                   aria-label={t("adm.pm.brandVisibleAria", { brand: label, store: s.code })}
                                 />
@@ -967,7 +993,7 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                                     type="checkbox"
                                     role="switch"
                                     checked={!lensOff}
-                                    disabled={busy === `act:${r.key}`}
+                                    aria-busy={toggles.isPending(`act:${r.key}`) || undefined}
                                     onChange={() => toggleLensCell(r)}
                                     aria-label={t("adm.pm.lens.visibleAria", { name: title })}
                                   />
@@ -1009,7 +1035,7 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                           const fin = finalCents(cell);
                           const hidden = isFrames ? cell.exposed === false : (isLensOrTreat && r.available !== false && (lensOff || cell.exposed === false));
                           const hasStoreSw = isLensOrTreat && r.available !== false;
-                          const swBusy = busy === `sw:${r.key}:${s.id}`;
+                          const swBusy = toggles.isPending(`sw:${r.key}:${s.id}`);
                           const margin = costAccess ? marginOf(fin, r.cost_cents) : null;
                           const tone = sourceTone(cell.source);
                           const tip = r.available === false ? t("adm.pm.digitalOffHint") : [t(sourceKey(cell.source)), margin != null ? t("adm.pm.marginTip", { v: margin }) : null, hidden ? t("adm.pm.hiddenTip") : null].filter(Boolean).join(" · ");
@@ -1034,7 +1060,8 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                                       type="button"
                                       className={`pm-eye ${hidden ? "off" : ""}`}
                                       tabIndex={-1}
-                                      disabled={busy === `eye:${r.key}:${s.id}` || chainOff}
+                                      disabled={chainOff}
+                                      data-saving={toggles.isPending(`eye:${r.key}:${s.id}`) || undefined}
                                       onMouseDown={(e) => e.preventDefault()}
                                       onClick={() => toggleExposure(r, s)}
                                       title={chainOff ? t("adm.pm.chainLockedHint", { store: s.code }) : t(hidden ? "adm.pm.showIn" : "adm.pm.hideIn", { store: s.code })}
@@ -1053,7 +1080,8 @@ export default function PriceMatrix({ section, me = null, onlyStore = null, init
                                         type="checkbox"
                                         role="switch"
                                         checked={!hidden}
-                                        disabled={swBusy || lensOff}
+                                        disabled={lensOff}
+                                        aria-busy={swBusy || undefined}
                                         onChange={() => toggleStoreOption(r, s)}
                                         aria-label={t("adm.pm.optStoreAria", { name: title, store: s.code })}
                                       />

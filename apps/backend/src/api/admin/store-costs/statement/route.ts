@@ -10,7 +10,8 @@ import { tenant } from "../../../../lib/tenant";
  * GET /admin/store-costs/statement?store=<id>|all&month=YYYY-MM (or &from=YYYY-MM&to=YYYY-MM) — THE statement of ONE store, or consolidated (`all`), for a month or a range (T21), read only:
  * the accrual income statement with cost of goods by type and fixed expenses by category, the payments to make in the
  * month (cash), the proration / amortisation table, and its own reconciliation with /admin/store-costs/pnl and the
- * waterfall (lib/store-month-statement.ts). The panel computes nothing. Same permission as the result with costs
+ * waterfall (lib/store-month-statement.ts). The panel computes nothing. F10: it also carries `late_entries`, the trail of the
+ * sales that entered a month after it ended (lib/late-entries.ts; read only, changes no figure; the months are never frozen). Same permission as the result with costs
  * («Ver costos» or «Gestionar costos»); a person with a store scope reads only their stores.
  */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse): Promise<void> {

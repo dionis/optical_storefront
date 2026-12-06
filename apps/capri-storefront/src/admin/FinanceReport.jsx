@@ -25,7 +25,9 @@
 // Datos: GET /admin/finance/category-report (lib/category-report.ts), el mismo
 // libro que el Resultado por tienda y el Estado de resultados. Filas: el
 // modelo puro finance/categoryReport.js (scripts/test-category-report.mjs).
-// ── Mapa del módulo (FD · 6-dic-2026) ──
+// F10 (6-dic-2026): cuando el período es UN mes, la cabecera lleva «Agregar ticket atrasado» (AddLateTicketButton.jsx): abre Nueva
+// venta con el último día de ese mes. Los meses no se congelan (dueño, 6-dic-2026); ninguna cifra de esta pantalla cambia.
+// ── Mapa del módulo (FD · 6-dic-2026 · F10) ──
 // Pantalla: pestaña `finreport` (Contabilidad por categorías) · grupo Tiendas · dueño y superadmin
 // Lee: GET /admin/finance/category-report (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -39,6 +41,8 @@ import { money } from "./adminOrders.js";
 import Icon from "./icons.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
+import AddLateTicketButton from "./AddLateTicketButton.jsx";
+import { periodMonth } from "./lateTicket.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { categoriesOf, columnsOf, costShares, rowsOf, SECTIONS } from "./finance/categoryReport.js";
 import { store as ls } from "./finance/model.js";
@@ -57,10 +61,10 @@ const RES_KEY = { gross_profit: "adm.fin.st.l.gross_profit", net_income: "adm.fi
  * Pantalla de pestaña `finreport` (Contabilidad por categorías). Props: me. El contexto, los datos y las
  * reglas están en la cabecera de este archivo.
  */
-export default function FinanceReport({ me }) {
+export default function FinanceReport({ me, go = null }) {
   const { t, lang } = useLang();
   const sf = useStoreFilter(me);
-  const { from, to, label: periodName } = usePeriodFilter();
+  const { period, from, to, label: periodName } = usePeriodFilter();
   const saved = useMemo(() => ls.get("adm.frp", {}), []);
   const [group, setGroup] = useState(["month", "quarter", "year"].includes(saved.group) ? saved.group : "month");
   const [layout, setLayout] = useState(saved.layout === "stores" ? "stores" : "periods");
@@ -258,6 +262,7 @@ export default function FinanceReport({ me }) {
         title={t("adm.frp.title")}
         icon="layers"
         subtitle={t("adm.frp.lead")}
+        actions={periodMonth(period, from, to) ? <AddLateTicketButton me={me} go={go} month={periodMonth(period, from, to)} storeId={sf.isWeb ? "" : sf.establishmentId} from={{ tab: "finreport" }} /> : null}
         meta={<><Chip label={t("adm.ux.period")} value={monthsText || periodName(t)} /><Chip label={t("adm.ux.store")} value={scopeText} /></>}
       />
 

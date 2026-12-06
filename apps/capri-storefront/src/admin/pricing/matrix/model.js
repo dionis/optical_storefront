@@ -246,6 +246,63 @@ export function patchCell(groups, rowKey, storeId, patch) {
   }));
 }
 
+/**
+ * Exposure of every row of ONE group in ONE store, as `{ [rowKey]: exposed }`, plus the group's own brand rule there.
+ * It is the snapshot an optimistic group switch keeps so it can put things back if the server says no.
+ */
+export function groupExposure(groups, groupKey, storeId) {
+  const g = groups.find((x) => x.key === groupKey);
+  const rows = {};
+  for (const r of g?.rows || []) rows[r.key] = r.stores?.[storeId]?.exposed;
+  return { rows, rule: g?.stores?.[storeId]?.brand_rule };
+}
+
+/**
+ * Switch a whole group on or off in one store, at once (optimistic): `to` is a boolean for every row, or a snapshot
+ * from `groupExposure` to put each row back as it was. Rows of a lens design or treatment family that are
+ * discontinued or off for the chain (`available === false`, `active === false`) are left as they are, like the server does.
+ * The server stays the judge: a model with its OWN rule keeps it when a brand comes back on, so the screen reads again
+ * quietly afterwards and shows what each store really sells.
+ */
+export function setGroupExposure(groups, groupKey, storeId, to) {
+  const snap = typeof to === "object" && to !== null ? to : null;
+  return groups.map((g) => {
+    if (g.key !== groupKey) return g;
+    const rows = (g.rows || []).map((r) => {
+      if (r.available === false || r.active === false) return r;
+      const exposed = snap ? snap.rows[r.key] : to;
+      return { ...r, stores: { ...r.stores, [storeId]: { ...(r.stores?.[storeId] || {}), exposed } } };
+    });
+    const rule = snap ? snap.rule : to;
+    const stores = g.stores ? { ...g.stores, [storeId]: { ...(g.stores[storeId] || {}), brand_rule: rule } } : g.stores;
+    return { ...g, rows, stores };
+  });
+}
+
+/**
+ * Stores where NO frame is for sale although the frame cost is counted: every model is discontinued, hidden in that
+ * store, off for the chain or priced at zero. Only stores with at least one model are judged (an empty catalogue says
+ * nothing). Pure: it reads the matrix groups of the «frames» section and never changes anything.
+ * @param {Array} groups Matrix groups (section «frames»).
+ * @param {string[]} storeIds Columns to judge.
+ * @returns {Set<string>} Ids of the stores with models and none on sale.
+ */
+export function storesWithoutFrames(groups, storeIds) {
+  const out = new Set();
+  const rows = [];
+  for (const g of groups || []) for (const r of g.rows || []) rows.push([g, r]);
+  if (!rows.length) return out;
+  for (const sid of storeIds) {
+    const onSale = rows.some(([g, r]) => {
+      if (isDraft(r) || brandOff(g)) return false;
+      const cell = r.stores?.[sid];
+      return Boolean(cell) && cell.exposed !== false && Number(cell.price_cents) > 0;
+    });
+    if (!onSale) out.add(sid);
+  }
+  return out;
+}
+
 /** A slug like the server's for a new brand («Di Caprio» → «di-caprio»). */
 export const slugify = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 

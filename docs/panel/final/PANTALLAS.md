@@ -171,6 +171,7 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 - **Lee:** `/admin/pos/context`, `/admin/pos/customers`, `/admin/pos/customers/:id`, `/admin/pos/discount-approvals/:id`, `/admin/pos/sales/:id`
 - **Escribe:** `POST /admin/pos/discount-approvals`, `POST /admin/pos/prescriptions/ocr`, `POST /admin/pos/quote`, `POST /admin/pos/sales`, `POST /admin/pos/sales/:id/wearing-photo`
 - **Reglas del negocio:**
+  - F10 · Ticket atrasado: puede abrirse con la fecha puesta desde «Agregar ticket atrasado» (otras pantallas). Una franja fija («Ticket con fecha: … hora de Texas · Cambiar · Quitar») se ve en todos los pasos; al registrar dice a qué mes entró y ofrece «Ver el estado de ese mes». El cuerpo de la venta no cambia (`sold_on` ya existía).
   - El servidor es la única verdad de importes (POST /admin/pos/quote); un descuento por encima del límite del rol devuelve `needs_approval`. La venta se crea con `idempotency_key`.
 - **Módulos relacionados:** `AdminFrameCard.jsx`, `PosFrameCard.jsx`, `SaleDateCard.jsx`, `SaleDetailPanel.jsx`, `adminOrders.js`, `icons.jsx`, `pos/LensPicker.jsx`, `pos/PosHead.jsx`
 
@@ -313,6 +314,7 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 - **Ficha:** grupo Tiendas · dueño y superadmin; supervisor y encargado sobre sus tiendas
 - **Lee:** `/admin/pos/context`, `/admin/pos/statement`
 - **Escribe:** ninguna (solo lectura)
+- **F10:** el Estado mensual (`StoreMonthStatement.jsx`) lleva el botón «Agregar ticket atrasado», la insignia «Mes abierto» con ayuda y la sección plegable «Entradas posteriores al mes» (`late_entries`, solo lectura). El mismo botón está en Contabilidad por categorías (un solo mes) y Ventas de caja (mes pasado).
 - **Módulos relacionados:** `GlobalFilterBar.jsx`, `HelpTip.jsx`, `ReportDoc.jsx`, `SaleDetailPanel.jsx`, `SortTh.jsx`, `StoreFilter.jsx`, `StoreMonthStatement.jsx`, `adminOrders.js`
 
 ![Estado de cuenta a 1440 px](capturas/statement-1440.jpg)
@@ -391,6 +393,8 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 - **Lee:** ninguna
 - **Escribe:** ninguna (solo lectura)
 - **Módulos relacionados:** `StoreFilter.jsx`, `pricing/PriceMatrix.jsx`, `pricing/RulesView.jsx`, `pricing/useSub.js`
+- **Interruptores inmediatos** (F11 · parte 0): los interruptores de Monturas, Estuches, Lentes y Tratamientos (ojo por tienda, marca por tienda, «TODAS», casilla por tienda de lentes/tratamientos) y los de Reglas y comisiones («Activo», «Se cobra») se mueven en el mismo fotograma del clic; la escritura va por detrás, una a la vez por interruptor y en orden; si falla vuelven atrás con el aviso «Reintentar».
+- **Costo de la montura** (F11 · parte 0.B): interruptor compacto en la cabecera de cada tienda de **Monturas** («Costo de montura: se cuenta / no se cuenta», con «?») y tarjeta **«Qué cuenta como costo en cada tienda»** arriba de **Reglas y comisiones**. Solo quien edita reglas lo mueve; los demás ven texto. Si la tienda no vende ninguna montura y su costo se cuenta, un aviso de solo lectura con «No contar». Archivos: `pricing/FrameCostSwitch.jsx`, `pricing/frameCost.js`, `pricing/frame-cost.css`. Lee además `GET /admin/finance/rules?store=` por tienda (en paralelo, en segundo plano) y, en Reglas, la matriz de Monturas con caché para el aviso.
 
 ![Productos y precios a 1440 px](capturas/products-1440.jpg)
 

@@ -166,3 +166,10 @@
 @media (prefers-color-scheme: dark) { .sms-total-band { background: var(--adm-navy-fill); } }
 @media print { .adm-noprint { display: none !important; } }
 .sms-root .adm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* F10 · «Mes abierto» junto al título y «Entradas posteriores al mes» (LateEntriesSection.jsx) */
+.sms-open-badge { vertical-align: middle; margin-left: 8px; font-family: var(--adm-font); letter-spacing: 0; }
+.sms-root .ux-sec { margin-bottom: 16px; }
+.sms-late-line { font-size: var(--adm-fs-sm, 13px); color: var(--adm-muted); }
+.sms-late-note { margin: 0; padding: 8px 14px; font-size: var(--adm-fs-xs, 12px); color: var(--adm-muted); }
+.sms-late-ticket { font-weight: 700; margin-top: 0; }

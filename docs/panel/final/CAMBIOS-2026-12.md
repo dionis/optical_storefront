@@ -71,6 +71,12 @@ Build de producción final, API simulada, **las 35 pestañas** con los cuatro ro
 
 (El conteo del vendedor repite el mismo texto en cada pestaña que lo lleva a su pantalla de inicio; son los textos sobre el color de su tienda. Todos los restantes son las excepciones de `PENDIENTES.md`.) Antes de F9 (dueño, 390 px): 888 textos pequeños, 85 bajo AA, 257 objetivos táctiles y 33 controles sin foco.
 
+## F10 · Mes abierto y ticket atrasado (6-dic-2026)
+- **Decisión del dueño: los meses no se congelan.** No se construyó ningún bloqueo de período; está escrito en `store-month-statement.ts` y `StoreMonthStatement.jsx`.
+- **Servidor:** `late_entries` (solo lectura) en `GET /admin/store-costs/statement` y el consolidado, módulo nuevo `lib/late-entries.ts` y 17 pruebas. No cambia ningún cálculo, permiso ni cuerpo de escritura.
+- **Panel:** botón «Agregar ticket atrasado» en Estado mensual, Partidas, Contabilidad por categorías (un solo mes) y Ventas de caja (mes pasado); franja de fecha fija en todos los pasos de Nueva venta; la tarjeta de fecha gana «Mes pasado», selector de 12 meses y la línea «Entra en el estado de …»; al registrar dice a qué mes entró y ofrece verlo; sección «Entradas posteriores al mes» y insignia «Mes abierto».
+- **Escrituras:** los cuerpos de `POST /admin/pos/sales` salen idénticos byte a byte que antes (guiones F6/F7/F8 contra las grabaciones base); lecturas nuevas explicadas en `INFORME-F10.md`.
+
 ## FD · Documentación
 - **Cabecera «Mapa del módulo»** en los 366 archivos de `src/admin/**`, `src/pages/AdminPage.jsx` e `src/i18n/parts/*`: qué es, pantalla y función, rutas que lee y escribe (sacadas del código), reglas del negocio y su origen, módulos relacionados. Las cabeceras viejas que mencionaban código ya retirado se actualizaron (`realAnalytics`, `AdminDashboard`).
 - **JSDoc** en 347 funciones exportadas que no lo tenían.

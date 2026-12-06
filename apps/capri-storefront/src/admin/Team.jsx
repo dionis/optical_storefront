@@ -10,6 +10,7 @@
 //     nueva). Las contraseñas temporales siguen siendo campos de texto como antes (diseño previo: la persona la recibe del dueño), nunca se
 //     precargan ni se muestran. docs-panel/ADMINISTRACION.md.
 // ── Mapa del módulo (FD · 6-dic-2026) ──
+// F11 · 0: Desactivar/Reactivar cambia la fila al instante tras confirmar; si falla vuelve y ofrece «Reintentar».
 // Pantalla: pestaña `team` (Equipo) · grupo Administración · dueño y superadmin
 // Lee: GET /admin/establishments, /admin/pos/terminals, /admin/sellers, /admin/team (rutas detectadas en el código; las
 //      de lectura pasan por useAdminQuery/adminCache)
@@ -39,7 +40,7 @@ import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, typedEmail } from "../data/fieldRules.js";
 import PasswordInput from "../components/PasswordInput.jsx";
 import DataTable from "./DataTable.jsx";
-import { ActionMenu, Badge, Drawer, ErrorState, FormRow, PageHeader, Section } from "./ui/index.js";
+import { ActionMenu, Badge, Drawer, ErrorState, FormRow, PageHeader, Section, useToastRetry } from "./ui/index.js";
 import "./admin-f8.css";
 
 const isAdminRole = (role) => role === "owner" || role === "superadmin";
@@ -185,6 +186,7 @@ function StorePicker({ member, stores, disabled, onSave }) {
 export default function Team() {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
+  const failToast = useToastRetry();
   const demo = isDemoLogin();
   const [team, setTeam] = useState([]);
   const [meId, setMeId] = useState(null);
@@ -276,9 +278,9 @@ export default function Team() {
   // Quién puede eliminar o desactivar a una fila: nunca al dueño ni a uno mismo; a un superadmin solo el dueño.
   const canRemove = (m) => !m.is_super && m.id !== meId && (iAmOwner || m.role !== "superadmin");
 
-  const toggleActive = async (m) => {
+  const toggleActive = async (m, again = false) => {
     const active = Boolean(m.is_disabled);
-    if (!active) {
+    if (!active && !again) {
       const ok = await confirm({
         tone: "danger",
         title: t("adm.team.deactivateConfirm", { email: m.email, role: t(roleKey(m.role)) }),
@@ -287,13 +289,18 @@ export default function Team() {
       });
       if (!ok) return;
     }
+    // F11 · 0.A: tras confirmar, la fila cambia en el mismo fotograma («Activo» / «Desactivado») y la escritura de
+    // siempre va por detrás; si falla, la fila vuelve a como estaba y el aviso ofrece «Reintentar».
+    const put = (disabled) => setTeam((list) => list.map((x) => (x.id === m.id ? { ...x, is_disabled: disabled } : x)));
+    put(!active);
     setBusy(true);
     try {
       const r = await setActive(m.id, active);
       setTeam(r.team || []);
       toast({ tone: "success", title: t(active ? "adm.team.reactivated" : "adm.team.deactivated", { email: m.email }) });
     } catch (err) {
-      toast({ tone: "error", title: t(err.message) });
+      put(Boolean(m.is_disabled));
+      failToast(t(err.message), () => toggleActive(m, true));
     } finally { setBusy(false); }
   };
 

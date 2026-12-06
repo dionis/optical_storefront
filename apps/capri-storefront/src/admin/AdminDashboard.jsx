@@ -262,8 +262,8 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "security" && <Security />}
       {tab === "setup" && <Setup go={go} onChanged={onSetup} />}
       {tab === "logbook" && <Logbook me={me} sub={nav.params.sub} />}
-      {tab === "pos" && <PosSale me={me} />}
-      {tab === "possales" && <PosSales me={me} params={nav.params} />}
+      {tab === "pos" && <PosSale me={me} params={nav.params} go={go} />}
+      {tab === "possales" && <PosSales me={me} params={nav.params} go={go} />}
       {tab === "approvals" && <PosApprovals params={nav.params} me={me} />}
       {tab === "posconfig" && <PosConfig />}
       {tab === "alerts" && <AlertRules me={me} />}
@@ -281,7 +281,7 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "receivablesaging" && <ReceivablesAging me={me} go={go} openSale={salePanel.open} />}
       {tab === "discountsvoids" && <DiscountsVoids me={me} />}
       {tab === "journal" && <Journal me={me} />}
-      {tab === "finreport" && <FinanceReport me={me} />}
+      {tab === "finreport" && <FinanceReport me={me} go={go} />}
       {tab === "statement" && <StoreStatement me={me} go={go} />}
       {tab === "storeorders" && <StoreOrders me={me} go={go} params={nav.params} />}
       {tab === "patients" && <Patients me={me} openSale={salePanel.open} params={nav.params} />}

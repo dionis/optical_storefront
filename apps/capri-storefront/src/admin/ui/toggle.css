@@ -1,0 +1,27 @@
+/* ui/toggle.css — el interruptor `<Toggle>` (antes `.fin-tog` en finance/finance.css) y el estado «guardando» de los
+   interruptores optimistas del panel (F11 · parte 0.A). Solo variables --adm-* y tokens. */
+
+/* Interruptor (activo) y casilla («se cobra en cada venta») */
+.ux-tog { position: relative; display: inline-flex; cursor: pointer; }
+.ux-tog input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.ux-tog span { width: 30px; height: 17px; border-radius: var(--adm-r-pill); background: var(--adm-line); transition: background var(--adm-dur-1) var(--adm-ease); position: relative; }
+.ux-tog span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform var(--adm-dur-1) var(--adm-ease); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.ux-tog.on span { background: var(--adm-green); }
+.ux-tog.on span::after { transform: translateX(13px); }
+.ux-tog.sq span { width: 17px; border-radius: 4px; background: var(--adm-surface); border: 1.5px solid var(--adm-line-2, var(--adm-line)); }
+.ux-tog.sq span::after { display: none; }
+.ux-tog.sq.on span { background: var(--adm-accent, var(--adm-blue)); border-color: transparent; }
+.ux-tog.sq.on span::before { content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ux-tog input:focus-visible + span { outline: 2px solid var(--adm-accent, var(--adm-blue)); outline-offset: 2px; }
+.ux-tog input:disabled + span { opacity: .5; }
+
+/* «Guardando»: el control YA cambió; la escritura va por detrás. Se atenúa un poco (nunca `disabled`: un clic rápido
+   siempre entra) y, con movimiento permitido, late despacio. Sin movimiento queda solo la atenuación. */
+.ux-tog.saving span,
+.ux-saving { opacity: .72; }
+.ux-tog.saving span { animation: ux-saving-pulse 1.1s ease-in-out infinite; }
+@keyframes ux-saving-pulse { 50% { opacity: .45; } }
+
+/* El aviso de error de un interruptor trae «Reintentar» dentro del toast (se pinta fuera de .adm-shell). */
+.ux-toast-retry { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; display: inline-flex; align-items: center; }
+.ux-toast-retry:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }

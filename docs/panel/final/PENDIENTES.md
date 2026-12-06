@@ -1,6 +1,8 @@
 # Pendientes, decisiones del dueño y lo que no se comprobó
 
-Al cierre de F9 + FD (6-dic-2026). Ordenado por quién tiene que actuar.
+Al cierre de F9 + FD + F10 (6-dic-2026). Ordenado por quién tiene que actuar.
+
+> **Decidido (dueño, 6-dic-2026): los meses no se congelan.** Ya no es una decisión pendiente. Un ticket atrasado entra en el mes de su fecha aunque ese mes ya se haya mirado; el estado del mes se ve «abierto» y la sección «Entradas posteriores al mes» (F10) dice qué ventas se agregaron después. Ver `CONTABILIDAD.md`.
 
 ## 1. Decisiones que solo puede tomar el dueño
 
@@ -8,7 +10,6 @@ Nada de esto se construyó: cambia dinero o reglas del negocio. Cada punto dice 
 
 | Tema | Qué hay hoy | Qué hay que decidir |
 |---|---|---|
-| **Cierre de período** (riesgo alto) | Nada bloquea un mes: cambiar una regla de costo o un precio reescribe el pasado | Quién cierra, desde qué fecha, y si un mes cerrado admite ajustes con nota |
 | **Impuesto de ventas por jurisdicción** | Una sola tasa de montura (`frame_tax_rate`); sin declaración mensual | Qué tasas por condado/estado, y qué se declara (Texas vs Florida) |
 | **Comisiones pagadas** | Se devengan; solo se registran como pagadas las de referidos | Cuándo se pagan las de vendedores y quién lo anota (y la base: venta vs cobro) |
 | **Nómina** | Solo las categorías de costo «Sueldos y nómina». No hay módulo de nómina en el panel ni en el servidor | Dónde vive la nómina hoy (el programa menciona un módulo cifrado que no se encontró) y si entra al panel |
