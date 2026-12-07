@@ -146,7 +146,7 @@ export function SellersBody({ ex }) {
 
 /** Costos y margen: reparto del ingreso, costo por día y por marca (ExecutiveCosts, tal cual). */
 export function CostsBody({ ex }) {
-  return <ExecutiveCosts range={ex.dates} store={ex.sf.isAll ? "" : ex.storeId} go={ex.go} onSeller={ex.openSeller} channels={(sel) => <SellerChannels by_source={sel.by_source} compact />} />;
+  return <ExecutiveCosts range={ex.dates} store={ex.sf.isAll ? "" : ex.storeId} go={ex.go} me={ex.me} scopeText={ex.scopeText} onSeller={ex.openSeller} channels={(sel) => <SellerChannels by_source={sel.by_source} compact />} />;
 }
 
 /** Tendencias: ventas y pedidos por día, por marca y por vendedor (Executive.Trends, tal cual). */

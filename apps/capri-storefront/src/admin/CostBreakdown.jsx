@@ -143,6 +143,9 @@ export function CostBreakdownBody({ orderId, from, to, store, seller, expected, 
   );
 }
 
+/** Cuerpo de la ventana «Costo de lo vendido» de Rentabilidad y de Costos del Ejecutivo (F15): `CostBreakdownBody` estricto (sin desglose si no suma). */
+export function CogsBody({ ex, ...p }) { return <CostBreakdownBody {...p} strict />; }
+
 /**
  * Componente React `CostBreakdownModal`. Props: orderId, from, to, store, seller, expected, title, onClose,
  * onDefine. El contexto, los datos y las reglas están en la cabecera de este archivo.

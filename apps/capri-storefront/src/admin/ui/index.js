@@ -1,4 +1,5 @@
 // F8: exporta SaveButton y useSaveStatus.
+// F15: exporta también DetailPager (paginador estándar de las listas largas de una ventana).
 // F13: exporta también DetailTable (la tabla estándar de un desglose, siempre con su fila Total).
 // F12: exporta DetailModal (+ DetailBlock, DetailHow, DetailNoExact, exactly) y SectionCard/SectionCards (ventana de detalle estándar).
 // F11: exporta ActionBar (barra de acciones pegada abajo).
@@ -26,7 +27,7 @@ export { default as Section } from "./Section.jsx";
 export { default as KpiCard } from "./KpiCard.jsx";
 export { default as KpiRow } from "./KpiRow.jsx";
 export { default as SectionCard, SectionCards } from "./SectionCard.jsx";
-export { default as DetailModal, DetailBlock, DetailHow, DetailNoExact, DetailTable, detailContext, exactly } from "./DetailModal.jsx";
+export { default as DetailModal, DetailBlock, DetailHow, DetailNoExact, DetailTable, DetailPager, DETAIL_PAGE, detailContext, exactly } from "./DetailModal.jsx";
 export { default as Badge } from "./Badge.jsx";
 export { default as Chip } from "./Chip.jsx";
 export { default as EmptyState } from "./EmptyState.jsx";
@@ -40,6 +41,7 @@ export { default as ExportMenu } from "./ExportMenu.jsx";
 export { default as ActionMenu } from "./ActionMenu.jsx";
 export { default as ActionBar } from "./ActionBar.jsx";
 export { default as usePhone } from "./usePhone.js";
+export { default as useShortViewport } from "./useShortViewport.js";
 export { default as SaveButton, useSaveStatus } from "./SaveButton.jsx";
 export { default as Toggle } from "./Toggle.jsx";
 export { createToggleQueue, useToggleQueue, useOptimisticToggle } from "./useOptimisticToggle.js";

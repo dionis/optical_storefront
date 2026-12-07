@@ -29,7 +29,9 @@ import { fetchTeam } from "./adminTeam.js";
 import { decideApproval } from "./posApi.js";
 import DataTable from "./DataTable.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
-import { Badge, Drawer, ErrorState, FormRow, KpiRow, PageHeader, Section, useAdminQuery } from "./ui/index.js";
+import { Badge, Drawer, ErrorState, FormRow, KpiRow, Money, PageHeader, Section, detailContext, useAdminQuery } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { listCard, plainCard } from "./detail/StatKpi.jsx";
 import "./screens.css";
 
 const DECIDED = ["approved", "rejected", "used", "expired"];
@@ -46,6 +48,7 @@ export default function PosApprovals({ params = {}, me }) {
   const [people, setPeople] = useState({});
   const [detail, setDetail] = useState(null);
   const { storeId, isAll, isWeb } = useStoreFilter(me);
+  const dt = useDetail({ me });
   const focus = params.approval || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("approval") : null);
 
   useEffect(() => {
@@ -105,6 +108,18 @@ export default function PosApprovals({ params = {}, me }) {
     { key: "status", header: t("adm.pos.sales.status"), get: (a) => t(`adm.pos.approval.status.${a.status}`), essential: true, width: 12, level: 3, render: (a) => <><Badge tone={TONE[a.status] || "neutral"} dot>{t(`adm.pos.approval.status.${a.status}`)}</Badge>{a.below_minimum && <small className="pos-flag"> {t("adm.pos.approval.belowMin")}</small>}</> },
     { key: "act", header: t("adm.cd.act"), type: "action", always: true, align: "r", level: 3, render: (a) => actions(a) },
   ];
+  // F15 · las dos primeras tarjetas listan las solicitudes pendientes que esta pantalla ya tiene en memoria (la lectura «pending» viene siempre entera):
+  // «Pendientes» es un CONTEO (una fila = una solicitud) y «Total» la suma del total de cada una. «Más antigua» es una fecha: sin desglose, con su porqué.
+  const dCtx = `${isAll || isWeb ? t("adm.ex.scope.all") : storeName(storeId)} · ${t("adm.d.ctx.screen")}`;
+  const pendingCard = (id, title, figure, o) => listCard(dt, {
+    id, icon: id === "n" ? "hand" : "dollar", title, figure, context: dCtx, full: undefined, rows: pending, rowKey: (a) => a.id, listTitle: t("adm.scr.pending"), emptyTitle: t("adm.pos.approvals.empty"), ...o,
+    cols: [
+      { key: "s", label: t("adm.tbl.store"), cell: (a) => <b>{storeName(a.establishment_id)}</b> },
+      { key: "w", label: t("adm.pos.approvals.seller"), cell: (a) => who(a.requested_by) },
+      { key: "d", label: t("adm.pos.approvals.discount"), align: "r", cell: (a) => `${a.discount_pct} %` },
+      { key: "v", label: t("adm.pos.approvals.total"), align: "r", cell: (a) => <Money v={Number(a.total) || 0} /> },
+    ],
+  });
   const tableOf = (list, id, empty, totals) => (
     <DataTable id={id} cols={cols} rows={list} rowKey="id" cards dense loading={loading} skeleton refreshing={pq.dim || dq.dim}
       totals={list.length ? totals : undefined} totalsLabel={t("adm.tbl.total")} defaultSort={{ key: "created_at", dir: id === "appr-pending" ? "asc" : "desc" }}
@@ -122,11 +137,16 @@ export default function PosApprovals({ params = {}, me }) {
     <div className="adm-section pos">
       <PageHeader title={t("adm.tab.approvals")} icon="hand" subtitle={t("adm.pos.approvals.sub")} />
       {failed && <ErrorState error={pq.error || dq.error} onRetry={load} />}
-      <KpiRow loading={loading} dim={pq.dim || dq.dim} more={false} label={t("adm.tab.approvals")} items={[
-        { key: "n", label: t("adm.scr.pending"), value: noData ? "—" : pending.length, tone: !noData && pending.length ? "warn" : "none", size: "lg" },
-        { key: "t", label: t("adm.scr.total"), value: noData ? "—" : m(sum(pending)) },
-        { key: "o", label: t("adm.scr.oldest"), value: noData || !oldest ? "—" : fmtWhen(oldest.created_at) },
+      <KpiRow loading={loading} dim={pq.dim || dq.dim} more={false} label={t("adm.tab.approvals")} items={noData ? [
+        { key: "n", label: t("adm.scr.pending"), value: "—", tone: "none", size: "lg" },
+        { key: "t", label: t("adm.scr.total"), value: "—" },
+        { key: "o", label: t("adm.scr.oldest"), value: "—" },
+      ] : [
+        { key: "n", label: t("adm.scr.pending"), value: pending.length, tone: pending.length ? "warn" : "none", size: "lg", ...pendingCard("n", t("adm.scr.pending"), String(pending.length), { count: "adm.d.unit.requests", raw: pending.length, figures: pending.map(() => 1), how: t("adm.d.how.ap.count") }) },
+        { key: "t", label: t("adm.scr.total"), value: m(sum(pending)), ...pendingCard("t", t("adm.scr.total"), m(sum(pending)), { raw: sum(pending), figures: pending.map((a) => Number(a.total) || 0), how: t("adm.d.how.ap.total") }) },
+        { key: "o", label: t("adm.scr.oldest"), value: oldest ? fmtWhen(oldest.created_at) : "—", ...plainCard(dt, { id: "o", icon: "clock", title: t("adm.scr.oldest"), figure: oldest ? fmtWhen(oldest.created_at) : "—", context: dCtx, how: t("adm.d.how.ap.oldest"), why: t("adm.d.why.ap.oldest") }) },
       ]} />
+      {dt.render()}
       <Section title={t("adm.scr.pending")} icon="hand" level={3}>{tableOf(pending, "appr-pending", t("adm.pos.approvals.empty"), { total: sum(pending), list: pending.reduce((s, a) => s + (Number(a.list) || 0), 0) })}</Section>
       <Section title={t("adm.scr.decided")} icon="history" level={3} actions={statusSelect}
         summary={DECIDED.map((s) => { const n = visible.filter((a) => a.status === s).length; return n ? <Badge key={s} tone={TONE[s]}>{t(`adm.pos.approval.status.${s}`)} · {n}</Badge> : null; })}>

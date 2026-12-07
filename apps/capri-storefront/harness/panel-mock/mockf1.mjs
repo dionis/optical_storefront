@@ -1,7 +1,7 @@
 // API simulada F1 (auditoría del panel). Sin servidores reales. Datos del mundo simulado (world.mjs).
 import fs from "node:fs";
 import { respond as base21, install, S as S21 } from "./t21/mock21.mjs";
-import { STORES, SELLERS, SALES, TODAY, inRange, sum, figures } from "./world.mjs";
+import { STORES, SELLERS, SALES, TODAY, inRange, sum, figures, taxOf, contribOf } from "./world.mjs";
 import { hooks as HOOKS2 } from "./routes2.mjs";
 import { hooks as HOOKS3 } from "./routes3.mjs";
 import { hooks as HOOKS4, ROLES, accessOf } from "./routes4.mjs";
@@ -11,6 +11,10 @@ import { hooks as HOOKS7 } from "./routes7.mjs";
 import { hooks as HOOKS8 } from "./routes8.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
+// F15: interruptor del contrato de F16 (servidor con las listas de desglose). MOCK_F16=1 (por omisión) → los campos nuevos viajan; MOCK_F16=0 → servidor sin
+// redesplegar: ningún campo nuevo y cada cifra que dependa de ellos debe quedar «sin desglose» con su porqué. Se lee en cada respuesta (se puede cambiar en caliente).
+export const f16 = () => process.env.MOCK_F16 !== "0";
+const r2f = (v) => Math.round(v * 100) / 100;
 export const mode = { fail: false, empty: false, role: "owner", detail: "ok", cascade: false }; // detail: "ok" | "404" (servidor sin la ruta) | "partial" (lista parcial)
 const EXTRA = (() => { try { return JSON.parse(fs.readFileSync(new URL("./extra.json", import.meta.url))); } catch { return {}; } })();
 const days = (from, to) => { const out = []; for (let t = Date.parse(from + "T12:00:00Z"); t <= Date.parse(to + "T12:00:00Z"); t += 864e5) out.push(new Date(t).toISOString().slice(0, 10)); return out; };
@@ -35,6 +39,7 @@ function insights(q) {
   const W = (a) => a.map(wf);
   return { access: accessOf(mode.role), filter: { from, to }, grain, by, totals: wf(figures(list)), previous: figures(prev), previous_range: { from: pf, to: pt }, series: W(series), rows: W(rows), compare: [], breakdowns: { seller: { rows: W(bySeller), compare: [] }, establishment: { rows: W(byEst), compare: [] }, product: { rows: W(byProduct), compare: [] } }, missing_cost_lines: list.filter((s) => s.missing_cost).length, cost_rules_missing: false, truncated: false };
 }
+// F15 (contrato F16 §3): impuesto por venta. Determinista: 1 de cada 2 ventas de caja lleva 8,25 % (el resto, exento). Sin MOCK_F16 el mundo no trae `tax`.
 function salesList(q) {
   const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
   let list = SALES.filter((s) => inRange(s, from, to, st));
@@ -42,8 +47,13 @@ function salesList(q) {
   if (mode.role === "seller" || q.sellers) { const code = (ROLES[mode.role] || ROLES.owner).seller_code; list = list.filter((s) => code && s.seller_code === code); }
   if (q.pending) list = SALES.filter((s) => s.balance > 0 && s._store !== "web" && (!st || s._store === st));
   const page = Number(q.page) || 0, limit = Number(q.limit) || 200;
-  const rows = list.slice().sort((a, b) => b.sold_at.localeCompare(a.sold_at)).slice(page * limit, page * limit + limit).map((s) => { const { _stage, _day, _store, _age, ...r } = s; return { ...r, id: s.sale_id || s.order_id, store: s.establishment_id, delivered_at: _stage === "delivered" ? s.sold_at : null, promised_on: shift(_day, 7), total_cents: Math.round(s.total * 100), paid_cents: Math.round(s.paid * 100), balance_cents: Math.round(s.balance * 100) }; });
-  return { access: accessOf(mode.role), sales: rows, page, limit, total: list.length, has_more: false };
+  const acc = accessOf(mode.role);
+  const slice = list.slice().sort((a, b) => b.sold_at.localeCompare(a.sold_at)).slice(page * limit, page * limit + limit);
+  const rows = slice.map((s) => { const { _stage, _day, _store, _age, ...r } = s; return { ...r, ...(f16() ? { tax: taxOf(s), discount: s.discount || 0, contribution: acc.profit ? contribOf(s) : null } : {}), id: s.sale_id || s.order_id, store: s.establishment_id, delivered_at: _stage === "delivered" ? s.sold_at : null, promised_on: shift(_day, 7), total_cents: Math.round(s.total * 100), paid_cents: Math.round(s.paid * 100), balance_cents: Math.round(s.balance * 100) }; });
+  // F15 (contrato F16 §3): `totals` sobre TODO el filtro (no la página). La suma de las filas de todas las páginas da `totals` al centavo.
+  const live = list.filter((s) => s.status !== "voided");
+  const totals = f16() && !q.pending && (q.totals === "1" || q.totals === 1 || q.totals === "true") ? { count: live.length, gross: sum(live, (s) => s.total), tax: r2f(live.reduce((a, s) => a + taxOf(s), 0)), net: r2f(sum(live, (s) => s.total) - live.reduce((a, s) => a + taxOf(s), 0)), discount: sum(live, (s) => s.discount || 0), commission: acc.commission ? sum(live, (s) => s.commission) : null, contribution: acc.profit ? r2f(live.reduce((a, s) => a + contribOf(s), 0)) : null, truncated: false } : undefined;
+  return { access: acc, sales: rows, page, limit, total: list.length, has_more: (page + 1) * limit < list.length, ...(totals ? { totals } : {}) };
 }
 // F13b: `/admin/sales-analytics/me` FIEL (el panel del vendedor): hoy · semana · mes de SUS ventas, comisión, meta, recientes, listas para
 // entregar y su lugar de trabajo. Antes el simulador devolvía otra forma y «Mi panel» pintaba ceros.
@@ -81,6 +91,19 @@ function cashReport(q) {
   return { from, to, totals: { payments_cents: c(paid), cash_payments_cents: c(paid * 0.34), card_cents: c(paid * 0.5), other_cents: c(paid * 0.16), receivable_cents: 0, movements_in_cents: 20000, movements_out_cents: 35000, cash_net_cents: c(paid * 0.34) - 15000, fees_cents: fees, sessions_diff_cents: -250 }, by_method,
     movements: [{ id: "m1", at: "2026-12-03T15:00:00Z", day: "2026-12-03", session_id: "cs1", establishment_id: "est_02", terminal_code: "T1", kind: "out", category: "supplies", amount_cents: 12000, note: "Papelería y bolsas", created_by: "Daniela Ruiz" }, { id: "m2", at: "2026-12-04T15:00:00Z", day: "2026-12-04", session_id: "cs1", establishment_id: "est_02", terminal_code: "T1", kind: "in", category: "float", amount_cents: 20000, note: "Fondo", created_by: "Daniela Ruiz" }, { id: "m3", at: "2026-12-04T18:00:00Z", day: "2026-12-04", session_id: "cs1", establishment_id: "est_02", terminal_code: "T1", kind: "out", category: "deposit", amount_cents: 23000, note: "Depósito banco", created_by: "Rafael Rojas" }],
     sessions: [{ id: "cs1", establishment_id: "est_02", terminal_code: "T1", opened_at: "2026-12-04T13:00:00Z", closed_at: "2026-12-04T23:00:00Z", opened_by: "Daniela Ruiz", closed_by: "Daniela Ruiz", status: "closed", opening_cents: 20000, expected_cents: 118000, counted_cents: 117750, diff_cents: -250 }, { id: "cs2", establishment_id: "est_01", terminal_code: "T1", opened_at: "2026-12-05T14:00:00Z", closed_at: null, opened_by: "Marilin García", closed_by: null, status: "open", opening_cents: 15000, expected_cents: null, counted_cents: null, diff_cents: null }], by_day: [], truncated: false };
+}
+
+// F15: `/admin/sales-analytics/summary` con lo que el servidor real ya trae hoy (descuento dado, lo que se debe HOY de saldos y de aseguradoras) y,
+// con MOCK_F16=1 (contrato F16 §5), `insurance_rows` (suma = `insurance_due` al centavo). Como lib/sales-analytics.ts: lo que se debe no es por período.
+function summaryOf(q) {
+  const i = insights(q); const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
+  const prevOf = (a, b) => SALES.filter((s) => inRange(s, a, b, st)).reduce((t, s) => t + (s.discount || 0), 0);
+  const list = SALES.filter((s) => inRange(s, from, to, st));
+  const open = SALES.filter((s) => s.balance > 0 && s._store !== "web" && (!st || s._store === st));
+  const claims = open.filter((s) => s._age > 14).filter((s, k) => k % 4 === 0).map((s) => ({ claim_id: "ic_" + s.order_id, sale_id: s.sale_id, number: s.number, display_id: Number(String(s.number).replace(/\D/g, "")) || null, insurer: s._store === "est_01" ? "Aetna" : "Humana", amount_due: r2f(s.balance) }));
+  const insurance_due = r2f(claims.reduce((a, c) => a + c.amount_due, 0));
+  const cur = { ...i.totals, discount: sum(list, (s) => s.discount || 0) };
+  return { access: accessOf(mode.role), current: cur, previous: { ...i.previous, discount: prevOf(i.previous_range.from, i.previous_range.to) }, ...cur, balance_due: sum(open, (s) => s.balance), insurance_due, ...(f16() ? { insurance_rows: claims, insurance_rows_partial: false } : {}) };
 }
 
 // F13/F14: GET /admin/pos/start-map/detail — las filas EXACTAS de cada casilla de «Ahora mismo», del mismo conjunto que la franja
@@ -139,6 +162,19 @@ function lateOf(q) {
   return { count: live.length, gross_cents: live.reduce((a, i) => a + i.gross_cents, 0), net_cents: live.reduce((a, i) => a + i.net_cents, 0), voided_count: list.length - live.length, items: list.map(({ store, ...r }) => r).sort((a, b) => (a.recorded_at < b.recorded_at ? 1 : -1)) };
 }
 
+// F15 (contrato F16 §4): margen de contribución por pedido en Rentabilidad. null en un pedido sin todos sus costos → el total lleva `contribution_partial`.
+function withContribution(d) {
+  if (!f16() || !d.waterfall || !Array.isArray(d.orders)) return d;
+  const byNo = new Map(SALES.map((x) => [x.order_id, x]));
+  const rows = d.orders.map((o) => { const x = byNo.get(o.order_id); return x && !o.undefined_costs ? contribOf(x) : null; });
+  const partial = rows.some((v) => v == null);
+  const orders = d.orders.map((o, k) => ({ ...o, contribution_margin: rows[k] }));
+  // el total de la ventana es la cascada; con la lista completa el reparto de centavos se ajusta en la fila mayor para que suma = total.
+  const gap = r2f(Number(d.waterfall.contribution) - r2f(rows.reduce((a, v) => a + (v || 0), 0)));
+  if (!partial && gap && Math.abs(gap) <= 0.5 && orders.length) { const k = rows.indexOf(Math.max(...rows)); orders[k].contribution_margin = r2f(rows[k] + gap); }
+  return { ...d, orders, totals: { ...d.totals, contribution_margin: d.waterfall.contribution, ...(partial ? { contribution_partial: true } : {}) } };
+}
+
 export function respond(method, p, u) {
   const q = Object.fromEntries(u.searchParams);
   if (method === "POST" && p === "/admin/pos/sales") {
@@ -158,6 +194,14 @@ export function respond(method, p, u) {
       const other = Math.round((c - frame - lens - photo - ar - lab - per_sale) * 100) / 100;
       d.cogs_by_type = [["frame", frame], ["lens", lens], ["photo", photo], ["ar", ar], ["lab", lab], ["per_sale", per_sale], ["other", other]].map(([type, amount]) => ({ type, amount }));
     }
+    return { ...r, body: JSON.stringify(withContribution(d)) };
+  }
+  // F15 (contrato F16 §2): estado de tienda con las filas de anulaciones pedidas y de aseguradoras (misma lista que el contador).
+  if (method === "GET" && p === "/admin/store-status" && !mode.fail && r.status === 200 && f16()) {
+    const d = JSON.parse(r.body); const st = d.status; const id = st?.store?.id; const L = SALES.filter((x) => x._store === id);
+    const voids = L.slice(2, 2 + (st.pending.voids || 0)).map((x) => ({ sale_id: x.sale_id, number: x.number, display_id: Number(String(x.number).replace(/\D/g, "")) || null, total: x.total, requested_at: x.sold_at, seller_name: SELLERS.find((y) => y.code === x.seller_code)?.name || null }));
+    const ins = [250, st.insurance_due - 250].slice(0, st.pending.insurance_claims).map((amount_due, k) => ({ claim_id: "ic_" + id + k, sale_id: L[k + 3]?.sale_id || null, number: L[k + 3]?.number || null, display_id: 900 + k, insurer: k ? "Humana" : "Aetna", amount_due, status: "submitted", created_at: "2026-12-0" + (k + 2) + "T15:00:00Z" }));
+    st.pending = { ...st.pending, void_rows: voids, insurance_rows: ins, insurance_amount: r2f(ins.reduce((a, x) => a + x.amount_due, 0)) };
     return { ...r, body: JSON.stringify(d) };
   }
   if (method === "GET" && p === "/admin/finance/rules" && !mode.fail && r.status === 200) {
@@ -181,7 +225,7 @@ function respondBase(method, p, u) {
   if (p === "/admin/sales-analytics/insights") return j(insights(q));
   if (p === "/admin/sales-analytics/sales") return j(salesList(q));
   if (p === "/admin/sales-analytics/me") return j(mine(q));
-  if (p === "/admin/sales-analytics/summary") { const i = insights(q); return j({ access: accessOf(mode.role), current: i.totals, previous: i.previous, ...i.totals }); }
+  if (p === "/admin/sales-analytics/summary") return j(summaryOf(q));
   if (p === "/admin/order-board" && q.view === "stages") return j(orderBoard(q));
   if (p === "/admin/pos/cash-report") return j(cashReport(q));
   if (p === "/admin/pos/start-map/detail") { if (mode.detail === "404") return j({ message: "Not found" }, 404); const d = startDetail(q); return d.status ? j(d.body, d.status) : j(d); }

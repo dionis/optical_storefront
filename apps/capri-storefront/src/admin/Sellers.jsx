@@ -36,7 +36,7 @@ import Icon from "./icons.jsx";
 import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import { SellerChannels, useSellerPanel } from "./SellerPanel.jsx";
 import { Card } from "./ui.jsx";
-import { ActionMenu, Badge, useToastRetry, useToggleQueue } from "./ui/index.js";
+import { ActionMenu, Badge, Section, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
@@ -388,10 +388,10 @@ export default function Sellers({ onChanged, go, me, params = null }) {
       )}
 
       {sp.panel}
-      <div className="adm-card" style={{ marginTop: 16 }}>
-        <h3><Icon name="info" size={16} />{t("adm.sel.howTitle")}</h3>
+      {/* F15 · la explicación va plegada (se abre con su cabecera y se recuerda); a 1280×720 la pantalla baja de 1,87 a ≤ 1,8 ventanas. */}
+      <Section title={t("adm.sel.howTitle")} icon="info" level={3} collapsible defaultOpen={false} rememberAs="sellers.how" className="sel-how">
         <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>{t("adm.sel.howBody")}</p>
-      </div>
+      </Section>
     </div>
   );
 }

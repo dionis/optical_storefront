@@ -23,6 +23,7 @@ import { money } from "./adminOrders.js";
 import DataTable, { tableSpecFrom } from "./DataTable.jsx";
 import { useColumns } from "./useColumns.js";
 import { ExportMenu } from "./ui.jsx";
+import Icon from "./icons.jsx";
 import { Section } from "./ui/index.js";
 import { tPlural } from "./ui/format.js";
 
@@ -59,9 +60,8 @@ export default function LateEntriesSection({ data, onOpenSale, scopeName = "", s
   }
   if (!data.count && !data.items.length) {
     return (
-      <Section title={t("adm.late.title")} icon="clock" collapsible defaultOpen={false} summary={<span className="sms-late-line" data-testid="late-none">{t("adm.late.none")}</span>}>
-        <p className="sms-late-line">{t("adm.late.none")}</p>
-      </Section>
+      // F15 (C): sin entradas posteriores no hay nada que abrir: una sola línea (antes, una sección plegable de 50 px con la misma frase adentro).
+      <p className="sms-late-none" data-testid="late-none"><Icon name="clock" size={14} /> <b>{t("adm.late.title")}</b> · <span className="sms-late-line">{t("adm.late.none")}</span></p>
     );
   }
   const summary = tPlural(t, "adm.late.summary", data.count, { amount: m(data.gross_cents) });

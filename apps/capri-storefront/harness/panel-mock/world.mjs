@@ -59,3 +59,9 @@ export function figures(list) {
   return { sales, net, tax: 0, cost, fee, commission, profit, margin_pct: net ? Math.round(profit / net * 1000) / 10 : null, paid: sum(list, (s) => s.paid), balance: sum(list, (s) => s.balance), count: list.length, units: list.length, avg_ticket: list.length ? Math.round(sales / list.length * 100) / 100 : 0,
     waterfall: { gross: sales, tax: 0, net, cogs: cost, gross_profit: Math.round((net - cost) * 100) / 100, gross_profit_pct: net ? Math.round((net - cost) / net * 1000) / 10 : null, variable: { seller_commission: commission, payment_fee: fee, percent_rules: [{ key: "reserva", label: "Reserva para devoluciones", amount: Math.round(net * 0.03 * 100) / 100 }], manual: 0, total: Math.round((commission + fee + net * 0.03) * 100) / 100 }, contribution: Math.round((net - cost - fee - commission - net * 0.03) * 100) / 100, contribution_pct: null } };
 }
+
+// F15: impuesto de venta por venta (contrato F16 §3). Determinista: 1 de cada 2 ventas de caja lleva 8,25 % (el resto, exenta). Solo con MOCK_F16 ≠ 0.
+const r2w = (v) => Math.round(v * 100) / 100;
+export const taxOf = (s) => (process.env.MOCK_F16 !== "0" && s.channel === "pos" && SALES.indexOf(s) % 2 === 0 ? r2w(s.total * 0.0825) : 0);
+/** Margen de contribución de UNA venta (ingreso neto − costo − cobro − comisión − reserva), a centavos. */
+export const contribOf = (s) => r2w(s.net - s.cost - s.fee - s.commission - s.net * 0.03);

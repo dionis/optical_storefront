@@ -29,7 +29,10 @@ import { rangeFor } from "./analytics.js";
 import { isDemoLogin } from "./adminAuth.js";
 import { money as fmtMoney, shortDate } from "./adminOrders.js";
 import { fetchCostSummary, marginTone } from "./adminCosting.js";
-import CostBreakdown from "./CostBreakdown.jsx";
+import { CogsBody } from "./CostBreakdown.jsx";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { listCard, formulaCard, plainCard } from "./detail/StatKpi.jsx";
+import { Money, detailContext, exactly } from "./ui/index.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import Accordion from "./Accordion.jsx";
@@ -225,12 +228,14 @@ function Glossary({ go }) {
 }
 
 /**
- * Componente React `ExecutiveCosts`. Props: preset, range: givenRange, store, go, onSeller, channels. El
+ * Componente React `ExecutiveCosts`. Props: preset, range: givenRange, store, go, onSeller, channels, me y scopeText (F15: el rol para el botón
+ * «Abrir en pantalla completa» de cada ventana y el texto de la tienda de su contexto). El
  * contexto, los datos y las reglas están en la cabecera de este archivo.
  */
-export default function ExecutiveCosts({ preset, range: givenRange, store = "", go, onSeller, channels }) {
+export default function ExecutiveCosts({ preset, range: givenRange, store = "", go, onSeller, channels, me, scopeText }) {
   const { t, lang } = useLang();
   const demo = isDemoLogin();
+  const dt = useDetail({ me, go });
   const [data, setData] = useState(null);
   const [state, setState] = useState(demo ? "demo" : "loading");
   const [retryTick, setRetryTick] = useState(0);
@@ -262,6 +267,52 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
   const money = (v) => fmtMoney(v, "usd", lang);
   const label = (key, topic) => <>{t(key)} <HelpTip topic={topic} /></>;
 
+  // F15 · las seis cifras abren su ventana de detalle (antes llevaban a otra pantalla; ese salto queda como «Abrir en pantalla completa» si el rol puede).
+  //   Cobrado, Neto, Ganancia → una fila por pedido de la lectura del período (si el servidor la recortó, `truncated`, no hay desglose) · Costo → el desglose de costos
+  //   de siempre (estricto) · Objetivo → la cuenta Neto × % · Incompletos → los pedidos con algún costo sin definir (un conteo). Total = cifra al centavo o «sin desglose».
+  const orders = data?.orders || [];
+  const dCtx = detailContext(t, lang, { store: scopeText || (store ? t("adm.d.ctx.oneStore") : t("adm.ex.scope.all")), from, to });
+  const orderCols = (title, pick) => [
+    { key: "n", label: t("adm.d.col.order"), cell: (o) => <b>#{o.display_id}</b> },
+    { key: "d", label: t("adm.d.col.date"), cell: (o) => dayMonth(o.created_at, lang) },
+    { key: "c", label: t("adm.d.col.customer"), cell: (o) => o.customer_name || "—" },
+    { key: "v", label: title, align: "r", cell: (o) => <Money v={pick(o)} /> },
+  ];
+  const ordersCard = (id, icon, title, raw, pick, full, extra = {}) => listCard(dt, {
+    id, icon, title, figure: money(raw), context: dCtx, how: t(`adm.d.how.ec.${id}`), full, raw, rows: orders, figures: orders.map(pick), partial: Boolean(data.truncated),
+    why: data.truncated ? t("adm.d.why.ec.truncated") : undefined, rowKey: (o) => o.id ?? o.display_id, listTitle: t("adm.d.rent.list"), emptyTitle: t("adm.cost.noOrders"), cols: orderCols(title, pick), ...extra,
+  }).onOpen;
+  const targetNet = Number(tot.net_base) || 0;
+  const targetOk = tot.profit_target_pct != null && tot.profit_target_amount != null && exactly([Math.round(targetNet * tot.profit_target_pct) / 100], tot.profit_target_amount).ok;
+  const card = data ? {
+    gross: ordersCard("gross", "dollar", t("adm.ecost.kpi.paid"), tot.gross ?? tot.revenue, (o) => o.gross ?? o.revenue, { tab: "exec", params: { sub: "sales" } }),
+    net: ordersCard("net", "wallet", t("adm.ecost.kpi.net"), tot.net_base, (o) => o.net_base, { tab: "costs", params: { sub: "rules" } }),
+    cost: dt.card({
+      id: "cost", lite: true, icon: "receipt", title: t("adm.ecost.kpi.cost"), figure: money(data.waterfall ? data.waterfall.cogs : opCost), context: dCtx, how: t("adm.d.how.ec.cost"),
+      Body: CogsBody, bodyProps: { from, to, store, expected: data.waterfall ? data.waterfall.cogs : null },
+    }).onOpen,
+    profit: ordersCard("profit", "trendUp", t("adm.ecost.kpi.profit"), tot.profit ?? tot.margin, (o) => o.profit ?? o.margin, { tab: "costs", params: { sub: "profit" } }),
+    target: tot.profit_target_pct == null
+      ? plainCard(dt, { id: "target", icon: "gauge", title: t("adm.ecost.kpi.target"), figure: "—", context: dCtx, how: t("adm.d.how.ec.target"), why: t("adm.d.why.ec.noTarget"), full: { tab: "costs", params: { sub: "allocation" } } }).onOpen
+      : formulaCard(dt, {
+        id: "target", icon: "gauge", title: t("adm.ecost.kpi.target"), figure: `${pct(tot.profit_target_pct)} · ${money(tot.profit_target_amount)}`, context: dCtx, how: t("adm.d.how.ec.target"), why: t("adm.d.why.ec.target"),
+        full: { tab: "costs", params: { sub: "allocation" } }, ok: targetOk, formulaTitle: t("adm.ecost.kpi.target"),
+        lines: [{ id: "net", label: t("adm.ecost.kpi.net"), value: <Money v={targetNet} /> }, { id: "pct", op: "×", label: t("adm.ecost.kpi.target"), value: pct1(tot.profit_target_pct) }],
+        result: { label: t("adm.d.ec.targetAmount"), value: <Money v={tot.profit_target_amount} /> },
+      }).onOpen,
+    incomplete: listCard(dt, {
+      id: "incomplete", icon: "alert", title: t("adm.ecost.kpi.incomplete"), figure: String(incomplete), context: dCtx, how: t("adm.d.how.ec.incomplete"), full: { tab: "costs", params: { sub: incomplete ? "rules" : "profit" } },
+      raw: incomplete, count: "adm.d.unit.orders", rows: orders.filter((o) => o.undefined_costs > 0), figures: orders.filter((o) => o.undefined_costs > 0).map(() => 1), partial: Boolean(data.truncated),
+      why: data.truncated ? t("adm.d.why.ec.truncated") : undefined, rowKey: (o) => o.id ?? o.display_id, listTitle: t("adm.d.rent.list"), emptyTitle: t("adm.cost.allDefined"),
+      cols: [
+        { key: "n", label: t("adm.d.col.order"), cell: (o) => <b>#{o.display_id}</b> },
+        { key: "d", label: t("adm.d.col.date"), cell: (o) => dayMonth(o.created_at, lang) },
+        { key: "c", label: t("adm.d.col.customer"), cell: (o) => o.customer_name || "—" },
+        { key: "u", label: t("adm.ecost.kpi.incomplete"), align: "r", cell: (o) => <span className="ux-num">{o.undefined_costs}</span> },
+      ],
+    }).onOpen,
+  } : {};
+
   const cmpCols = [[t("adm.col.date"), "date"], [t("adm.kpi.orders"), "orders"], [t("adm.chart.sales"), "revenue"], [t("adm.chart.cost"), "cost"], [t("adm.chart.profit"), "margin"], [t("adm.chart.margin") + " %", "margin_pct"]];
   const cmpRows = byDay.map((d) => ({ ...d, margin_pct: d.revenue > 0 ? Math.round((d.margin / d.revenue) * 1000) / 10 : null }));
   const cmpXlsx = () => ({ filename: `${t("adm.ecost.cmp.name")}-${from}-${to}.xlsx`, sheets: [{ name: t("adm.ecost.cmp.sheet"), cols: cmpCols.map(([header, key]) => ({ header, key, type: key === "date" ? "text" : "number" })), rows: cmpRows }] });
@@ -285,15 +336,16 @@ export default function ExecutiveCosts({ preset, range: givenRange, store = "", 
 
       {/* Seis cifras de una palabra; el «?» de cada una abre la definición, la fórmula y un ejemplo. */}
       <div className="adm-kpis adm-exec-kpis exc-kpis">
-        <KpiCard label={label("adm.ecost.kpi.paid", "cost.paid")} value={money(tot.gross ?? tot.revenue)} icon={<Icon name="dollar" />} sub={t("adm.cost.ordersN", { n: tot.orders ?? 0 })} hint={t("adm.cost.h.gross")} onClick={() => go("exec", { sub: "sales" })} />
-        <KpiCard label={label("adm.ecost.kpi.net", "cost.net")} value={money(tot.net_base)} icon={<Icon name="wallet" />} sub={t("adm.ecost.kpi.deducted", { v: money(tot.deductions) })} hint={t("adm.cost.h.netBase")} onClick={() => go("costs", { sub: "rules" })} />
-        <KpiCard label={label("adm.ecost.kpi.cost", "cost.cost")} value={<CostBreakdown from={from} to={to} store={store} expected={data?.waterfall ? data.waterfall.cogs : null}>{money(data?.waterfall ? data.waterfall.cogs : opCost)}</CostBreakdown>} icon={<Icon name="receipt" />} sub={t("adm.ecost.kpi.costSub", { m: money(tot.materials), p: money(opCost - (tot.materials || 0)) })} hint={t("adm.cost.h.opCost")} />
-        <KpiCard label={label("adm.ecost.kpi.profit", "cost.profit")} value={money(tot.profit ?? tot.margin)} icon={<Icon name="trendUp" />} sub={t("adm.ecost.kpi.ofNet", { pct: pct(tot.profit_pct_net) })} deltaGood={tot.profit_gap == null ? true : tot.profit_gap >= 0} hint={t("adm.cost.h.ownerProfit")} onClick={() => go("costs", { sub: "profit" })} />
+        <KpiCard label={label("adm.ecost.kpi.paid", "cost.paid")} value={money(tot.gross ?? tot.revenue)} icon={<Icon name="dollar" />} sub={t("adm.cost.ordersN", { n: tot.orders ?? 0 })} hint={t("adm.cost.h.gross")} onClick={card.gross} />
+        <KpiCard label={label("adm.ecost.kpi.net", "cost.net")} value={money(tot.net_base)} icon={<Icon name="wallet" />} sub={t("adm.ecost.kpi.deducted", { v: money(tot.deductions) })} hint={t("adm.cost.h.netBase")} onClick={card.net} />
+        <KpiCard label={label("adm.ecost.kpi.cost", "cost.cost")} value={money(data?.waterfall ? data.waterfall.cogs : opCost)} icon={<Icon name="receipt" />} sub={t("adm.ecost.kpi.costSub", { m: money(tot.materials), p: money(opCost - (tot.materials || 0)) })} hint={t("adm.cost.h.opCost")} onClick={card.cost} />
+        <KpiCard label={label("adm.ecost.kpi.profit", "cost.profit")} value={money(tot.profit ?? tot.margin)} icon={<Icon name="trendUp" />} sub={t("adm.ecost.kpi.ofNet", { pct: pct(tot.profit_pct_net) })} deltaGood={tot.profit_gap == null ? true : tot.profit_gap >= 0} hint={t("adm.cost.h.ownerProfit")} onClick={card.profit} />
         <KpiCard label={label("adm.ecost.kpi.target", "cost.target")} value={tot.profit_target_pct == null ? "—" : `${pct(tot.profit_target_pct)} · ${money(tot.profit_target_amount)}`} icon={<Icon name="gauge" />}
-          sub={tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : tot.profit_gap >= 0 ? t("adm.ecost.kpi.targetOk", { v: money(tot.profit_gap) }) : t("adm.ecost.kpi.targetSub", { v: money(-tot.profit_gap) })} hint={t("adm.cost.h.target")} onClick={() => go("costs", { sub: "allocation" })} />
-        <KpiCard label={label("adm.ecost.kpi.incomplete", "cost.incomplete")} value={String(incomplete)} icon={<Icon name="alert" />} sub={t("adm.ecost.kpi.incompleteSub")} hint={t("adm.cost.h.incomplete")} onClick={() => go("costs", { sub: incomplete ? "rules" : "profit" })} />
+          sub={tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : tot.profit_gap >= 0 ? t("adm.ecost.kpi.targetOk", { v: money(tot.profit_gap) }) : t("adm.ecost.kpi.targetSub", { v: money(-tot.profit_gap) })} hint={t("adm.cost.h.target")} onClick={card.target} />
+        <KpiCard label={label("adm.ecost.kpi.incomplete", "cost.incomplete")} value={String(incomplete)} icon={<Icon name="alert" />} sub={t("adm.ecost.kpi.incompleteSub")} hint={t("adm.cost.h.incomplete")} onClick={card.incomplete} />
       </div>
 
+      {dt.render()}
       <Glossary go={go} />
 
       <div className="exec-grid cols-3-1 exc-mid">

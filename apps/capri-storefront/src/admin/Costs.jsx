@@ -35,17 +35,17 @@ import { usePeriodFilter } from "./periodStore.js";
 import { ReconcileBand } from "./Reconcile.jsx";
 import DataTable from "./DataTable.jsx";
 import { useSortable } from "./useSortable.js";
-import { ErrorState, KpiRow, Money, Pct, Section, Skeleton, Waterfall, usePhone, detailContext } from "./ui/index.js";
+import { ErrorState, KpiRow, Money, Pct, Section, Skeleton, Waterfall, detailContext } from "./ui/index.js";
 import { useDetail } from "./detail/DetailHost.jsx";
+import { plainCard } from "./detail/StatKpi.jsx";
 import { BODY } from "./detail/registry.jsx";
-import { CostBreakdownBody } from "./CostBreakdown.jsx";
+import { CogsBody } from "./CostBreakdown.jsx";
 
 const pct = (v) => (v == null || Number.isNaN(v) ? "—" : `${Math.round(v * 10) / 10}%`);
 const capriUrl = (sku) => `https://caprioptics.com/product/${String(sku || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}/`;
 const slug = (name) => String(name || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
 
 /** Cuerpo de la ventana «Costo de lo vendido»: el desglose de siempre (estricto: si no cuadra con la tarjeta, sin desglose). */
-function CogsBody({ ex, ...p }) { return <CostBreakdownBody {...p} strict />; }
 
 /** Etiqueta legible de una regla: la del servidor o, si falta, el catálogo. */
 function ruleLabel(rule, catalog, t) {
@@ -425,7 +425,6 @@ export function Profitability({ sellers, focusOrder, go }) {
   const [open, setOpen] = useState(focusOrder || "");
   const [q, setQ] = useState("");
   // F11b: la lista de pedidos es un DataTable (15 por página en escritorio, 12 en teléfono con fila de 2 líneas; la exportación CSV usa todas las filas).
-  const phone = usePhone();
   const tableRef = useRef(null);
   // Solo la última petición pinta: al cambiar de período o vendedor deprisa, la
   // respuesta lenta de la selección anterior se descarta (no se cuela como la nueva).
@@ -485,12 +484,17 @@ export function Profitability({ sellers, focusOrder, go }) {
     id: "cogs", lite: true, icon: "costs", title: t("adm.wf.cogs"), figure: fmtMoney(w ? w.cogs : tot.cost, cur, lang), context: dCtx, how: t("adm.d.how.rent.cogs"),
     Body: CogsBody, bodyProps: { from: pFrom, to: pTo, store, seller, expected: w ? w.cogs : null },
   });
+  // F15 · Margen de contribución: una fila por pedido con `contribution_margin` (contrato F16 §4). Servidor sin el campo → «sin desglose»; un pedido sin todos
+  // sus costos (`contribution_partial`) → «sin desglose» con su porqué: nunca un margen aproximado.
+  const ctHas = dOrders.length === 0 || dOrders.some((o) => "contribution_margin" in o);
+  const ctRows = ctHas && !tot.contribution_partial && dOrders.every((o) => o.contribution_margin != null);
+  const ctWhy = !ctHas ? t("adm.d.rent.ct.wait") : t("adm.d.rent.ct.partial");
   const kpiItems = data ? [
     { key: "orders", label: t("adm.kpi.orders"), value: <span className="ux-num">{tot.orders ?? 0}</span>, ...dRows("orders", t("adm.kpi.orders"), String(tot.orders ?? 0), () => 1, tot.orders ?? 0, { count: "adm.d.unit.orders", full: { tab: "orders", params: { preset: "all" } } }) },
     { key: "gross", label: t("adm.wf.gross"), value: <Money v={w ? w.gross : tot.gross ?? tot.revenue} dim={refreshing} />, hint: w ? `${t("adm.wf.net")}: ${fmtMoney(w.net, cur, lang)}` : null, ...dRows("gross", t("adm.wf.gross"), fmtMoney(w ? w.gross : tot.gross ?? tot.revenue, cur, lang), (o) => figs(o).gross, w ? w.gross : tot.gross ?? tot.revenue, { full: { tab: "exec", params: { sub: "sales" } } }) },
     { key: "cogs", label: t("adm.wf.cogs"), value: <Money v={w ? w.cogs : tot.cost} dim={refreshing} />, ...dCogs },
     { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w ? w.gross_profit : tot.profit ?? tot.margin} dim={refreshing} />, hint: <Pct v={w ? w.gross_profit_pct : tot.profit_pct_net} />, ...dRows("gp", t("adm.wf.grossProfit"), fmtMoney(w ? w.gross_profit : tot.profit ?? tot.margin, cur, lang), (o) => figs(o).profit, w ? w.gross_profit : tot.profit ?? tot.margin, { full: { tab: "exec", params: { sub: "costs" } } }) },
-    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w ? w.contribution : null} dim={refreshing} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} />, ...(w ? dRows("ct", t("adm.wf.contribution"), fmtMoney(w.contribution, cur, lang), (o) => o.waterfall?.contribution, w.contribution) : {}) },
+    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w ? w.contribution : null} dim={refreshing} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} />, ...(w ? (ctRows ? dRows("ct", t("adm.wf.contribution"), fmtMoney(w.contribution, cur, lang), (o) => o.contribution_margin, w.contribution) : plainCard(dt, { id: "ct", icon: "layers", title: t("adm.wf.contribution"), figure: fmtMoney(w.contribution, cur, lang), context: dCtx, how: t("adm.d.how.rent.ct"), why: ctWhy })) : {}) },
     { key: "target", label: t("adm.f4.rent.target"), value: tot.profit_target_pct == null ? "—" : <><Pct v={tot.profit_target_pct} /> · <Money v={tot.profit_target_amount} /></>, hint: tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : `${t("adm.cost.gap", { v: fmtMoney(tot.profit_gap, cur, lang) })} · ${t("adm.f4.rent.ownerNote", { v: fmtMoney(tot.profit ?? tot.margin, cur, lang) })}`, tone: tot.profit_target_pct == null ? "none" : tot.profit_gap >= 0 ? "pos" : "neg", onClick: () => go?.("costs", { sub: "allocation" }) },
     { key: "incomplete", label: t("adm.cost.incomplete"), value: <span className="ux-num">{undefinedOrders}</span>, hint: t("adm.cost.incompleteHint"), tone: undefinedOrders ? "warn" : "none", onClick: () => go?.("costs", { sub: "rules" }) },
   ] : [];
@@ -547,7 +551,7 @@ export function Profitability({ sellers, focusOrder, go }) {
               />
             </div>
           </Card>
-          <Section title={`${t("adm.cost.byKind")} · ${t("adm.cost.allocation")}`} icon="layers" level={3} collapsible defaultOpen={!phone} rememberAs="costs.dist" className="cost-dist">
+          <Section title={`${t("adm.cost.byKind")} · ${t("adm.cost.allocation")}`} icon="layers" level={3} collapsible defaultOpen={false} rememberAs="costs.dist" className="cost-dist">
           <div className="adm-grid-2 tight">
             <Card icon="layers" title={t("adm.cost.byKind")} hint={t("adm.cost.h.topConcepts")} name="conceptos" csv={{ cols: [[t("adm.cost.line"), "label"], [t("adm.cost.amount"), "amount"]], rows: data.by_kind || [] }} className="tight">
               {(data.by_kind || []).length === 0 ? <div className="adm-nodata">{t("adm.chart.noData")}</div> : (

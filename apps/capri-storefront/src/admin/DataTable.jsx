@@ -78,6 +78,7 @@ import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
 import ErrorState from "./ui/ErrorState.jsx";
 import usePhone from "./ui/usePhone.js";
+import useShortViewport from "./ui/useShortViewport.js";
 import { tPlural } from "./ui/format.js";
 import "./tables.css";
 import "./ui/ui.css";
@@ -137,9 +138,8 @@ const PHONE = 768;
 /** Filas por página de serie en pantalla ancha y en teléfono (F11). */
 const AUTO_PAGE = 15;
 const AUTO_SIZES = [10, 15, 25, 50, 100];
-/** F13b (C2): en una ventana baja (≤ 760 px, p. ej. 1280×720) la página automática es de 10 filas: la lista cabe sin desplazar de más; «Filas por página» sigue ofreciendo más. */
+/** F13b (C2): en una ventana baja (≤ 760 px, p. ej. 1280×720) la página automática es de 10 filas: la lista cabe sin desplazar de más; «Filas por página» sigue ofreciendo más. F15: se mide con `useShortViewport` (responde al cambio de tamaño de la ventana). */
 const SHORT_PAGE = 10;
-const isShort = () => typeof window !== "undefined" && window.innerHeight <= 760;
 const PHONE_PAGE = 12;
 /** F11b: el tamaño de página elegido por la persona se recuerda por tabla (solo preferencia visual). */
 const sizeKey = (id) => `adm.dt.size.${id}`;
@@ -254,9 +254,10 @@ export default function DataTable({
   const [pageIx, setPageIx] = useState(0);
   const [sizeOv, setSizeOv] = useState(() => (pageSize === undefined && !maxHeight ? readSize(id) : null));
   const phone = usePhone();
+  const short = useShortViewport();
   // F11: sin `pageSize` y sin `maxHeight`, paginación de serie (25; 12 en teléfono) solo cuando hay más filas que una página.
   const autoPaged = pageSize === undefined && !maxHeight;
-  const basePage = pageSize === 0 ? 0 : pageSize || (autoPaged ? (isShort() ? SHORT_PAGE : AUTO_PAGE) : 0);
+  const basePage = pageSize === 0 ? 0 : pageSize || (autoPaged ? (short ? SHORT_PAGE : AUTO_PAGE) : 0);
   // F11b: en teléfono la página es de 12 como máximo salvo que la persona haya elegido otra; en escritorio, 15 de serie (caben en la
   // ventana con el paginador a la vista) y «Filas por página» deja pasar a 25, 50 o 100 (se recuerda por tabla).
   const size = basePage ? (autoPaged && !phone && sizeOv) || (!autoPaged && sizeOv) || (phone ? Math.min(basePage, PHONE_PAGE) : basePage) : 0;

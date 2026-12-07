@@ -44,7 +44,9 @@ import { adminFetch } from "./adminApi.js";
 import { money } from "./adminOrders.js";
 import { listDeletedSales, posContext, restoreSale, searchCustomers } from "./posApi.js";
 import { useFeedback } from "../components/Feedback.jsx";
-import { Badge, ErrorState, KpiRow, PageHeader, Section, useAdminQuery } from "./ui/index.js";
+import { Badge, ErrorState, KpiRow, Money, PageHeader, Section, useAdminQuery } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { listCard, plainCard } from "./detail/StatKpi.jsx";
 import DataTable, { tableSpecFrom } from "./DataTable.jsx";
 import { useColumns } from "./useColumns.js";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
@@ -201,6 +203,9 @@ function DeletedSales({ store, storeById, onRestored }) {
   );
 }
 
+/** El servidor entrega, como mucho, las 50 ventas más recientes de GET /admin/pos/sales (límite por omisión de la ruta). */
+const SERVER_CAP = 50;
+
 /** Props: `me` (GET /admin/team/me) para el filtro de tienda global; sin él se deduce del contexto del POS.
  *  `params.number` (de la URL, `?tab=possales&number=Op2-000147`) precarga el filtro por número y abre esa
  *  venta: es el enlace que llevan los avisos por correo (p. ej. «anulación solicitada»). */
@@ -226,6 +231,7 @@ export default function PosSales({ me, params, go = null }) {
   const sales = useMemo(() => q.data?.sales || [], [q.data]);
   const noData = !q.data; // sin respuesta (carga o fallo): «—», nunca ceros
   // La ficha de la venta (cajón lateral): abrirla no cambia la lista; cobrar/entregar/anular la refresca.
+  const dt = useDetail({ me: who, go });
   const sp = useSalePanel({ me: who, ctx, onChanged: () => q.refresh() });
   // Llegó por enlace con número: en cuanto la lista trae esa venta, se abre su ficha (una sola vez).
   const openedLink = useRef("");
@@ -360,6 +366,28 @@ export default function PosSales({ me, params, go = null }) {
     };
   };
 
+  // F15 · las cuatro tarjetas listan las ventas que esta pantalla ya tiene en memoria. El servidor entrega las 50 más recientes (tope fijo, sin «hay más»):
+  // si llegan 50 no se sabe si faltan, así que la cifra es la de esa lista y NO hay desglose (se dice en su porqué). Con menos de 50 la lista está entera.
+  const live = rows.filter((x) => x.status !== "voided");
+  const owing = live.filter((x) => Number(x.balance) > 0);
+  const voidedRows = rows.filter((x) => x.status === "voided");
+  const capped = sales.length >= SERVER_CAP;
+  const dCtx = `${isAll || isWeb ? t("adm.ex.scope.all") : (storeById.get(store)?.name || "")} · ${t("adm.d.ctx.screen")}`.replace(/^ · /, "");
+  const saleCard = (id, title, figure, list, o) => {
+    const base = { id, icon: id === "n" ? "receipt" : id === "t" ? "dollar" : id === "b" ? "wallet" : "close", title, figure, context: dCtx };
+    if (capped) return plainCard(dt, { ...base, how: o.how, why: t("adm.d.why.ps.cap", { n: SERVER_CAP }) });
+    const key = o.valueKey || "total";
+    return listCard(dt, {
+      ...base, how: o.how, raw: o.raw, count: o.count, figures: o.figures, rows: list, rowKey: (x) => x.id, listTitle: t("adm.scr.sales"), emptyTitle: t("adm.pos.sales.empty"),
+      cols: [
+        { key: "n", label: t("adm.pos.sales.number"), cell: (x) => <b>{x.number}</b> },
+        { key: "w", label: t("adm.pos.sales.when"), cell: (x) => fmtWhen(x.created_at) },
+        { key: "c", label: t("adm.tbl.customer"), cell: (x) => x.customer || "—" },
+        { key: "v", label: title, align: "r", cell: (x) => (o.count ? statusText(x) : <Money v={Number(x[key]) || 0} />) },
+      ],
+    });
+  };
+
   if (ctxFailed && !ctx) return <div className="adm-section"><ErrorState error={new Error("adm.err.pos.generic")} onRetry={() => { setCtxFailed(false); posContext().then(setCtx).catch(() => setCtxFailed(true)); }} /></div>;
 
   return (
@@ -367,11 +395,12 @@ export default function PosSales({ me, params, go = null }) {
       <PageHeader title={t("adm.tab.possales")} icon="receipt" subtitle={ctx && !ctx.is_admin && ctx.role === "seller" ? t("adm.pos.sales.subSeller") : t("adm.pos.sales.sub")}
         actions={pastMonth && pastMonth < todayYmd().slice(0, 7) ? <AddLateTicketButton me={who} go={go} month={pastMonth} storeId={store} from={{ tab: "possales" }} /> : null} />
       <KpiRow loading={!ctx || q.loading} dim={q.dim} more={false} label={t("adm.tab.possales")} items={[
-        { key: "n", label: t("adm.scr.count"), value: noData ? "—" : sums.n },
-        { key: "t", label: t("adm.scr.total"), value: noData ? "—" : money(sums.total, "usd", lang), size: "lg" },
-        { key: "b", label: t("adm.scr.balance"), value: noData ? "—" : money(sums.balance, "usd", lang), tone: !noData && sums.balance > 0 ? "warn" : "none" },
-        { key: "v", label: t("adm.scr.voided"), value: noData ? "—" : sums.voided },
+        { key: "n", label: t("adm.scr.count"), value: noData ? "—" : sums.n, ...(noData ? {} : saleCard("n", t("adm.scr.count"), String(sums.n), live, { raw: sums.n, count: "adm.d.unit.sales", figures: live.map(() => 1), how: t("adm.d.how.ps.count") })) },
+        { key: "t", label: t("adm.scr.total"), value: noData ? "—" : money(sums.total, "usd", lang), size: "lg", ...(noData ? {} : saleCard("t", t("adm.scr.total"), money(sums.total, "usd", lang), live, { raw: sums.total, figures: live.map((s) => s.total), how: t("adm.d.how.ps.total") })) },
+        { key: "b", label: t("adm.scr.balance"), value: noData ? "—" : money(sums.balance, "usd", lang), tone: !noData && sums.balance > 0 ? "warn" : "none", ...(noData ? {} : saleCard("b", t("adm.scr.balance"), money(sums.balance, "usd", lang), owing, { raw: sums.balance, figures: owing.map((s) => s.balance), valueKey: "balance", how: t("adm.d.how.ps.balance") })) },
+        { key: "v", label: t("adm.scr.voided"), value: noData ? "—" : sums.voided, ...(noData ? {} : saleCard("v", t("adm.scr.voided"), String(sums.voided), voidedRows, { raw: sums.voided, count: "adm.d.unit.sales", figures: voidedRows.map(() => 1), how: t("adm.d.how.ps.voided") })) },
       ]} />
+      {dt.render()}
       {q.status === "error" && <ErrorState error={q.error} onRetry={q.retry} />}
       {q.stale && <ErrorState stale compact error={q.error} onRetry={q.retry} />}
       <div className="adm-card pos-filters">

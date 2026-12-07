@@ -41,9 +41,10 @@ import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import { exportReport } from "./ReportDoc.jsx";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
-import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, addDaysYmd, todayYmd, useAdminQuery } from "./ui/index.js";
+import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, addDaysYmd, detailContext, todayYmd, useAdminQuery } from "./ui/index.js";
 import { useDetail } from "./detail/DetailHost.jsx";
 import { BODY } from "./detail/registry.jsx";
+import { listSpec } from "./detail/StatKpi.jsx";
 import { fmtMoney } from "./ui/format.js";
 import "./screens.css";
 import "./fit.css";
@@ -240,15 +241,36 @@ function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
   };
   // Las de conteo: `open` dice cómo se abre cada una (con su cuerpo propio, o sin desglose y por qué).
   const count = (key, label, n, open, extra = {}) => ({ key, label, value: <span>{n}</span>, tone: n > 0 ? "warn" : undefined, ...dt.card({ id: key, title: label, figure: String(n), raw: n, tone: n > 0 ? "warn" : undefined, hint: extra.hint, scope: { from: today, to: today, storeId: id, label: t("adm.d.nowCtx") }, ...open }), ...extra });
+  // F15 · Anulaciones pedidas y Aseguradoras: las filas que manda el servidor (contrato F16: `pending.void_rows`, `pending.insurance_rows`, misma lista que el
+  // contador). Servidor sin actualizar (campo ausente) → «sin desglose» con su porqué; si la lista no tiene tantas filas como la cifra, aviso estándar.
+  const sCtx = detailContext(t, lang, { store: [s.store?.code, s.store?.name].filter(Boolean).join(" · "), label: t("adm.d.nowCtx"), from: today, to: today });
+  const saleNo = (r) => r.number || (r.display_id ? `#${r.display_id}` : "—");
+  const when = (iso) => (iso ? new Date(iso).toLocaleString(lang === "en" ? "en-US" : "es-US", { dateStyle: "short", timeStyle: "short", timeZone: "America/Chicago" }) : "—");
+  const voidsOpen = Array.isArray(p.void_rows)
+    ? listSpec({
+      icon: "alert", context: sCtx, how: t("adm.d.how.ss.voids"), full: { tab: "possales" }, rows: p.void_rows, figures: p.void_rows.map(() => 1), raw: p.voids, count: "adm.d.unit.sales",
+      listTitle: t("adm.d.ss.voids.list"), emptyTitle: t("adm.d.ss.voids.none"), rowKey: (r) => r.sale_id,
+      cols: [{ key: "n", label: t("adm.d.col.sale"), cell: (r) => <b>{saleNo(r)}</b> }, { key: "w", label: t("adm.d.col.seller"), cell: (r) => r.seller_name || "—" }, { key: "d", label: t("adm.d.col.asked"), cell: (r) => when(r.requested_at) }, { key: "t", label: t("adm.d.col.total"), align: "r", cell: (r) => <Money v={r.total} /> }],
+    })
+    : { icon: "alert", lite: true, context: sCtx, how: t("adm.d.how.ss.voids"), why: t("adm.d.why.ss.voids"), full: { tab: "possales" } };
+  const insSumEq = Array.isArray(p.insurance_rows) && Math.round(p.insurance_rows.reduce((a, r) => a + Math.round(r.amount_due * 100), 0)) === Math.round((Number(s.insurance_due) || 0) * 100);
+  const insuranceOpen = Array.isArray(p.insurance_rows)
+    ? listSpec({
+      icon: "security", context: sCtx, how: t("adm.d.how.ss.insurance"), full: { tab: "possales" }, rows: p.insurance_rows, figures: p.insurance_rows.map(() => 1), raw: p.insurance_claims, count: "adm.d.unit.claims",
+      listTitle: t("adm.d.ss.insurance.list"), emptyTitle: t("adm.d.ss.insurance.none"), rowKey: (r) => r.claim_id,
+      foot: insSumEq ? <Money v={s.insurance_due} /> : null, note: insSumEq ? "" : t("adm.d.ss.insurance.diff", { v: m(s.insurance_due) }),
+      cols: [{ key: "i", label: t("adm.d.col.insurer"), cell: (r) => <b>{r.insurer}</b> }, { key: "n", label: t("adm.d.col.sale"), cell: (r) => saleNo(r) }, { key: "d", label: t("adm.d.col.date"), cell: (r) => when(r.created_at) }, { key: "a", label: t("adm.ss.pend.insurance"), align: "r", cell: (r) => <Money v={r.amount_due} /> }],
+    })
+    : { icon: "security", lite: true, context: sCtx, how: t("adm.d.how.ss.insurance"), why: t("adm.d.why.ss.insurance"), full: { tab: "possales" } };
   const items = [
     period("today", t("adm.my.today"), { delta: d.dToday !== null ? <Delta v={d.dToday} kind="pct" dim={dim} /> : undefined }),
     period("week", t("adm.my.week")),
     period("month", t("adm.my.month")),
     count("balance", t("adm.ss.pend.balance"), p.with_balance.count, { icon: "dollar", how: t("adm.d.how.ss.balance"), Body: BODY.balances, bodyProps: { expectCents: Math.round(p.with_balance.amount * 100), expectCount: p.with_balance.count }, full: { tab: "pendingbalances" } }, { hint: p.with_balance.count > 0 ? m(p.with_balance.amount) : undefined }),
     count("approvals", t("adm.ss.pend.approvals"), p.approvals, { icon: "hand", how: t("adm.d.how.ss.approvals"), Body: BODY.approvals, bodyProps: { expectCount: p.approvals }, full: { tab: "approvals" } }),
-    count("voids", t("adm.ss.pend.voids"), p.voids, { icon: "alert", how: t("adm.d.how.ss.voids"), why: t("adm.d.why.ss.voids"), full: { tab: "possales" } }),
+    count("voids", t("adm.ss.pend.voids"), p.voids, voidsOpen),
     count("ready", t("adm.ss.pend.ready"), p.ready.length, { icon: "truck", how: t("adm.d.how.ss.ready"), Body: BODY.ready, bodyProps: { rows: p.ready, expectCount: p.ready.length }, full: { tab: "possales" } }),
-    count("insurance", t("adm.ss.pend.insurance"), p.insurance_claims, { icon: "security", how: t("adm.d.how.ss.insurance"), why: t("adm.d.why.ss.insurance"), full: { tab: "possales" } }, { hint: p.insurance_claims > 0 ? m(s.insurance_due) : undefined }),
+    count("insurance", t("adm.ss.pend.insurance"), p.insurance_claims, insuranceOpen, { hint: p.insurance_claims > 0 ? m(s.insurance_due) : undefined }),
   ];
   // Secciones plegables con el contenido montado solo al abrir; lo urgente arranca abierto.
   const initial = { "ss-alerts": true, "ss-tills": d.urgent === "tills", "ss-pending": d.urgent === "pending" };

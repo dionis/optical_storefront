@@ -51,7 +51,9 @@ import { store as ls } from "./finance/model.js";
 import "./finance-report.css";
 import { tPlural } from "./ui/format.js";
 import { useDetail } from "./detail/DetailHost.jsx";
-import { Chip, EmptyState, ErrorState, KpiRow, PageHeader, Section, Skeleton, StatementTable, useAdminQuery } from "./ui/index.js";
+import { BODY } from "./detail/registry.jsx";
+import { formulaCard, listCard } from "./detail/StatKpi.jsx";
+import { Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, StatementTable, detailContext, exactly, useAdminQuery } from "./ui/index.js";
 
 const CATS = categoriesOf();
 const COSTS = CATS.filter((c) => c.section !== "revenue").map((c) => c.id);
@@ -264,6 +266,26 @@ export default function FinanceReport({ me, go = null }) {
     return { key: r.id, kind: r.id === "net_income" ? "key" : r.id === "net_margin" ? "line" : r.id === "gross_profit" ? "sub" : "total", label: rowLabel(r), cells };
   });
 
+  // F15 · las tres cifras que antes no tenían desglose, ahora con datos que esta pantalla ya lee (o con las ventas del período, AL ABRIR):
+  //   Gastos de operación → las categorías de gasto del propio estado · Utilidad neta → la cuenta del estado (ingresos − costo − gastos)
+  //   Impuesto cobrado → las ventas con impuesto (contrato F16). Total = cifra al centavo o «sin desglose» con su porqué.
+  const dCtx = detailContext(t, lang, { store: scopeText, label: periodName(t), from, to });
+  const opexCats = all ? CATS.filter((c) => c.section === "opex").map((c) => ({ c, amount: catTotal(c) })).filter((x) => x.amount !== 0) : [];
+  const opexCard = () => listCard(dt, {
+    id: "opex", icon: "costs", title: t("adm.frp.kpi.opex"), figure: m(all.opex.total), context: dCtx, how: t("adm.d.how.fr.opex"), why: t("adm.d.why.fr.opex"), full: { tab: "storecosts" },
+    raw: all.opex.total, rows: opexCats, figures: opexCats.map((x) => x.amount), listTitle: t("adm.d.fr.opex.list"), emptyTitle: t("adm.d.fr.opex.none"), rowKey: (x) => x.c.id,
+    cols: [{ key: "c", label: t("adm.frp.col.category"), cell: (x) => <b>{catLabel(x.c)}</b> }, { key: "p", label: t("adm.d.col.shareTotal"), align: "r", cell: (x) => (all.opex.total ? pct(Math.round((x.amount / all.opex.total) * 1000) / 10) : "—") }, { key: "a", label: t("adm.frp.kpi.opex"), align: "r", cell: (x) => <Money v={x.amount} /> }],
+  });
+  const netCard = () => formulaCard(dt, {
+    id: "net", icon: "trendUp", title: t("adm.frp.kpi.net"), figure: m(all.net_income), tone: all.net_income < 0 ? "neg" : "pos", context: dCtx, how: t("adm.d.how.fr.net"), why: t("adm.d.why.fr.net"), full: { tab: "statement" },
+    formulaTitle: t("adm.d.fr.net.formula"), ok: exactly([all.revenue.total, -all.cogs.total_all, -all.opex.total], all.net_income).ok,
+    lines: [{ id: "rev", label: t("adm.frp.kpi.revenue"), value: <Money v={all.revenue.total} /> }, { id: "cogs", op: "−", label: t("adm.frp.kpi.cogs"), value: <Money v={all.cogs.total_all} /> }, { id: "opex", op: "−", label: t("adm.frp.kpi.opex"), value: <Money v={all.opex.total} /> }],
+    result: { label: t("adm.frp.kpi.net"), value: <Money v={all.net_income} /> },
+  });
+  const taxCard = () => dt.card({
+    id: "tax", lite: true, icon: "receipt", title: t("adm.frp.kpi.tax"), figure: m(all.sales_tax), context: dCtx, how: t("adm.d.how.fr.tax"), why: t("adm.d.why.fr.tax"), full: { tab: "salesboard" },
+    Body: BODY.salesField, bodyProps: { query: `from=${from}&to=${to}${sf.storeId && sf.storeId !== "all" ? `&stores=${sf.storeId}` : ""}`, field: "tax", raw: Number(all.sales_tax) || 0, title: t("adm.frp.kpi.tax"), emptyTitle: t("adm.d.fr.tax.none"), why: t("adm.d.why.fr.tax") },
+  });
   const empty = doc && all && !all.revenue.total && !all.cogs.total_all && !all.opex.total;
 
   return (
@@ -339,9 +361,9 @@ export default function FinanceReport({ me, go = null }) {
             items={[
               { key: "rev", label: t("adm.frp.kpi.revenue"), value: m(all.revenue.total), hint: tPlural(t, "adm.frp.kpi.sales", all.sales_count), ...card("rev", "net", t("adm.frp.kpi.revenue"), all.revenue.total, { hint: tPlural(t, "adm.frp.kpi.sales", all.sales_count) }) },
               { key: "cogs", label: t("adm.frp.kpi.cogs"), value: m(all.cogs.total_all), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.cogs.total_all / all.revenue.total) * 1000) / 10) }) : undefined, ...card("cogs", "cost", t("adm.frp.kpi.cogs"), all.cogs.total_all) },
-              { key: "opex", label: t("adm.frp.kpi.opex"), value: m(all.opex.total), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : undefined, ...card("opex", null, t("adm.frp.kpi.opex"), all.opex.total, { how: t("adm.d.how.fr.opex"), why: t("adm.d.why.fr.opex") }) },
-              { key: "net", label: t("adm.frp.kpi.net"), value: m(all.net_income), tone: all.net_income < 0 ? "neg" : "pos", hint: all.pct.net_margin == null ? undefined : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) }), ...card("net", null, t("adm.frp.kpi.net"), all.net_income, { how: t("adm.d.how.fr.net"), why: t("adm.d.why.fr.net"), tone: all.net_income < 0 ? "neg" : "pos" }) },
-              { key: "tax", label: t("adm.frp.kpi.tax"), value: m(all.sales_tax), ...card("tax", null, t("adm.frp.kpi.tax"), all.sales_tax, { how: t("adm.d.how.fr.tax"), why: t("adm.d.why.fr.tax") }) },
+              { key: "opex", label: t("adm.frp.kpi.opex"), value: m(all.opex.total), hint: all.revenue.total ? t("adm.frp.kpi.ofRevenue", { pct: pct(Math.round((all.opex.total / all.revenue.total) * 1000) / 10) }) : undefined, ...opexCard() },
+              { key: "net", label: t("adm.frp.kpi.net"), value: m(all.net_income), tone: all.net_income < 0 ? "neg" : "pos", hint: all.pct.net_margin == null ? undefined : t("adm.frp.kpi.margin", { pct: pct(all.pct.net_margin) }), ...netCard() },
+              { key: "tax", label: t("adm.frp.kpi.tax"), value: m(all.sales_tax), ...taxCard() },
             ]}
           />
           {dt.render()}

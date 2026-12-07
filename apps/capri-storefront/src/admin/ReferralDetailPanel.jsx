@@ -17,11 +17,13 @@ import { money as fmtMoney, shortDate, STAGE_BY_KEY, stageErrorText, TERMINAL_BY
 import { createReferralPayout, fetchReferralActivity, voidReferralPayout } from "./adminReferrals.js";
 import { PAYOUT_METHOD_OPTIONS } from "./PayoutAccountFields.jsx";
 import { SOURCE_ICON } from "./sellerShared.jsx";
-import { Drawer } from "./ui/index.js";
+import { Drawer, Money, detailContext, exactly } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { StatKpi, formulaCard, listCard, plainCard } from "./detail/StatKpi.jsx";
 
 /**
  * Componente React `ReferralDetailPanel`. Props: promoter, stat, from, to, canPayout, go, onClose,
- * onPayoutChanged. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ * onPayoutChanged. F15: sus cinco cifras abren su ventana de detalle (`over`: encima de este cajón). El contexto, los datos y las reglas están en la cabecera de este archivo.
  */
 export default function ReferralDetailPanel({ promoter, stat, from, to, canPayout, go, onClose, onPayoutChanged }) {
   const { t, lang } = useLang();
@@ -30,6 +32,7 @@ export default function ReferralDetailPanel({ promoter, stat, from, to, canPayou
   const [loading, setLoading] = useState(true);
   const [activity, setActivity] = useState(null);
   const [busy, setBusy] = useState(false);
+  const dt = useDetail({ go });
   const [payForm, setPayForm] = useState({
     amount: "",
     method: promoter?.payout_account_masked?.method || "bank_transfer",
@@ -99,17 +102,64 @@ export default function ReferralDetailPanel({ promoter, stat, from, to, canPayou
   const stageText = (o) => (o.terminal && o.terminal !== "payment_pending" ? t(TERMINAL_BY_KEY[o.terminal]?.label || o.terminal) : t(STAGE_BY_KEY[o.stage]?.label || o.stage));
   const bal = activity?.balance || { earned: stat?.commission_all_time ?? 0, paid: stat?.commission_paid ?? 0, pending: stat?.commission_pending ?? 0 };
 
+  // F15 · las cinco cifras del promotor. Visitas → las visitas del período (la lectura entrega las 150 más recientes: si hay más, no hay desglose) ·
+  // Conversión → la cuenta pedidos ÷ visitantes únicos · Ganado histórico → sin desglose (la lectura solo trae los pedidos del período, no todos los de siempre) ·
+  // Pagado → las liquidaciones que cuentan (no anuladas ni fallidas) · Pendiente → la cuenta ganado − pagado. Total = cifra al centavo o «sin desglose» con su porqué.
+  const ctx = from && to ? detailContext(t, lang, { store: `${promoter.name} · ${promoter.code}`, label: t("adm.ref.onlineOnly"), from, to }) : `${promoter.name} · ${promoter.code}`;
+  const base = { over: true, context: ctx };
+  const visitsList = activity?.visits || [];
+  const visitsCard = activity && stat
+    ? listCard(dt, {
+      ...base, id: "visits", icon: "eye", title: t("adm.ref.kpiVisits"), figure: String(stat.visits ?? 0), how: t("adm.d.how.rd.visits"), why: t("adm.d.why.rd.visits"),
+      raw: stat.visits ?? 0, count: "adm.d.unit.visits", partial: visitsList.length >= 150, rows: visitsList, figures: visitsList.map(() => 1), rowKey: (v) => v.id, listTitle: t("adm.ref.tabVisits"), emptyTitle: t("adm.ref.noVisits"),
+      cols: [
+        { key: "d", label: t("adm.col.date"), cell: (v) => shortDate(v.visited_at, lang) },
+        { key: "s", label: t("adm.ref.colSource"), cell: (v) => v.source },
+        { key: "p", label: t("adm.ref.colPath"), cell: (v) => <code>{v.landing_path || "/"}</code> },
+        { key: "c", label: t("adm.ref.colConverted"), align: "r", cell: (v) => (v.converted_order_id ? t("adm.ref.yes") : "—") },
+      ],
+    })
+    : plainCard(dt, { ...base, id: "visits", icon: "eye", title: t("adm.ref.kpiVisits"), figure: String(stat?.visits ?? 0), how: t("adm.d.how.rd.visits"), why: t("adm.d.why.rd.noActivity") });
+  const convOk = Boolean(stat) && Number(stat.unique_visitors) > 0 && Math.round((Number(stat.orders || 0) / Number(stat.unique_visitors)) * 1000) / 10 === Number(stat.conversion_rate);
+  const convCard = formulaCard(dt, {
+    ...base, id: "conv", icon: "percent", title: t("adm.ref.kpiConv"), figure: `${stat?.conversion_rate ?? 0}%`, how: t("adm.d.how.rd.conv"), why: t("adm.d.why.rd.conv"),
+    ok: convOk, formulaTitle: t("adm.ref.kpiConv"),
+    lines: convOk ? [{ id: "o", label: t("adm.ref.ordersN", { n: stat.orders }), value: <span className="ux-num">{stat.orders}</span> }, { id: "v", op: "÷", label: t("adm.ref.uniqueN", { n: stat.unique_visitors }), value: <span className="ux-num">{stat.unique_visitors}</span> }] : [],
+    result: { label: t("adm.ref.kpiConv"), value: `${stat?.conversion_rate ?? 0}%` },
+  });
+  const earnedCard = plainCard(dt, { ...base, id: "earned", icon: "trendUp", title: t("adm.ref.earnedAll"), figure: fmtMoney(bal.earned, "usd", lang), how: t("adm.d.how.rd.earned"), why: t("adm.d.why.rd.earned") });
+  const counted = (activity?.payouts || []).filter((p) => p.status !== "voided" && p.status !== "failed");
+  const paidCard = activity
+    ? listCard(dt, {
+      ...base, id: "paid", icon: "check", title: t("adm.ref.paidAll"), figure: fmtMoney(bal.paid, "usd", lang), how: t("adm.d.how.rd.paid"), why: t("adm.d.why.rd.paid"),
+      raw: bal.paid, rows: counted, figures: counted.map((p) => p.amount), rowKey: (p) => p.id, listTitle: t("adm.ref.tabPayouts"), emptyTitle: t("adm.ref.noPayouts"),
+      cols: [
+        { key: "d", label: t("adm.col.date"), cell: (p) => shortDate(p.paid_at || p.created_at, lang) },
+        { key: "r", label: t("adm.ref.payoutReference"), cell: (p) => p.reference || "—" },
+        { key: "a", label: t("adm.ref.payoutAmount"), align: "r", cell: (p) => <Money v={p.amount} /> },
+      ],
+    })
+    : plainCard(dt, { ...base, id: "paid", icon: "check", title: t("adm.ref.paidAll"), figure: fmtMoney(bal.paid, "usd", lang), how: t("adm.d.how.rd.paid"), why: t("adm.d.why.rd.noActivity") });
+  const pendOk = exactly([bal.earned, -bal.paid], bal.pending).ok;
+  const pendCard = formulaCard(dt, {
+    ...base, id: "pending", icon: "clock", title: t("adm.ref.pendingAll"), figure: fmtMoney(bal.pending, "usd", lang), how: t("adm.d.how.rd.pending"), why: t("adm.d.why.rd.pending"),
+    ok: pendOk, formulaTitle: t("adm.ref.pendingAll"),
+    lines: [{ id: "e", label: t("adm.ref.earnedAll"), value: <Money v={bal.earned} /> }, { id: "p", op: "−", label: t("adm.ref.paidAll"), value: <Money v={bal.paid} /> }],
+    result: { label: t("adm.ref.pendingAll"), value: <Money v={bal.pending} /> },
+  });
+
   return (
     <Drawer open onClose={onClose} width={760}
       title={promoter.name}
       subtitle={`${promoter.code} · ${promoter.commission_pct}% · ${promoter.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: promoter.attribution_days })}`}>
       <div className="ref-drawer">
+        {dt.render()}
         <div className="cost-kpi-row" style={{ marginBottom: 14 }}>
-          <div className="cost-kpi"><small>{t("adm.ref.kpiVisits")}</small><b>{stat?.visits ?? 0}</b><em>{t("adm.ref.uniqueN", { n: stat?.unique_visitors ?? 0 })}</em></div>
-          <div className="cost-kpi"><small>{t("adm.ref.kpiConv")}</small><b>{stat?.conversion_rate ?? 0}%</b><em>{t("adm.ref.ordersN", { n: stat?.orders ?? 0 })}</em></div>
-          <div className="cost-kpi"><small>{t("adm.ref.earnedAll")}</small><b>{fmtMoney(bal.earned, "usd", lang)}</b></div>
-          <div className="cost-kpi good"><small>{t("adm.ref.paidAll")}</small><b>{fmtMoney(bal.paid, "usd", lang)}</b></div>
-          <div className="cost-kpi warn"><small>{t("adm.ref.pendingAll")}</small><b>{fmtMoney(bal.pending, "usd", lang)}</b></div>
+          <StatKpi icon="eye" label={t("adm.ref.kpiVisits")} {...visitsCard}><b>{stat?.visits ?? 0}</b><em>{t("adm.ref.uniqueN", { n: stat?.unique_visitors ?? 0 })}</em></StatKpi>
+          <StatKpi icon="percent" label={t("adm.ref.kpiConv")} {...convCard}><b>{stat?.conversion_rate ?? 0}%</b><em>{t("adm.ref.ordersN", { n: stat?.orders ?? 0 })}</em></StatKpi>
+          <StatKpi icon="trendUp" label={t("adm.ref.earnedAll")} {...earnedCard}><b>{fmtMoney(bal.earned, "usd", lang)}</b></StatKpi>
+          <StatKpi icon="check" label={t("adm.ref.paidAll")} tone="good" {...paidCard}><b>{fmtMoney(bal.paid, "usd", lang)}</b></StatKpi>
+          <StatKpi icon="clock" label={t("adm.ref.pendingAll")} tone="warn" {...pendCard}><b>{fmtMoney(bal.pending, "usd", lang)}</b></StatKpi>
         </div>
 
         <div className="ref-tabs">

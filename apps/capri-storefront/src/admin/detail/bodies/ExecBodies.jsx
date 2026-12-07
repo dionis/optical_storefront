@@ -19,7 +19,8 @@ import { useLang } from "../../../i18n/LanguageContext.jsx";
 import { CostBreakdownBody } from "../../CostBreakdown.jsx";
 import { ReconcileSummary } from "../../Reconcile.jsx";
 import { StoreOrdersTable, salesTotals, useStoreSales } from "../../StoreOrders.jsx";
-import { DetailBlock, DetailNoExact, DetailTable, Money, Skeleton, Waterfall, exactly, fmtDay, isYmd, selfCheck } from "../../ui/index.js";
+import { DetailBlock, DetailNoExact, DetailTable, Money, Skeleton, Waterfall, exactly, fmtDay, isYmd, selfCheck, tPlural } from "../../ui/index.js";
+import { FormulaBody } from "./ScreenBodies.jsx";
 
 const int = (n, lang) => (Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
 const live = (r) => r.status !== "voided";
@@ -76,8 +77,12 @@ function DocsBlock({ ex, title, rows, field, figure, data }) {
     const cols = [{ key: "s", label: t("adm.d.col.sale") }, { key: "v", label, align: "r" }];
     return <DetailBlock title={title}><DetailTable cols={cols} rows={[]} emptyTitle={t("adm.ex.so.empty")} total={{ value: isMoney ? <Money v={0} /> : "0" }} /></DetailBlock>;
   }
+  // F15: en N.º de ventas y Unidades la cifra es un CONTEO: su fila «Total · N …» va a la vista (ya se comprobó arriba que la tabla suma la cifra).
+  const countLine = (field === "count" || field === "units") && figure != null && list.length && d.state === "ok"
+    ? <p className="ux-dtotline" data-testid="dm-total">{t("adm.ex.so.total")} · <b>{tPlural(t, field === "count" ? "adm.d.unit.sales" : "adm.d.unit.units", Number(figure))}</b></p> : null;
   return (
     <DetailBlock title={title}>
+      {countLine}
       <StoreOrdersTable data={d} rows={rows ? list : undefined} storeLabel={ex.sf.isAll ? ex.storeLabel : null} me={ex.me} byOrder={ex.stages.byOrder} compact onChanged={ex.refresh} />
       {!list.length && d.state === "ok" ? <p className="muted">{t("adm.ex.so.empty")}</p> : null}
     </DetailBlock>
@@ -107,11 +112,7 @@ export function TicketBody({ ex }) {
   const ok = count > 0 && Math.abs(Number(ex.tot.sales) / count - Number(ex.tot.avg_ticket)) < 0.005;
   return (
     <>
-      {ok ? (
-        <DetailBlock title={t("adm.d.calc")}>
-          <p className="ux-dformula"><Money v={ex.tot.sales} /> ÷ {int(count, lang)} = <b><Money v={ex.tot.avg_ticket} /></b></p>
-        </DetailBlock>
-      ) : <DetailNoExact onFull={ex.fullOpen} />}
+      <FormulaBody ex={ex} title={t("adm.d.calc")} ok={ok} lines={[{ id: "s", label: t("adm.ex.kpi.sales"), value: <Money v={ex.tot.sales} /> }, { id: "n", op: "÷", label: t("adm.ex.kpi.count"), value: <span className="ux-num">{int(count, lang)}</span> }]} result={{ label: t("adm.ex.kpi.ticket"), value: <Money v={ex.tot.avg_ticket} /> }} />
       <DocsBlock ex={ex} title={t("adm.d.docs")} field="total" figure={ex.tot.sales} />
     </>
   );

@@ -37,12 +37,14 @@ import Icon from "./icons.jsx";
 import HelpTip from "./HelpTip.jsx";
 import { TrendChart } from "./charts.jsx";
 import { SubTabs } from "./ui.jsx";
-import { Chip, Delta, ErrorState, KpiRow, Money, PageHeader, Pct, Section, Skeleton, fmtPct, tPlural, useAdminQuery } from "./ui/index.js";
+import { Chip, Delta, ErrorState, KpiRow, Money, PageHeader, Pct, Section, Skeleton, detailContext, fmtPct, tPlural, useAdminQuery, useShortViewport } from "./ui/index.js";
 import { money } from "./adminOrders.js";
 import { ADMIN_API_URL, getSession } from "./adminApi.js";
 import { methodName, posContext } from "./posApi.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { useDetail } from "./detail/DetailHost.jsx";
+import { BODY } from "./detail/registry.jsx";
+import { listCard, plainCard } from "./detail/StatKpi.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { useSortable } from "./useSortable.js";
@@ -460,25 +462,52 @@ export default function SalesBoard({ go, tabs = [], me }) {
   // Toda cifra se abre en la ventana estándar (detail/): el desglose es el de «Ventas» del Ejecutivo para ESTA tienda y ESTE período.
   // Con un filtro propio (vendedor, producto, método de pago, categoría o receta) la cifra ya no es la general: sin desglose aproximado.
   const dt = useDetail({ me, go });
+  // F15 (C): a 1280×720 las gráficas son 40 px más bajas (la pantalla baja de 1,82 a ≤ 1,8 ventanas); el texto no cambia.
+  const short = useShortViewport();
   const ownFilter = Boolean(f.payment_methods.length || f.categories.length || f.rx || focus.some((x) => x.by !== "establishment"));
   const scope = { from, to, storeId: storeFocus ? storeFocus.key : globalAll ? "all" : globalStore, label: periodLabelOf(t) };
   const dc = (id, key, figure, raw, extra = {}) => dt.card({ id, key: ownFilter ? undefined : key, why: ownFilter ? t("adm.d.host.ownFilters") : extra.why, figure, raw, scope, ...extra });
+  // F15 · las cifras que no existen en el Ejecutivo se desglosan con datos que el servidor ya manda (cada una cuadra al centavo o dice por qué no):
+  //   Comisión → una fila por vendedor de `insights` (by=seller) · Saldo por cobrar → la lista «Dinero en la calle» (misma definición: lo que se debe hoy)
+  //   Descuentos dados → las ventas con descuento (se leen AL ABRIR) · Deben las aseguradoras → `summary.insurance_rows` (contrato F16).
+  const dCtx = detailContext(t, lang, { store: storeFocus ? storeFocus.label : t("adm.ex.scope.all"), label: periodLabelOf(t), from, to });
+  const sellerRows = breakdowns.seller?.rows;
+  const commissionCard = (title, delta) => (!isSeller && Array.isArray(sellerRows) && sellerRows.every((r) => r.commission != null)
+    ? listCard(dt, {
+      id: "commission", icon: "sellers", title, figure: <Money v={cur.commission} />, delta, context: dCtx, how: t("adm.d.how.sb.commission"), full: { tab: "sellers" }, raw: cur.commission,
+      cols: [{ key: "s", label: t("adm.pb.seller"), cell: (r) => <b>{label("seller", r)}</b> }, { key: "v", label: t("adm.board.kpi.total"), align: "r", cell: (r) => <Money v={r.sales} /> }, { key: "c", label: title, align: "r", cell: (r) => <Money v={r.commission} /> }],
+      rows: sellerRows, figures: sellerRows.map((r) => r.commission), listTitle: t("adm.d.sb.commission.list"), emptyTitle: t("adm.ins.noSeller"), rowKey: (r, i) => r.key ?? `n${i}`,
+    })
+    : plainCard(dt, { id: "commission", icon: "sellers", title, figure: <Money v={cur.commission} />, delta, context: dCtx, how: t("adm.d.how.sb.commission"), why: t("adm.d.why.sb.commission"), full: { tab: "sellers" } }));
+  const balanceCard = (hint) => (isSeller
+    ? dc("balance", "balance", <Money v={summary.balance_due} />, summary.balance_due, { hint })
+    : dt.card({ id: "balance", icon: "hand", title: t("adm.board.kpi.balance"), figure: <Money v={summary.balance_due} />, hint, scope, context: dCtx, how: t("adm.d.how.sb.balance"), why: t("adm.d.why.sb.balance"), full: { tab: "pendingbalances" }, Body: BODY.balances, bodyProps: { expectCents: Math.round(summary.balance_due * 100) } }));
+  const discountCard = () => dt.card({ id: "discount", lite: true, icon: "tag", title: t("adm.board.kpi.discount"), figure: <Money v={summary.current.discount} />, context: dCtx, how: t("adm.d.how.sb.discount"), why: t("adm.d.why.sb.discount"), full: { tab: "discountsvoids" }, Body: BODY.salesField, bodyProps: { query, field: "discount", raw: summary.current.discount, title: t("adm.board.kpi.discount"), emptyTitle: t("adm.d.sb.discount.none"), why: t("adm.d.why.sb.discount") } });
+  const insuranceCard = () => {
+    const rows = summary.insurance_rows;
+    const base = { id: "insurance", icon: "security", title: t("adm.board.kpi.insurance"), figure: <Money v={summary.insurance_due} />, context: dCtx, how: t("adm.d.how.sb.insurance"), full: { tab: "possales" } };
+    if (!Array.isArray(rows) || summary.insurance_rows_partial) return plainCard(dt, { ...base, why: Array.isArray(rows) ? t("adm.d.sb.insurance.partial") : t("adm.d.why.sb.insurance") });
+    return listCard(dt, {
+      ...base, raw: summary.insurance_due, rows, figures: rows.map((r) => r.amount_due), listTitle: t("adm.d.sb.insurance.list"), emptyTitle: t("adm.d.sb.insurance.none"), rowKey: (r) => r.claim_id,
+      cols: [{ key: "i", label: t("adm.d.col.insurer"), cell: (r) => <b>{r.insurer}</b> }, { key: "n", label: t("adm.d.col.sale"), cell: (r) => r.number || (r.display_id ? `#${r.display_id}` : "—") }, { key: "a", label: t("adm.board.kpi.insurance"), align: "r", cell: (r) => <Money v={r.amount_due} /> }],
+    });
+  };
   const kpiItems = cur ? [
     { key: "sales", label: t("adm.board.kpi.total"), value: <Money v={cur.sales} dim={dim} />, delta: kd(cur.sales, prev.sales), ...dc("sales", "sales", <Money v={cur.sales} />, cur.sales, { delta: kd(cur.sales, prev.sales) }) },
     { key: "count", label: t("adm.board.kpi.count"), value: <span className="ux-num">{cur.count}</span>, delta: kd(cur.count, prev.count), ...dc("count", "count", String(cur.count), cur.count, { delta: kd(cur.count, prev.count) }) },
     { key: "avg", label: t("adm.board.kpi.avg"), value: <Money v={cur.avg_ticket} dim={dim} />, delta: kd(cur.avg_ticket, prev.avg_ticket), ...dc("avg", "ticket", <Money v={cur.avg_ticket} />, cur.avg_ticket, { delta: kd(cur.avg_ticket, prev.avg_ticket) }) },
     access?.profit ? { key: "profit", label: gpName, value: <Money v={gpOf(cur)} dim={dim} tone={gpOf(cur) < 0 ? "neg" : "none"} />, delta: kd(gpOf(cur), gpOf(prev)), ...dc("profit", "profit", <Money v={gpOf(cur)} />, gpOf(cur), { title: gpName, delta: kd(gpOf(cur), gpOf(prev)) }) }
-      : access?.commission ? { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission), ...dc("commission", null, <Money v={cur.commission} />, cur.commission, { title: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), how: t("adm.d.how.sb.commission"), why: t("adm.d.why.sb.commission"), delta: kd(cur.commission, prev.commission) }) }
+      : access?.commission ? { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission), ...commissionCard(isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), kd(cur.commission, prev.commission)) }
         : { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units), ...dc("units", "units", String(cur.units), cur.units, { delta: kd(cur.units, prev.units) }) },
     access?.profit ? { key: "margin", label: gpPctName, value: gpPctOf(cur) == null ? "—" : <Pct v={gpPctOf(cur)} dim={dim} />, hint: gpPctOf(prev) != null ? t("adm.board.vsPrev", { v: fmtPct(gpPctOf(prev)) }) : undefined, ...dc("margin", "margin", gpPctOf(cur) == null ? "—" : <Pct v={gpPctOf(cur)} />, gpPctOf(cur), { title: gpPctName }) }
-      : summary ? { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint"), ...dc("balance", "balance", <Money v={summary.balance_due} />, summary.balance_due, { hint: t("adm.board.kpi.balanceHint") }) }
+      : summary ? { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint"), ...balanceCard(t("adm.board.kpi.balanceHint")) }
         : { key: "units2", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units), ...dc("units2", "units", String(cur.units), cur.units, { title: t("adm.sb.kpi.units"), delta: kd(cur.units, prev.units) }) },
     (access?.profit || access?.commission) && { key: "units", label: t("adm.sb.kpi.units"), value: <span className="ux-num">{cur.units}</span>, delta: kd(cur.units, prev.units), ...dc("units", "units", String(cur.units), cur.units, { delta: kd(cur.units, prev.units) }) },
-    summary && { key: "discount", label: t("adm.board.kpi.discount"), value: <Money v={summary.current.discount} dim={dim} />, ...dc("discount", null, <Money v={summary.current.discount} />, summary.current.discount, { title: t("adm.board.kpi.discount"), how: t("adm.d.how.sb.discount"), why: t("adm.d.why.sb.discount") }) },
+    summary && { key: "discount", label: t("adm.board.kpi.discount"), value: <Money v={summary.current.discount} dim={dim} />, ...discountCard() },
     access?.profit && { key: "cost", label: t("adm.sb.kpi.cost"), value: <Money v={cur.cost} dim={dim} />, delta: kd(cur.cost, prev.cost, true), ...dc("cost", "cost", <Money v={cur.cost} />, cur.cost, { title: t("adm.sb.kpi.cost"), delta: kd(cur.cost, prev.cost, true) }) },
-    access?.profit && access?.commission && { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission, true), ...dc("commission", null, <Money v={cur.commission} />, cur.commission, { title: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), how: t("adm.d.how.sb.commission"), why: t("adm.d.why.sb.commission"), delta: kd(cur.commission, prev.commission, true) }) },
-    access?.profit && summary && { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint"), ...dc("balance", "balance", <Money v={summary.balance_due} />, summary.balance_due, { hint: t("adm.board.kpi.balanceHint") }) },
-    summary && !isSeller && { key: "insurance", label: t("adm.board.kpi.insurance"), value: <Money v={summary.insurance_due} dim={dim} />, ...dc("insurance", null, <Money v={summary.insurance_due} />, summary.insurance_due, { title: t("adm.board.kpi.insurance"), how: t("adm.d.how.sb.insurance"), why: t("adm.d.why.sb.insurance") }) },
+    access?.profit && access?.commission && { key: "commission", label: isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), value: <Money v={cur.commission} dim={dim} />, delta: kd(cur.commission, prev.commission, true), ...commissionCard(isSeller ? t("adm.ins.metric.commission") : t("adm.sb.kpi.commission"), kd(cur.commission, prev.commission, true)) },
+    access?.profit && summary && { key: "balance", label: t("adm.board.kpi.balance"), value: <Money v={summary.balance_due} dim={dim} />, hint: t("adm.board.kpi.balanceHint"), ...balanceCard(t("adm.board.kpi.balanceHint")) },
+    summary && !isSeller && { key: "insurance", label: t("adm.board.kpi.insurance"), value: <Money v={summary.insurance_due} dim={dim} />, ...insuranceCard() },
   ].filter(Boolean) : [];
   const tiles = cur && <KpiRow items={kpiItems} dim={dim} label={t("adm.tab.salesboard")} />;
 
@@ -590,7 +619,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
               {usedGrain === "hour" && <p className="adm-sub">{t("adm.ins.hourHint")}</p>}
               <div className="sb-two">
                 <div>
-                  <TrendChart labels={labels} series={trendSeries} format={m} axisFormat={compactMoney} height={230} tipExtra={(i) => [t("adm.ins.tipCount", { n: series[i].count, units: series[i].units })]} />
+                  <TrendChart labels={labels} series={trendSeries} format={m} axisFormat={compactMoney} height={short ? 190 : 230} tipExtra={(i) => [t("adm.ins.tipCount", { n: series[i].count, units: series[i].units })]} />
                   {compareOn && compare.length > 1 && series.length > 1 && (
                     <>
                       <div className="sb-acc-tools">
@@ -600,7 +629,7 @@ export default function SalesBoard({ go, tabs = [], me }) {
                         </select>
                         <span>{t("adm.ins.compare", { n: compare.length })}</span>
                       </div>
-                      <TrendChart labels={labels} series={compare} format={m} axisFormat={compactMoney} forceLines height={220} />
+                      <TrendChart labels={labels} series={compare} format={m} axisFormat={compactMoney} forceLines height={short ? 180 : 220} />
                     </>
                   )}
                 </div>

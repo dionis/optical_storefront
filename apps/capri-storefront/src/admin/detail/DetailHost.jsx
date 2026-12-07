@@ -15,7 +15,8 @@
 // delta / hint / tone · context (por defecto «tienda · período · fechas (hora de Texas)») · how (cómo se calcula; por defecto el de
 // la entrada) · why (por qué no hay desglose, cuando no hay `key` ni `Body`) · Body + bodyProps (cuerpo propio de la pantalla) ·
 // full {tab, params} (pantalla completa; omítelo si la tarjeta ya está en ella) · lite (true: la pantalla trae TODOS los datos en
-// `bodyProps` y la ventana no lee nada; pide `Body` y `context`; ver `detailContext`) · icon · exportReport · scope {from, to, storeId, label}
+// `bodyProps` y la ventana no lee nada; pide `Body` y `context`; ver `detailContext`) · icon · exportReport · over (F15: true cuando la tarjeta
+// está DENTRO de una ficha/drawer: la ventana se abre encima de ella) · scope {from, to, storeId, label}
 // (la tienda y el período PROPIOS de la tarjeta, si no son los de la barra de filtros: Estado de tienda → hoy, semana, mes).
 //
 // REGLA DE EXACTITUD (contable): el cuerpo de una entrada del registro solo se pinta si su cifra, calculada con la tienda y el período
@@ -30,10 +31,10 @@
 import { useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { DetailModal, DetailNoExact, Skeleton, detailContext, exactly } from "../ui/index.js";
-
-export { detailContext };
 import { KPI_DEFS } from "./registry.jsx";
 import useDetailContext, { tabsFor } from "./useDetailContext.jsx";
+
+export { detailContext };
 
 const BY_KEY = new Map(KPI_DEFS.map((d) => [d.id, d]));
 
@@ -65,7 +66,7 @@ function LiteHost({ spec, me, go, onClose }) {
     : spec.full && canGo(spec.full.tab) ? { label: t("adm.dm.full"), onOpen: () => goFull(spec.full.tab, spec.full.params) } : undefined;
   const ex = { t, me, go, goFull, canGo, fullOpen: full?.onOpen, context: spec.context };
   return (
-    <DetailModal open onClose={onClose} icon={spec.icon} title={spec.title} figure={spec.figure} delta={spec.delta} hint={spec.hint} tone={spec.tone} context={spec.context} how={spec.how} exportReport={spec.exportReport} full={full}>
+    <DetailModal open onClose={onClose} icon={spec.icon} title={spec.title} figure={spec.figure} delta={spec.delta} hint={spec.hint} tone={spec.tone} context={spec.context} how={spec.how} exportReport={spec.exportReport} full={full} over={spec.over}>
       {spec.Body ? <spec.Body ex={ex} {...(spec.bodyProps || {})} /> : <DetailNoExact hint={spec.why} />}
     </DetailModal>
   );

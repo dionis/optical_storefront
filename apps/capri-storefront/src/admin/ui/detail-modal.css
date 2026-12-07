@@ -10,6 +10,8 @@
 /* ── La ventana ──────────────────────────────────────────────────────────── */
 /* Por debajo de las fichas (drawer = 80): una venta abierta desde una lista queda ENCIMA de la ventana. Por encima del menú, la barra y los globos (≤ 60). */
 .ux-scrim.modal.ux-detail-scrim { z-index: calc(var(--adm-z-drawer) - 10); }
+/* F15: la ventana que se abre DESDE una ficha (drawer) va encima de ella. */
+.ux-scrim.modal.ux-detail-scrim.over { z-index: var(--adm-z-modal); }
 .ux-panel.modal.xl { --ux-w: min(1320px, 96vw); width: var(--ux-w); height: min(86vh, 900px); max-height: min(86vh, 900px); }
 .ux-panel.ux-detail .ux-panel-head { align-items: flex-start; gap: var(--adm-sp-3); padding: var(--adm-sp-4) var(--adm-sp-5) var(--adm-sp-3); }
 .ux-panel-ico { flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--adm-r-md); background: var(--adm-accent-soft); color: var(--adm-accent-ink); }
@@ -105,3 +107,10 @@
 /* F13: lista parcial (aviso) y paginación de las listas largas de las ventanas. */
 .ux-dpartial { margin: 0 0 var(--adm-s-2, 8px); padding: 8px 12px; border-radius: var(--adm-r-sm, 8px); background: var(--adm-warn-bg, #fff7e6); color: var(--adm-warn-ink, #8a5a00); font-size: var(--adm-fs-sm, 13px); }
 .ux-dpager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: var(--adm-fs-sm, 13px); color: var(--adm-ink-2, inherit); }
+
+/* F15: cuerpo de «fórmula» (una cuenta a la vista): la columna del signo es estrecha y la última línea (=) es la cifra de la tarjeta. */
+.ux-dformula td.ux-dop { width: 28px; padding-right: 0; text-align: center; color: var(--adm-ink-3, var(--adm-ink-2, inherit)); font-weight: var(--adm-fw-bold); }
+.ux-dformula tfoot td { font-size: 1.05em; }
+.ux-dnote2 { margin: 0 0 var(--adm-s-2, 8px); font-size: var(--adm-fs-sm, 13px); }
+
+.ux-dtotline { margin: 0 0 var(--adm-s-2, 8px); font-size: var(--adm-fs-sm, 13px); }

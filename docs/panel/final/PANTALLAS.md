@@ -638,3 +638,14 @@ Pedidos: un solo paginador (el del servidor), filtros tras «Filtros (n)» en te
 - **Rentabilidad:** Pedidos, Venta bruta, Costo de lo vendido (desglose estricto por tipo y pedido) y Ganancia bruta; Margen de contribución sin desglose (el servidor no manda el margen por pedido).
 - **Vendedores y Referidos:** cada cifra abre una lista por persona que suma la cifra.
 - **Promociones:** no tiene tarjetas de cifras (es una lista editable).
+
+## F15 · Ventanas de detalle: cifras añadidas y «sin desglose» resueltas (6-dic-2026)
+- **Aprobaciones POS:** Pendientes (conteo y monto) y «Más antigua» (sin desglose: es una sola fecha, la ventana lo dice).
+- **Ventas de tienda:** las cuatro tarjetas desglosan solo si la lista llega entera (el servidor corta en 50 y no avisa de más páginas); con 50 o más ventas dicen «sin desglose» y por qué.
+- **Depósitos de caja:** Por depositar, Cierres pendientes y Depositado en el mes (filas por cierre o depósito).
+- **Descuentos y anulaciones:** por vendedor, porcentaje (fórmula descuento ÷ lista), anulaciones y borrados (parcial si la lista es más corta que el conteo).
+- **Libro diario:** Débito y Crédito por cuenta, Resultado (fórmula) y Líneas (conteo).
+- **Costos del Ejecutivo:** Cobrado, Neto y Ganancia (una fila por pedido; parcial si `truncated`), Costo (`CogsBody`), Objetivo (fórmula base neta × %) e Incompletos (conteo).
+- **Panel de cada promotor:** Visitas (conteo), Conversión (pedidos ÷ visitantes únicos), Ganado histórico (sin desglose por diseño), Pagado (pagos no anulados ni fallidos), Pendiente (ganado − pagado). Las ventanas se abren sobre el cajón.
+- **Las once antes «sin desglose»:** Comisión, Saldo por cobrar, Gastos de operación, Utilidad neta (fórmula), Aprobaciones/Anulaciones/Aseguradoras de Estado de tienda, Descuentos dados, Impuesto cobrado, Deben las aseguradoras y Margen de contribución. Si el servidor no manda el campo F16 (no redesplegado) vuelven a «sin desglose» con su porqué.
+- **1440×900:** Pedidos y Rentabilidad ≤ 1,6 ventanas. **1280×720:** Vendedores, Estado mensual, Panel de ventas y Estado de tienda ≤ 1,8.

@@ -86,7 +86,7 @@ export const SECTION_DEFS = [
 const NOW_DAY = B("NowDayBody");
 
 /** Cuerpos sueltos que las pantallas piden por nombre en `dt.card({ Body: BODY.x })` (perezosos: no pesan hasta que se abre la ventana). */
-export const BODY = { balances: N("NowBalancesBody"), approvals: N("NowApprovalsBody"), tills: N("NowTillsBody"), ready: R("ReadyBody"), lines: R("LinesBody"), rows: R("RowsBody"), sellerSales: R("SellerSalesBody") };
+export const BODY = { balances: N("NowBalancesBody"), approvals: N("NowApprovalsBody"), tills: N("NowTillsBody"), ready: R("ReadyBody"), lines: R("LinesBody"), rows: R("RowsBody"), formula: R("FormulaBody"), salesField: R("SalesFieldBody"), sellerSales: R("SellerSalesBody") };
 /** Las ocho casillas de «Ahora mismo» como entradas (la cifra sale de nowCells, la misma de la franja). */
 export function nowEntries(ex) {
   const { cells } = nowCells(ex.nowData, { t: ex.t, lang: ex.lang });

@@ -1383,3 +1383,9 @@ adm.wsc.err.offline
 - **A 1280×720** quedan cuatro pantallas por encima de 1,8 ventanas: Vendedores 1,87, Estado mensual 1,86, Panel de ventas 1,82 y Estado de tienda 1,81 (medido en la revisión final).
 - **Simulador:** las vistas «Movimientos» de Caja y «Ventas y cobros» de Estado de cuenta se rompen en el simulador aun sin fallo forzado (faltan campos en sus respuestas simuladas); contra el servidor real no se ha probado la recuperación tras «Reintentar» en esas dos.
 - **Contraste:** quedan blanco-sobre-cobre (4,09:1) en el paso activo del POS y «Guardar perfil» con el color de la tienda Op2; es un color elegido por el dueño.
+
+## Después de F15
+- **Contra el servidor real:** nada de F15 se probó fuera del simulador. Falta repetir las ventanas con el servidor F16 desplegado (ventas con `totals=1`, `insurance_rows`, `void_rows`, `contribution_margin` por pedido).
+- **Ventas de tienda (POS):** `/admin/pos/sales` corta en 50 y no manda «hay más»; con 50 o más ventas las cuatro tarjetas quedan «sin desglose». Para desglosar hace falta que el servidor mande el total del filtro o `has_more`. El camino exacto (menos de 50) no se ejercitó en el simulador, que devuelve 102.
+- **Simulador:** Neto, Ganancia y Objetivo de los Costos del Ejecutivo y «Pagado» del promotor dan «sin desglose» porque las respuestas simuladas no cuadran con sus cifras; es una limitación del simulador, no del código. Los pedidos del simulador son 120 como máximo (`MOCK_ROWS` no los alarga). El camino «Resto (n ventas)» de más de 500 filas solo lo cubre la prueba unitaria (`detail/salesRows.test.mjs`). El impuesto cobrado solo cuadra con un rango (1-nov a 5-dic) porque el reporte por categoría del simulador ignora `from/to`.
+- **Cifras que siguen sin desglose por diseño:** «Más antigua» de Aprobaciones, «Ganado histórico» del promotor, y cualquier cifra cuya lista llegue cortada (servidor con tope, `truncated`, `*_partial`).

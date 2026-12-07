@@ -29,7 +29,9 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
-import { Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtDate, fmtPct, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
+import { Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, detailContext, fmtDate, fmtPct, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { formulaCard, listCard } from "./detail/StatKpi.jsx";
 import "./f4-reports.css";
 
 const VIEWS = ["seller", "store", "month", "detail"];
@@ -47,6 +49,7 @@ export default function DiscountsVoids({ me }) {
   const per = usePeriodFilter();
   const [view, setView] = useState("seller");
   const [more, setMore] = useState({});
+  const dt = useDetail({ me });
   const store = sf.isAll ? "all" : sf.establishmentId || "all";
   const q = useAdminQuery("/admin/finance/discounts-voids", { params: { from: per.from, to: per.to, store }, ttl: 60_000 });
   const d = q.data;
@@ -128,6 +131,37 @@ export default function DiscountsVoids({ me }) {
   const T = d?.totals;
   const none = T && !T.discount_count && !T.voided_count && !T.deleted_count;
 
+  // F15 · las cuatro tarjetas. Descuento → una fila por vendedor (by_seller) · % medio → la cuenta Σ descuento ÷ Σ precio de lista (como la calcula el servidor)
+  // · Anuladas y Eliminadas → la lista de ventas (voids / deletions; el servidor no las recorta). Total = cifra al centavo o «sin desglose» con su porqué.
+  const dCtx = detailContext(t, lang, { store: sf.isAll ? t("adm.theme.allStores") : (sf.store ? `${sf.store.code} · ${sf.store.name}` : t("adm.theme.current")), from: per.from, to: per.to });
+  const sellerCard = () => listCard(dt, {
+    id: "disc", icon: "tag", title: t("adm.f4.dv.k.discount"), figure: <Money v={T.discount_cents} cents />, tone: "accent", context: dCtx, how: t("adm.d.how.dv.discount"),
+    raw: usd(T.discount_cents), rows: d.by_seller.filter((r) => r.discount_cents > 0), figures: d.by_seller.filter((r) => r.discount_cents > 0).map((r) => usd(r.discount_cents)), rowKey: (r) => r.seller_key,
+    listTitle: t("adm.f4.dv.bySeller"), emptyTitle: t("adm.f4.dv.empty"),
+    cols: [
+      { key: "s", label: t("adm.f4.dv.col.seller"), cell: (r) => <b>{nameOf(r)}</b> },
+      { key: "n", label: t("adm.f4.dv.col.withDiscount"), align: "r", cell: (r) => <span className="ux-num">{r.discount_count}</span> },
+      { key: "d", label: t("adm.f4.dv.col.discount"), align: "r", cell: (r) => <Money v={r.discount_cents} cents /> },
+    ],
+  });
+  const pctOk = Number.isFinite(T?.discount_list_cents) && T.discount_list_cents > 0 && T.avg_pct != null && Math.round((T.discount_cents / T.discount_list_cents) * 1000) / 10 === T.avg_pct;
+  const pctCard = () => formulaCard(dt, {
+    id: "pct", icon: "percent", title: t("adm.f4.dv.k.pct"), figure: T.avg_pct == null ? "—" : fmtPct(T.avg_pct, { lang }), context: dCtx, how: t("adm.d.how.dv.pct"), why: t("adm.d.why.dv.pct"),
+    ok: pctOk, formulaTitle: t("adm.f4.dv.k.pct"),
+    lines: pctOk ? [{ id: "d", label: t("adm.f4.dv.k.discount"), value: <Money v={T.discount_cents} cents /> }, { id: "l", op: "÷", label: t("adm.d.dv.listTotal"), value: <Money v={T.discount_list_cents} cents /> }] : [],
+    result: { label: t("adm.f4.dv.k.pct"), value: T.avg_pct == null ? "—" : fmtPct(T.avg_pct, { lang }) },
+  });
+  const eventCard = (id, icon, title, list, cents, count, tone, how) => listCard(dt, {
+    id, icon, title, figure: <Money v={cents} cents />, tone, context: dCtx, how, why: t("adm.d.why.dv.events"),
+    raw: usd(cents), partial: list.length !== count, rows: list, figures: list.map((r) => usd(r.total_cents)), rowKey: (r) => r.sale_id, listTitle: title, emptyTitle: t("adm.f4.dv.empty"),
+    cols: [
+      { key: "n", label: t("adm.f4.dv.col.sale"), cell: (r) => <b>{r.number}</b> },
+      { key: "d", label: t("adm.f4.dv.col.date"), cell: (r) => r.date },
+      { key: "s", label: t("adm.f4.dv.col.seller"), cell: (r) => r.seller_name || r.seller_code || t("adm.f4.dv.noSeller") },
+      { key: "t", label: t("adm.f4.dv.col.total"), align: "r", cell: (r) => <Money v={r.total_cents} cents /> },
+    ],
+  });
+
   return (
     <div className="adm-section f4-root" data-testid="discounts-voids">
       <PageHeader
@@ -142,12 +176,13 @@ export default function DiscountsVoids({ me }) {
           <KpiRow
             more={false}
             items={[
-              { key: "disc", label: t("adm.f4.dv.k.discount"), value: <Money v={T.discount_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.dv.k.discountSub", T.discount_count), tone: "accent" },
-              { key: "pct", label: t("adm.f4.dv.k.pct"), value: T.avg_pct == null ? "—" : fmtPct(T.avg_pct, { lang }), hint: t("adm.f4.dv.k.pctSub", { s: T.avg_pct_simple == null ? "—" : fmtPct(T.avg_pct_simple, { lang }) }) },
-              { key: "void", label: t("adm.f4.dv.k.voided"), value: <Money v={T.voided_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.dv.k.countOf", T.voided_count), tone: T.voided_count ? "warn" : "none" },
-              { key: "del", label: t("adm.f4.dv.k.deleted"), value: <Money v={T.deleted_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.dv.k.countOf", T.deleted_count), tone: T.deleted_count ? "neg" : "none" },
+              { key: "disc", label: t("adm.f4.dv.k.discount"), value: <Money v={T.discount_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.dv.k.discountSub", T.discount_count), tone: "accent", ...sellerCard() },
+              { key: "pct", label: t("adm.f4.dv.k.pct"), value: T.avg_pct == null ? "—" : fmtPct(T.avg_pct, { lang }), hint: t("adm.f4.dv.k.pctSub", { s: T.avg_pct_simple == null ? "—" : fmtPct(T.avg_pct_simple, { lang }) }), ...pctCard() },
+              { key: "void", label: t("adm.f4.dv.k.voided"), value: <Money v={T.voided_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.dv.k.countOf", T.voided_count), tone: T.voided_count ? "warn" : "none", ...eventCard("void", "close", t("adm.f4.dv.k.voided"), d.voids, T.voided_cents, T.voided_count, T.voided_count ? "warn" : undefined, t("adm.d.how.dv.voided")) },
+              { key: "del", label: t("adm.f4.dv.k.deleted"), value: <Money v={T.deleted_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.dv.k.countOf", T.deleted_count), tone: T.deleted_count ? "neg" : "none", ...eventCard("del", "trash", t("adm.f4.dv.k.deleted"), d.deletions, T.deleted_cents, T.deleted_count, T.deleted_count ? "neg" : undefined, t("adm.d.how.dv.deleted")) },
             ]}
           />
+          {dt.render()}
           {none && <EmptyState compact icon="checkCircle" title={t("adm.f4.dv.empty")} />}
 
           <div className="f4-tabs" role="group" aria-label={t("adm.f4.dv.detail")}>

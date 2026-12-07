@@ -21,9 +21,8 @@
 import { useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import { stageLabel } from "../../StageBar.jsx";
-import { DetailBlock, DetailNoExact, DetailTable, ErrorState, Money, Skeleton, exactly, fmtDay, tPlural, useAdminQuery } from "../../ui/index.js";
+import { DETAIL_PAGE as PAGE, DetailBlock, DetailNoExact, DetailPager, DetailTable, ErrorState, Money, Skeleton, exactly, fmtDay, tPlural, useAdminQuery } from "../../ui/index.js";
 
-const PAGE = 50;
 const cents = (v) => (Number(v) || 0) / 100;
 const KIND = { inLab: "lab", toDeliver: "to_deliver", overdue: "overdue", onStreet: "street", toApprove: "approvals", openTills: "open_tills" };
 const TITLE = { lab: "adm.d.now.orders", to_deliver: "adm.d.now.orders", overdue: "adm.d.now.overdue", street: "adm.d.now.owing", approvals: "adm.d.now.approvals", open_tills: "adm.d.now.tills" };
@@ -60,7 +59,8 @@ export function NowDetailBody({ ex, kind, expect = null }) {
   const d = q.data;
   if (!d) return <Skeleton kind="row" rows={5} />;
   const fullCount = Number(d.count) || 0;
-  const ok = want && want.count != null && exactly([fullCount], want.count).ok && (want.cents == null || exactly([cents(d.amount_cents)], cents(want.cents)).ok);
+  // La tarjeta dice un conteo, un importe o los dos (Panel de ventas: solo el importe): se comprueba lo que diga, y al menos una cosa.
+  const ok = want && (want.count != null || want.cents != null) && (want.count == null || exactly([fullCount], want.count).ok) && (want.cents == null || exactly([cents(d.amount_cents)], cents(want.cents)).ok);
   if (!ok) return <DetailNoExact onFull={ex.fullOpen} hint={t("adm.d.now.mismatch")} />;
   const rows = d.rows || [];
   const money = (c) => <Money v={cents(c)} />;
@@ -88,18 +88,11 @@ export function NowDetailBody({ ex, kind, expect = null }) {
   const unit = tPlural(t, UNIT[kind], fullCount);
   // Total del conjunto completo (nunca el de la página): n.º y importe; con lista parcial no se promete nada.
   const total = partial ? undefined : { inline: true, value: <>{unit} · {money(d.amount_cents)}</> };
-  const last = offset + rows.length;
   return (
     <DetailBlock title={t(TITLE[kind])}>
       {partial && <p className="ux-dpartial" role="status" data-testid="dm-partial">{t("adm.d.now.partial")}</p>}
       <DetailTable cols={COLS[kind]} rows={rows} rowKey={(r, i) => r.id || r.sale_id || r.order_id || i} emptyTitle={t(EMPTY[kind])} total={total} />
-      {fullCount > PAGE && (
-        <div className="ux-dpager adm-noprint" data-testid="dm-pager">
-          <button type="button" className="ux-btn" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>{t("adm.d.pg.prev")}</button>
-          <span aria-live="polite">{t("adm.d.pg.range", { from: offset + 1, to: last, n: fullCount })}</span>
-          <button type="button" className="ux-btn" disabled={last >= fullCount} onClick={() => setOffset(offset + PAGE)}>{t("adm.d.pg.next")}</button>
-        </div>
-      )}
+      <DetailPager offset={offset} shown={rows.length} total={fullCount} onChange={setOffset} />
     </DetailBlock>
   );
 }

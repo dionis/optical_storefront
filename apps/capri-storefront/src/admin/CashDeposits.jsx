@@ -28,7 +28,9 @@ import DataTable from "./DataTable.jsx";
 import { money } from "./adminOrders.js";
 import { createCashDeposit, editCashDeposit, voidCashDeposit } from "./posApi.js";
 import { depositState, hasFigure, lastMonths, orDash } from "./cashModel.js";
-import { Badge, Drawer, EmptyState, ErrorState, FormRow, KpiRow, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { Badge, Drawer, EmptyState, ErrorState, FormRow, KpiRow, Money, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { listCard } from "./detail/StatKpi.jsx";
 import { fmtDay, tPlural } from "./ui/format.js";
 import { todayYmd } from "./ui/dates.js";
 import "./cash.css";
@@ -52,6 +54,7 @@ export default function CashDeposits({ ctx, isAdmin, store }) {
   const pend = useAdminQuery("/admin/pos/cash-deposits/pending", { params: { store }, fresh: true });
   const dep = useAdminQuery("/admin/pos/cash-deposits", { params: { store, month }, fresh: true });
   const rep = useAdminQuery("/admin/pos/cash-deposits/report", { params: { store, month }, fresh: true });
+  const dt = useDetail({});
   const pendingRows = pend.data?.pending || [];
   const deposits = dep.data?.deposits || [];
   const report = rep.data?.report || null;
@@ -123,6 +126,29 @@ export default function CashDeposits({ ctx, isAdmin, store }) {
     { key: "deposits_count", header: t("adm.cd.slips"), type: "int", width: 10, level: 3 },
   ];
 
+  // F15 · las tres tarjetas listan lo que esta pantalla ya tiene en memoria (las tres lecturas vienen enteras, sin paginar):
+  // «Por depositar» = lo que falta de cada cierre · «Cierres pendientes» = un conteo de esas mismas filas · «Depositado en el mes» = lo depositado por tienda.
+  const dCtx = `${store ? code(store) : t("adm.ex.scope.all")} · ${t("adm.d.ctx.screen")}`;
+  const pendCard = (id, title, figure, o) => listCard(dt, {
+    id, icon: id === "n" ? "history" : "dollar", title, figure, context: dCtx, how: o.how, raw: o.raw, count: o.count, figures: o.figures, rows: pendingRows, rowKey: (r) => r.session_id,
+    listTitle: t("adm.cd.pendingTitle"), emptyTitle: t("adm.cd.pendingEmpty"),
+    cols: [
+      { key: "s", label: t("adm.tbl.store"), cell: (r) => <b>{code(r.establishment_id)}</b> },
+      { key: "d", label: t("adm.cd.closedOn"), cell: (r) => (r.closed_day ? fmtDay(r.closed_day, { lang }) : "—") },
+      { key: "c", label: t("adm.cash.counted"), align: "r", cell: (r) => <Money v={r.counted} /> },
+      { key: "v", label: title, align: "r", cell: (r) => (o.count ? <Money v={r.pending} /> : <Money v={r[o.valueKey]} />) },
+    ],
+  });
+  const monthCard = () => listCard(dt, {
+    id: "mdep", icon: "wallet", title: t("adm.cd.kpi.month"), figure: m(report.total.deposited), context: `${store ? code(store) : t("adm.ex.scope.all")} · ${month}`, how: t("adm.d.how.cd.month"),
+    raw: report.total.deposited, figures: repRows.map((r) => r.deposited), rows: repRows, rowKey: (r) => r.establishment_id, listTitle: t("adm.cd.reportTitle"), emptyTitle: t("adm.cd.reportEmpty"),
+    cols: [
+      { key: "s", label: t("adm.tbl.store"), cell: (r) => <b>{r.store}</b> },
+      { key: "n", label: t("adm.cd.slips"), align: "r", cell: (r) => <span className="ux-num">{r.deposits_count}</span> },
+      { key: "v", label: t("adm.cd.depositedMonth"), align: "r", cell: (r) => <Money v={r.deposited} /> },
+    ],
+  });
+
   const months = lastMonths(12);
   return (
     <div className="cd">
@@ -131,11 +157,12 @@ export default function CashDeposits({ ctx, isAdmin, store }) {
         loading={pend.loading}
         dim={pend.dim}
         items={[
-          { key: "owed", label: t("adm.cd.kpi.owed"), value: orDash(pendingTotal, m), tone: pendingTotal > 0 ? "warn" : pendingTotal === 0 ? "pos" : "none", hint: t("adm.cd.kpi.owedHint") },
-          { key: "n", label: t("adm.cd.kpi.closes"), value: pend.data ? pendingRows.length : "—", hint: t("adm.cd.kpi.closesHint") },
-          { key: "mdep", label: t("adm.cd.kpi.month"), value: orDash(report?.total?.deposited, m), hint: tPlural(t, "adm.cd.kpi.monthHint", report?.total?.deposits_count ?? 0) },
+          { key: "owed", label: t("adm.cd.kpi.owed"), value: orDash(pendingTotal, m), tone: pendingTotal > 0 ? "warn" : pendingTotal === 0 ? "pos" : "none", hint: t("adm.cd.kpi.owedHint"), ...(pend.data ? pendCard("owed", t("adm.cd.kpi.owed"), m(pendingTotal), { raw: pendingTotal, figures: pendingRows.map((r) => r.pending), how: t("adm.d.how.cd.owed"), valueKey: "pending" }) : {}) },
+          { key: "n", label: t("adm.cd.kpi.closes"), value: pend.data ? pendingRows.length : "—", hint: t("adm.cd.kpi.closesHint"), ...(pend.data ? pendCard("n", t("adm.cd.kpi.closes"), String(pendingRows.length), { raw: pendingRows.length, count: "adm.d.unit.closes", figures: pendingRows.map(() => 1), how: t("adm.d.how.cd.closes") }) : {}) },
+          { key: "mdep", label: t("adm.cd.kpi.month"), value: orDash(report?.total?.deposited, m), hint: tPlural(t, "adm.cd.kpi.monthHint", report?.total?.deposits_count ?? 0), ...(report ? monthCard() : {}) },
         ]}
       />
+      {dt.render()}
       <Section title={t("adm.cd.pendingTitle")} subtitle={t("adm.cd.pendingSub")} icon="dollar">
         {pend.status === "error" ? <ErrorState error={pend.error} onRetry={pend.retry} /> : (
           <DataTable id="cash-pending-deposits" cols={pendCols} rows={pendingRows} rowKey="session_id" cards skeleton loading={pend.loading} refreshing={pend.dim}

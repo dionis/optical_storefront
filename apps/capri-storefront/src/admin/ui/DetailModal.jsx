@@ -53,7 +53,9 @@ const cents = (v) => Math.round((Number(v) || 0) * 100);
  */
 export function detailContext(t, lang, { store, label, from, to }) {
   const span = from === to ? fmtDay(from, { lang }) : `${fmtDay(from, { lang })} – ${fmtDay(to, { lang })}`;
-  return [store, label, span].filter(Boolean).join(" · ") + ` (${t("adm.late.texas")})`;
+  // Un rango a medida llega rotulado con sus fechas crudas («2026-11-01 → 2026-12-05»): ya las dice `span`, no se repiten.
+  const name = /^\d{4}-\d{2}-\d{2}\b/.test(String(label || "")) ? "" : label;
+  return [store, name, span].filter(Boolean).join(" · ") + ` (${t("adm.late.texas")})`;
 }
 
 /**
@@ -145,6 +147,27 @@ export function DetailTable({ cols, rows, total, rowKey, emptyTitle, emptyIcon =
   );
 }
 
+/** Tamaño de página de las listas largas de una ventana (50 filas). */
+export const DETAIL_PAGE = 50;
+
+/**
+ * (F15) El paginador estándar de una ventana: «Anterior · 1–50 de 120 · Siguiente». Una sola forma para las listas leídas por páginas
+ * del servidor (NowBodies) y las que la pantalla ya tiene en memoria (RowsBody, ventas con descuento). No se pinta si todo cabe en una página.
+ * @param {{ offset: number, shown: number, total: number, onChange: (offset: number) => void }} props `shown` = filas de esta página.
+ */
+export function DetailPager({ offset, shown, total, onChange }) {
+  const { t } = useUiLang();
+  if (total <= DETAIL_PAGE) return null;
+  const last = offset + shown;
+  return (
+    <div className="ux-dpager adm-noprint" data-testid="dm-pager">
+      <button type="button" className="ux-btn" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - DETAIL_PAGE))}>{t("adm.d.pg.prev")}</button>
+      <span aria-live="polite">{t("adm.d.pg.range", { from: offset + 1, to: last, n: total })}</span>
+      <button type="button" className="ux-btn" disabled={last >= total} onClick={() => onChange(offset + DETAIL_PAGE)}>{t("adm.d.pg.next")}</button>
+    </div>
+  );
+}
+
 /**
  * @param {object} props
  * @param {boolean} props.open
@@ -160,10 +183,11 @@ export function DetailTable({ cols, rows, total, rowKey, emptyTitle, emptyIcon =
  * @param {(kind: "pdf"|"xlsx"|"csv") => object|null} [props.exportReport] Especificación de ReportDoc de lo que se ve; sin ella el botón queda apagado.
  * @param {{ label?: string, onOpen: () => void }} [props.full] «Abrir en pantalla completa».
  * @param {boolean} [props.dim] Atenuar la cifra (dato anterior mientras llega el nuevo).
+ * @param {boolean} [props.over] (F15) Se abre ENCIMA de una ficha (drawer): la del promotor. Por omisión la ventana queda debajo de las fichas.
  * @param {React.ReactNode} props.children Los bloques del cuerpo (pueden ser perezosos: llevan su esqueleto).
  * @returns {JSX.Element|null}
  */
-export default function DetailModal({ open, onClose, icon, title, figure, delta, hint, tone = "none", context, how, exportReport, full, dim = false, children }) {
+export default function DetailModal({ open, onClose, icon, title, figure, delta, hint, tone = "none", context, how, exportReport, full, dim = false, over = false, children }) {
   const { t } = useUiLang();
   const head = (
     <div className="ux-dhead">
@@ -188,7 +212,7 @@ export default function DetailModal({ open, onClose, icon, title, figure, delta,
       title={title}
       headBody={head}
       headActions={<ExportMenu report={exportReport} disabled={typeof exportReport !== "function"} />}
-      scrimClass="ux-detail-scrim"
+      scrimClass={over ? "ux-detail-scrim over" : "ux-detail-scrim"}
       className="ux-detail"
       footer={<>{fullBtn}<button type="button" className="ux-btn primary" onClick={onClose} data-autofocus>{t("adm.ux.close")}</button></>}
     >
