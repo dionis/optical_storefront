@@ -7,7 +7,7 @@ import { entityWaterfall, loadLedger, monthsBetween, lastDayOf } from "../../../
 import { matchesStore, scanBoardWindow } from "../../../../lib/order-board";
 import { PosError } from "../../../../lib/pos-data";
 import { posHandler } from "../../../../lib/pos-route";
-import { rowsWaterfall, salesInsights } from "../../../../lib/sales-insights";
+import { rowsWaterfall, salesInsights, salesRowsWaterfall } from "../../../../lib/sales-insights";
 import { itemsOffByStore } from "../../../../lib/store-per-sale";
 import { costScope } from "../../../../lib/store-costs-route";
 
@@ -20,6 +20,9 @@ import { costScope } from "../../../../lib/store-costs-route";
  *   - `ledger`    estado de resultados (only when the period is whole local months)
  *   - `insights_by_seller`  (F14) the Executive's seller rows added up: Σ of the cascade of every seller row
  *     (lib/sales-insights.ts rowsWaterfall), compared with the total like every other path
+ *   - `sales_rows`  (F16) the sales list's rows added up: every order of the period costed page by page the way
+ *     GET /admin/sales-analytics/sales does (lib/sales-insights.ts salesRowsWaterfall) and summed — gross, tax, net, cost, commission and
+ *     contribution must equal `insights`. `sales_rows_info` says how many orders / pages were read (or `{ error }` when that path failed and was left out).
  * Each path is a `Waterfall` (lib/finance-waterfall.ts); `differences` is `path − insights` per figure, in dollars, and
  * `ok` is true only when every difference is zero to the cent. `sets` lists the orders that only one family counts
  * (terminal orders, orders never projected to sale_fact) — the usual reason a period does not match.
@@ -94,6 +97,15 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     // partitions the lines: a line with no seller is the `null` row). It must equal `insights` to the cent; a difference here means
     // a row lost or invented money.
     if (ins.breakdowns.seller) paths.insights_by_seller = rowsWaterfall(ins.breakdowns.seller);
+    // F16: the sales list's rows (per order, page by page) added up. Best effort: a failure here must not take the other paths down.
+    let salesRowsInfo: { orders: number; pages: number } | { error: string } | undefined;
+    try {
+      const sr = await salesRowsWaterfall(req.scope, { from, to, stores: view && view.length ? view : null });
+      paths.sales_rows = sr.waterfall;
+      salesRowsInfo = { orders: sr.orders, pages: sr.pages };
+    } catch (e) {
+      salesRowsInfo = { error: (e as Error).message };
+    }
     const byStore: Record<string, Record<string, StoreCut>> = {
       orders: Object.fromEntries([...partsByStore].map(([k, v]) => [k, cut(waterfallDollars(v.parts, { source: "sale_fact" }), v.sales)])),
       insights: Object.fromEntries(ins.rows.filter((r) => r.waterfall).map((r) => [String(r.key ?? "none"), cut(r.waterfall as Waterfall, r.count)])),
@@ -134,6 +146,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     const items_off = itemsOffByStore(await loadAllCostItems(req.scope), costing.toggles, offStores, to.slice(0, 7), salesByStore);
     res.json({
       from, to, store: store || "all", ok, whole_months: whole, paths, differences, by_store: byStore, items_off,
+      ...(salesRowsInfo ? { sales_rows_info: salesRowsInfo } : {}),
       sets: { board_orders: boardIds.size, excluded_by_board: skipped.slice(0, 50), excluded_count: skipped.length, truncated: window.truncated },
       note: "contribution is compared before the month's manual variable items (only the estado de resultados knows them). `differences` = path − insights, dollars.",
     });

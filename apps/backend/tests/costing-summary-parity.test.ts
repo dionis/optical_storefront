@@ -140,3 +140,58 @@ describe("GET /admin/costing/summary ?lines", () => {
     expect(full.by_kind).toEqual(light.by_kind);
   });
 });
+
+// ── F16 · margen de contribución por pedido ──────────────────────────────────
+
+describe("F16 · GET /admin/costing/summary: contribution_margin por pedido y en totales", () => {
+  const rules = [rule("frame_brand", "flexure", 20), rule("lens_design", "sv", 8), rule("lens_material", "poly", 6), rule("order_percent", "reserva_devoluciones", 3, { unit: "percent" })];
+  const ctx = () => ({ rules, sellerByCode: new Map(), toggles: [] });
+  const withFrame = (extra: Record<string, unknown> = {}) => [item({ brand_slug: "flexure", ...extra })];
+  const cents = (v: number) => Math.round(v * 100);
+
+  it("cada fila lleva su margen y Σ filas = totals.contribution_margin = waterfall.contribution, al centavo", async () => {
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    (scanBoardWindow as jest.Mock).mockResolvedValue({
+      orders: [board({ id: "order_1", total: 100, items: withFrame() }), board({ id: "order_2", display_id: 2, total: 133.33, items: withFrame() }), board({ id: "order_3", display_id: 3, total: 87.01, items: withFrame() })],
+      raw: [{ metadata: null }, { metadata: null }, { metadata: null }], scanned: 3, truncated: false,
+    });
+    const body = await run();
+    expect(body.orders).toHaveLength(3);
+    for (const o of body.orders) expect(o.contribution_margin).toBe(o.waterfall.contribution);
+    const rowsSum = body.orders.reduce((s: number, o: { contribution_margin: number }) => s + cents(o.contribution_margin), 0);
+    expect(body.totals.contribution_partial).toBe(false);
+    expect(cents(body.totals.contribution_margin)).toBe(rowsSum);
+    expect(cents(body.totals.contribution_margin_known)).toBe(rowsSum);
+    expect(cents(body.waterfall.contribution)).toBe(rowsSum);
+    // the existing totals are untouched
+    expect(body.totals.orders).toBe(3);
+    expect(body.totals).toHaveProperty("materials");
+  });
+
+  it("una fila sin costo definido es null y el total avisa contribution_partial (known ≠ total)", async () => {
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    // "unknown" design has no cost rule: that order's materials are not defined
+    const lacking = board({ id: "order_2", display_id: 2, total: 120, items: withFrame({ lens: { design_code: "unknown", material_code: "poly", photo_code: null, ar_code: null, finish: null } }) });
+    (scanBoardWindow as jest.Mock).mockResolvedValue({ orders: [board({ id: "order_1", total: 100, items: withFrame() }), lacking], raw: [{ metadata: null }, { metadata: null }], scanned: 2, truncated: false });
+    const body = await run();
+    const [ok, partial] = body.orders;
+    expect(ok.undefined_costs).toBe(0);
+    expect(ok.contribution_margin).toBe(ok.waterfall.contribution);
+    expect(partial.undefined_costs).toBeGreaterThan(0);
+    expect(partial.contribution_margin).toBeNull();
+    expect(body.totals.contribution_partial).toBe(true);
+    expect(cents(body.totals.contribution_margin_known)).toBe(cents(ok.contribution_margin));
+    expect(cents(body.totals.contribution_margin)).toBe(cents(body.waterfall.contribution));
+    expect(cents(body.totals.contribution_margin)).toBe(cents(ok.contribution_margin) + cents(partial.waterfall.contribution));
+  });
+
+  it("sin pedidos: cero y no parcial", async () => {
+    (loadCostingContext as jest.Mock).mockResolvedValue(ctx());
+    (labSurchargesByOrder as jest.Mock).mockResolvedValue(new Map());
+    (scanBoardWindow as jest.Mock).mockResolvedValue({ orders: [], raw: [], scanned: 0, truncated: false });
+    const body = await run();
+    expect(body.totals).toMatchObject({ contribution_margin: 0, contribution_margin_known: 0, contribution_partial: false });
+  });
+});

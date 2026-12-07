@@ -29,7 +29,7 @@ import { daysBetween } from "./sale-date";
 import { staffNames } from "./late-entries";
 import { expectedCash } from "./cash";
 import { canSellAt, sellableStores } from "./pos";
-import { PosError } from "./pos-data";
+import { isLiveApproval, PosError } from "./pos-data";
 import type { AnalyticsFilter } from "./sales-analytics";
 import {
   insightAccess,
@@ -957,7 +957,7 @@ async function loadOpenWebOrders(container: MedusaContainer, pg: Knex): Promise<
 }
 
 /**
- * The discounts waiting for the owner, as the strip counts them: `status = pending` and not expired. `requestedBy` narrows them
+ * The discounts waiting for the owner, as the strip counts them: `status = pending` and not expired (F16: `isLiveApproval`, lib/pos-data.ts). `requestedBy` narrows them
  * to one person's requests (a seller, or the seller of a `?seller=` map); without it, to the stores read (`ss.pendingStores`).
  */
 async function loadApprovals(pg: Knex, ss: StartScope, now: Date, requestedBy: string | null): Promise<ApprovalEntry[]> {
@@ -965,7 +965,9 @@ async function loadApprovals(pg: Knex, ss: StartScope, now: Date, requestedBy: s
   if (requestedBy !== null) q.where("requested_by", requestedBy);
   else if (ss.pendingStores) q.whereIn("establishment_id", ss.pendingStores);
   const rows = (await q.select("id", "establishment_id", "requested_by", "below_minimum", "discount_pct", "list_cents", "total_cents", "created_at", "expires_at").orderBy("created_at", "desc")) as Array<Record<string, unknown>>;
-  return rows.map((r) => ({
+  // F16: the SQL already asks `pending` and not expired; the shared predicate is applied again so this list, Estado de tienda and the
+  // approvals list can never drift apart (isLiveApproval is THE definition of «pendiente»).
+  return rows.filter((r) => isLiveApproval({ status: "pending", expires_at: (r.expires_at as string | Date | null) ?? null }, now)).map((r) => ({
     id: String(r.id),
     establishment_id: String(r.establishment_id),
     requested_by: String(r.requested_by),

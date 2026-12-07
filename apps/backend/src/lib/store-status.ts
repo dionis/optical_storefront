@@ -1,9 +1,12 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import type { Knex } from "@mikro-orm/knex";
 import { localParts } from "./alerts";
 import { listSessions } from "./cash";
 import type { EstablishmentRow } from "./establishments";
-import { listApprovals, listClaims, listSales, listTerminals } from "./pos-data";
+import { listApprovals, listClaims, listSales, listTerminals, type ClaimRow, type SaleRow } from "./pos-data";
 import { readyToHand, type ReadySale } from "./ready-orders";
+import { displayIdsOfOrders, saleRefsOf, type SaleRef } from "./sale-refs";
 import { salesBreakdown, salesSummary, type Summary } from "./sales-analytics";
 import { listSellers } from "./sellers";
 import { tenant } from "./tenant";
@@ -14,6 +17,10 @@ import { tenant } from "./tenant";
  * register; what is waiting on someone (approvals, void requests, balances,
  * insurers, orders back from the lab); the latest sales; and a short list of
  * what needs attention. Read-only: every action stays in its own tab.
+ *
+ * F16 · «Pendiente» y su lista salen de la MISMA función: `pending.voids` es `void_rows.length` y `pending.insurance_claims` es
+ * `insurance_rows.length` (la lista en memoria de la que sale la cifra, no una segunda consulta); `pending.approvals` cuenta solo
+ * aprobaciones vivas (`isLiveApproval`, lib/pos-data.ts: pendiente Y no vencida, igual que la franja «Ahora mismo»).
  */
 
 /** Register open longer than this is flagged: it was probably not closed last night. */
@@ -110,6 +117,64 @@ export function storeAttention(
   return out;
 }
 
+/** F16 · A void requested and not yet confirmed: one row of `pending.void_rows`. Money in dollars. */
+export interface VoidRow {
+  sale_id: string;
+  /** Till ticket number. */
+  number: string;
+  /** Medusa's order number; null when it could not be read. */
+  display_id: number | null;
+  total: number;
+  /** ISO time the void was requested. */
+  requested_at: string;
+  /** Name of the seller of the sale (their seller record); null when the sale has none or it is not of this store. */
+  seller_name: string | null;
+}
+
+/** F16 · A claim an insurer still owes: one row of `pending.insurance_rows`. Only insurer, folio and amount: no clinical data. */
+export interface InsuranceRow {
+  claim_id: string;
+  sale_id: string;
+  number: string | null;
+  display_id: number | null;
+  insurer: string;
+  /** What the insurer covers and has not paid (dollars). */
+  amount_due: number;
+  status: string;
+  created_at: string;
+}
+
+/** The sales with a void requested, oldest request first (it is the filter `pending.voids` counts). Pure. */
+export function voidRowsOf(sales: readonly SaleRow[], sellerName: (code: string) => string | null, display: ReadonlyMap<string, number>): VoidRow[] {
+  return sales
+    .filter((s) => s.void_requested_at)
+    .map((s) => ({
+      sale_id: s.id,
+      number: s.number,
+      display_id: s.order_id ? display.get(s.order_id) ?? null : null,
+      total: s.total,
+      requested_at: s.void_requested_at as string,
+      seller_name: s.seller_code ? sellerName(s.seller_code.toUpperCase()) : null,
+    }))
+    .sort((a, b) => (a.requested_at < b.requested_at ? -1 : a.requested_at > b.requested_at ? 1 : a.sale_id < b.sale_id ? -1 : 1));
+}
+
+/** The claims an insurer still owes (`pending` or `submitted`) — the set `pending.insurance_claims` counts — newest first. Pure. */
+export function insuranceRowsOf(claims: readonly ClaimRow[], refs: ReadonlyMap<string, SaleRef>): InsuranceRow[] {
+  return claims
+    .filter((c) => c.status === "pending" || c.status === "submitted")
+    .map((c) => ({
+      claim_id: c.id,
+      sale_id: c.sale_id,
+      number: refs.get(c.sale_id)?.number ?? null,
+      display_id: refs.get(c.sale_id)?.display_id ?? null,
+      insurer: c.payer_name,
+      amount_due: c.covered,
+      status: c.status,
+      created_at: c.created_at,
+    }));
+}
+
 export interface StoreStatus {
   store: { id: string; code: string; name: string; is_active: boolean };
   today: Summary;
@@ -124,10 +189,20 @@ export interface StoreStatus {
   register: RegisterView | null;
   sellers: SellerStatus[];
   pending: {
+    /** Live approvals only: `status` pending and not expired (isLiveApproval). */
     approvals: number;
     voids: number;
+    /** F16: exactly the sales `voids` counts; `void_rows.length === voids`. */
+    void_rows: VoidRow[];
     with_balance: { count: number; amount: number };
     insurance_claims: number;
+    /** F16: exactly the claims `insurance_claims` counts; `insurance_rows.length === insurance_claims`. */
+    insurance_rows: InsuranceRow[];
+    /**
+     * F16: Σ `amount_due` of `insurance_rows`, dollars. The top-level `insurance_due` comes from another read (the SQL sum of
+     * every pending/submitted claim of the store, no cap): the two agree unless the store has over 500 open claims (listClaims' cap).
+     */
+    insurance_amount: number;
     ready: ReadySale[];
   };
   recent: Array<{ id: string; number: string; seller_code: string | null; terminal_code: string | null; total: number; balance: number; status: string; delivered: boolean; created_at: string }>;
@@ -200,9 +275,20 @@ export async function storeStatus(container: MedusaContainer, store: Establishme
     .sort((a, b) => b.today_total - a.today_total || Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "es"));
 
   const withBalance = openSales.filter((s) => s.balance > 0);
-  const voids = openSales.filter((s) => s.void_requested_at).length;
-  const ready = await readyToHand(container, openSales);
-  const insuranceClaims = claims.filter((c) => c.status === "pending" || c.status === "submitted").length;
+  const pg = container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
+  const sellerNames = new Map(sellers.map((x) => [x.code.toUpperCase(), x.name]));
+  const voidSales = openSales.filter((s) => s.void_requested_at);
+  const insuranceOpen = claims.filter((c) => c.status === "pending" || c.status === "submitted");
+  const [ready, display, refs] = await Promise.all([
+    readyToHand(container, openSales),
+    displayIdsOfOrders(pg, voidSales.map((s) => s.order_id)),
+    saleRefsOf(pg, insuranceOpen.map((c) => c.sale_id)),
+  ]);
+  // F16: the figure IS the length of the list; both come from the same in-memory filter.
+  const voidRows = voidRowsOf(voidSales, (code) => sellerNames.get(code) ?? null, display);
+  const insuranceRows = insuranceRowsOf(insuranceOpen, refs);
+  const voids = voidRows.length;
+  const insuranceClaims = insuranceRows.length;
 
   return {
     store: { id: store.id, code: store.code, name: store.name, is_active: store.is_active },
@@ -218,8 +304,11 @@ export async function storeStatus(container: MedusaContainer, store: Establishme
     pending: {
       approvals: approvals.length,
       voids,
+      void_rows: voidRows,
       with_balance: { count: withBalance.length, amount: Math.round(withBalance.reduce((a, s) => a + s.balance, 0) * 100) / 100 },
       insurance_claims: insuranceClaims,
+      insurance_rows: insuranceRows,
+      insurance_amount: Math.round(insuranceRows.reduce((a, r) => a + Math.round(r.amount_due * 100), 0)) / 100,
       ready,
     },
     recent: recentSales.map((s) => ({

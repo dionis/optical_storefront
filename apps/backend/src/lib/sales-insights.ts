@@ -19,7 +19,11 @@
  *     Σ filas de una dimensión (+ `rest`, las filas que pasan de MAX_ROWS) = cascada total = suma de la serie, al centavo.
  *   `payment_method` NO es una partición (una venta pagada de dos maneras cuenta en ambos métodos): `partition: false`.
  *   `rowsWaterfall` hace esa suma; /admin/finance/reconcile la compara con el total (camino `insights_by_seller`).
- * Pruebas: tests/sales-insights-waterfall.test.ts.
+ * F16 (6-dic-2026) — la lista de ventas por pedido: cada fila añade `contribution` (margen de contribución, null sin permiso de ganancia)
+ *   y la respuesta `totals` de TODO el filtro (`salesListTotals`/`listTotalsOf`: conteo, bruto, impuesto, neto, descuento, comisión y
+ *   margen de contribución). Salen de las mismas líneas y del mismo camino de costeo (`costedLines`) que `orderEconomics`, así que
+ *   Σ filas de todas las páginas = totales, al centavo; y los totales = `insights.totals` del mismo filtro.
+ * Pruebas: tests/sales-insights-waterfall.test.ts, tests/f16-sales-rows.test.ts.
  */
 import { commissionResolverOf } from "./commission-pct";
 import { loadDefaultCommissionPct } from "./store-cost-toggle";
@@ -33,7 +37,7 @@ import { frameCostsLoaded } from "./frame-cost";
 import { loadProductMetadata } from "./frame-specs";
 import { lensCellCostsKnown } from "./lens-cost";
 import { parseLensFinish } from "./lens-finish";
-import { applyFilter, previousPeriod, type AnalyticsFilter, type Breakdown, type SaleListRow } from "./sales-analytics";
+import { applyFilter, previousPeriod, summaryOf, type AnalyticsFilter, type Breakdown, type SaleListRow, type Summary } from "./sales-analytics";
 import { hasPrivilege } from "./staff-profile";
 import { loadCostOverrides } from "./finance-waterfall-data";
 import { loadShippingByOrder } from "./financial-statement";
@@ -931,6 +935,12 @@ export interface SaleListEconomics extends SaleListRow {
   missing_cost: boolean | null;
   /** T18: the sale's cascade (cost = materials only). Redacted like the rest. `cost`/`fee`/`profit` above are OBSOLETE: `cost` there excludes the fee but `profit` mixes both. */
   waterfall: Waterfall | null;
+  /**
+   * F16: the sale's contribution margin (cascade line 7: net − cost − seller commission − payment fee − the owner's % rules), dollars
+   * — `waterfall.contribution`, before the month's manual items. null without profit access (`insightAccess().profit`), like `profit`.
+   * Web delivery the customer paid is inside it (the cascade's gross includes delivery) but not in `total`/`net`.
+   */
+  contribution: number | null;
 }
 
 /** Puts each sale's money on its row, in dollars, redacted by `access`. Pure. */
@@ -949,8 +959,52 @@ export function attachSaleEconomics(rows: SaleListRow[], econ: Map<string, SaleE
       margin_pct: access.profit && e && e.net > 0 ? Math.round((e.profit / e.net) * 1000) / 10 : null,
       missing_cost: access.profit && e ? e.missing_cost : null,
       waterfall: e ? redactWaterfall(waterfallDollars(e.wf ?? emptyParts(), { source: "sale_fact" }), access) : null,
+      contribution: access.profit && e ? waterfallDollars(e.wf ?? emptyParts(), { source: "sale_fact" }).contribution : null,
     };
   });
+}
+
+/**
+ * F16 · What the WHOLE filter adds up to (not the page), next to the sales list. Dollars; the same numbers `summary` and `insights`
+ * give for that filter, because they come from the same tallies: `count`, `gross` (= Σ total, `summary.current.total` = `insights.totals.sales`),
+ * `tax`, `discount` are the summary's; `net` = gross − tax; `commission` and `contribution` are `insights.totals.commission` and
+ * `insights.totals.waterfall.contribution`. Σ of the rows of every page = these, to the cent: each row is one order's lines added in
+ * integer cents (fee, fixed costs and rules already split among lines by largest remainder, `allocate`), and so is this.
+ * `commission` is null without commission access and `contribution`/`waterfall` without profit access (`insightAccess`).
+ */
+export interface SalesListTotals {
+  count: number;
+  gross: number;
+  tax: number;
+  net: number;
+  discount: number;
+  commission: number | null;
+  contribution: number | null;
+  /** The filter's whole cascade (same as `insights.totals.waterfall`), redacted like a row's; null when the lines were not costed. */
+  waterfall: Waterfall | null;
+  /** True when the filter holds more lines than MAX_INSIGHT_LINES: `commission`/`contribution` then cover only the newest ones (as insights does). */
+  truncated: boolean;
+}
+
+/** Totals from the summary's figures and the costed lines of the filter. Pure. `costed` is null when the caller may see neither commission nor profit. */
+export function listTotalsOf(
+  summary: Pick<Summary, "count" | "total" | "tax" | "discount">,
+  costed: { lines: InsightLine[]; econ: LineEconomics[]; truncated: boolean } | null,
+  access: InsightAccess
+): SalesListTotals {
+  const cents = (v: number) => Math.round(v * 100);
+  const f = costed ? totalsOf(costed.lines, costed.econ) : null;
+  return {
+    count: summary.count,
+    gross: summary.total,
+    tax: summary.tax,
+    net: (cents(summary.total) - cents(summary.tax)) / 100,
+    discount: summary.discount,
+    commission: access.commission && f ? f.commission : null,
+    contribution: access.profit && f?.waterfall ? f.waterfall.contribution : null,
+    waterfall: f?.waterfall ? redactWaterfall(f.waterfall, access) : null,
+    truncated: Boolean(costed?.truncated),
+  };
 }
 
 // ── Loading ──────────────────────────────────────────────────────────────────
@@ -1075,11 +1129,54 @@ async function commissionResolver(container: MedusaContainer, lines: InsightLine
 export async function orderEconomics(container: MedusaContainer, f: AnalyticsFilter, orderIds: string[]): Promise<Map<string, SaleEconomics>> {
   const ids = [...new Set(orderIds)];
   if (!ids.length) return new Map();
+  const c = await costedLines(container, f, ids);
+  return sumEconomicsByOrder(c.lines, c.econ);
+}
+
+/**
+ * The lines of a filter with their economics (F16: shared by the sales list's rows — `orderIds` = the page — and its totals — no ids =
+ * the whole filter). One code path, so a row and the total can never be costed differently.
+ */
+async function costedLines(container: MedusaContainer, f: AnalyticsFilter, orderIds?: string[]): Promise<{ lines: InsightLine[]; econ: LineEconomics[]; truncated: boolean }> {
   const pg = pgOf(container);
-  const [cur, ctx, costing, perSaleItems, online] = await Promise.all([loadLines(pg, f, tenant().timezone, ids), loadOrderContext(pg, f, ids), loadCostingContext(container), loadPerSaleItems(container), loadOnlineStoreId(container).catch(() => null)]);
+  const [cur, ctx, costing, perSaleItems, online] = await Promise.all([loadLines(pg, f, tenant().timezone, orderIds), loadOrderContext(pg, f, orderIds), loadCostingContext(container), loadPerSaleItems(container), loadOnlineStoreId(container).catch(() => null)]);
   // T20: both read from the lines and not from each other: together, not one after the other.
   const [commissionPct, extras] = await Promise.all([commissionResolver(container, cur.lines, costing), waterfallExtras(container, cur.lines)]);
-  return sumEconomicsByOrder(cur.lines, lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...ctx, ...extras, commissionPct, perSaleItems, onlineStoreId: online }));
+  return { lines: cur.lines, econ: lineEconomics(cur.lines, { rules: costing.rules, toggles: costing.toggles, ...ctx, ...extras, commissionPct, perSaleItems, onlineStoreId: online }), truncated: cur.truncated };
+}
+
+/**
+ * F16 · The judge's «suma por pedido»: the cascade that results from adding, ORDER BY ORDER, what the sales list shows on its rows —
+ * every page of `orderEconomics` (the route's own path, `pageSize` orders at a time) — as one `Waterfall`. /admin/finance/reconcile compares it
+ * with `insights.totals.waterfall` (path `sales_rows`): a difference means paging, grouping by order or a row lost or invented money.
+ * Reads every order of the filter. `orders` = how many, `pages` = how many `orderEconomics` reads.
+ */
+export async function salesRowsWaterfall(
+  container: MedusaContainer,
+  f: AnalyticsFilter,
+  pageSize = 200,
+  /** The per-page economics; `orderEconomics` (what the route uses) unless a test stands in. */
+  pageEconomics: (c: MedusaContainer, f: AnalyticsFilter, ids: string[]) => Promise<Map<string, SaleEconomics>> = orderEconomics
+): Promise<{ waterfall: Waterfall; orders: number; pages: number }> {
+  const pg = pgOf(container);
+  const idRows = (await applyFilter(pg("sale_fact"), f).distinct("sale_fact.order_id").orderBy("sale_fact.order_id")) as Array<{ order_id: string }>;
+  const ids = idRows.map((r) => String(r.order_id));
+  let parts = emptyParts();
+  let pages = 0;
+  for (let i = 0; i < ids.length; i += pageSize) {
+    pages++;
+    for (const e of (await pageEconomics(container, f, ids.slice(i, i + pageSize))).values()) parts = addParts(parts, e.wf ?? emptyParts());
+  }
+  return { waterfall: waterfallDollars(parts, { manualIncluded: false, source: "sale_fact" }), orders: ids.length, pages };
+}
+
+/**
+ * F16: the totals of the whole filter for the sales list (`SalesListTotals`). Reads the summary figures and, only when the caller may see
+ * commission or profit, costs every line of the filter (the same cost as one insights request). Visibility follows `access`.
+ */
+export async function salesListTotals(container: MedusaContainer, f: AnalyticsFilter, access: InsightAccess): Promise<SalesListTotals> {
+  const [summary, costed] = await Promise.all([summaryOf(pgOf(container), f), access.profit || access.commission ? costedLines(container, f) : Promise.resolve(null)]);
+  return listTotalsOf(summary, costed, access);
 }
 
 /** `by` is the main dimension; `bys` the others to group by in the same pass (one query, many tables). */

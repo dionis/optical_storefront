@@ -978,8 +978,23 @@ export interface ApprovalRow {
   decided_at: string | null;
   decision_note: string | null;
   expires_at: string;
+  /** F16: the request lapsed without being used (`status === "expired"`: a pending or approved one past its `expires_at`). */
+  expired: boolean;
   sale_id: string | null;
   created_at: string;
+}
+
+/**
+ * F16 · THE definition of a live («pendiente») discount approval: `status` is still `pending` AND it has not expired. Every
+ * counter of «aprobaciones pendientes» (Estado de tienda, la franja «Ahora mismo», alertas de atención, `?status=pending`)
+ * uses it, so they cannot disagree. Pure; takes a raw row (`expires_at` a Date/ISO string) or an `ApprovalRow`.
+ * An approval with no `expires_at` never lapses. `now` is injectable for tests.
+ */
+export function isLiveApproval(row: { status: string; expires_at?: string | Date | null }, now: Date = new Date()): boolean {
+  if (row.status !== "pending") return false;
+  if (row.expires_at == null) return true;
+  const at = new Date(row.expires_at).getTime();
+  return Number.isNaN(at) ? false : at > now.getTime();
 }
 
 const toApproval = (r: Record<string, unknown>): ApprovalRow => ({
@@ -999,6 +1014,7 @@ const toApproval = (r: Record<string, unknown>): ApprovalRow => ({
   decided_at: r.decided_at ? new Date(r.decided_at as string).toISOString() : null,
   decision_note: (r.decision_note as string | null) ?? null,
   expires_at: new Date(r.expires_at as string).toISOString(),
+  expired: new Date(r.expires_at as string) < new Date() && (r.status === "pending" || r.status === "approved"),
   sale_id: (r.sale_id as string | null) ?? null,
   created_at: new Date(r.created_at as string).toISOString(),
 });
@@ -1019,7 +1035,10 @@ export async function listApprovals(
   if (filters.establishmentIds) where.establishment_id = filters.establishmentIds;
   if (filters.requestedBy) where.requested_by = filters.requestedBy;
   const rows = await pos(container).listDiscountApprovals(where as never, { take, order: { created_at: "DESC" } });
-  return rows.map((r) => toApproval(r as unknown as Record<string, unknown>));
+  // F16: «pendiente» = pending AND not expired (isLiveApproval). A lapsed request keeps `status = pending` in the table until
+  // someone touches it, so asking for the pending ones must drop it here; without a status filter it still comes back (`expired: true`).
+  const live = filters.status === "pending" ? rows.filter((r) => isLiveApproval(r as unknown as { status: string; expires_at: string | Date })) : rows;
+  return live.map((r) => toApproval(r as unknown as Record<string, unknown>));
 }
 
 export async function createApproval(

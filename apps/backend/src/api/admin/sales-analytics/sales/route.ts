@@ -2,7 +2,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { analyticsFilter } from "../../../../lib/analytics-route";
 import { posHandler } from "../../../../lib/pos-route";
 import { salesList, salesListCount, salesPageSize } from "../../../../lib/sales-analytics";
-import { attachSaleEconomics, insightAccess, orderEconomics } from "../../../../lib/sales-insights";
+import { attachSaleEconomics, insightAccess, orderEconomics, salesListTotals } from "../../../../lib/sales-insights";
 
 /**
  * GET /admin/sales-analytics/sales?…&page=&limit= — the sales behind a figure
@@ -22,6 +22,14 @@ import { attachSaleEconomics, insightAccess, orderEconomics } from "../../../../
  * them one at a time waiting to see a short one. `total` is one cheap
  * COUNT(DISTINCT order_id) over the same filter (salesListCount), the figure
  * the summary already computes, not an estimate.
+ *
+ * F16 · Each row also carries `tax` (sales tax of the sale, dollars; not redacted, it is not a cost), `discount` (already there: the
+ * discount given, same definition as `summary.current.discount`) and `contribution` (contribution margin, cascade line 7, dollars; null
+ * without profit access like `profit`). The response adds `totals` over the WHOLE filter (not the page): `{ count, gross, tax, net,
+ * discount, commission, contribution, waterfall, truncated }` — the same numbers `summary` and `insights` give for that filter, and the
+ * sum of the rows of every page to the cent. `commission` is null without commission access; `contribution` and `waterfall` without
+ * profit access. It costs every line of the filter (one insights request): so it is opt-in: pass `totals=1` (or `true`)
+ * on the first page; without it `totals: null` and the list costs what it always did. A seller's filter is already their own sales, so their totals are too.
  */
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse): Promise<void> {
   await posHandler(req, res, async () => {
@@ -34,6 +42,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     const econ = access.profit || access.commission ? await orderEconomics(req.scope, filter, rows.map((r) => r.order_id)) : new Map();
     // Both halves are an end-of-list signal on their own; asking for both keeps
     // a client out of an endless loop if ever the count and the page disagree.
-    res.json({ access, sales: attachSaleEconomics(rows, econ, access), page, limit, total, has_more: rows.length === limit && (page + 1) * limit < total });
+    const wantTotals = ["1", "true"].includes(String(q.totals ?? "").trim().toLowerCase());
+    const totals = wantTotals ? await salesListTotals(req.scope, filter, access) : null;
+    res.json({ access, sales: attachSaleEconomics(rows, econ, access), page, limit, total, has_more: rows.length === limit && (page + 1) * limit < total, totals });
   });
 }

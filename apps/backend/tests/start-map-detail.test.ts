@@ -418,3 +418,31 @@ describe("F14 · funciones puras", () => {
     expect(isAllowedForRestrictedRole("GET", "/admin/pos/start-map/other")).toBe(false);
   });
 });
+
+// ── F16 · una sola definición de aprobación pendiente ────────────────────────
+
+describe("F16 · aprobaciones: la franja, el detalle y Estado de tienda cuentan lo mismo (pendiente Y no vencida)", () => {
+  it("con una vencida y una viva en la misma tienda: pending.approvals === 1 y /detail?kind=approvals devuelve 1 fila", async () => {
+    const { map, details } = await run(owner, "est_1", baseData());
+    // est_1 holds ap1 (live), ap3 (pending but expired) and ap4 (already approved)
+    expect(map.pending.approvals).toBe(1);
+    expect(details.approvals.count).toBe(1);
+    expect(details.approvals.rows).toHaveLength(1);
+    expect((details.approvals.rows[0] as { id: string }).id).toBe("ap1");
+  });
+
+  it("listApprovals(status=pending) y la franja dan el mismo número para los mismos datos", async () => {
+    const data = baseData();
+    const { map } = await run(owner, "est_1", data);
+    const svc = { listDiscountApprovals: jest.fn(async (where: Record<string, unknown>) => data.discount_approval.filter((r) => r.establishment_id === where.establishment_id?.[0 as never] && r.status === where.status).map((r) => ({ ...r, terminal_id: null, limit_pct: null, below_minimum: false, discount_pct: 10, lines: [], reason: null, decided_by: null, decided_at: null, decision_note: null, sale_id: null }))) };
+    const { listApprovals } = await import("../src/lib/pos-data");
+    jest.useFakeTimers({ now: NOW, doNotFake: ["nextTick", "setImmediate", "clearImmediate", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "hrtime", "performance", "queueMicrotask"] });
+    try {
+      const rows = await listApprovals({ resolve: (k: string) => (k === "pos" ? svc : undefined) } as never, { status: "pending", establishmentIds: ["est_1"] });
+      expect(rows).toHaveLength(map.pending.approvals);
+      expect(rows.map((r) => r.id)).toEqual(["ap1"]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
