@@ -153,3 +153,33 @@ export function printDoc(d, { t, m, lang, brand }) {
   <h2>${esc(t("adm.sms.notes"))}</h2><ul>${notes}</ul><p class="ok">${esc(d.ok_reconciles ? t("adm.sms.recon.ok") : t("adm.sms.recon.bad", { n: d.reconciliation.differences.length }))}</p>`;
   return { html, css };
 }
+
+/**
+ * F13b · Las partes que SUMAN cada tarjeta de cifras del estado mensual (para su ventana de detalle). Salen del mismo documento
+ * del servidor que pinta el estado de resultados de abajo, así que cuadran al centavo por construcción; la ventana lo comprueba
+ * igual (`exactly`) y, si algún día no cuadrara, dice «sin desglose» en lugar de pintar una lista aproximada.
+ * Pura. `kind`: net | cogs | gross | variable | fixed | total | result | pay.
+ * @returns {{ raw: number, lines: Array<{ id: string, label: string, note?: string, amount: number }> }}
+ */
+export function cardLines(d, kind, t, m = (v) => `$${(Number(v) || 0).toFixed(2)}`) {
+  const n = (v) => Number(v) || 0;
+  const L = (id, label, amount, note) => ({ id, label, amount: n(amount), ...(note ? { note } : {}) });
+  const cogs = n(d.cogs.total.amount), variable = n(d.variable.total.amount), fixed = n(d.fixed.total.amount), net = n(d.income.net.amount);
+  switch (kind) {
+    case "net": return { raw: net, lines: [L("gross", t("adm.sms.r.gross"), d.income.gross.amount), L("tax", t("adm.sms.r.tax"), -n(d.income.sales_tax.amount))] };
+    case "cogs": return {
+      raw: cogs,
+      lines: [
+        ...d.cogs.lines.map((l) => L(l.type, t(`adm.sms.type.${l.type}`), l.amount, l.units ? t("adm.sms.units", { n: l.units, a: l.avg_cost === null ? "—" : m(l.avg_cost) }) : "")),
+        ...(d.cogs.manual_adjustment ? [L("manual", t("adm.sms.r.manualAdj"), d.cogs.manual_adjustment.amount)] : []),
+      ],
+    };
+    case "gross": return { raw: n(d.gross_profit.amount), lines: [L("net", t("adm.sms.r.net"), net), L("cogs", t("adm.sms.r.cogsTotal"), -cogs)] };
+    case "variable": return { raw: variable, lines: d.variable.lines.filter((l) => n(l.amount) !== 0).map((l) => L(l.key, variableLabel(l, t), l.amount)) };
+    case "fixed": return { raw: fixed, lines: d.fixed.groups.map((g) => L(g.category, categoryLabel(g.category, t), g.subtotal.amount)) };
+    case "total": return { raw: n(d.total_cost.amount), lines: [L("cogs", t("adm.sms.r.cogsTotal"), cogs), L("variable", t("adm.sms.r.variableTotal"), variable), L("fixed", t("adm.sms.r.fixedTotal"), fixed)] };
+    case "result": return { raw: n(d.result.amount), lines: [L("net", t("adm.sms.r.net"), net), L("cogs", t("adm.sms.r.cogsTotal"), -cogs), L("variable", t("adm.sms.r.variableTotal"), -variable), L("fixed", t("adm.sms.r.fixedTotal"), -fixed)] };
+    case "pay": return { raw: n(d.payments.total_to_pay), lines: d.payments.items.filter((r) => n(r.to_pay) > 0).map((r) => L(r.item_id, itemName(r, t), r.to_pay, r.vendor || categoryLabel(r.category, t))) };
+    default: return { raw: 0, lines: [] };
+  }
+}

@@ -28,6 +28,8 @@
 // centavo. Se abre desde las cinco tarjetas (Ingreso neto, Ganancia bruta, Margen de contribución, Resultado, Punto de
 // equilibrio), desde CADA celda de la tabla (la de una tienda abre el desglose de esa tienda; la del total, el de lo
 // que se ve) y desde «Ver el desglose de…». Qué pestaña abre cada fila lo decide `tabOfRow` (pnlBreakdownModel.js).
+// F13b (6-dic-2026): el desglose se abre en la ventana de detalle ESTÁNDAR (PnlBreakdown ya es un <DetailModal>), no en un panel propio:
+// las cinco tarjetas llevan el indicio «ver detalle» y `onOpen`, como las del Ejecutivo. Mismo desglose, mismas cifras.
 // F11 (6-dic-2026): la cascada de costos va plegada (se recuerda); «Guardar» del formulario de costo en una barra pegada abajo.
 // ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `storecosts` (Resultado por tienda) · grupo Tiendas · dueño y superadmin; cualquier rol con
@@ -305,11 +307,11 @@ export default function StoreCosts({ me, go = null }) {
   const loadingFirst = state === "loading" && !pnl;
   const windowOver = { from: `${month}-01`, to: monthEnd(month), store: storeOnly || "" };
   const kpiItems = [
-    { key: "net", label: t("adm.wf.net"), value: <Money v={w?.net} dim={stale} />, onClick: () => setBrk({ tab: "sales", store: storeOnly || null }) },
-    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w?.gross_profit} dim={stale} />, hint: w?.gross_profit_pct == null ? null : <Pct v={w.gross_profit_pct} />, onClick: () => setBrk({ tab: "gross", store: storeOnly || null }) },
-    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w?.contribution} dim={stale} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} />, onClick: () => setBrk({ tab: "margin", store: storeOnly || null }) },
-    { key: "res", label: t("adm.wf.result"), value: <Money v={w?.result} dim={stale} tone={w && Number(w.result) < 0 ? "neg" : "none"} />, tone: w && Number(w.result) < 0 ? "neg" : "accent", onClick: () => setBrk({ tab: "result", store: storeOnly || null }) },
-    { key: "be", label: t("adm.wf.breakEven"), value: <Money v={focus?.break_even} dim={stale} />, hint: t("adm.costs2.breakEvenHint"), onClick: () => setBrk({ tab: "breakeven", store: storeOnly || null }) },
+    { key: "net", label: t("adm.wf.net"), value: <Money v={w?.net} dim={stale} />, onOpen: () => setBrk({ tab: "sales", store: storeOnly || null }) },
+    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w?.gross_profit} dim={stale} />, hint: w?.gross_profit_pct == null ? null : <Pct v={w.gross_profit_pct} />, onOpen: () => setBrk({ tab: "gross", store: storeOnly || null }) },
+    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w?.contribution} dim={stale} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} />, onOpen: () => setBrk({ tab: "margin", store: storeOnly || null }) },
+    { key: "res", label: t("adm.wf.result"), value: <Money v={w?.result} dim={stale} tone={w && Number(w.result) < 0 ? "neg" : "none"} />, tone: w && Number(w.result) < 0 ? "neg" : "accent", onOpen: () => setBrk({ tab: "result", store: storeOnly || null }) },
+    { key: "be", label: t("adm.wf.breakEven"), value: <Money v={focus?.break_even} dim={stale} />, hint: t("adm.costs2.breakEvenHint"), onOpen: () => setBrk({ tab: "breakeven", store: storeOnly || null }) },
   ];
 
   return (

@@ -36,6 +36,7 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { shortDate } from "./adminOrders.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
+import { retryStores } from "./useStoreTheme.js";
 import { useRegisterExport } from "./GlobalFilterBar.jsx";
 import { exportReport } from "./ReportDoc.jsx";
 import { useSortable } from "./useSortable.js";
@@ -67,6 +68,8 @@ export default function StoreStatus({ go, tabs = [], me }) {
   const { sf, ids, many } = useShownStores(me);
   // Con varias tiendas a la vista no hay UN reporte que exportar: barra apagada (un solo useRegisterExport activo por pantalla).
   useRegisterExport(null);
+  // F13b: si la lista de tiendas FALLÓ no es «sin tienda asignada»: error con «Reintentar» (vuelve a pedir la lista).
+  if (!ids.length && sf.storesFailed) return <div className="adm-section"><ErrorState onRetry={retryStores} title={t("adm.ss.loadFailed")} /></div>;
   if (!ids.length) return <div className="adm-section"><EmptyState icon="store" title={t("adm.pos.noStores")} /></div>;
   if (!many) return <div className="adm-section ss"><StoreStatusOne id={ids[0]} go={go} tabs={tabs} me={me} solo /></div>;
   return (

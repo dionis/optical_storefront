@@ -17,6 +17,8 @@
 // Reglas del programa: useAdminQuery (nada de ceros mientras carga, dato anterior atenuado, error con «Reintentar»),
 // Money/Pct y tPlural de ui/, mismas claves en es y en (parts/finance-f4.js).
 // ─────────────────────────────────────────────────────────────────────────────
+// F13b (6-dic-2026): las cinco tarjetas (total y los cuatro tramos) se abren en la ventana de detalle estándar (detail/DetailHost.jsx, `lite`):
+// los pacientes con saldo en ese tramo; su Total = la cifra de la tarjeta al centavo (si el servidor recortó la lista, sin desglose).
 // F11b (6-dic-2026): las tres tablas de tramos son un DataTable (15 por página, teléfono con fila de 2 líneas); la sección por tienda sigue abierta.
 // ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `receivablesaging` (Antigüedad de cobros) · grupo Mi trabajo · todos los roles
@@ -33,6 +35,8 @@ import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import DataTable from "./DataTable.jsx";
 import { Badge, Chip, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, fmtDay, fmtRangeLabel, tPlural, useAdminQuery } from "./ui/index.js";
+import { BODY } from "./detail/registry.jsx";
+import { useDetail } from "./detail/DetailHost.jsx";
 import "./f4-reports.css";
 
 const BUCKETS = ["d0_30", "d31_60", "d61_90", "d90_plus"];
@@ -44,6 +48,7 @@ export default function ReceivablesAging({ me }) {
   const sf = useStoreFilter(me);
   const per = usePeriodFilter();
   const [byPeriod, setByPeriod] = useState(false);
+  const dt = useDetail({ me });
   const store = sf.isAll ? "all" : sf.establishmentId || "all";
   const q = useAdminQuery("/admin/finance/receivables-aging", {
     params: { store, from: byPeriod ? per.from : "", to: byPeriod ? per.to : "" },
@@ -96,6 +101,25 @@ export default function ReceivablesAging({ me }) {
     </>
   );
 
+  // F13b · ventana de cada tarjeta: los pacientes con saldo en el tramo (o todos, en el total). Cuadra con la cifra o no se pinta.
+  const card = (k, label, cents) => {
+    const g = k === "total" ? null : d.patients.buckets[k];
+    const list = d.patients.rows.filter((r) => (k === "total" ? r.total_cents : r.buckets[k].cents) > 0);
+    const cols = [
+      { key: "n", label: t("adm.f4.ag.col.name"), cell: (r) => <><b>{r.name || t("adm.f4.ag.noName")}</b>{r.phone ? <small className="muted"> · {r.phone}</small> : null}</> },
+      { key: "s", label: t("adm.f4.ag.col.store"), cell: (r) => r.store_ids.map(codeOf).join(", ") },
+      { key: "o", label: t("adm.f4.ag.col.oldest"), cell: (r) => tPlural(t, "adm.f4.ag.days", r.oldest_days) },
+      { key: "a", label: label, align: "r", cell: (r) => <Money v={k === "total" ? r.total_cents : r.buckets[k].cents} cents /> },
+    ];
+    const asof = `${t("adm.f4.ag.asof", { d: fmtDay(d.asof, { lang }) })}${d.period ? ` · ${fmtRangeLabel(d.period.from, d.period.to, { lang })}` : ""}`;
+    const where = sf.isAll ? t("adm.theme.allStores") : stores.find((s) => s.store_id === store)?.code || store;
+    return dt.card({
+      id: k, lite: true, icon: "clock", title: label, figure: <Money v={cents} cents />, hint: g ? tPlural(t, "adm.f4.ag.salesN", g.count) : tPlural(t, "adm.f4.ag.salesN", d.patients.count), context: `${where} · ${asof}`,
+      how: t(k === "total" ? "adm.d.how.ag.total" : "adm.d.how.ag.bucket", { b: label }),
+      Body: BODY.rows, bodyProps: { cols, rows: list, figures: list.map((r) => usd(k === "total" ? r.total_cents : r.buckets[k].cents)), raw: usd(cents), title: t("adm.f4.ag.byPatient"), emptyTitle: t("adm.f4.ag.empty"), rowKey: (r) => r.key },
+    });
+  };
+
   if (noAccess) return <EmptyState icon="lock" title={t("adm.f4.ag.noAccess")} />;
 
   return (
@@ -110,11 +134,12 @@ export default function ReceivablesAging({ me }) {
             more={false}
             label={t("adm.f4.ag.byBucket")}
             items={[
-              { key: "total", label: t("adm.f4.ag.total"), value: <Money v={d.patients.total_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.ag.salesN", d.patients.count), tone: "accent" },
-              ...BUCKETS.map((k) => ({ key: k, label: bucketLabel(k), value: <Money v={d.patients.buckets[k].cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.ag.salesN", d.patients.buckets[k].count), tone: k === "d90_plus" && d.patients.buckets[k].cents > 0 ? "neg" : "none" })),
+              { key: "total", label: t("adm.f4.ag.total"), value: <Money v={d.patients.total_cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.ag.salesN", d.patients.count), tone: "accent", ...card("total", t("adm.f4.ag.total"), d.patients.total_cents) },
+              ...BUCKETS.map((k) => ({ key: k, label: bucketLabel(k), ...card(k, bucketLabel(k), d.patients.buckets[k].cents), value: <Money v={d.patients.buckets[k].cents} cents dim={q.dim} />, hint: tPlural(t, "adm.f4.ag.salesN", d.patients.buckets[k].count), tone: k === "d90_plus" && d.patients.buckets[k].cents > 0 ? "neg" : "none" })),
             ]}
           />
           <Check d={d} t={t} lang={lang} />
+          {dt.render()}
 
           {d.patients.by_store.length > 1 && (
             <Section title={t("adm.f4.ag.byStore")} icon="store" flush collapsible defaultOpen>

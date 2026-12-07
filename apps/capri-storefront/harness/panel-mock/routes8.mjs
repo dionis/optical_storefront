@@ -49,6 +49,8 @@ const DELIV0 = [
 ];
 
 const AUDIT_ACTIONS = ["price.change", "role.change", "privileges.change", "stores.change", "user.deactivate", "user.reactivate", "sale.void", "discount.approve", "password.reset", "session.revoke", "catalog.sync", "tenant.profile"];
+// F13b: MOCK_ROWS=120 alarga la bitácora y el registro de operaciones (repite el mundo de siempre con otras horas) para medir con listas largas.
+const ROWS = Number(process.env.MOCK_ROWS || 0);
 const AUDIT0 = [
   { action: "role.change", entity: "user", entity_id: "u_3", actor: "u_1", est: null, before: { role: "supervisor" }, after: { role: "manager" }, at: iso(TODAY, 13, 5) },
   { action: "price.change", entity: "price_rule", entity_id: "rule_44", actor: "u_5", est: "est_02", before: { price: 72, discount_pct: 0 }, after: { price: 75, discount_pct: 5 }, at: iso(TODAY, 11, 40) },
@@ -64,13 +66,16 @@ const AUDIT0 = [
   { action: "price.change", entity: "price_rule", entity_id: "rule_12", actor: "u_1", est: "est_01", before: { price: 60 }, after: { price: 61 }, at: iso("2026-11-25", 10) },
 ].map((e, i) => ({ id: "ev" + i, actor_user_id: e.actor, action: e.action, entity: e.entity, entity_id: e.entity_id, establishment_id: e.est, before: e.before, after: e.after, created_at: e.at }));
 
-const OPS0 = Array.from({ length: 34 }, (_, i) => {
+if (ROWS) { const b = AUDIT0.slice(); for (let i = b.length; i < ROWS; i++) AUDIT0.push({ ...b[i % b.length], id: "ev" + i }); }
+const OPS0 = Array.from({ length: ROWS || 34 }, (_, i) => {
   const op = ["UPDATE", "INSERT", "UPDATE", "SOFT_DELETE", "UPDATE", "DELETE"][i % 6];
   const table = ["pos_sale", "cost_item", "pos_sale_payment", "customer", "price_rule", "staff_assignment"][i % 6];
   const who = [["u_1", "Ana Lugo", "owner"], ["u_2", "Daniela Ruiz", "seller"], ["u_3", "Marilin García", "manager"], [null, "system", null]][i % 4];
   const changed = op === "INSERT" ? [] : [["total", "balance"], ["amount"], ["status"], ["phone"], ["price", "discount_pct"], ["role"]][i % 6];
   return { seq: 9000 - i, at: iso(i < 8 ? TODAY : "2026-12-04", 21 - (i % 12), (i * 7) % 60), op, table, row_id: `${table}_${1000 + i}`, store_code: i % 3 ? "Op2" : "Op1", store_name: i % 3 ? "El Rancho 39" : "Fry Family Clinic", actor_id: who[0], actor_type: who[0] ? "user" : "system", actor_label: who[1], actor_email: who[0] ? `${who[1].split(" ")[0].toLowerCase()}@opticaelrancho.com` : null, role: who[2], source: ["panel", "store", "api", "system"][i % 4], route: ["/admin/pos/sales", "/admin/store-costs/items", "/admin/team/u_3/role", "/store/carts"][i % 4], method: "POST", ip: `10.0.0.${10 + (i % 9)}`, changed, summary: op === "INSERT" ? "Nuevo registro" : changed.map((c) => `${c}: 10 → 12`).join(" · ") || "—", request_id: "req_" + (4000 + i), txid: String(70000 + i) };
 });
+// F13b: MOCK_SEC_FAIL=1 deja TODOS los puntos en «por arreglar» (todos los grupos abiertos): el peor caso de altura de Seguridad.
+const SEC_X_ = () => (process.env.MOCK_SEC_FAIL ? SEC_CHECKS.map((c) => ({ ...c, ok: false })) : SEC_CHECKS);
 const SEC_CHECKS = [
   { key: "secret.jwt", ok: true }, { key: "secret.cookie", ok: true }, { key: "storage.prescription_bucket", ok: true },
   { key: "auth.login_rate_limit", ok: true }, { key: "cors.store_https_only", ok: true }, { key: "urls.backend_https", ok: true }, { key: "node_env.production", ok: true }, { key: "db.migrations_applied", ok: true, detail: "61" }, { key: "owner.explicit", ok: false, detail: "" }, { key: "security.strict_mode", ok: true },
@@ -189,7 +194,7 @@ export const hooks = [
     return null;
   },
   // ── Seguridad ──
-  (m, p) => p === "/admin/security-status" ? j({ checks: SEC_CHECKS, failing: SEC_CHECKS.filter((c) => !c.ok).length, checked_at: iso(TODAY, 21), strict_mode: true }) : null,
+  (m, p) => p === "/admin/security-status" ? j({ checks: SEC_X_(), failing: SEC_X_().filter((c) => !c.ok).length, checked_at: iso(TODAY, 21), strict_mode: true }) : null,
   // ── Consumo IA ──
   (m, p) => {
     if (p === "/admin/ai-usage/status") return j({ attention: 1 });

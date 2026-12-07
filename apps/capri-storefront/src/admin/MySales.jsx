@@ -12,6 +12,10 @@
 // F5 (6-dic-2026): migrada a src/admin/ui — PageHeader, KpiRow (hoy · semana · mes, clicables), Section, DataTable con
 // totales al pie y tarjeta móvil de 3 niveles, Badge, Skeleton/ErrorState y useAdminQuery con `fresh` (nada de cobros ni
 // de caja desde la caché, regla T20). Las cifras y las llamadas son las mismas; sin respuesta se pinta «—», nunca $0.00.
+// F13b (6-dic-2026): las tarjetas hoy · semana · mes se abren en la ventana de detalle estándar (detail/DetailHost.jsx, `lite`, cuerpo
+// SellerSalesBody): SUS ventas de ese tramo, con Total = la cifra de la tarjeta; solo lo que ya ve en esta pantalla (número, fecha,
+// cliente y total: nunca costo, margen ni datos de otra persona). El pie conserva el gesto de antes: «Ver la lista» fija el período y
+// lleva a la lista de ventas.
 // ── Mapa del módulo (FD · 6-dic-2026) ──
 // Pantalla: pestaña `mysales` (Mi panel / Mis ventas) · grupo Mi trabajo · todos; es la de inicio del vendedor
 // Lee: GET /admin/sales-analytics/me, /admin/sales-analytics/sales (rutas detectadas en el código; las de lectura pasan
@@ -27,10 +31,12 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { money, shortDate } from "./adminOrders.js";
 import DataTable from "./DataTable.jsx";
-import { Badge, ErrorState, KpiRow, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { Badge, ErrorState, KpiRow, PageHeader, Section, Skeleton, TabPanel, Tabs, useAdminQuery, useTabState } from "./ui/index.js";
 import PendingBalances from "./PendingBalances.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
-import { usePeriodFilter } from "./periodStore.js";
+import { datesOf, usePeriodFilter } from "./periodStore.js";
+import { BODY } from "./detail/registry.jsx";
+import { detailContext, useDetail } from "./detail/DetailHost.jsx";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import "./screens.css";
 import "./roles.css";
@@ -109,6 +115,11 @@ export default function MySales({ go, me, openSale }) {
   const storeParam = multi && !isAll && !isWeb ? storeId : "";
   const seller = me?.role === "seller";
   const q = useAdminQuery("/admin/sales-analytics/me", { params: { store: storeParam }, fresh: true });
+  const dt = useDetail({ me, go });
+  // F13b (C1): el vendedor en teléfono tenía 5 ventanas de alto. Sus tres bloques van en pestañas internas (Resumen · Mis ventas ·
+  // Por cobrar): solo se pinta el activo. Los demás roles no tienen esas listas y ven el resumen directo.
+  const tabItems = [{ key: "summary", label: t("adm.f13b.my.summary"), icon: "receipt" }, { key: "sales", label: t("adm.my.list"), icon: "sales" }, { key: "pending", label: t("adm.pb.title"), icon: "hand" }];
+  const inner = useTabState(tabItems, { defaultValue: "summary" });
   const d = q.data || null;
   const m = (v) => money(v, "usd", lang);
   if (q.loading) return <div className="adm-section"><Skeleton kind="kpi" count={3} /></div>;
@@ -121,7 +132,7 @@ export default function MySales({ go, me, openSale }) {
   const share = st && st.total > 0 ? Math.round((st.mine / st.total) * 100) : 0;
   const tillName = wp?.terminal ? (wp.terminal.name ? `${wp.terminal.code} · ${wp.terminal.name}` : wp.terminal.code) : null;
   // Donde se ven las ventas: el vendedor, en su propia lista; los demás, en «Ventas de tienda».
-  const seeSales = () => (seller ? document.querySelector('[data-acc="my-sales-list"]')?.scrollIntoView({ behavior: "smooth", block: "start" }) : go?.("possales"));
+  const seeSales = () => (seller ? inner.set("sales") : go?.("possales"));
 
   return (
     <div className={`adm-section pos my-dash ${q.dim ? "adm-revalidating" : ""}`.trim()} aria-busy={q.refreshing || undefined}>
@@ -155,9 +166,22 @@ export default function MySales({ go, me, openSale }) {
 
       <KpiRow more={false} dim={q.dim} label={t("adm.tab.mysales")} items={PERIODS.map((k) => {
         const p = d[k] || ZERO;
-        return { key: k, label: t(`adm.my.${k}`), value: m(p.total), hint: t("adm.my.periodSub", { n: p.count, avg: m(p.avg_ticket) }), size: k === "today" ? "lg" : "md", tone: seller && k === period ? "accent" : "none", onClick: () => { setPeriod(k); seeSales(); } };
+        const span = datesOf(k);
+        const hint = t("adm.my.periodSub", { n: p.count, avg: m(p.avg_ticket) });
+        const card = dt.card({
+          id: k, lite: true, icon: "receipt", title: `${t("adm.tab.mysales")} · ${t(`adm.my.${k}`)}`, figure: m(p.total), hint,
+          context: detailContext(t, lang, { store: wp ? `${wp.store.code} · ${wp.store.name}` : "", label: t(`adm.my.${k}`), from: span.from, to: span.to }),
+          how: t("adm.d.how.my.sales"), Body: BODY.sellerSales, bodyProps: { from: span.from, to: span.to, storeParam, sellerId: me?.id, raw: Number(p.total) || 0 },
+          full: { label: t("adm.d.my.seeList"), run: () => { setPeriod(k); seeSales(); } },
+        });
+        return { key: k, label: t(`adm.my.${k}`), value: m(p.total), hint, size: k === "today" ? "lg" : "md", tone: seller && k === period ? "accent" : "none", ...card };
       })} />
+      {dt.render()}
 
+      {seller ? (
+        <>
+          <Tabs items={tabItems} value={inner.value} onChange={inner.set} idBase="mysales" ariaLabel={t("adm.tab.mysales")} />
+          <TabPanel idBase="mysales" value="summary" current={inner.value}>
       <div className="my-grid">
         {st && (
           <div className="adm-card">
@@ -224,11 +248,79 @@ export default function MySales({ go, me, openSale }) {
         </div>
       </div>
 
-      {seller && (
-        <>
+          </TabPanel>
           {/* El período de la lista es el global (barra de filtros del panel); las tarjetas de arriba lo cambian. */}
-          <MySalesList me={me} range={range} storeParam={storeParam} openSale={openSale} />
-          <PendingBalances me={me} openSale={openSale} embedded />
+          <TabPanel idBase="mysales" value="sales" current={inner.value}><MySalesList me={me} range={range} storeParam={storeParam} openSale={openSale} /></TabPanel>
+          <TabPanel idBase="mysales" value="pending" current={inner.value}><PendingBalances me={me} openSale={openSale} embedded /></TabPanel>
+        </>
+      ) : (
+        <>
+      <div className="my-grid">
+        {st && (
+          <div className="adm-card">
+            <h3><Icon name="store" size={16} /> {t("adm.my.storeToday", { code: wp.store.code })}</h3>
+            <div className="my-store">
+              <div><small className="muted">{t("adm.my.storeTotal")}</small><b>{m(st.total)}</b><span className="muted">{t("adm.my.storeCount", { n: st.count })}</span></div>
+              <div><small className="muted">{t("adm.my.mine")}</small><b>{m(st.mine)}</b><span className="muted">{t("adm.my.share", { pct: share })}</span></div>
+            </div>
+            <div className="my-goal" aria-label={t("adm.my.share", { pct: share })}><i style={{ width: `${share}%` }} /></div>
+          </div>
+        )}
+
+        <div className="adm-card">
+          <h3><Icon name="percent" size={16} /> {t("adm.my.goalTitle")}</h3>
+          {d.commission ? <p>{t("adm.my.commission", { pct: d.commission.pct, v: m(d.commission.amount) })}</p> : <p className="muted">{t("adm.my.noCommission")}</p>}
+          {d.goal ? (
+            <>
+              <div className="my-goal"><i style={{ width: `${pct}%` }} /></div>
+              <p>{t("adm.my.goal", { done: m(d.goal.done), goal: m(d.goal.amount), left: m(d.goal.left) })}</p>
+            </>
+          ) : <p className="muted">{t("adm.my.noGoal")}</p>}
+          <p className="muted">{t("adm.my.balance", { v: m(d.balance_due ?? 0) })}</p>
+        </div>
+      </div>
+
+      <div className="my-grid">
+        <div className="adm-card">
+          <h3><Icon name="receipt" size={16} /> {t("adm.my.recent")}</h3>
+          {!(d.recent || []).length ? <div className="adm-nodata">{t("adm.my.noRecent")}</div> : (
+            <ul className="my-recent">
+              {d.recent.map((r) => (
+                <li key={r.id}>
+                  <span className="my-recent-main">
+                    {openSale ? <button type="button" className="pb-link" onClick={() => openSale(r.id)}><b>{r.number}</b></button> : <b>{r.number}</b>}
+                    <small className="muted">{shortDate(r.created_at, lang)}</small>
+                  </span>
+                  <span className="my-recent-tags">
+                    {r.status === "voided" && <span className="adm-chip bad">{t("adm.my.voided")}</span>}
+                    {r.status !== "voided" && r.balance > 0 && <span className="adm-chip neutral">{t("adm.my.toCollect", { v: m(r.balance) })}</span>}
+                    {r.status !== "voided" && r.delivered && <span className="adm-chip ok">{t("adm.my.delivered")}</span>}
+                  </span>
+                  <b className="my-recent-total">{m(r.total)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(d.recent || []).length > 0 && <button type="button" className="btn-xs" onClick={seeSales}>{t("adm.my.seeAll")} <Icon name="arrowRight" size={12} /></button>}
+        </div>
+
+        <div className="adm-card">
+          <h3><Icon name="hand" size={16} /> {t("adm.my.ready", { n: (d.ready || []).length })}</h3>
+          {!(d.ready || []).length ? <div className="adm-nodata">{t("adm.my.noneReady")}</div> : (
+            <ul className="pos-lines">
+              {d.ready.map((r) => (
+                <li key={r.id}>
+                  <Icon name="hand" size={16} />
+                  <span><b>{r.number}</b> · {t(`adm.my.stage.${r.stage}`)}{r.balance > 0 ? ` · ${t("adm.my.toCollect", { v: m(r.balance) })}` : ""}</span>
+                  {openSale ? <button type="button" className="btn-xs" onClick={() => openSale(r.id)}>{t("adm.my.open")}</button>
+                    : go && !seller && <button type="button" className="btn-xs" onClick={() => go("possales")}>{t("adm.my.open")}</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
         </>
       )}
     </div>

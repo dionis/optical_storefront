@@ -628,3 +628,13 @@ Estado de cuenta (mes): grupos de gasto plegados. Estado de cuenta de ventas: fr
 ## F11b. Menos desplazamiento (cierre)
 
 Pedidos: un solo paginador (el del servidor), filtros tras «Filtros (n)» en teléfono, sin «Avanzar a:» vacío. Estado mensual: cifras y cascada a la vista; el detalle línea por línea y los avisos van plegados (el total y «Cuadra» quedan en la cabecera). Reporte financiero: categorías plegadas con «Ver líneas». Costos por tienda: Liquidación y Comisiones plegadas con su cuenta; «Costos registrados» en tarjetas de 2 líneas en teléfono. Seguridad: dos columnas a ≥1200 px. Pacientes y Ventas: 15 filas por página en escritorio. Libro diario, Antigüedad de cobros, Cuadre, Tiendas, Rentabilidad, Tablero de ventas y Estado de tiendas: resúmenes plegados y listas de 2 líneas en teléfono. Alertas: el aviso de error al guardar ofrece «Reintentar».
+
+## F13b · Ventanas de detalle añadidas (6-dic-2026)
+- **Estado mensual:** las 8 tarjetas (Ingreso neto, Costo de lo vendido, Ganancia bruta, Gastos variables, Gastos fijos, Total del costo, Resultado, A pagar este mes) abren la ventana con las partes que suman la cifra. El documento de abajo no cambia.
+- **Caja:** Debe haber ahora, Fondo inicial, Cobrado en efectivo, Devoluciones, Entradas y Salidas manuales (los movimientos del turno; sin movimientos, «sin desglose»).
+- **Cobros pendientes / Antigüedad de saldos:** una fila por venta o por paciente; el Total es la cifra de la tarjeta.
+- **Costos por tienda:** las cinco tarjetas y las celdas de la cascada abren la misma ventana común (pestañas Ventas, Ganancia, Costos, Margen, Resultado, Punto de equilibrio).
+- **Mi panel:** Hoy, Esta semana y Este mes abren «Mis ventas» del tramo (solo las del propio vendedor: nunca costo, margen ni datos de otra persona). El vendedor ve el panel en pestañas: Resumen · Mis ventas · Cobros pendientes.
+- **Rentabilidad:** Pedidos, Venta bruta, Costo de lo vendido (desglose estricto por tipo y pedido) y Ganancia bruta; Margen de contribución sin desglose (el servidor no manda el margen por pedido).
+- **Vendedores y Referidos:** cada cifra abre una lista por persona que suma la cifra.
+- **Promociones:** no tiene tarjetas de cifras (es una lista editable).

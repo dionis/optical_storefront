@@ -40,6 +40,9 @@ import { ActionMenu, Badge, useToastRetry, useToggleQueue } from "./ui/index.js"
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { StatKpi, peopleCard } from "./detail/StatKpi.jsx";
+import { detailContext } from "./ui/index.js";
 import { usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import useDefaultCommission from "./finance/useDefaultCommission.js";
@@ -191,6 +194,7 @@ export default function Sellers({ onChanged, go, me, params = null }) {
   // La tienda del filtro global acota la lista y el ranking por `establishment_id` (la online no tiene vendedores de mostrador).
   const { storeId, isAll, isWeb } = useStoreFilter(me);
   const storeOnly = isAll || isWeb ? "" : storeId;
+  const dt = useDetail({ me, go });
   const [sellers, setSellers] = useState([]);
   const [stores, setStores] = useState([]);
   const [terminals, setTerminals] = useState([]);
@@ -269,6 +273,10 @@ export default function Sellers({ onChanged, go, me, params = null }) {
   const inStore = useMemo(() => (storeOnly ? new Set(sellers.filter((s) => s.establishment_id === storeOnly).map((s) => s.id)) : null), [sellers, storeOnly]);
   const statRows = useMemo(() => (stats?.sellers || []).filter((s) => !inStore || inStore.has(s.id)), [stats, inStore]);
   const totals = statRows.reduce((a, s) => ({ orders: a.orders + s.orders, revenue: a.revenue + s.revenue, commission: a.commission + s.commission }), { orders: 0, revenue: 0, commission: 0 });
+  // F13b: las 4 cifras de arriba abren la ventana común: una fila por vendedor; su Total es la cifra de la tarjeta (o «sin desglose»).
+  const activeRows = sellers.filter((s) => s.active && (!storeOnly || s.establishment_id === storeOnly));
+  const dCtx = detailContext(t, lang, { store: storeOnly ? [storeBy[storeOnly]?.code, storeBy[storeOnly]?.name].filter(Boolean).join(" · ") : t("adm.ex.scope.all"), label: periodLabel(t), from, to });
+  const dCard = (id, icon, title, figure, rows, pick, raw, o = {}) => peopleCard(dt, { id, icon, title, figure, rows, pick, raw, context: dCtx, how: t(`adm.d.how.sel.${id}`), t, listTitle: t("adm.d.sel.list"), emptyTitle: t("adm.sel.empty"), ...o });
   // Exportar desde la barra global: el ranking (CSV / Excel) y la pantalla entera (PDF).
   const rankCols = [[t("adm.sel.name"), "name"], [t("adm.sel.code"), "code"], [t("adm.kpi.orders"), "orders"], [t("adm.sel.sales"), "revenue"], ["%", "commission_pct"], [t("adm.sel.commissions"), "commission"]];
   const rankRows = statRows.filter((s) => s.orders > 0).sort((a, b) => b.revenue - a.revenue);
@@ -316,12 +324,22 @@ export default function Sellers({ onChanged, go, me, params = null }) {
 
       {stats && (
         <div className={`cost-kpi-row ${state === "loading" ? "adm-revalidating" : ""}`.trim()} aria-busy={state === "loading" || undefined}>
-          <button type="button" className="cost-kpi" onClick={() => setCreating(true)}><small><Icon name="sellers" size={13} />{t("adm.sel.active")}</small><b>{sellers.filter((s) => s.active && (!storeOnly || s.establishment_id === storeOnly)).length}</b>{storeOnly && <em>{t("adm.scr.sellersIn", { n: list.length })}</em>}</button>
-          <button type="button" className="cost-kpi" onClick={() => go?.("orders", { preset: "all" })}><small><Icon name="orders" size={13} />{t("adm.sel.attributed")}</small><b>{totals.orders}</b><em>{t("adm.sel.unattributed", { n: stats.unattributed?.orders ?? 0 })}</em></button>
-          <button type="button" className="cost-kpi" onClick={() => go?.("exec", { sub: "sales" })}><small><Icon name="dollar" size={13} />{t("adm.sel.sales")}</small><b>{fmtMoney(totals.revenue, "usd", lang)}</b></button>
-          <button type="button" className="cost-kpi bad" onClick={() => go?.("exec", { sub: "costs" })}><small><Icon name="percent" size={13} />{t("adm.sel.commissions")}</small><b>{fmtMoney(totals.commission, "usd", lang)}</b></button>
+          <StatKpi icon="sellers" label={t("adm.sel.active")} {...dCard("active", "sellers", t("adm.sel.active"), String(activeRows.length), activeRows, () => 1, activeRows.length, { count: "adm.d.unit.sellers", full: { label: t("adm.sel.new"), run: () => setCreating(true) } })}>
+            <b>{activeRows.length}</b>{storeOnly && <em>{t("adm.scr.sellersIn", { n: list.length })}</em>}
+          </StatKpi>
+          <StatKpi icon="orders" label={t("adm.sel.attributed")} {...dCard("orders", "orders", t("adm.sel.attributed"), String(totals.orders), statRows, (s) => s.orders, totals.orders, { count: "adm.d.unit.orders", full: { tab: "orders", params: { preset: "all" } } })}>
+            <b>{totals.orders}</b><em>{t("adm.sel.unattributed", { n: stats.unattributed?.orders ?? 0 })}</em>
+          </StatKpi>
+          <StatKpi icon="dollar" label={t("adm.sel.sales")} {...dCard("sales", "dollar", t("adm.sel.sales"), fmtMoney(totals.revenue, "usd", lang), statRows, (s) => s.revenue, totals.revenue, { money: true, full: { tab: "exec", params: { sub: "sales" } } })}>
+            <b>{fmtMoney(totals.revenue, "usd", lang)}</b>
+          </StatKpi>
+          <StatKpi icon="percent" tone="bad" label={t("adm.sel.commissions")} {...dCard("comm", "percent", t("adm.sel.commissions"), fmtMoney(totals.commission, "usd", lang), statRows, (s) => s.commission, totals.commission, { money: true, tone: "neg", full: { tab: "exec", params: { sub: "costs" } } })}>
+            <b>{fmtMoney(totals.commission, "usd", lang)}</b>
+          </StatKpi>
         </div>
       )}
+
+      {dt.render()}
 
       {creating && <div style={{ marginBottom: 16 }}><SellerForm stores={stores} terminals={terminals} busy={busy} onCancel={() => setCreating(false)} onSubmit={(body) => run(() => createSeller(body), "adm.sel.created")} /></div>}
       {editing && <div style={{ marginBottom: 16 }}><SellerForm key={`${editing.id}-${editing.active}`} initial={editing} stores={stores} terminals={terminals} busy={busy} addressConflict={addressConflict} onCancel={() => { setAddressConflict(null); setEditing(null); }} onSubmit={(body) => run(() => updateSeller(editing.id, body), "adm.sel.updated")} /></div>}

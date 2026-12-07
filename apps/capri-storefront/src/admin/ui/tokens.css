@@ -96,3 +96,9 @@
   /* Anillo de foco visible (2 px de aire + 2 px de acento). */
   --adm-ring: 0 0 0 2px var(--adm-surface), 0 0 0 4px var(--adm-accent);
 }
+
+/* F13b (C2): ventana baja de escritorio (≤ 760 px de alto, p. ej. 1280×720). Se aprieta el ESPACIADO entre secciones y dentro de tarjetas
+   (no el texto, ni los objetivos táctiles, ni se oculta nada): las pantallas largas ganan ~10 % de altura. */
+@media (min-width: 1025px) and (max-height: 760px) {
+  :root { --adm-sp-4: 12px; --adm-sp-5: 16px; --adm-sp-6: 24px; }
+}

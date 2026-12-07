@@ -129,7 +129,10 @@ function SalesStatement({ me }) {
   // Por qué el documento no es de la tienda de la píldora de arriba.
   const scopeNote = !ctx || mine ? null : isWeb ? "web" : isAll ? null : "fallback";
 
-  useEffect(() => { posContext().then(setCtx).catch(() => setCtx({ stores: [] })); }, []);
+  // F13b: si la lista de tiendas FALLÓ no es «sin tiendas»: error con «Reintentar» (vuelve a pedirla).
+  const [ctxTry, setCtxTry] = useState(0);
+  const [ctxFailed, setCtxFailed] = useState(false);
+  useEffect(() => { posContext().then((r) => { setCtx(r); setCtxFailed(false); }).catch(() => { setCtx({ stores: [] }); setCtxFailed(true); }); }, [ctxTry]);
 
   useEffect(() => {
     if (!storeId) { setState("idle"); return undefined; }
@@ -292,6 +295,7 @@ function SalesStatement({ me }) {
   useRegisterExport(canExport ? { pdf: () => setPrinting(true), xlsx: onExcel, label: `${t("adm.stmt.title")} ${data?.number || ""}`.trim() } : null);
 
   if (!ctx) return <div className="adm-section"><div className="adm-src-note loading">{t("adm.ord.loading")}</div></div>;
+  if (ctxFailed) return <div className="adm-section"><ErrorState onRetry={() => setCtxTry((n) => n + 1)} /></div>;
   if (!ctx.stores.length && !isAdmin) return <div className="adm-section"><div className="adm-empty"><Icon name="store" size={36} /><b>{t("adm.stmt.noStores")}</b></div></div>;
 
   const all = data?.store.kind === "all";

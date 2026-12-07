@@ -156,7 +156,7 @@ export default function AuditLog({ me, embedded = false }) {
         rows={rows}
         rowKey="id"
         cards
-        pageSize={25}
+        pageSize={15} pageSizes={[15, 25, 50]} dense
         loading={state === "loading"}
         skeleton
         onRowClick={(e) => setOpen(e)}

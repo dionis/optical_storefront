@@ -35,11 +35,17 @@ import { usePeriodFilter } from "./periodStore.js";
 import { ReconcileBand } from "./Reconcile.jsx";
 import DataTable from "./DataTable.jsx";
 import { useSortable } from "./useSortable.js";
-import { ErrorState, KpiRow, Money, Pct, Section, Skeleton, Waterfall, usePhone } from "./ui/index.js";
+import { ErrorState, KpiRow, Money, Pct, Section, Skeleton, Waterfall, usePhone, detailContext } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { BODY } from "./detail/registry.jsx";
+import { CostBreakdownBody } from "./CostBreakdown.jsx";
 
 const pct = (v) => (v == null || Number.isNaN(v) ? "—" : `${Math.round(v * 10) / 10}%`);
 const capriUrl = (sku) => `https://caprioptics.com/product/${String(sku || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}/`;
 const slug = (name) => String(name || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+
+/** Cuerpo de la ventana «Costo de lo vendido»: el desglose de siempre (estricto: si no cuadra con la tarjeta, sin desglose). */
+function CogsBody({ ex, ...p }) { return <CostBreakdownBody {...p} strict />; }
 
 /** Etiqueta legible de una regla: la del servidor o, si falta, el catálogo. */
 function ruleLabel(rule, catalog, t) {
@@ -407,6 +413,7 @@ export function OrderCostSheet({ orderId, onClose, onChanged, go }) {
  */
 export function Profitability({ sellers, focusOrder, go }) {
   const { t, lang } = useLang();
+  const dt = useDetail({ go });
   // F4: el período y la tienda son los de la barra global (antes había chips 30d/90d/año/todo propios que
   // contradecían a la barra). Solo el vendedor se elige aquí.
   const sf = useStoreFilter();
@@ -458,12 +465,32 @@ export function Profitability({ sellers, focusOrder, go }) {
   const renderCascadeCell = useCallback((row, col, text) => (row.key === "cogs"
     ? <CostBreakdown from={pFrom} to={pTo} store={store} seller={seller} expected={col.w.cogs} title={`${t("adm.cb.title")} · ${pFrom} → ${pTo}`}>{text}</CostBreakdown>
     : text), [pFrom, pTo, store, seller, t]);
+  // F13b: las 5 cifras de la cascada abren la ventana común. Pedidos/venta bruta/ganancia bruta/margen: una fila por pedido de la
+  // lista (el Total es la suma de esas filas; si la lista viene truncada o no cuadra, «sin desglose»). Costo de lo vendido: el
+  // desglose por tipo y por pedido de siempre (CostBreakdownBody, estricto).
+  const dCtx = detailContext(t, lang, { store: sf.isAll || !sf.store ? t("adm.ex.scope.all") : [sf.store.code, sf.store.name].filter(Boolean).join(" · "), label: t("adm.costs2.month"), from: pFrom, to: pTo });
+  const dOrders = data?.orders || [];
+  const dCols = (head, pick) => [
+    { key: "o", label: t("adm.col.order"), cell: (o) => <b>#{o.display_id}</b> },
+    { key: "d", label: t("adm.col.date"), cell: (o) => shortDate(o.created_at, lang) },
+    { key: "c", label: t("adm.ord.colCustomer"), cell: (o) => o.customer_name || "—" },
+    { key: "v", label: head, align: "r", cell: (o) => <Money v={pick(o)} /> },
+  ];
+  const dRows = (id, label, figure, pick, raw, extra = {}) => dt.card({
+    id, lite: true, icon: "costs", title: label, figure, context: dCtx, how: t(`adm.d.how.rent.${id}`),
+    full: extra.full, Body: BODY.rows,
+    bodyProps: { cols: dCols(label, pick), rows: dOrders, figures: dOrders.map(pick), raw, count: extra.count, title: t("adm.d.rent.list"), emptyTitle: t("adm.cost.noOrders"), rowKey: (o) => o.id },
+  });
+  const dCogs = dt.card({
+    id: "cogs", lite: true, icon: "costs", title: t("adm.wf.cogs"), figure: fmtMoney(w ? w.cogs : tot.cost, cur, lang), context: dCtx, how: t("adm.d.how.rent.cogs"),
+    Body: CogsBody, bodyProps: { from: pFrom, to: pTo, store, seller, expected: w ? w.cogs : null },
+  });
   const kpiItems = data ? [
-    { key: "orders", label: t("adm.kpi.orders"), value: <span className="ux-num">{tot.orders ?? 0}</span>, onClick: () => go?.("orders", { preset: "all" }) },
-    { key: "gross", label: t("adm.wf.gross"), value: <Money v={w ? w.gross : tot.gross ?? tot.revenue} dim={refreshing} />, hint: w ? `${t("adm.wf.net")}: ${fmtMoney(w.net, cur, lang)}` : null, onClick: () => go?.("exec", { sub: "sales" }) },
-    { key: "cogs", label: t("adm.wf.cogs"), value: <CostBreakdown from={pFrom} to={pTo} store={store} seller={seller} expected={w ? w.cogs : null}><Money v={w ? w.cogs : tot.cost} dim={refreshing} /></CostBreakdown> },
-    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w ? w.gross_profit : tot.profit ?? tot.margin} dim={refreshing} />, hint: <Pct v={w ? w.gross_profit_pct : tot.profit_pct_net} />, onClick: () => go?.("exec", { sub: "costs" }) },
-    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w ? w.contribution : null} dim={refreshing} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} /> },
+    { key: "orders", label: t("adm.kpi.orders"), value: <span className="ux-num">{tot.orders ?? 0}</span>, ...dRows("orders", t("adm.kpi.orders"), String(tot.orders ?? 0), () => 1, tot.orders ?? 0, { count: "adm.d.unit.orders", full: { tab: "orders", params: { preset: "all" } } }) },
+    { key: "gross", label: t("adm.wf.gross"), value: <Money v={w ? w.gross : tot.gross ?? tot.revenue} dim={refreshing} />, hint: w ? `${t("adm.wf.net")}: ${fmtMoney(w.net, cur, lang)}` : null, ...dRows("gross", t("adm.wf.gross"), fmtMoney(w ? w.gross : tot.gross ?? tot.revenue, cur, lang), (o) => figs(o).gross, w ? w.gross : tot.gross ?? tot.revenue, { full: { tab: "exec", params: { sub: "sales" } } }) },
+    { key: "cogs", label: t("adm.wf.cogs"), value: <Money v={w ? w.cogs : tot.cost} dim={refreshing} />, ...dCogs },
+    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w ? w.gross_profit : tot.profit ?? tot.margin} dim={refreshing} />, hint: <Pct v={w ? w.gross_profit_pct : tot.profit_pct_net} />, ...dRows("gp", t("adm.wf.grossProfit"), fmtMoney(w ? w.gross_profit : tot.profit ?? tot.margin, cur, lang), (o) => figs(o).profit, w ? w.gross_profit : tot.profit ?? tot.margin, { full: { tab: "exec", params: { sub: "costs" } } }) },
+    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w ? w.contribution : null} dim={refreshing} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} />, ...(w ? dRows("ct", t("adm.wf.contribution"), fmtMoney(w.contribution, cur, lang), (o) => o.waterfall?.contribution, w.contribution) : {}) },
     { key: "target", label: t("adm.f4.rent.target"), value: tot.profit_target_pct == null ? "—" : <><Pct v={tot.profit_target_pct} /> · <Money v={tot.profit_target_amount} /></>, hint: tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : `${t("adm.cost.gap", { v: fmtMoney(tot.profit_gap, cur, lang) })} · ${t("adm.f4.rent.ownerNote", { v: fmtMoney(tot.profit ?? tot.margin, cur, lang) })}`, tone: tot.profit_target_pct == null ? "none" : tot.profit_gap >= 0 ? "pos" : "neg", onClick: () => go?.("costs", { sub: "allocation" }) },
     { key: "incomplete", label: t("adm.cost.incomplete"), value: <span className="ux-num">{undefinedOrders}</span>, hint: t("adm.cost.incompleteHint"), tone: undefinedOrders ? "warn" : "none", onClick: () => go?.("costs", { sub: "rules" }) },
   ] : [];
@@ -484,6 +511,7 @@ export function Profitability({ sellers, focusOrder, go }) {
 
   return (
     <>
+      {dt.render()}
       <div className="adm-head-row compact">
         <div className="adm-orders-tools">
           <span className="adm-chip neutral" title={t("adm.ux.period")}><Icon name="calendar" size={12} /> {t("adm.f4.rent.period", { from: pFrom, to: pTo })}</span>

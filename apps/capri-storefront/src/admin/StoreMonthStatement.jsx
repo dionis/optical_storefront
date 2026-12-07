@@ -47,11 +47,13 @@ import CostBreakdown from "./CostBreakdown.jsx";
 import AddLateTicketButton from "./AddLateTicketButton.jsx";
 import LateEntriesSection from "./LateEntriesSection.jsx";
 import HelpTip from "./HelpTip.jsx";
-import { Badge } from "./ui/index.js";
+import { Badge, ErrorState } from "./ui/index.js";
 import { useLazySalePanel } from "./ui/useLazySalePanel.jsx";
 import { fmtPct, tPlural } from "./ui/format.js";
 import { TENANT } from "../config/tenant.js";
-import { acc, categoryLabel, csvOf, dayText, itemName, monthLabel, originalText, pctText, periodText, printDoc, resultRows, scopeName, shortDay } from "./storeMonthStatementModel.js";
+import { acc, cardLines, categoryLabel, csvOf, dayText, itemName, monthLabel, originalText, pctText, periodText, printDoc, resultRows, scopeName, shortDay } from "./storeMonthStatementModel.js";
+import { BODY } from "./detail/registry.jsx";
+import { detailContext, useDetail } from "./detail/DetailHost.jsx";
 import { defaultColorForStore } from "./useStoreTheme.js";
 import StoreAccounts from "./StoreAccounts.jsx";
 import { ReconcileBand } from "./Reconcile.jsx";
@@ -82,15 +84,13 @@ function Delta({ x, t, m, bad = false, pctOnly = false, word }) {
   );
 }
 
-function Card({ label, value, sub, delta, tone = "", strong = false, testid }) {
-  return (
-    <div className={`sms-card ${tone} ${strong ? "strong" : ""}`} data-testid={testid}>
-      <small>{label}</small>
-      <b className="num">{value}</b>
-      {sub && <span className="sms-card-sub">{sub}</span>}
-      {delta}
-    </div>
-  );
+/** Una tarjeta de cifra del estado. Con `onOpen` (F13b) es un botón que abre su ventana de detalle (mismo indicio «ver detalle» que el resto del panel). */
+function Card({ label, value, sub, delta, tone = "", strong = false, testid, onOpen }) {
+  const cls = `sms-card ${tone} ${strong ? "strong" : ""}`;
+  const inner = (<><small>{label}</small><b className="num">{value}</b>{sub && <span className="sms-card-sub">{sub}</span>}{delta}</>);
+  return onOpen
+    ? <button type="button" className={`${cls} ux-openable`} data-testid={testid} data-open-key="1" aria-haspopup="dialog" onClick={onOpen}>{inner}<span className="ux-open-hint" aria-hidden="true"><Icon name="arrowUpRight" size={12} /></span></button>
+    : <div className={cls} data-testid={testid}>{inner}</div>;
 }
 
 function Skeleton() {
@@ -120,9 +120,13 @@ export default function StoreMonthStatement({ me, go }) {
   const { t, lang } = useLang();
   const m = useCallback((v) => money(Number(v) || 0, "usd", lang), [lang]);
   const [ctx, setCtx] = useState(null);
-  useEffect(() => { posContext().then(setCtx).catch(() => setCtx({ stores: [] })); }, []);
+  // F13b: si la lista de tiendas FALLÓ no es «ninguna tienda»: error con «Reintentar» (vuelve a pedirla).
+  const [ctxTry, setCtxTry] = useState(0);
+  const [ctxFailed, setCtxFailed] = useState(false);
+  useEffect(() => { posContext().then((r) => { setCtx(r); setCtxFailed(false); }).catch(() => { setCtx({ stores: [] }); setCtxFailed(true); }); }, [ctxTry]);
   const who = me || (ctx ? { is_admin: ctx.is_admin, role: ctx.role } : undefined);
   const salePanel = useLazySalePanel({ me: who, ctx });
+  const dt = useDetail({ me: who, go });
   const sf = useStoreFilter(who);
   const per = usePeriodFilter();
   const stores = useMemo(() => (ctx?.stores || []).filter((s) => s.id).map((s) => ({ ...s, color: s.color || defaultColorForStore(s.name) })), [ctx]);
@@ -287,7 +291,8 @@ export default function StoreMonthStatement({ me, go }) {
         <StoreAccounts store={store} from={span.from} to={span.to} stores={stores} t={t} m={m} lang={lang} onExport={setAccExport} />
       )}
 
-      {ctx && !stores.length && <p className="sms-empty" role="status">{t("adm.sms.noStores")}</p>}
+      {ctx && ctxFailed && <ErrorState onRetry={() => setCtxTry((n) => n + 1)} />}
+      {ctx && !ctxFailed && !stores.length && <p className="sms-empty" role="status">{t("adm.sms.noStores")}</p>}
       {tab !== "accounts" && loading && stores.length > 0 && <Skeleton />}
       {tab !== "accounts" && failed && (
         <div className="sms-fail" role="alert">
@@ -311,14 +316,28 @@ export default function StoreMonthStatement({ me, go }) {
 
           {tab === "state" && (<>
           <div className="sms-cards" data-testid="sms-cards">
-            <Card testid="card-net" label={t("adm.sms.card.net")} value={m(data.income.net.amount)} sub={tPlural(t, "adm.sms.card.sales", data.income.sales_count.value)} delta={<Delta word={prevWord} x={data.income.net} t={t} m={m} />} />
-            <Card testid="card-cogs" label={t("adm.sms.card.cogs")} value={m(data.cogs.total.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.cogs.total.pct) })} delta={<Delta word={prevWord} x={data.cogs.total} t={t} m={m} bad />} />
-            <Card testid="card-gross" label={t("adm.sms.card.gross")} value={acc(data.gross_profit.amount, m)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.gross_profit.pct) })} delta={<Delta word={prevWord} x={data.gross_profit} t={t} m={m} />} />
-            <Card testid="card-variable" label={t("adm.sms.card.variable")} value={m(data.variable.total.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.variable.total.pct) })} delta={<Delta word={prevWord} x={data.variable.total} t={t} m={m} bad />} />
-            <Card testid="card-fixed" label={t("adm.sms.card.fixed")} value={m(data.fixed.total.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.fixed.total.pct) })} delta={<Delta word={prevWord} x={data.fixed.total} t={t} m={m} bad />} />
-            <Card testid="card-total" strong tone="accent" label={t("adm.sms.card.total")} value={m(data.total_cost.amount)} sub={t("adm.sms.card.ofIncome", { p: pctText(data.total_cost.pct) })} delta={<Delta word={prevWord} x={data.total_cost} t={t} m={m} bad />} />
-            <Card testid="card-result" strong tone={data.result.amount < 0 ? "loss" : data.result.amount > 0 ? "profit" : ""} label={t("adm.sms.card.result")} value={acc(data.result.amount, m)} sub={`${data.result.amount < 0 ? t("adm.sms.card.loss") : t("adm.sms.card.profit")} · ${t("adm.sms.card.ofIncome", { p: pctText(data.result.pct) })}`} delta={<Delta word={prevWord} x={data.result} t={t} m={m} />} />
-            <Card testid="card-pay" label={t("adm.sms.card.pay")} value={m(data.payments.total_to_pay)} sub={tPlural(t, "adm.sms.card.payHint", data.payments.items.filter((r) => r.to_pay > 0).length, { a: m(data.payments.accrued_items) })} />
+            {(() => {
+              // F13b: cada tarjeta abre su ventana (lite: los datos son los del propio documento). Sus partes suman la cifra al centavo.
+              const ctxText = detailContext(t, lang, { store: scopeName(data, t), label: periodText(data, lang), from: `${span.from}-01`, to: monthEnd(span.to) });
+              const of = (x) => t("adm.sms.card.ofIncome", { p: pctText(x.pct) });
+              const d = (x, bad) => <Delta word={prevWord} x={x} t={t} m={m} bad={bad} />;
+              const resSub = `${data.result.amount < 0 ? t("adm.sms.card.loss") : t("adm.sms.card.profit")} · ${of(data.result)}`;
+              const defs = [
+                { kind: "net", label: t("adm.sms.card.net"), value: m(data.income.net.amount), sub: tPlural(t, "adm.sms.card.sales", data.income.sales_count.value), delta: d(data.income.net) },
+                { kind: "cogs", label: t("adm.sms.card.cogs"), value: m(data.cogs.total.amount), sub: of(data.cogs.total), delta: d(data.cogs.total, true) },
+                { kind: "gross", label: t("adm.sms.card.gross"), value: acc(data.gross_profit.amount, m), sub: of(data.gross_profit), delta: d(data.gross_profit) },
+                { kind: "variable", label: t("adm.sms.card.variable"), value: m(data.variable.total.amount), sub: of(data.variable.total), delta: d(data.variable.total, true) },
+                { kind: "fixed", label: t("adm.sms.card.fixed"), value: m(data.fixed.total.amount), sub: of(data.fixed.total), delta: d(data.fixed.total, true) },
+                { kind: "total", label: t("adm.sms.card.total"), value: m(data.total_cost.amount), sub: of(data.total_cost), delta: d(data.total_cost, true), strong: true, tone: "accent" },
+                { kind: "result", label: t("adm.sms.card.result"), value: acc(data.result.amount, m), sub: resSub, delta: d(data.result), strong: true, tone: data.result.amount < 0 ? "loss" : data.result.amount > 0 ? "profit" : "" },
+                { kind: "pay", label: t("adm.sms.card.pay"), value: m(data.payments.total_to_pay), sub: tPlural(t, "adm.sms.card.payHint", data.payments.items.filter((r) => r.to_pay > 0).length, { a: m(data.payments.accrued_items) }) },
+              ];
+              return defs.map(({ kind, ...c }) => {
+                const cl = cardLines(data, kind, t, m);
+                const open = dt.card({ id: kind, lite: true, title: c.label, figure: c.value, hint: c.sub, delta: c.delta, context: ctxText, how: t(`adm.d.how.sms.${kind}`), icon: "receipt", Body: BODY.lines, bodyProps: { lines: cl.lines, raw: cl.raw, title: t("adm.sms.b1.title"), emptyTitle: t("adm.sms.pay.none") } });
+                return <Card key={kind} testid={`card-${kind}`} {...c} {...open} />;
+              });
+            })()}
           </div>
 
           <details className="sms-how">
@@ -437,6 +456,7 @@ export default function StoreMonthStatement({ me, go }) {
       )}
       </div>
       {salePanel.panel}
+      {dt.render()}
     </div>
   );
 }

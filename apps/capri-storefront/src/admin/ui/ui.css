@@ -292,7 +292,7 @@ button.ux-chip:focus-visible { outline: none; box-shadow: var(--adm-ring); }
   /* Columnas de meta de más: tras «+n» (solo filas que no abren un panel al tocarlas). */
   .adm-shell .dt .dt-table.dt-cards tbody tr:not(.dt-empty-row):not(.dt-open) > td[data-extra="1"] { display: none; }
   .adm-shell .dt .dt-table.dt-cards tbody tr:not(.dt-empty-row) > td.dt-more { display: block; order: 60; flex: 0 0 auto; margin-left: auto; }
-  .adm-shell .dt .dt-table.dt-cards .dt-more-btn { min-height: 40px; min-width: 44px; margin: -14px 0; padding: 0 var(--adm-sp-2); border: 0; background: transparent; color: var(--adm-accent); font: var(--adm-fw-bold) var(--adm-fs-xs)/1 var(--adm-font); cursor: pointer; }
+  .adm-shell .dt .dt-table.dt-cards .dt-more-btn { min-height: 40px; min-width: 44px; margin: -14px 0; padding: 0 var(--adm-sp-2); border: 0; background: transparent; color: var(--adm-accent-ink, var(--adm-accent)); font: var(--adm-fw-bold) var(--adm-fs-xs)/1 var(--adm-font); cursor: pointer; }
   .adm-shell .dt .dt-table.dt-cards .dt-more-btn:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }
   /* Totales al pie: una línea (no una tarjeta de N líneas). */
   .adm-shell .dt .dt-table.dt-cards tfoot tr { display: flex; flex-wrap: wrap; gap: 0 var(--adm-sp-4); padding: var(--adm-sp-2) var(--adm-sp-3); }

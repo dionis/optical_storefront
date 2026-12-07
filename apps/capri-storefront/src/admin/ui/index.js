@@ -26,7 +26,7 @@ export { default as Section } from "./Section.jsx";
 export { default as KpiCard } from "./KpiCard.jsx";
 export { default as KpiRow } from "./KpiRow.jsx";
 export { default as SectionCard, SectionCards } from "./SectionCard.jsx";
-export { default as DetailModal, DetailBlock, DetailHow, DetailNoExact, DetailTable, exactly } from "./DetailModal.jsx";
+export { default as DetailModal, DetailBlock, DetailHow, DetailNoExact, DetailTable, detailContext, exactly } from "./DetailModal.jsx";
 export { default as Badge } from "./Badge.jsx";
 export { default as Chip } from "./Chip.jsx";
 export { default as EmptyState } from "./EmptyState.jsx";

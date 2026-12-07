@@ -29,6 +29,9 @@
 .f8-checks-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; font-size: var(--adm-fs-sm); }
 .f8-checks-main small { font-size: var(--adm-fs-xs); }
 .f8-hint { color: var(--adm-muted); line-height: var(--adm-lh-base); }
+/* F13b: «Cómo arreglarlo» plegado por punto (nativo, con teclado): la lista de Seguridad cabe en menos de 1,6 ventanas con todos los grupos abiertos. */
+.f8-fix summary { cursor: pointer; font-size: var(--adm-fs-xs); color: var(--adm-accent-ink); width: fit-content; }
+.f8-fix[open] summary { margin-bottom: 2px; }
 .f8-checks li.fail .f8-hint { color: var(--adm-neg); }
 .f8-checks li > .ux-btn { flex: none; }
 

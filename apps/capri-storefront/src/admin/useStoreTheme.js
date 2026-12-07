@@ -51,8 +51,9 @@ const fetchStoresCached = () => adminGet("/admin/establishments", { ttl: 300_000
  * la vez) y, si la caché de lecturas ya la tiene, se siembra sin esperar nada.
  */
 const STORES_URL = "/admin/establishments";
-let snapshot = { stores: [], assigned: null, loaded: false, forUser: null };
+let snapshot = { stores: [], assigned: null, loaded: false, forUser: null, failed: false };
 let loading = null;
+let lastLoad = { isAdmin: true, userId: null };
 const listeners = new Set();
 const emit = () => { for (const fn of listeners) fn(); };
 const subscribeStores = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -73,6 +74,7 @@ function seedFromCache() {
  * vuelven a pedir. Así no hace falta que el cierre de sesión sepa de esto.
  */
 function loadStores(isAdmin, userId = null) {
+  lastLoad = { isAdmin, userId };
   // Solo se tira lo cargado cuando ya era de OTRA persona conocida: `forUser`
   // nulo es lo sembrado desde la caché al cargar el módulo, que todavía no
   // tiene dueño y no hay que descartar — era justo lo que evitaba el parpadeo.
@@ -84,18 +86,19 @@ function loadStores(isAdmin, userId = null) {
   loading = (async () => {
     let stores = [];
     let assigned = null;
+    let failed = false;
     if (isAdmin) {
       // Dueño/superadmin leen las tiendas con su color (/admin/establishments).
-      try { stores = ((await fetchStoresCached())?.establishments || []).filter((x) => x.is_active !== false); } catch { /* sin tema */ }
+      try { stores = ((await fetchStoresCached())?.establishments || []).filter((x) => x.is_active !== false); } catch { failed = true; /* sin tema */ }
     } else {
       // Los demás roles solo llegan a /admin/pos/context (sus tiendas y su caja).
       try {
         const c = await posContext();
         stores = c?.stores || [];
         assigned = c?.assigned?.establishment_id ?? null;
-      } catch { /* sin tema */ }
+      } catch { failed = true; /* sin tema */ }
     }
-    snapshot = { stores, assigned, loaded: true, forUser: userId };
+    snapshot = { stores, assigned, loaded: true, forUser: userId, failed: failed && !stores.length };
     loading = null;
     emit();
   })();
@@ -106,6 +109,14 @@ function loadStores(isAdmin, userId = null) {
 // exige que la instantánea no cambie a mitad de un render, y sembrarla después
 // la habría cambiado sin avisar a los suscritos.
 seedFromCache();
+
+/** F13b: «Reintentar» de las pantallas cuando la lista de tiendas no cargó (`failed`): la vuelve a pedir, saltando la caché. */
+export function retryStores() {
+  if (loading) return;
+  snapshot = { ...snapshot, loaded: false, failed: false };
+  emit();
+  loadStores(lastLoad.isAdmin, lastLoad.userId);
+}
 
 /** Grises y negro: nadie está en una tienda concreta. */
 export const NEUTRAL_THEME = { chrome: "#111827", accent: "#374151", bg: "#F3F4F6" };
@@ -326,6 +337,6 @@ export function useStoreTheme(me, { tab } = {}) {
     // Política: el administrador solo "viste" la tienda donde opera (OPERATIONAL_TABS).
     const operational = tab == null ? true : OPERATIONAL_TABS.has(tab);
     const theme = isAdmin && !operational ? neutral : storeTheme;
-    return { theme, storeTheme, store, stores, multi: !isAdmin && !store && stores.length > 1, operational };
+    return { theme, storeTheme, store, stores, multi: !isAdmin && !store && stores.length > 1, operational, failed: Boolean(data.failed) };
   }, [data, hint, picks, isAdmin, tab]);
 }

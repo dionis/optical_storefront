@@ -43,10 +43,12 @@ import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
 import PayoutAccountFields, { cleanPayoutPayload, hydratePayoutAccount } from "./PayoutAccountFields.jsx";
 import ReferralDetailPanel from "./ReferralDetailPanel.jsx";
 import { Card } from "./ui.jsx";
-import { ActionMenu, Badge, ErrorState, useToastRetry, useToggleQueue } from "./ui/index.js";
+import { ActionMenu, Badge, ErrorState, detailContext, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { usePeriodFilter } from "./periodStore.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { StatKpi, peopleCard } from "./detail/StatKpi.jsx";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import "./screens.css";
 import "./referrals.css";
@@ -417,6 +419,7 @@ export default function Referrals({ onChanged, go }) {
   const { toast, confirm } = useFeedback();
   const demo = isDemoLogin();
   const { from, to, label: periodLabel } = usePeriodFilter();
+  const dt = useDetail({ go });
   const [promoters, setPromoters] = useState([]);
   const [stats, setStats] = useState(null);
   const [caps, setCaps] = useState({ can_payout: false, can_view_payout_secret: false });
@@ -519,6 +522,11 @@ export default function Referrals({ onChanged, go }) {
   ];
   const rankRows = useMemo(() => (stats?.promoters || []).slice().sort((a, b) => b.revenue - a.revenue || b.visits - a.visits), [stats]);
 
+  // F13b: las 6 cifras de arriba abren la ventana común: una fila por promotor; su Total es la cifra de la tarjeta (o «sin desglose»).
+  const dRows = stats?.promoters || [];
+  const dCtx = detailContext(t, lang, { store: t("adm.ref.onlineOnly"), label: periodLabel(t), from, to });
+  const dCard = (id, icon, title, figure, rows, pick, raw, o = {}) => peopleCard(dt, { id, icon, title, figure, rows, pick, raw, context: dCtx, how: t(`adm.d.how.ref.${id}`), t, listTitle: t("adm.d.ref.list"), emptyTitle: t("adm.ref.empty"), ...o });
+  const activeRows = promoters.filter((p) => p.active);
   useRegisterExport(stats ? menuHandlers({
     targetRef: rootRef,
     title: t("adm.tab.referrals"),
@@ -540,17 +548,18 @@ export default function Referrals({ onChanged, go }) {
         </div>
       </div>
 
+      {dt.render()}
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
       {state === "error" && <ErrorState title={t("adm.err.ref.loadFailed")} onRetry={load} />}
 
       {stats && (
         <div className="cost-kpi-row">
-          <div className="cost-kpi"><small><Icon name="megaphone" size={13} />{t("adm.ref.kpiActive")}</small><b>{stats.totals.active}</b><em>{t("adm.ref.onlineOnly")}</em></div>
-          <div className="cost-kpi"><small><Icon name="eye" size={13} />{t("adm.ref.kpiVisits")}</small><b>{stats.totals.visits}</b><em>{t("adm.ref.uniqueN", { n: stats.totals.unique_visitors })}</em></div>
-          <div className="cost-kpi"><small><Icon name="orders" size={13} />{t("adm.ref.kpiOrders")}</small><b>{stats.totals.orders}</b><em>{t("adm.ref.kpiConvVal", { pct: stats.totals.conversion_rate })}</em></div>
-          <div className="cost-kpi"><small><Icon name="dollar" size={13} />{t("adm.sel.sales")}</small><b>{fmtMoney(stats.totals.revenue, "usd", lang)}</b></div>
-          <div className="cost-kpi good"><small><Icon name="percent" size={13} />{t("adm.ref.kpiEarned")}</small><b>{fmtMoney(stats.totals.commission, "usd", lang)}</b></div>
-          <div className="cost-kpi warn"><small><Icon name="wallet" size={13} />{t("adm.ref.pendingAll")}</small><b>{fmtMoney(stats.totals.commission_pending, "usd", lang)}</b></div>
+          <StatKpi icon="megaphone" label={t("adm.ref.kpiActive")} {...dCard("active", "megaphone", t("adm.ref.kpiActive"), String(stats.totals.active), activeRows, () => 1, stats.totals.active, { count: "adm.d.unit.promoters" })}><b>{stats.totals.active}</b><em>{t("adm.ref.onlineOnly")}</em></StatKpi>
+          <StatKpi icon="eye" label={t("adm.ref.kpiVisits")} {...dCard("visits", "eye", t("adm.ref.kpiVisits"), String(stats.totals.visits), dRows, (r) => r.visits, stats.totals.visits, { count: "adm.d.unit.visits" })}><b>{stats.totals.visits}</b><em>{t("adm.ref.uniqueN", { n: stats.totals.unique_visitors })}</em></StatKpi>
+          <StatKpi icon="orders" label={t("adm.ref.kpiOrders")} {...dCard("orders", "orders", t("adm.ref.kpiOrders"), String(stats.totals.orders), dRows, (r) => r.orders, stats.totals.orders, { count: "adm.d.unit.orders" })}><b>{stats.totals.orders}</b><em>{t("adm.ref.kpiConvVal", { pct: stats.totals.conversion_rate })}</em></StatKpi>
+          <StatKpi icon="dollar" label={t("adm.sel.sales")} {...dCard("revenue", "dollar", t("adm.sel.sales"), fmtMoney(stats.totals.revenue, "usd", lang), dRows, (r) => r.revenue, stats.totals.revenue, { money: true })}><b>{fmtMoney(stats.totals.revenue, "usd", lang)}</b></StatKpi>
+          <StatKpi icon="percent" tone="good" label={t("adm.ref.kpiEarned")} {...dCard("earned", "percent", t("adm.ref.kpiEarned"), fmtMoney(stats.totals.commission, "usd", lang), dRows, (r) => r.commission, stats.totals.commission, { money: true, tone: "pos" })}><b>{fmtMoney(stats.totals.commission, "usd", lang)}</b></StatKpi>
+          <StatKpi icon="wallet" tone="warn" label={t("adm.ref.pendingAll")} {...dCard("pending", "wallet", t("adm.ref.pendingAll"), fmtMoney(stats.totals.commission_pending, "usd", lang), dRows, (r) => r.commission_pending, stats.totals.commission_pending, { money: true, tone: "warn" })}><b>{fmtMoney(stats.totals.commission_pending, "usd", lang)}</b></StatKpi>
         </div>
       )}
 

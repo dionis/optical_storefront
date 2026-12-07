@@ -201,7 +201,7 @@ export default function Security() {
                       <span className="f8-checks-main">
                         <b>{label(c.key)}</b>
                         {c.detail ? <small className="muted"> · {c.key === "web.last_order" && c.detail === "0" ? t("adm.sec.web.noOrders") : c.detail}</small> : null}
-                        {!c.ok && hint(c.key) ? <small className="f8-hint">{hint(c.key)}</small> : null}
+                        {!c.ok && hint(c.key) ? <details className="f8-fix"><summary>{t("adm.sec.fixHow")}</summary><small className="f8-hint">{hint(c.key)}</small></details> : null}
                       </span>
                     </li>
                   ))}

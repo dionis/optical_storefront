@@ -32,7 +32,7 @@ const SEARCH_FROM = 7;
 
 /** Lo que una pantalla necesita para filtrar por la tienda activa del panel. */
 export function useStoreFilter(me) {
-  const { store, stores } = useStoreTheme(me);
+  const { store, stores, failed: storesFailed } = useStoreTheme(me);
   const isAdmin = !me || me.is_admin !== false;
   const storeId = store ? store.id : ALL_STORES;
   const setStoreId = useCallback((id) => setActiveStore(!id || id === ALL_STORES ? null : id), []);
@@ -54,7 +54,7 @@ export function useStoreFilter(me) {
   // web sin tienda propia). Para las pantallas de precios y costos, que son
   // por establecimiento.
   const establishmentId = storeId === ALL_STORES ? "" : isWeb ? online?.id || "" : storeId;
-  return { storeId, store, stores, options, setStoreId, param, isAdmin, isAll: storeId === ALL_STORES, isWeb, online, establishmentId };
+  return { storesFailed, storeId, store, stores, options, setStoreId, param, isAdmin, isAll: storeId === ALL_STORES, isWeb, online, establishmentId };
 }
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

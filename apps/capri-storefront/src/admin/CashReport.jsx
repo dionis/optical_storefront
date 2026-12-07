@@ -24,6 +24,7 @@ import "./cash-report.css";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
+import { ErrorState } from "./ui/index.js";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
 import { useMovementPanel } from "./CashMovementPanel.jsx";
 import "./cash.css";
@@ -82,6 +83,7 @@ export default function CashReport({ ctx, me }) {
   const [data, setData] = useState(null);
   const [people, setPeople] = useState([]);
   const [error, setError] = useState(null);
+  const [tryN, setTryN] = useState(0); // F13b: «Reintentar» del error de carga
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
 
@@ -117,7 +119,7 @@ export default function CashReport({ ctx, me }) {
       .catch((e) => { if (alive) { setError(errKey(e)); setData(null); } })
       .finally(() => { if (alive) setBusy(false); });
     return () => { alive = false; };
-  }, [range.from, range.to, storeId, personId]);
+  }, [range.from, range.to, storeId, personId, tryN]);
 
   // La comisión del procesador es un costo: el servidor la redacta (manda
   // `fee_cents: null` y `access.fees: false`) para quien no puede ver costos,
@@ -270,7 +272,7 @@ export default function CashReport({ ctx, me }) {
         </span>
       </div>
 
-      {error && <div className="adm-src-note error">{t(error)}</div>}
+      {error && <ErrorState title={t(error)} onRetry={() => setTryN((n) => n + 1)} />}
       {!data && !error && <div className="adm-src-note loading">{t("adm.cash.rep.loading")}</div>}
 
       {data && (

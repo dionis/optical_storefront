@@ -29,6 +29,8 @@
 //     overdue  "1" | true → solo con más de 7 días de atraso; un número → más de esos días
 //     stage    "delivered" | "undelivered" → por si la venta ya se entregó (las filas `limited` no lo saben y no se filtran)
 //     seller   código de vendedor (va al servidor cuando el rol puede filtrar por vendedor; el vendedor solo ve lo suyo)
+// F13b (6-dic-2026): las tres tarjetas de arriba se abren en la ventana de detalle estándar (detail/DetailHost.jsx, `lite`): la lista de
+// ventas que las compone (las MISMAS filas de la tabla, con sus filtros) y su Total = la cifra de la tarjeta. Sin pantalla completa: ya estás en ella.
 // ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
 // F11: «Cobrar» abre un panel lateral (`Drawer`) con «Confirmar cobro» fijo al pie, en vez de una fila bajo la venta; la escritura es la misma.
 // Pantalla: pestaña `pendingbalances` (Cobros pendientes) · grupo Mi trabajo · todos los roles
@@ -50,7 +52,9 @@ import { useColumns } from "./useColumns.js";
 import { mergeSaleDetails } from "./PosSales.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { ExportMenu } from "./ui.jsx";
-import { Badge, Drawer, ErrorState, KpiRow, PageHeader, Section, useAdminQuery } from "./ui/index.js";
+import { Badge, Drawer, ErrorState, KpiRow, Money, PageHeader, Section, useAdminQuery } from "./ui/index.js";
+import { BODY } from "./detail/registry.jsx";
+import { useDetail } from "./detail/DetailHost.jsx";
 import { daysOverdue } from "./lateness.js";
 import "./screens.css";
 import "./roles.css";
@@ -135,6 +139,7 @@ export default function PendingBalances({ me, openSale, embedded = false, params
   const { storeId, isAll, isWeb } = useStoreFilter(me);
   const store = isAll || isWeb ? "" : storeId;
   const m = (v) => money(v, "usd", lang);
+  const dt = useDetail({ me });
   const filters = useMemo(() => pendingFilters(params), [params?.q, params?.overdue, params?.stage, params?.seller]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { posContext().then(setCtx).catch((e) => toast({ tone: "error", title: t(e.message) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -200,6 +205,7 @@ export default function PendingBalances({ me, openSale, embedded = false, params
     },
   ], [t, lang, isAll, isAdmin, seller, openSale, ctx, openId]); // eslint-disable-line react-hooks/exhaustive-deps
   const columns = useColumns("pending-balances", cols);
+  const activeFilterText = [filters.q, filters.overdue != null ? t("adm.pb.onlyOverdue") : "", filters.stage, filters.seller].filter(Boolean).join(" · ");
   const tableTotals = { total: totals.total, paid: totals.paid, balance: totals.balance, days: totals.late || null };
 
   const report = () => {
@@ -220,7 +226,7 @@ export default function PendingBalances({ me, openSale, embedded = false, params
     };
   };
 
-  const activeFilter = [filters.q, filters.overdue != null ? t("adm.pb.onlyOverdue") : "", filters.stage, filters.seller].filter(Boolean).join(" · ");
+  const activeFilter = activeFilterText;
   const tools = (
     <span className="pb-sum">
       <button type="button" className="btn-xs" onClick={() => q.refresh()} disabled={q.loading || q.refreshing} aria-label={t("adm.pb.refresh")} title={t("adm.pb.refresh")}><Icon name="refresh" size={13} /></button>
@@ -228,13 +234,29 @@ export default function PendingBalances({ me, openSale, embedded = false, params
     </span>
   );
 
+  // F13b · la ventana de cada tarjeta: las ventas de la tabla que la componen (conteo, saldo, atrasadas). Total = cifra de la tarjeta.
+  const dCols = [
+    { key: "n", label: t("adm.pb.number"), cell: (r) => <b>{r.number}</b> },
+    { key: "c", label: t("adm.pb.customer"), cell: (r) => r.customer || "—" },
+    { key: "s", label: t("adm.pb.seller"), cell: (r) => r.seller_code || "—" },
+    { key: "d", label: t("adm.pb.overdue"), cell: (r) => t("adm.pb.days", { n: r.days }) },
+    { key: "b", label: t("adm.pb.balance"), align: "r", cell: (r) => <Money v={r.balance} /> },
+  ];
+  const stName = ctx?.stores.find((x) => x.id === store);
+  const dCtx = `${store ? (stName ? `${stName.code} · ${stName.name}` : "") : t("adm.ex.scope.all")} · ${t("adm.d.pb.ctx")}${activeFilterText ? ` · ${activeFilterText}` : ""}`;
+  const dCard = (id, label, figure, list, figures, raw, extra = {}) => dt.card({
+    id, lite: true, icon: "hand", title: label, figure, tone: extra.tone, context: dCtx, how: t(`adm.d.how.pb.${id}`),
+    Body: BODY.rows, bodyProps: { cols: dCols, rows: list, figures, raw, count: extra.count, title: t("adm.d.pb.list"), emptyTitle: t("adm.pb.empty"), rowKey: (r) => r.id },
+  });
+  const lateRows = rows.filter((r) => r.days > OVERDUE_DAYS);
+
   return (
     <div className={embedded ? "" : "adm-section pos"}>
       {!embedded && <PageHeader title={t("adm.pb.title")} icon="hand" help={{ topic: "pending.what" }} subtitle={t(seller ? "adm.pb.subSeller" : "adm.pb.sub")} />}
       <KpiRow loading={q.loading} dim={q.dim} more={false} label={t("adm.pb.title")} items={[
-        { key: "n", label: t("adm.pb.count"), value: noData ? "—" : totals.count },
-        { key: "bal", label: t("adm.pb.balanceTotal"), value: noData ? "—" : m(totals.balance), tone: totals.balance > 0 ? "warn" : "none", size: "lg" },
-        { key: "late", label: t("adm.pb.overdue7"), value: noData ? "—" : totals.late, tone: noData ? "none" : totals.late ? "neg" : "pos" },
+        { key: "n", label: t("adm.pb.count"), value: noData ? "—" : totals.count, ...(noData ? {} : dCard("n", t("adm.d.pb.t.n"), String(totals.count), rows, rows.map(() => 1), totals.count, { count: "adm.d.unit.sales" })) },
+        { key: "bal", label: t("adm.pb.balanceTotal"), value: noData ? "—" : m(totals.balance), tone: totals.balance > 0 ? "warn" : "none", size: "lg", ...(noData ? {} : dCard("bal", t("adm.d.pb.t.bal"), m(totals.balance), rows, rows.map((r) => r.balance), totals.balance, { tone: totals.balance > 0 ? "warn" : undefined })) },
+        { key: "late", label: t("adm.pb.overdue7"), value: noData ? "—" : totals.late, tone: noData ? "none" : totals.late ? "neg" : "pos", ...(noData ? {} : dCard("late", t("adm.d.pb.t.late"), String(totals.late), lateRows, lateRows.map(() => 1), totals.late, { tone: totals.late ? "neg" : undefined, count: "adm.d.unit.sales" })) },
       ]} />
       {q.status === "error" && <ErrorState error={q.error} onRetry={q.retry} />}
       {q.stale && <ErrorState stale compact error={q.error} onRetry={q.retry} />}
@@ -247,6 +269,7 @@ export default function PendingBalances({ me, openSale, embedded = false, params
           {activeFilter && <Badge tone="warn" title={t("adm.pb.filtered", { what: activeFilter })}>{t("adm.pb.filtered", { what: activeFilter })}</Badge>}
         </DataTable>
       </Section>
+      {dt.render()}
       {collecting && <CollectDrawer key={collecting.id} sale={collecting} ctx={ctx} onDone={onCollected} onCancel={() => setOpenId(null)} />}
     </div>
   );

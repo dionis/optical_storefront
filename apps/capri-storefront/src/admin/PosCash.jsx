@@ -19,6 +19,9 @@
 // lo mismo con los mismos cuerpos (posApi.js). Nuevo: las cajas abiertas de DÍAS ANTERIORES salen arriba con «Cerrar
 // caja» (cashModel.js · staleOpenSessions) y el cierre muestra esperado · contado · diferencia (CashClosePanel.jsx).
 // F11 (6-dic-2026): «Abrir caja» y «Registrar» van en una barra pegada abajo; el formulario de movimiento se lleva a la vista al abrirse.
+// F13b (6-dic-2026): las tarjetas del turno se abren en la ventana de detalle estándar (detail/DetailHost.jsx, `lite`: usa los
+// movimientos de la sesión que la pantalla ya leyó). «Cobros en efectivo», «Devoluciones», «Entradas» y «Salidas» listan los
+// movimientos que las suman; «Efectivo que debe haber» y «Fondo» muestran la cuenta. Total = cifra de la tarjeta al centavo.
 // ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
 // Pantalla: pestaña `cash` (Caja) · grupo Mi trabajo · todos los roles
 // Lee: GET /admin/pos/cash-sessions, /admin/pos/context (rutas detectadas en el código; las de lectura pasan por
@@ -39,7 +42,9 @@ import { addCashMovement, emailCashDocument, openCashSession, posContext } from 
 import { SubTabs } from "./ui.jsx";
 import DataTable from "./DataTable.jsx";
 import CashDeposits from "./CashDeposits.jsx";
-import { ActionBar, Badge, Chip, ErrorState, KpiRow, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { ActionBar, Badge, Chip, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, useAdminQuery } from "./ui/index.js";
+import { BODY } from "./detail/registry.jsx";
+import { useDetail } from "./detail/DetailHost.jsx";
 import { orDash, staleOpenSessions } from "./cashModel.js";
 import { tPlural } from "./ui/format.js";
 import CashReport from "./CashReport.jsx";
@@ -106,6 +111,7 @@ export default function PosCash({ me }) {
   const when = (iso) => (iso ? new Date(iso).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) : "—");
   const person = (p, sig) => (p ? `${p.name}${p.code ? ` (${p.code})` : ""}` : "—") + (sig ? ` · ${sig}` : "");
   const sp = useSalePanel({ me: who, ctx, onChanged: load });
+  const dt = useDetail({ me: who });
   const mp = useMovementPanel({ stores: ctx?.stores || [], openSale: sp.open });
 
   const run = async (key, fn, ok) => {
@@ -162,6 +168,27 @@ export default function PosCash({ me }) {
   const stale = staleAll.filter((x) => isAll || isWeb || x.session.establishment_id === globalId);
   const storeLabel = (id) => { const x = ctx?.stores.find((y) => y.id === id); return x ? `${x.code} · ${x.name}` : "—"; };
 
+  // F13b · Las tarjetas del turno abierto y su ventana: cada una con las partes que la suman (movimientos o la cuenta del efectivo).
+  const num = (v) => Number(v) || 0;
+  const openCard = (id, label, value, rows, raw, extra = {}) => {
+    const ctxText = `${store ? `${store.code} · ${store.name}` : ""} · ${t("adm.d.cash.ctx", { date: when(open?.opened_at) })}`;
+    const mvCols = [
+      { key: "w", label: t("adm.cash.rep.when"), cell: (x) => when(x.created_at) },
+      { key: "c", label: t("adm.cash.category"), cell: (x) => <>{catLabelOf(t, x.category)}{x.note ? <small className="muted"> · {x.note}</small> : null}</> },
+      { key: "p", label: t("adm.cash.rep.who"), cell: (x) => x.by?.name || "—" },
+      { key: "a", label: t("adm.cash.rep.amount"), align: "r", cell: (x) => <Money v={x.amount} /> },
+    ];
+    const lines = extra.lines;
+    return dt.card({
+      id, lite: true, icon: "wallet", title: label, figure: value, tone: extra.tone, hint: extra.hint, context: ctxText, how: t(`adm.d.how.cash.${id}`),
+      Body: lines ? BODY.lines : BODY.rows,
+      bodyProps: lines ? { lines, raw, title: t("adm.d.cash.parts"), emptyTitle: t("adm.cash.ledgerEmpty") } : { cols: mvCols, rows, figures: rows.map((x) => num(x.amount)), raw, title: t("adm.cash.ledger"), emptyTitle: t("adm.cash.ledgerEmpty"), rowKey: (x) => x.id },
+    });
+  };
+  const AUTO_CATS = ["opening_float", "sale_payment", "sale_refund"];
+  const byCat = (c) => (open?.movements || []).filter((x) => x.category === c);
+  const manual = (kind) => (open?.movements || []).filter((x) => !AUTO_CATS.includes(x.category) && (kind === "in" ? x.kind === "in" : x.kind !== "in"));
+
   if (!ctx) return <div className="adm-section"><Skeleton kind="kpi" count={4} /></div>;
   if (ctx.seller_block) return <div className="adm-section"><div className="adm-empty"><Icon name="lock" size={36} /><b>{t(`adm.err.pos.${ctx.seller_block}`)}</b><p>{t("adm.pos.sellerBlockHint")}</p></div></div>;
   const whereNote = view === "day" && store && (!globalStore || globalStore.id !== store.id)
@@ -179,8 +206,8 @@ export default function PosCash({ me }) {
     <div className="adm-section pos">
       <PageHeader title={t("adm.tab.cash")} icon="wallet" help={view === "day" ? { topic: "cash.session", title: t("adm.tab.cash"), body: t("adm.cash.storeSub") } : { topic: "cash.session" }} meta={whereNote} actions={tillPick} />
       <SubTabs value={view} onChange={setView} items={[{ key: "day", icon: "wallet", label: t("adm.cash.tab.day") }, { key: "deposits", icon: "dollar", label: t("adm.cash.tab.deposits") }, { key: "report", icon: "history", label: t("adm.cash.tab.report") }]} />
-      {view === "report" && <CashReport ctx={ctx} me={who} />}
-      {view === "deposits" && <CashDeposits ctx={ctx} isAdmin={isAdmin} store={isAll || isWeb ? "" : storeId} />}
+      {view === "report" && !ctxFailed && <CashReport ctx={ctx} me={who} />}
+      {view === "deposits" && !ctxFailed && <CashDeposits ctx={ctx} isAdmin={isAdmin} store={isAll || isWeb ? "" : storeId} />}
 
       {view === "day" && stale.length > 0 && (
         <div className="cash-stale" role="alert" data-testid="cash-stale">
@@ -194,7 +221,7 @@ export default function PosCash({ me }) {
         </div>
       )}
 
-      {view === "day" && sessErr}
+      {(view === "day" || ctxFailed) && sessErr}
       {view === "day" && pending.length > 0 && (
         <div className="cash-pending">
           <h3><Icon name="alert" size={14} /> {t("adm.cash.pendingTitle", { n: pending.length })}<HelpTip topic="cash.close" /></h3>
@@ -229,12 +256,18 @@ export default function PosCash({ me }) {
         <Section title={<>{t("adm.cash.openStore", { store: store ? store.name : "" })} {statusChip(open)}</>} icon="wallet" level={3}
           subtitle={<span className="cash-since">{t("adm.cash.openSinceBy", { date: when(open.opened_at), who: person(open.opened_by_person, null) })} <span className="cash-sig">{open.opened_signature || "—"}</span>{open.opening_note === "auto" ? ` · ${t("adm.cash.autoOpen")}` : ""}</span>}>
           <KpiRow more={false} dim={sq.dim} label={t("adm.cash.openStore", { store: store ? store.name : "" })} items={[
-            { key: "exp", label: t("adm.cash.expectedNow"), value: m(open.expected), tone: "accent", size: "lg" },
-            { key: "op", label: t("adm.cash.opening"), value: m(open.opening) },
-            { key: "cs", label: t("adm.cash.cashSales"), value: m(open.cash_in_sales + (open.refunds || 0)), hint: t("adm.cash.nPayments", { n: open.cash_payments_count || 0 }), tone: "pos" },
-            open.refunds > 0 ? { key: "rf", label: t("adm.cash.refunds"), value: `−${m(open.refunds)}`, tone: "neg" } : null,
-            { key: "mi", label: t("adm.cash.manualIn"), value: `+${m(open.manual_in)}`, tone: open.manual_in ? "pos" : "none" },
-            { key: "mo", label: t("adm.cash.manualOut"), value: `−${m(open.manual_out)}`, tone: open.manual_out ? "neg" : "none" },
+            { key: "exp", label: t("adm.cash.expectedNow"), value: m(open.expected), tone: "accent", size: "lg", ...openCard("exp", t("adm.cash.expectedNow"), m(open.expected), [], num(open.expected), { tone: "accent", lines: [
+              { id: "op", label: t("adm.cash.opening"), amount: num(open.opening) },
+              { id: "cs", label: t("adm.cash.cashSales"), amount: num(open.cash_in_sales) + num(open.refunds) },
+              ...(num(open.refunds) > 0 ? [{ id: "rf", label: t("adm.cash.refunds"), amount: -num(open.refunds) }] : []),
+              { id: "mi", label: t("adm.cash.manualIn"), amount: num(open.manual_in) },
+              { id: "mo", label: t("adm.cash.manualOut"), amount: -num(open.manual_out) },
+            ] }) },
+            { key: "op", label: t("adm.cash.opening"), value: m(open.opening), ...openCard("op", t("adm.cash.opening"), m(open.opening), [], num(open.opening), { lines: [{ id: "op", label: t("adm.cash.opening"), note: open.opened_signature || undefined, amount: num(open.opening) }] }) },
+            { key: "cs", label: t("adm.cash.cashSales"), value: m(open.cash_in_sales + (open.refunds || 0)), hint: t("adm.cash.nPayments", { n: open.cash_payments_count || 0 }), tone: "pos", ...openCard("cs", t("adm.cash.cashSales"), m(open.cash_in_sales + (open.refunds || 0)), byCat("sale_payment"), num(open.cash_in_sales) + num(open.refunds), { tone: "pos", hint: t("adm.cash.nPayments", { n: open.cash_payments_count || 0 }) }) },
+            open.refunds > 0 ? { key: "rf", label: t("adm.cash.refunds"), value: `−${m(open.refunds)}`, tone: "neg", ...openCard("rf", t("adm.cash.refunds"), `−${m(open.refunds)}`, byCat("sale_refund"), num(open.refunds), { tone: "neg" }) } : null,
+            { key: "mi", label: t("adm.cash.manualIn"), value: `+${m(open.manual_in)}`, tone: open.manual_in ? "pos" : "none", ...openCard("mi", t("adm.cash.manualIn"), `+${m(open.manual_in)}`, manual("in"), num(open.manual_in), { tone: open.manual_in ? "pos" : undefined }) },
+            { key: "mo", label: t("adm.cash.manualOut"), value: `−${m(open.manual_out)}`, tone: open.manual_out ? "neg" : "none", ...openCard("mo", t("adm.cash.manualOut"), `−${m(open.manual_out)}`, manual("out"), num(open.manual_out), { tone: open.manual_out ? "neg" : undefined }) },
           ]} />
           <div className="cash-actions">
             <button type="button" className="btn-sm primary" disabled={busy !== ""} onClick={() => setClosing({ session: open, mode: "close" })}><Icon name="lock" size={14} /> {t("adm.cash.close")}</button>
@@ -301,6 +334,7 @@ export default function PosCash({ me }) {
       {closing && <CashClosePanel session={closing.session} mode={closing.mode} isAdmin={isAdmin} onClose={() => setClosing(null)} onDone={() => load()} />}
       {mp.panel}
       {sp.panel}
+      {dt.render()}
     </div>
   );
 }

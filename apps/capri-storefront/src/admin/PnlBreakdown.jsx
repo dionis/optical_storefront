@@ -11,7 +11,11 @@
 // `adm.wf.*` y, si un detalle (cobros por método, comisión por vendedor, costo por tipo) no suma su línea de la
 // cascada, la diferencia sale como una fila de «ajuste» con su explicación en lugar de esconderse.
 // Seis pestañas: Ingreso neto · Ganancia bruta · Costos · Margen de contribución · Resultado · Punto de equilibrio.
-// El panel es el <Drawer> del sistema de diseño (foco atrapado, Esc, devuelve el foco).
+// F13b (6-dic-2026): el panel es la ventana de detalle ESTÁNDAR del panel (ui/DetailModal: cifra grande + «tienda · mes (hora de
+// Texas)» + «Cómo se calcula» + cuerpo con desplazamiento propio + pie fijo), no un Drawer propio: las tarjetas de Resultado por tienda se
+// abren igual que las del Ejecutivo. La cifra de la cabecera sale del mismo desglose (`waterfall`) y la fila que la cierra lleva
+// `data-testid="dm-total"` (Total = cifra). El «Cómo se calcula» es el texto introductorio de cada pestaña.
+// Foco atrapado, Esc y foco devuelto: los da la ventana estándar.
 // ── Mapa del módulo (FD · 6-dic-2026) ──
 // Lee: GET /admin/store-costs/breakdown (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
@@ -24,17 +28,19 @@ import { adminFetch } from "./adminApi.js";
 import { money } from "./adminOrders.js";
 import { methodName } from "./posApi.js";
 import Icon from "./icons.jsx";
-import { Drawer, ErrorState, Skeleton, Waterfall } from "./ui/index.js";
+import { DetailModal, ErrorState, Money, Skeleton, Waterfall, detailContext } from "./ui/index.js";
 import { BREAKDOWN_TABS, cents, costLines, partsGap } from "./pnlBreakdownModel.js";
 import "./pnl-breakdown.css";
 
 export { BREAKDOWN_TABS };
+/** Último día del mes «YYYY-MM». */
+const monthEnd = (ym) => { const [y, mo] = String(ym).split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, "0")}`; };
 const FREQ_FACTOR = { daily: "365 ÷ 12", weekly: "52 ÷ 12", biweekly: "26 ÷ 12", monthly: null, quarterly: "1 ÷ 3", annual: "1 ÷ 12" };
 
 /** Una fila de la cuenta: concepto, de dónde sale, importe y signo. */
-function Line({ label, source, value, sign = "", strong = false, neg = false, sub = false, m }) {
+function Line({ label, source, value, sign = "", strong = false, neg = false, sub = false, total = false, m }) {
   return (
-    <tr className={`${strong ? "strong" : ""} ${sub ? "sub" : ""}`}>
+    <tr className={`${strong ? "strong" : ""} ${sub ? "sub" : ""}`} data-testid={total ? "dm-total" : undefined}>
       <th scope="row"><span>{label}</span>{source && <small>{source}</small>}</th>
       <td className={`num ${neg ? "neg" : ""}`}>{value === null || value === undefined ? "—" : `${sign}${m(value)}`}</td>
     </tr>
@@ -109,12 +115,11 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
     // ── Ingreso neto: venta bruta − impuesto (la entrega cobrada en la web ya va dentro de la bruta) ──
     if (tab === "sales") return (
       <>
-        <p className="brk-lead">{t("adm.brk.sales.lead")}</p>
         <table className="brk-table">
           <tbody>
             <Line m={m} label={t("adm.wf.gross")} source={t("adm.brk.sales.grossSrc", { n: s.count })} value={w.gross} />
             <Line m={m} label={t("adm.wf.tax")} source={t("adm.brk.sales.taxSrc")} value={w.tax} sign="− " />
-            <Line m={m} strong label={t("adm.wf.net")} value={net} sign="= " />
+            <Line m={m} strong total label={t("adm.wf.net")} value={net} sign="= " />
             {s.web_net > 0 && <Line m={m} sub label={t("adm.brk.sales.pos")} value={s.pos_net} />}
             {s.web_net > 0 && <Line m={m} sub label={t("adm.brk.sales.web")} value={s.web_net} />}
             {s.shipping_income > 0 && <Line m={m} sub label={t("adm.brk.sales.shipping")} source={t("adm.brk.sales.shippingSrc")} value={s.shipping_income} sign="+ " />}
@@ -128,13 +133,11 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
         </div>
         {storesTable((x) => x.waterfall.net, "adm.wf.net")}
         <p className="brk-src"><Icon name="info" size={12} /> {t("adm.brk.sales.where")}</p>
-        {onGoSales && <button type="button" className="btn-sm" onClick={onGoSales}><Icon name="receipt" size={13} /> {t("adm.brk.sales.see")}</button>}
       </>
     );
     // ── Ganancia bruta: ingreso neto − costo de lo vendido (con sus partes) ──
     if (tab === "gross") return (
       <>
-        <p className="brk-lead">{t("adm.brk.gross.lead")}</p>
         <table className="brk-table">
           <tbody>
             <Line m={m} label={t("adm.wf.net")} value={net} />
@@ -145,7 +148,7 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
             <Line m={m} sub label={t("adm.brk.costs.perOrder")} source={t("adm.brk.costs.perOrderSrc")} value={b.cogs.per_order} />
             {b.cogs.per_sale > 0 && <Line m={m} sub label={t("adm.brk.costs.perSale")} source={t("adm.brk.costs.perSaleSrc")} value={b.cogs.per_sale} />}
             {adjustRow("adm.brk.cogs.adjust", b.cogs.adjust, t("adm.brk.cogs.adjustSrc"))}
-            <Line m={m} strong label={t("adm.wf.grossProfit")} source={w.gross_profit_pct == null ? null : t("adm.brk.gross.pct", { pct: pct(w.gross_profit_pct) })} value={w.gross_profit} sign="= " neg={w.gross_profit < 0} />
+            <Line m={m} strong total label={t("adm.wf.grossProfit")} source={w.gross_profit_pct == null ? null : t("adm.brk.gross.pct", { pct: pct(w.gross_profit_pct) })} value={w.gross_profit} sign="= " neg={w.gross_profit < 0} />
           </tbody>
         </table>
         {storesTable((x) => x.waterfall.gross_profit, "adm.wf.grossProfit")}
@@ -158,7 +161,6 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
       const v = w.variable;
       return (
         <>
-          <p className="brk-lead">{t("adm.brk.costs.lead")}</p>
           <table className="brk-table">
             <tbody>
               <Line m={m} strong label={t("adm.wf.cogs")} source={t("adm.brk.costs.cogsSrc")} value={w.cogs} />
@@ -187,7 +189,7 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
               {itemRows("fixed")}
               {itemRows("shared")}
             </tbody>
-            <tfoot><tr><th scope="row">{t("adm.scr.sc.costs")}</th><td className="num">{m(c.total / 100)}</td></tr></tfoot>
+            <tfoot><tr data-testid="dm-total"><th scope="row">{t("adm.scr.sc.costs")}</th><td className="num">{m(c.total / 100)}</td></tr></tfoot>
           </table>
           <p className="brk-src"><Icon name="info" size={12} /> {t("adm.brk.costs.where")}</p>
         </>
@@ -196,7 +198,6 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
     // ── Margen de contribución: lo que queda de cada dólar después de lo que depende de vender ──
     if (tab === "margin") return (
       <>
-        <p className="brk-lead">{t("adm.brk.margin.lead")}</p>
         <div className="brk-formula">
           <span><small>{t("adm.wf.contribution")}</small><b>{m(w.contribution)}</b></span>
           <i aria-hidden="true">÷</i>
@@ -213,7 +214,7 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
             <Line m={m} label={t("adm.wf.paymentFee")} value={w.variable.payment_fee} sign="− " />
             {w.variable.percent_rules.map((r) => <Line key={r.key} m={m} label={r.label || r.key} value={r.amount} sign="− " />)}
             {cents(w.variable.manual) !== 0 && <Line m={m} label={t("adm.wf.manual")} value={w.variable.manual} sign="− " />}
-            <Line m={m} strong label={t("adm.wf.contribution")} source={t("adm.brk.result.contribSrc")} value={w.contribution} sign="= " neg={w.contribution < 0} />
+            <Line m={m} strong total label={t("adm.wf.contribution")} source={t("adm.brk.result.contribSrc")} value={w.contribution} sign="= " neg={w.contribution < 0} />
           </tbody>
         </table>
         {w.contribution_pct !== null && <p className="brk-verdict">{t("adm.brk.margin.per100", { v: m(w.contribution_pct) })}</p>}
@@ -226,7 +227,6 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
       const res = Number(w.result) || 0;
       return (
         <>
-          <p className="brk-lead">{t("adm.brk.result.lead")}</p>
           <Waterfall columns={[{ key: "b", label: scopeLabel, w, strong: true }]} caption={t("adm.f4.sc.cascade", { month })} testid="brk-cascade" />
           <p className={`brk-verdict ${res < 0 ? "bad" : "good"}`}>{res < 0 ? t("adm.brk.result.loss", { v: m(-res) }) : t("adm.brk.result.profit", { v: m(res) })}</p>
           {storesTable((x) => x.waterfall.result, "adm.wf.result")}
@@ -238,13 +238,12 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
     const gap = be === null ? null : Math.round((be - net) * 100) / 100;
     return (
       <>
-        <p className="brk-lead">{t("adm.brk.be.lead")}</p>
         <div className="brk-formula">
           <span><small>{t("adm.brk.be.fixed")}</small><b>{m(w.fixed)}</b></span>
           <i aria-hidden="true">÷</i>
           <span><small>{t("adm.costs2.row.margin")}</small><b>{pct(w.contribution_pct)}</b></span>
           <i aria-hidden="true">=</i>
-          <span className="res"><small>{t("adm.wf.breakEven")}</small><b>{be === null ? "—" : m(be)}</b></span>
+          <span className="res" data-testid="dm-total"><small>{t("adm.wf.breakEven")}</small><b>{be === null ? "—" : m(be)}</b></span>
         </div>
         <table className="brk-table">
           <tbody>
@@ -263,14 +262,23 @@ export default function PnlBreakdown({ month, storeId, scopeLabel, tab: initialT
     );
   };
 
+  // La cifra de la cabecera = la línea que cierra cada pestaña (la misma de la tarjeta o de la celda que la abrió).
+  const figure = b && w ? { sales: w.net, gross: w.gross_profit, costs: costLines(b).total / 100, margin: w.contribution, result: w.result, breakeven: T.break_even }[tab] : undefined;
+  const LEAD = { sales: "adm.brk.sales.lead", gross: "adm.brk.gross.lead", costs: "adm.brk.costs.lead", margin: "adm.brk.margin.lead", result: "adm.brk.result.lead", breakeven: "adm.brk.be.lead" };
+  const ctx = detailContext(t, lang, { store: scopeLabel, label: t("adm.costs2.month"), from: `${month}-01`, to: monthEnd(month) });
   return (
-    <Drawer open onClose={onClose} width={640} title={t(`adm.brk.tab.${tab}`)} subtitle={`${t("adm.brk.title")} · ${month} · ${scopeLabel}`}>
+    <DetailModal
+      open onClose={onClose} icon="costs" title={t(`adm.brk.tab.${tab}`)} context={ctx} how={t(LEAD[tab])}
+      figure={figure === undefined ? undefined : figure === null ? "—" : <Money v={figure} />}
+      tone={figure != null && Number(figure) < 0 && tab !== "breakeven" ? "neg" : "none"}
+      full={tab === "sales" && onGoSales ? { label: t("adm.brk.sales.see"), onOpen: onGoSales } : undefined}
+    >
       <nav className="brk-tabs" role="tablist" aria-label={t("adm.brk.title")}>
         {BREAKDOWN_TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t(`adm.brk.tab.${k}`)}</button>
         ))}
       </nav>
       <div className="brk-body brk-body-in">{content()}</div>
-    </Drawer>
+    </DetailModal>
   );
 }

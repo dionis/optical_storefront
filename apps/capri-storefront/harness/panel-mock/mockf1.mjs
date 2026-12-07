@@ -38,10 +38,27 @@ function insights(q) {
 function salesList(q) {
   const from = q.from || "2026-11-01", to = q.to || TODAY, st = storeOf(q);
   let list = SALES.filter((s) => inRange(s, from, to, st));
+  // F13b: como el servidor, un vendedor (o `sellers=` = «las mías») solo recibe sus ventas; los roles sin código de vendedor, ninguna.
+  if (mode.role === "seller" || q.sellers) { const code = (ROLES[mode.role] || ROLES.owner).seller_code; list = list.filter((s) => code && s.seller_code === code); }
   if (q.pending) list = SALES.filter((s) => s.balance > 0 && s._store !== "web" && (!st || s._store === st));
   const page = Number(q.page) || 0, limit = Number(q.limit) || 200;
   const rows = list.slice().sort((a, b) => b.sold_at.localeCompare(a.sold_at)).slice(page * limit, page * limit + limit).map((s) => { const { _stage, _day, _store, _age, ...r } = s; return { ...r, id: s.sale_id || s.order_id, store: s.establishment_id, delivered_at: _stage === "delivered" ? s.sold_at : null, promised_on: shift(_day, 7), total_cents: Math.round(s.total * 100), paid_cents: Math.round(s.paid * 100), balance_cents: Math.round(s.balance * 100) }; });
   return { access: accessOf(mode.role), sales: rows, page, limit, total: list.length, has_more: false };
+}
+// F13b: `/admin/sales-analytics/me` FIEL (el panel del vendedor): hoy · semana · mes de SUS ventas, comisión, meta, recientes, listas para
+// entregar y su lugar de trabajo. Antes el simulador devolvía otra forma y «Mi panel» pintaba ceros.
+function mine(q) {
+  const code = (ROLES[mode.role] || ROLES.owner).seller_code; const st = q.store || "";
+  const L = SALES.filter((s) => code && s.seller_code === code && s._store !== "web" && (!st || s._store === st));
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const agg = (a) => { const l = L.filter((s) => s._day >= a && s._day <= TODAY); const total = sum(l, (s) => s.total); return { total, count: l.length, avg_ticket: l.length ? r2(total / l.length) : 0, tax: 0, units: l.length }; };
+  const month = agg("2026-12-01"); const pct = 5;
+  const home = STORES.find((x) => x.id === (ROLES[mode.role] || ROLES.owner).stores[0]) || STORES[1];
+  return { role: mode.role, seller_code: code, today: agg(TODAY), week: agg("2026-11-30"), month, balance_due: sum(L.filter((s) => s.balance > 0), (s) => s.balance), commission: code ? { pct, amount: r2(month.total * pct / 100) } : null, goal: code ? { amount: 8000, done: month.total, left: Math.max(0, r2(8000 - month.total)) } : null,
+    ready: L.filter((s) => ["shipped", "in_transit"].includes(s._stage)).slice(-4).map((s) => ({ id: s.sale_id, number: s.number, balance: s.balance, stage: s._stage })),
+    workplace: code ? { store: { id: home.id, code: home.code, name: home.name }, terminal: { id: "t_" + home.id, code: "T1", name: "Caja 1" }, cash_open: true } : null,
+    store_today: mode.role === "seller" || !code ? null : { total: 0, count: 0, mine: 0 },
+    recent: L.slice().sort((a, b) => b.sold_at.localeCompare(a.sold_at)).slice(0, 6).map((s) => ({ id: s.sale_id, number: s.number, total: s.total, balance: s.balance, status: s.status, delivered: s._stage === "delivered", created_at: s.sold_at })) };
 }
 function orderBoard(q) {
   // F13: sin fechas la vista «etapas» devuelve todo (como el servidor), no solo desde noviembre.
@@ -163,6 +180,7 @@ function respondBase(method, p, u) {
   if (p === "/admin/pos/context") return j(posContext());
   if (p === "/admin/sales-analytics/insights") return j(insights(q));
   if (p === "/admin/sales-analytics/sales") return j(salesList(q));
+  if (p === "/admin/sales-analytics/me") return j(mine(q));
   if (p === "/admin/sales-analytics/summary") { const i = insights(q); return j({ access: accessOf(mode.role), current: i.totals, previous: i.previous, ...i.totals }); }
   if (p === "/admin/order-board" && q.view === "stages") return j(orderBoard(q));
   if (p === "/admin/pos/cash-report") return j(cashReport(q));

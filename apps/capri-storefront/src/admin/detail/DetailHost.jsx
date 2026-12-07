@@ -14,7 +14,8 @@
 // figure (la cifra tal como se ve en la tarjeta) · raw (la cifra como número: con ella se COMPRUEBA que la ventana habla de lo mismo) ·
 // delta / hint / tone · context (por defecto «tienda · período · fechas (hora de Texas)») · how (cómo se calcula; por defecto el de
 // la entrada) · why (por qué no hay desglose, cuando no hay `key` ni `Body`) · Body + bodyProps (cuerpo propio de la pantalla) ·
-// full {tab, params} (pantalla completa; omítelo si la tarjeta ya está en ella) · icon · exportReport · scope {from, to, storeId, label}
+// full {tab, params} (pantalla completa; omítelo si la tarjeta ya está en ella) · lite (true: la pantalla trae TODOS los datos en
+// `bodyProps` y la ventana no lee nada; pide `Body` y `context`; ver `detailContext`) · icon · exportReport · scope {from, to, storeId, label}
 // (la tienda y el período PROPIOS de la tarjeta, si no son los de la barra de filtros: Estado de tienda → hoy, semana, mes).
 //
 // REGLA DE EXACTITUD (contable): el cuerpo de una entrada del registro solo se pinta si su cifra, calculada con la tienda y el período
@@ -28,9 +29,11 @@
 // Lo usan: StoreStatus.jsx, SalesBoard.jsx y las demás pantallas con tarjetas de cifras
 import { useRef, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
-import { DetailModal, DetailNoExact, Skeleton, exactly } from "../ui/index.js";
+import { DetailModal, DetailNoExact, Skeleton, detailContext, exactly } from "../ui/index.js";
+
+export { detailContext };
 import { KPI_DEFS } from "./registry.jsx";
-import useDetailContext from "./useDetailContext.jsx";
+import useDetailContext, { tabsFor } from "./useDetailContext.jsx";
 
 const BY_KEY = new Map(KPI_DEFS.map((d) => [d.id, d]));
 
@@ -47,8 +50,34 @@ function HostBody({ spec, def, ex }) {
   return <Body ex={ex} {...(def.bodyProps || {})} />;
 }
 
+/**
+ * Ventana «ligera» (`spec.lite`, F13b): la pantalla ya tiene TODOS los datos de la cifra (un documento, una lista) y los pasa en
+ * `bodyProps`; la ventana no pide nada al servidor (ni insights, ni caja, ni ventas). Necesita `spec.Body`, `spec.context` y, si
+ * hay pantalla completa, `spec.full`. Es el camino de Estado mensual, Caja, Mi panel… (cuerpos de `ScreenBodies`).
+ */
+function LiteHost({ spec, me, go, onClose }) {
+  const { t } = useLang();
+  const tabs = tabsFor(me);
+  const goFull = (tab, p) => { onClose(); go?.(tab, p); };
+  const canGo = (tab) => tabs.includes(tab);
+  // `full` {tab, params} → pantalla completa; {label, run} → una acción propia de la pantalla (p. ej. «Ver la lista» de Mi panel).
+  const full = spec.full?.run ? { label: spec.full.label, onOpen: () => { onClose(); spec.full.run(); } }
+    : spec.full && canGo(spec.full.tab) ? { label: t("adm.dm.full"), onOpen: () => goFull(spec.full.tab, spec.full.params) } : undefined;
+  const ex = { t, me, go, goFull, canGo, fullOpen: full?.onOpen, context: spec.context };
+  return (
+    <DetailModal open onClose={onClose} icon={spec.icon} title={spec.title} figure={spec.figure} delta={spec.delta} hint={spec.hint} tone={spec.tone} context={spec.context} how={spec.how} exportReport={spec.exportReport} full={full}>
+      {spec.Body ? <spec.Body ex={ex} {...(spec.bodyProps || {})} /> : <DetailNoExact hint={spec.why} />}
+    </DetailModal>
+  );
+}
+
 /** La ventana abierta: arma el contexto (lecturas) y la pinta con `DetailModal`. Solo existe mientras está abierta. */
-function Host({ spec, me, go, onClose }) {
+function Host(props) {
+  return props.spec.lite ? <LiteHost {...props} /> : <FullHost {...props} />;
+}
+
+/** La ventana con el contexto completo del panel (lecturas del Ejecutivo, al abrir). */
+function FullHost({ spec, me, go, onClose }) {
   const { t } = useLang();
   const def = spec.key ? BY_KEY.get(spec.key) : null;
   const goFull = (tab, p) => { onClose(); go?.(tab, p); };

@@ -38,9 +38,23 @@ import ExportMenu from "./ExportMenu.jsx";
 import Modal from "./Modal.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
+import { fmtDay } from "./format.js";
 import "./detail-modal.css";
 
 const cents = (v) => Math.round((Number(v) || 0) * 100);
+
+/**
+ * La línea de contexto estándar de una ventana: «tienda · período · fechas (hora de Texas)». Para las pantallas que arman su propia
+ * ventana (`lite`) y para PnlBreakdown. `from`/`to` son YYYY-MM-DD; `label` es el nombre del período («Mes», «Semana»…).
+ * @param {(k: string) => string} t
+ * @param {string} lang
+ * @param {{ store?: string, label?: string, from: string, to: string }} p
+ * @returns {string}
+ */
+export function detailContext(t, lang, { store, label, from, to }) {
+  const span = from === to ? fmtDay(from, { lang }) : `${fmtDay(from, { lang })} – ${fmtDay(to, { lang })}`;
+  return [store, label, span].filter(Boolean).join(" · ") + ` (${t("adm.late.texas")})`;
+}
 
 /**
  * ¿Suman las partes la cifra, al centavo? Pura. `figure` y las partes en dólares (o en la unidad que se compare,
@@ -79,15 +93,14 @@ export function DetailHow({ children }) {
 
 /**
  * Aviso estándar cuando una cifra NO se puede desglosar al centavo con los datos de la pantalla: no se muestra
- * ninguna tabla aproximada. `onFull` lleva a la pantalla completa.
+ * ninguna tabla aproximada. La pantalla completa se abre desde el pie de la ventana (un solo botón; F13b). Los llamadores que aún pasan `onFull` no pierden nada: se ignora.
  */
-export function DetailNoExact({ onFull, hint }) {
+export function DetailNoExact({ hint }) {
   const { t } = useUiLang();
   return (
     <div className="ux-dnoexact" role="note">
       <Icon name="info" size={16} />
       <p>{hint || t("adm.dm.noExact")}</p>
-      {typeof onFull === "function" ? <button type="button" className="ux-btn" onClick={onFull}>{t("adm.dm.full")}</button> : null}
     </div>
   );
 }
