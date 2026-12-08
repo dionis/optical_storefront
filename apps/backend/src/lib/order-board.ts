@@ -646,6 +646,9 @@ export function projectBoardOrder(order: Record<string, unknown>) {
     // Sold before its prescription (lib/rx-pending.ts): nothing moves forward until it is added from the sale.
     next_stages: metadata["rx_pending"] === true ? availableTransitions({ fulfillments, items: rawItems }, progress).filter((st) => st === "confirmed") : availableTransitions({ fulfillments, items: rawItems }, progress),
     rx_pending: metadata["rx_pending"] === true,
+    // F17 (lib/rx-use.ts): what the lenses are made for, stamped by the till on the order ("full" when absent). The
+    // board never carries prescription values, so there is no `working_rx` here: the lab ticket and the sale have it.
+    rx_use: metadata["rx_use"] === "distance" || metadata["rx_use"] === "near" ? (metadata["rx_use"] as "distance" | "near") : ("full" as const),
 
     items: rawItems.map(projectItem),
     // Only filled by fetchBoardOrder(..., { withPayments: true }).

@@ -17,6 +17,17 @@
 // La tienda y el período son los de la barra de filtros del panel (y la hora
 // de inicio y fin se afinan aquí); la barra exporta lo filtrado a PDF, Excel y
 // CSV (hasta 5.000 filas por archivo, con aviso si hay más).
+//
+// F8 (6-dic-2026): ahora es la vista «Operaciones» de la Bitácora (Logbook.jsx). Con `embedded` no repite el título de la pantalla (lo pone la
+// Bitácora); todo lo demás —filtros, búsqueda y orden en el servidor, detalle antes/después, exportación y sus llamadas— queda IGUAL.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: sub-pestaña «Operaciones» de `logbook` (Bitácora) · dueño y superadmin
+// Lee: GET /admin/operation-log, /admin/operation-log/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Usa: GlobalFilterBar.jsx, ReportDoc.jsx, StoreFilter.jsx, adminApi.js, adminAuth.js, icons.jsx, periodStore.js,
+//      i18n/LanguageContext.jsx, i18n/translations.js
+// Estilos: operation-log.css
+// Lo usan: Logbook.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -258,7 +269,7 @@ function OpDetail({ seq, onClose, onOpen }) {
 }
 
 /** Props: `me` (GET /admin/team/me) para el filtro de tienda. */
-export default function OperationLog({ me }) {
+export default function OperationLog({ me, embedded = false }) {
   const { t, lang } = useLang();
   const demo = isDemoLogin();
   const L = useLabels();
@@ -349,6 +360,9 @@ export default function OperationLog({ me }) {
 
   const colLabel = (k) => t(`adm.oplog.col.${k}`);
   const pages = Math.max(1, Math.ceil(data.total / limit));
+  // Primera carga: «…» en lugar de 0 operaciones / 0 personas / 0 tablas.
+  const firstLoad = (data.s === "loading" || data.s === "error") && !data.rows.length && !data.total;
+  const ph = data.s === "error" ? "—" : "…";
   const intervalText = `${fmtAt(interval.from, lang)} → ${fmtAt(interval.to, lang)}`;
 
   // ── Exportar (barra de filtros): las mismas filas que la pantalla, hasta 5.000. ──
@@ -465,9 +479,11 @@ export default function OperationLog({ me }) {
 
   return (
     <div className="adm-section ol-root">
-      <div className="adm-head-row">
-        <h2><Icon name="database" size={20} /> {t("adm.oplog.title")}</h2>
-      </div>
+      {!embedded && (
+        <div className="adm-head-row">
+          <h2><Icon name="database" size={20} /> {t("adm.oplog.title")}</h2>
+        </div>
+      )}
       <p className="adm-sub">{t("adm.oplog.sub")}</p>
       <p className="ol-private"><Icon name="security" size={13} /> {t("adm.oplog.private")}</p>
       {demo && <div className="adm-demo-banner">{t("adm.oplog.demo")}</div>}
@@ -475,9 +491,9 @@ export default function OperationLog({ me }) {
       {!demo && (
         <>
           <div className="ol-kpis">
-            <div><small>{t("adm.oplog.kpi.total")}</small><b>{fmtInt(data.total, lang)}</b></div>
-            <div><small>{t("adm.oplog.kpi.people")}</small><b>{fmtInt(data.facets.actors.length, lang)}</b></div>
-            <div><small>{t("adm.oplog.kpi.tables")}</small><b>{fmtInt(data.facets.tables.length, lang)}</b></div>
+            <div><small>{t("adm.oplog.kpi.total")}</small><b>{firstLoad ? ph : fmtInt(data.total, lang)}</b></div>
+            <div><small>{t("adm.oplog.kpi.people")}</small><b>{firstLoad ? ph : fmtInt(data.facets.actors.length, lang)}</b></div>
+            <div><small>{t("adm.oplog.kpi.tables")}</small><b>{firstLoad ? ph : fmtInt(data.facets.tables.length, lang)}</b></div>
             <div className="wide"><small>{t("adm.oplog.kpi.interval")}</small><b className="ol-int">{intervalText}</b></div>
           </div>
 

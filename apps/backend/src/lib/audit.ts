@@ -48,6 +48,10 @@ export const AUDIT_ACTIONS = [
   "cash.open",
   "cash.close",
   "cash.approve",
+  // Bank deposits of the cash a closed register counted (lib/cash-deposit.ts).
+  "cash.deposit",
+  "cash.deposit_edit",
+  "cash.deposit_void",
   "settings.change",
   "alert.rule",
   "assortment.change",
@@ -70,6 +74,7 @@ export const AUDIT_ACTIONS = [
   "store.hours",
   // A sale recorded with an earlier date (lib/sale-date.ts): the day chosen, the real day, the note.
   "sale.backdate",
+  "sale.rx_use",
   // Online-store referral promoters & payouts.
   "promoter.create",
   "promoter.update",
@@ -78,6 +83,20 @@ export const AUDIT_ACTIONS = [
   "promoter.payout_change",
   "referral.payout_create",
   "referral.payout_void",
+  // F18 · Affiliates: a public application, the owner's decision on it, password set/reset, program settings. No payment data, no passwords.
+  "affiliate.apply",
+  "promoter.approve",
+  "promoter.reject",
+  "affiliate.password",
+  "affiliate.settings",
+  // F19 · Automatic payouts (Stripe Connect). Ids, cents and short codes only: never an account link, a key or a Stripe body.
+  "affiliate.stripe_connect",
+  "affiliate.payout_pref",
+  "affiliate.payout_run",
+  "affiliate.payout_failed",
+  "affiliate.payout_retry",
+  "affiliate.payout_resolve",
+  "affiliate.stripe_event",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

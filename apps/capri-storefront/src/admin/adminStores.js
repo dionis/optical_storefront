@@ -1,5 +1,15 @@
 // Tiendas físicas (API real /admin/establishments). Módulo sin hook de idioma:
 // los errores viajan como CLAVES adm.err.stores.* y traduce quien pinta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/store-assortment/:id, /admin/store-assortment/:id/products, /admin/store-pricing/:id/preview (rutas
+//      detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/establishments, POST /admin/establishments/:id, POST /admin/store-assortment/:id/products/:id,
+//          POST /admin/store-assortment/:id/rule, POST /admin/store-pricing/:id, POST
+//          /admin/store-pricing/:id/adjustment, POST /admin/store-pricing/:id/exact, POST
+//          /admin/store-pricing/:id/minimum y 1 más (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js, data/lensCatalog.js
+// Lo usan: AuditLog.jsx, PosApprovals.jsx, PriceImport.jsx, Promotions.jsx, Sellers.jsx, StoreAssortment.jsx,
+//          StoreHoursEditor.jsx, StoreModelDetail.jsx y 7 más
 import { adminFetch, invalidateCache } from "./adminApi.js";
 import { ADMIN_LENS_MATRIX_PATH } from "../data/lensCatalog.js";
 
@@ -8,10 +18,18 @@ const reasonKey = (e, fallback) => {
   return r ? `adm.err.stores.${r}` : fallback;
 };
 
+/**
+ * Llama a `POST /admin/establishments`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export async function fetchStores() {
   return adminFetch("/admin/establishments");
 }
 
+/**
+ * Llama a `POST /admin/establishments`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export async function createStore({ name, address = "", phone = "", color }) {
   try {
     return await adminFetch("/admin/establishments", { method: "POST", body: { name, address, phone, ...(color ? { color } : {}) } });
@@ -27,6 +45,10 @@ const pricingKey = (e, fallback) => {
   return r ? `adm.err.pricing.${r}` : fallback;
 };
 
+/**
+ * Llama a `POST /admin/store-pricing/:id`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export async function fetchStorePricing(id) {
   return adminFetch(`/admin/store-pricing/${encodeURIComponent(id)}`);
 }
@@ -73,6 +95,7 @@ export async function importOwnerPrices(prices, apply = false) {
   }
 }
 
+/** Llama a `GET /admin/store-pricing/:id/preview`. */
 export async function previewStorePrices(id, productIds, lenses = 0) {
   return adminFetch(`/admin/store-pricing/${encodeURIComponent(id)}/preview`, {
     query: { products: productIds.join(","), lenses },
@@ -110,6 +133,10 @@ export function storeInk(hex) {
   return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? "#111827" : "#FFFFFF";
 }
 
+/**
+ * Llama a `POST /admin/establishments/:id`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export async function updateStore(id, patch) {
   try {
     return await adminFetch(`/admin/establishments/${encodeURIComponent(id)}`, { method: "POST", body: patch });
@@ -125,6 +152,7 @@ const assortmentKey = (e, fallback) => {
   return r ? `adm.err.assortment.${r}` : fallback;
 };
 
+/** Llama a `GET /admin/store-assortment/:id`. */
 export async function fetchStoreAssortment(id) {
   return adminFetch(`/admin/store-assortment/${encodeURIComponent(id)}`);
 }

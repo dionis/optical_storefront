@@ -5,6 +5,7 @@ import { checkPrescriptions, PosError, rxContexts, rxDesigns, type RxInput } fro
 import { quoteWithPromotion } from "../../../../lib/pos-promotion";
 import { posHandler, posScope, sellableStore } from "../../../../lib/pos-route";
 import { discountLimitFor, getPosSettings } from "../../../../lib/pos-settings";
+import { resolveRxUse } from "../../../../lib/rx-use";
 
 /**
  * POST /admin/pos/quote — { store, lines, discount_pct?, promotion_id?, promotion_ref?, prescription? }
@@ -27,6 +28,8 @@ interface Body {
   customer_id?: string | null;
   prescription?: RxInput | null;
   worn?: RxInput | null;
+  /** F17 (lib/rx-use.ts): "full" | "distance" | "near"; the same lens rules as the sale, so the till and the sale agree. */
+  rx_use?: unknown;
 }
 
 export async function POST(req: AuthenticatedMedusaRequest<Body>, res: MedusaResponse): Promise<void> {
@@ -48,8 +51,10 @@ export async function POST(req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
 
     let rx_check: { fulfillable: boolean; warnings: unknown[]; validation?: unknown } | null = null;
     if (body.prescription?.rx) {
+      const rxUse = resolveRxUse(body.rx_use, body.prescription.rx, settings.rx_use);
+      if ("reason" in rxUse) throw new PosError(rxUse.reason, rxUse.reason === "invalid_rx_use" ? 400 : 422);
       try {
-        rx_check = { fulfillable: true, ...checkPrescriptions(req.scope, { new: body.prescription, worn: null }, false, rxContexts(quote), rxDesigns(quote)) };
+        rx_check = { fulfillable: true, ...checkPrescriptions(req.scope, { new: body.prescription, worn: null }, false, rxContexts(quote), rxDesigns(quote), rxUse.use) };
       } catch (e) {
         if (e instanceof PosError && e.reason === "invalid_prescription") rx_check = { fulfillable: false, warnings: [], validation: e.extra.validation };
         else throw e;

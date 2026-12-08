@@ -51,6 +51,8 @@ export interface StoredPayoutAccount {
   stripe_account_type: "express" | "standard" | null;
   stripe_onboarding_status: "not_started" | "pending" | "complete" | null;
   payouts_enabled: boolean;
+  /** F19: Stripe could not deposit to her bank (webhook `payout.failed`). A flag only: no bank data is kept. Cleared by the next successful deposit. */
+  bank_payout_failed?: boolean;
   // PayPal Payouts
   paypal_recipient_type: PaypalRecipientType | null;
   paypal_recipient_value: string | null;
@@ -78,6 +80,7 @@ export interface MaskedPayoutAccount {
   stripe_account_type: "express" | "standard" | null;
   stripe_onboarding_status: "not_started" | "pending" | "complete" | null;
   payouts_enabled: boolean;
+  bank_payout_failed: boolean;
   paypal_recipient_type: PaypalRecipientType | null;
   paypal_recipient_value: string | null;
   paypal_payer_id: string | null;
@@ -316,6 +319,7 @@ export function normalizePayoutAccount(
       stripe_account_type,
       stripe_onboarding_status,
       payouts_enabled,
+      ...(existing?.bank_payout_failed ? { bank_payout_failed: true } : {}),
       paypal_recipient_type,
       paypal_recipient_value,
       paypal_payer_id,
@@ -373,6 +377,7 @@ export function maskPayoutAccount(raw: unknown): MaskedPayoutAccount | null {
     stripe_account_type: a.stripe_account_type ?? null,
     stripe_onboarding_status: a.stripe_onboarding_status ?? null,
     payouts_enabled: Boolean(a.payouts_enabled),
+    bank_payout_failed: a.bank_payout_failed === true,
     paypal_recipient_type: a.paypal_recipient_type ?? null,
     paypal_recipient_value,
     paypal_payer_id: a.paypal_payer_id ?? null,

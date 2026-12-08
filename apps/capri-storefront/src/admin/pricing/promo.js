@@ -4,6 +4,8 @@
 // y su `list` es YA el precio rebajado. Los recibos y el resumen de la venta
 // enseñan debajo de la línea «Precio antes $X · Promoción −Y %». Puro: lo usan
 // SaleDocuments.jsx (HTML impreso, idioma del recibo) y PosSaleSummary.jsx.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: PosFrameCard.jsx, PosFrameSearch.jsx, PosSaleSummary.jsx, SaleDocuments.jsx, pos/StepPrice.jsx
 
 const PARTS = ["frame_pct", "lens_pct", "photo_pct", "ar_pct"];
 

@@ -1,5 +1,13 @@
 // «Informe contable por categorías» (FinanceReport.jsx, finance/categoryReport.js).
 // Dueño, 17-nov-2026. Las líneas del estado reutilizan adm.fin.st.l.* y adm.fin.tax.*.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 75 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.frp.* (74), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: FinanceReport.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.finreport": "Contabilidad por categorías",

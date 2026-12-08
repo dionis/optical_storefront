@@ -36,6 +36,13 @@
 // Helpers compartidos con el Ejecutivo, Vendedores y Pedidos web (una sola
 // forma de fila): sellerRowsFromInsights, sellerRowsFromStats, sellerReportCols,
 // sellersReportSpec.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/start-map, /admin/sales-analytics/insights, /admin/sales-analytics/sales, /admin/sellers/stats
+//      (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: HelpTip.jsx, SalesBoard.jsx, StoreOrders.jsx, adminApi.js, adminAuth.js, adminOrders.js, icons.jsx,
+//      sellerShared.jsx, ui.jsx y 3 más
+// Estilos: seller-panel.css
+// Lo usan: Executive.jsx, ExecutiveHub.jsx, Sellers.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";
@@ -50,6 +57,7 @@ import { PERIODS, pct, saleNumber } from "./StoreOrders.jsx";
 import { periodRange } from "./SalesBoard.jsx";
 import { defaultColorForStore } from "./useStoreTheme.js";
 import "./seller-panel.css";
+import { tPlural } from "./ui/format.js";
 
 const int = (n, lang) => (Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "es-US");
 const cents = (c) => (Number(c) || 0) / 100;
@@ -209,7 +217,7 @@ export function sellersReportSpec({ rows, groups = null, zero = 0, t, lang, titl
   // `key` nombra el concepto de cada tarjeta para que ReportDoc sepa qué puede
   // salir en la versión para compartir (nunca por el rótulo, que es traducible).
   const baseKpis = kpis.length ? kpis : [
-    { key: "sales", label: t("adm.ex.sellers.sales"), value: m(totals.sales), raw: totals.sales, sub: t("adm.sp.k.sales.n", { n: int(totals.count, lang) }) },
+    { key: "sales", label: t("adm.ex.sellers.sales"), value: m(totals.sales), raw: totals.sales, sub: tPlural(t, "adm.sp.k.sales.n", totals.count, { nText: int(totals.count, lang) }) },
     { key: "ticket", label: t("adm.sp.col.ticket"), value: m(totals.ticket), raw: totals.ticket },
     showProfit ? { key: "profit", label: t("adm.ex.sellers.profit"), value: m(totals.profit), raw: totals.profit, neg: totals.profit < 0 } : null,
     showProfit ? { key: "avg_profit", label: t("adm.sp.col.avgProfit"), value: m(totals.avg_profit || 0), raw: totals.avg_profit } : null,
@@ -401,7 +409,7 @@ export default function SellerPanel({ seller, filters = {}, onClose, go, openSal
       scope: subject?.store_code ? undefined : t("adm.rpt.allStores"),
       period: { from, to },
       kpis: [
-        k(t("adm.sp.k.sales"), m(tot?.sales || 0), tot?.sales || 0, { sub: t("adm.sp.k.sales.n", { n: int(count, lang) }) }),
+        k(t("adm.sp.k.sales"), m(tot?.sales || 0), tot?.sales || 0, { sub: tPlural(t, "adm.sp.k.sales.n", count, { nText: int(count, lang) }) }),
         k(t("adm.sp.k.ticket"), m(tot?.avg_ticket || 0), tot?.avg_ticket || 0),
         k(t("adm.sp.k.units"), int(tot?.units || 0, lang), tot?.units || 0),
         showProfit ? k(t("adm.sp.k.profit"), m(tot?.profit || 0), tot?.profit || 0, { neg: Number(tot?.profit) < 0, sub: tot?.margin_pct != null ? t("adm.sp.k.margin", { pct: pct(tot.margin_pct) }) : undefined }) : null,
@@ -411,7 +419,7 @@ export default function SellerPanel({ seller, filters = {}, onClose, go, openSal
         fig?.statRow?.goal ? k(t("adm.ops.goal.title"), `${fig.statRow.goal.pct} %`, fig.statRow.goal.pct, { sub: t("adm.ops.goal.progress", { done: m(fig.statRow.goal.done), goal: m(fig.statRow.goal.amount), pct: fig.statRow.goal.pct }) }) : null,
         pend ? k(t("adm.sp.k.inLab"), int(pend.in_lab.count, lang), pend.in_lab.count, { sub: t("adm.sp.k.worth", { v: m(cents(pend.in_lab.cents)) }) }) : null,
         pend ? k(t("adm.sp.k.toDeliver"), int(pend.to_deliver.count, lang), pend.to_deliver.count, { sub: t("adm.sp.k.toCollect", { v: m(cents(pend.to_deliver.balance_cents)) }) }) : null,
-        pend ? k(t("adm.sp.k.onStreet"), m(cents(pend.on_street.cents)), cents(pend.on_street.cents), { neg: pend.on_street.cents > 0, sub: t("adm.sp.k.balances", { n: pend.on_street.count }) }) : null,
+        pend ? k(t("adm.sp.k.onStreet"), m(cents(pend.on_street.cents)), cents(pend.on_street.cents), { neg: pend.on_street.cents > 0, sub: tPlural(t, "adm.sp.k.balances", pend.on_street.count) }) : null,
       ],
       summaries: bySource.filter((s) => s.orders > 0).length ? [{ title: t("adm.sp.rpt.channels"), pills: bySource.filter((s) => s.orders > 0).map((s) => ({ label: srcLabel(s.source), value: `${int(s.orders, lang)} · ${m(s.revenue)}` })) }] : [],
       tables: [{
@@ -479,7 +487,7 @@ export default function SellerPanel({ seller, filters = {}, onClose, go, openSal
         <section className="sp-row" aria-label={t("adm.sp.row.sales")}>
           <div className="sp-row-head"><h3>{t("adm.sp.row.sales")}</h3><span>{from === to ? from : `${from} → ${to}`}</span></div>
           <div className="sp-grid">
-            <Tile label={t("adm.sp.k.sales")} tone="hero" loading={loading} failed={failed || !tot} value={tot ? m(tot.sales) : "—"} sub={tot ? t("adm.sp.k.sales.n", { n: int(count, lang) }) : ""} onClick={toOrders} />
+            <Tile label={t("adm.sp.k.sales")} tone="hero" loading={loading} failed={failed || !tot} value={tot ? m(tot.sales) : "—"} sub={tot ? tPlural(t, "adm.sp.k.sales.n", count, { nText: int(count, lang) }) : ""} onClick={toOrders} />
             <Tile label={t("adm.sp.k.count")} loading={loading} failed={failed || !tot} value={tot ? int(count, lang) : "—"} sub={tot ? `${int(tot.units, lang)} ${t("adm.sp.k.units").toLowerCase()}` : ""} onClick={toOrders} />
             <Tile label={t("adm.sp.k.ticket")} loading={loading} failed={failed || !tot} value={tot ? m(tot.avg_ticket) : "—"} sub="" />
             {showProfit && <Tile label={t("adm.sp.k.profit")} tone={Number(tot?.profit) < 0 ? "bad" : "good"} loading={loading} failed={failed || !tot} value={tot ? m(tot.profit) : "—"} sub={tot?.margin_pct != null ? t("adm.sp.k.margin", { pct: pct(tot.margin_pct) }) : ""} />}
@@ -498,7 +506,7 @@ export default function SellerPanel({ seller, filters = {}, onClose, go, openSal
             <Tile label={t("adm.sp.k.toDeliver")} tone={pend?.to_deliver.count ? "hero" : ""} loading={!base && !baseErr} failed={!pend} value={pend ? int(pend.to_deliver.count, lang) : "—"}
               sub={pend ? (pend.to_deliver.count ? t("adm.sp.k.toCollect", { v: m(cents(pend.to_deliver.balance_cents)) }) : t("adm.sp.k.none")) : ""} onClick={() => toLab("ready")} />
             <Tile label={t("adm.sp.k.onStreet")} tone={pend?.on_street.count ? "warn" : ""} loading={!base && !baseErr} failed={!pend} value={pend ? m(cents(pend.on_street.cents)) : "—"}
-              sub={pend ? t("adm.sp.k.balances", { n: pend.on_street.count }) : ""} onClick={toBalances} />
+              sub={pend ? tPlural(t, "adm.sp.k.balances", pend.on_street.count) : ""} onClick={toBalances} />
           </div>
         </section>
 

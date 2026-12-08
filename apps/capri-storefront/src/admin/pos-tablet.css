@@ -11,6 +11,9 @@
    - todo lo que se toca ≥ 44 px; apaisada: dos columnas donde ayuda
      (cliente | dirección y si usa espejuelos; receta | foto);
    - sin scroll horizontal de página. Solo tokens --adm-* (claro y oscuro). */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: PosSale.jsx
+*/
 
 .pos { container-type: inline-size; container-name: pos; }
 
@@ -33,14 +36,14 @@
 .pos-steps li > .pos-step-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%;
   min-height: 44px; padding: 0 12px 0 6px; border-radius: 999px;
-  font-size: 13px; font-weight: 700; white-space: nowrap;
+  font-size: var(--adm-fs-sm, 13px); font-weight: 700; white-space: nowrap;
 }
-.pos-step-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; flex: none; background: var(--adm-surface-2); border: 1px solid var(--adm-line); color: var(--adm-muted); font: 800 12.5px/1 var(--adm-font); font-variant-numeric: tabular-nums; }
+.pos-step-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; flex: none; background: var(--adm-surface-2); border: 1px solid var(--adm-line); color: var(--adm-muted); font: 800 var(--adm-fs-sm, 13px)/1 var(--adm-font); font-variant-numeric: tabular-nums; }
 .pos-steps li.on .pos-step-n { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .35); color: var(--st-ink, #fff); }
 .pos-steps li.ok .pos-step-n { background: var(--adm-green); border-color: var(--adm-green); color: #fff; }
 .pos-steps li.ok > .pos-step-btn::before { content: none; }
 /* El «?» del paso activo: pequeño, al lado del botón (nunca otro botón-píldora). */
-.pos .pos-steps li > button.adm-help-btn { min-height: 0; width: var(--adm-help-size); height: var(--adm-help-size); padding: 0; border-radius: 999px; background: var(--adm-surface); border-color: var(--adm-line); color: var(--adm-muted); font-size: calc(var(--adm-help-size) * .68); flex: none; }
+.pos .pos-steps li > button.adm-help-btn { min-height: 0; width: max(var(--adm-help-size), 18px); height: max(var(--adm-help-size), 18px); padding: 0; border-radius: 999px; background: var(--adm-surface); border-color: var(--adm-line); color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); flex: none; }
 .pos .pos-steps li > button.adm-help-btn::before { content: none; }
 
 /* ── Barra inferior Atrás / Siguiente ─────────────────────────────────── */
@@ -51,7 +54,7 @@
   -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3);
   border-top: 1px solid var(--adm-line);
 }
-.pos .pos-nav-sticky .btn-sm { min-height: 48px; padding: 0 20px; font-size: 15px; border-radius: 12px; }
+.pos .pos-nav-sticky .btn-sm { min-height: 48px; padding: 0 20px; font-size: var(--adm-fs-lg, 16px); border-radius: var(--adm-r-lg, 14px); }
 .pos .pos-nav-sticky .btn-sm.primary { min-width: 160px; }
 .pos .pos-nav-sticky .btn-sm.primary.big { flex: 1; max-width: 460px; }
 
@@ -83,15 +86,15 @@
 /* ── Captura con cámara (PosCapture.jsx) ──────────────────────────────── */
 .pos-cap { display: grid; gap: 10px; min-width: 0; }
 .pos-cap-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-.pos-cap-btn { min-height: 48px; padding: 0 16px; border-radius: 12px; font-size: 14px; border-color: var(--adm-line); color: var(--adm-ink); justify-content: center; transition: background .15s, border-color .15s; }
+.pos-cap-btn { min-height: 48px; padding: 0 16px; border-radius: var(--adm-r-lg, 14px); font-size: var(--adm-fs-md, 14px); border-color: var(--adm-line); color: var(--adm-ink); justify-content: center; transition: background .15s, border-color .15s; }
 .pos-cap-btn:hover { border-color: var(--adm-accent-line); background: var(--adm-accent-soft); }
 .pos-cap-btn.primary { background: var(--adm-accent); border-color: var(--adm-accent-deep, var(--adm-accent)); color: var(--st-ink, #fff); }
 .pos-cap-btn.primary:hover { background: var(--adm-accent-deep, var(--adm-accent)); color: var(--st-ink, #fff); }
 .pos-cap-btn.is-busy { opacity: .6; pointer-events: none; }
 /* Vista previa compacta (miniatura + acciones al lado) para no empujar la
    cuadrícula de la receta fuera de la pantalla; en la columna apaisada, apilada. */
-.pos-cap-preview { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 12px; padding: 8px; border: 1px solid var(--adm-line); border-radius: 12px; background: var(--adm-surface-2); justify-self: start; max-width: 100%; }
-.pos-cap-preview img { display: block; max-width: min(220px, 50vw); max-height: 140px; width: auto; border-radius: 8px; object-fit: contain; background: var(--adm-bg); }
+.pos-cap-preview { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 12px; padding: 8px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg, 14px); background: var(--adm-surface-2); justify-self: start; max-width: 100%; }
+.pos-cap-preview img { display: block; max-width: min(220px, 50vw); max-height: 140px; width: auto; border-radius: var(--adm-r-md, 10px); object-fit: contain; background: var(--adm-bg); }
 .pos-cap-preview figcaption { display: flex; flex-wrap: wrap; gap: 8px; }
 .pos-cap-pdf { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; font-weight: 700; color: var(--adm-ink); }
 .pos-cap-pdf small { font-weight: 500; color: var(--adm-muted); overflow-wrap: anywhere; }
@@ -125,7 +128,7 @@
   .pos-sticky, .pos .pos-nav-sticky { margin-left: calc(-1 * clamp(10px, 2vw, 14px)); margin-right: calc(-1 * clamp(10px, 2vw, 14px)); padding-left: clamp(10px, 2vw, 14px); padding-right: clamp(10px, 2vw, 14px); }
   .pos .pos-nav-sticky .btn-sm.primary.big { max-width: none; }
   /* Total en curso legible en vertical: cifra grande a la derecha, detalle plegado. */
-  .pos-run-total b { font-size: 20px; }
+  .pos-run-total b { font-size: var(--adm-fs-xl, 20px); }
 }
 /* Estrecho: solo el paso activo dice su nombre; los demás, el número. */
 @container pos (max-width: 700px) {

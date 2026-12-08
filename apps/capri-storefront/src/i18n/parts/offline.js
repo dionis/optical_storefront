@@ -2,6 +2,16 @@
 // Los usa components/OfflineBanner.jsx, components/OfflineRequestPanel.jsx y las
 // fichas/asistente cuando Medusa no responde. Sin servidor NO se cobra: todo el
 // texto habla de «solicitud» y deja claro que no se ha cobrado nada.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 45 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            offline.err.* (7), offline.banner.* (1), offline.refPrice.* (1), offline.refPriceNote.* (1),
+//            offline.noPriceNote.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: components/OfflineRequestPanel.jsx, pages/CaseDetail.jsx, pages/LensProcess.jsx, pages/ProductDetail.jsx,
+//          components/CaseCard.jsx, components/ProductCard.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "offline.banner": "Estamos sin conexión con el sistema de pedidos. Puedes dejar tu solicitud y te contactamos para confirmar precio y pago.",

@@ -1,21 +1,20 @@
 /* «Solicitudes sin conexión» (OfflineRequests.jsx). Tokens --adm-* del panel. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: OfflineRequests.jsx
+*/
 .orq-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
-.orq-tab { display: inline-flex; align-items: center; gap: 8px; min-height: var(--adm-ctl-h, 36px); padding: 0 12px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.orq-tab { display: inline-flex; align-items: center; gap: 8px; min-height: var(--adm-ctl-h, 36px); padding: 0 12px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-ink); font: inherit; font-size: var(--adm-fs-sm, 13px); font-weight: 700; cursor: pointer; }
 .orq-tab:hover { border-color: var(--adm-accent-line); background: var(--adm-accent-soft); }
 .orq-tab:focus-visible { outline: none; border-color: var(--adm-accent); box-shadow: var(--adm-shadow-glow); }
 .orq-tab.on { background: var(--adm-accent-soft); border-color: var(--adm-accent); color: var(--adm-accent-ink); }
-.orq-n { font-style: normal; font-size: 11.5px; font-weight: 800; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--adm-line-2); text-align: center; font-variant-numeric: tabular-nums; }
-.orq-n.hot { background: var(--adm-red, #c0392b); color: #fff; }
-.orq-card { padding: 0; overflow-x: auto; }
+.orq-n { font-style: normal; font-size: var(--adm-fs-xs, 12px); font-weight: 800; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--adm-line-2); color: var(--adm-ink); text-align: center; font-variant-numeric: tabular-nums; }
+.orq-n.hot { background: var(--adm-red-fill, #c0392b); color: #fff; }
 .orq .adm-table td { vertical-align: top; white-space: normal; }
 .orq .adm-table th { white-space: normal; }
 .orq-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
 .orq-items li { display: grid; gap: 1px; }
-.orq-statuscell { min-width: 140px; }
-.orq-actions .btn-sm { white-space: normal; text-align: center; height: auto; padding-top: 6px; padding-bottom: 6px; }
-.orq-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .orq .adm-table td:nth-child(3) { white-space: nowrap; }
-.orq-st { display: inline-block; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 3px 10px; background: var(--adm-line-2); white-space: nowrap; }
+.orq-st { display: inline-block; font-weight: 800; font-size: var(--adm-fs-xs, 12px); border-radius: 999px; padding: 3px 10px; background: var(--adm-line-2); white-space: nowrap; }
 .orq-st.new { background: var(--adm-red-soft, #fdecec); color: var(--adm-red-dark, #b3261e); }
 .orq-st.contacted { background: var(--adm-accent-soft); color: var(--adm-accent-ink); }
 .orq-st.converted { background: #e3f6ec; color: #17794a; }
@@ -23,18 +22,13 @@
 .orq-pager span { display: inline-flex; gap: 6px; }
 .orq-detail { display: grid; gap: 10px; padding: 8px 4px; text-align: left; }
 .orq-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
-.orq-dl dt { color: var(--adm-muted); font-size: 12px; font-weight: 700; }
+.orq-dl dt { color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); font-weight: 700; }
 .orq-dl dd { margin: 0; overflow-wrap: anywhere; }
-.orq-rx { border: 1px solid var(--adm-line); border-radius: 10px; padding: 8px 12px; background: var(--adm-surface-2, transparent); }
+.orq-rx { border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); padding: 8px 12px; background: var(--adm-surface-2, transparent); }
 .orq-rx summary { cursor: pointer; font-weight: 800; }
-.orq-rx pre { margin: 6px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.orq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.orq-rx pre { margin: 6px 0 0; font-size: var(--adm-fs-xs, 12px); white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 899.98px) {
-  .orq-card { overflow-x: visible; border: 0; background: transparent; box-shadow: none; }
   .orq-items { min-width: 0; text-align: right; }
-  .orq .adm-table.responsive td.orq-statuscell { display: block; text-align: right; }
-  .orq .adm-table.responsive td.orq-statuscell::before { display: none; }
-  .orq-actions { justify-content: flex-end; }
   .orq .adm-table td:nth-child(3) { white-space: normal; }
   .orq-dl { grid-template-columns: 1fr; }
   .orq-pager { padding: 6px 0; }

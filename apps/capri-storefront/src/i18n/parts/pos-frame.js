@@ -8,6 +8,14 @@
 // rediseñar la ficha, las medidas pasaron a icono + número y la marca a su
 // logo, así que el rótulo que antes se leía en pantalla ahora vive en el
 // `title`/`aria-label` — y por eso tiene que estar traducido igual que el resto.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 25 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pos.* (25).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: PosFrameCard.jsx, AdminFrameCard.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.pos.frame.card.selling": "Montura en venta",

@@ -7,6 +7,12 @@
 // de 80 mm (impresora térmica) y el recibo «doble» (una hoja carta apaisada con
 // copia del cliente y copia de la tienda, para una impresora normal). Los tres
 // llevan la foto de la montura: la del catálogo o la que trajo el cliente.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/pos/sales/:id/documents, POST /admin/pos/sales/:id/receipt (toda escritura invalida la caché por
+//          prefijo)
+// Usa: adminApi.js, adminOrders.js, icons.jsx, pricing/promo.js, storeHours.js, components/Feedback.jsx,
+//      data/imageUrl.js, i18n/LanguageContext.jsx, i18n/translations.js
+// Lo usan: CashClosePanel.jsx, SaleDetailPanel.jsx, pos/StepDone.jsx
 import { WEEKDAYS, weekLine } from "./storeHours.js";
 import { useState } from "react";
 import qrcode from "qrcode-generator";
@@ -78,6 +84,10 @@ export function photoBox(line, px, alt = "") {
   return `<div class="ph">${url ? `<img src="${esc(url)}" alt="${esc(alt)}"/>` : FRAME_ICON}</div>`;
 }
 
+/**
+ * Hoja de estilos incrustada en los documentos de venta que se imprimen o se guardan en PDF (recibo, factura,
+ * orden de laboratorio). Va inline porque se abre en una ventana nueva sin los estilos del panel.
+ */
 export const PRINT_CSS = `
   *{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0}
   .job{width:100%;max-width:7.6in;margin:0 auto;padding:.25in;page-break-after:always}
@@ -96,6 +106,10 @@ export const PRINT_CSS = `
   .fold{margin-top:16px;border-top:2px dashed #111;padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
   .fold .big{font-size:34px;font-weight:900;letter-spacing:.02em}
   .muted{color:#555;font-size:11px}
+  .rxuse{border:2px solid #111;padding:4px 8px;margin:6px 0;text-align:center;font-size:14px;letter-spacing:.03em}
+  .rxuse small{display:block;font-size:10px;font-weight:400;letter-spacing:0;color:#333}
+  .rxuse-distance,.rxuse-near{background:#111;color:#fff} .rxuse-distance small,.rxuse-near small{color:#ddd}
+  .rxuse-full{border-style:dashed;font-size:11px}
   .promo s{color:#777}
   .ph{display:flex;align-items:center;justify-content:center;border:1px solid #bbb;background:#fff;overflow:hidden;flex:0 0 auto}
   .ph img{display:block;width:100%;height:100%;object-fit:contain}
@@ -148,6 +162,24 @@ export const DUO_PAGE_CSS = `@page{size:letter landscape;margin:6mm} html,body{w
 const JOB_DUO_PAGE_CSS = `@page{size:letter landscape;margin:6mm}`;
 
 /**
+ * F17: el aviso grande «LENTES SOLO PARA LEJOS / CERCA» (o «receta completa» si es multifocal) y, en la ficha de
+ * laboratorio, la graduación a fabricar. Con uso «completa» y receta monofocal no sale nada (todo como antes).
+ */
+const rxUseBanner = (use, multi, t) => (use === "distance" || use === "near"
+  ? `<div class="rxuse rxuse-${use}" data-use="${use}"><b>${esc(t(`adm.f17.print.${use}`))}</b><small>${esc(t("adm.f17.print.kept"))}</small></div>`
+  : multi ? `<div class="rxuse rxuse-full" data-use="full"><b>${esc(t("adm.f17.print.full"))}</b></div>` : "");
+
+/** La tabla «Graduación a fabricar» de la ficha: esfera, cilindro, eje y DP por ojo, sin adición ni altura de segmento. */
+const workingTableHtml = (w, t) => {
+  if (!w) return "";
+  return `<h4>${esc(t("adm.f17.print.make"))}</h4>
+    <table class="rxuse-make"><thead><tr><th></th><th>SPH</th><th>CYL</th><th>${esc(t("adm.doc.job.axis"))}</th><th>${esc(t("adm.doc.job.pd"))}</th></tr></thead><tbody>
+      ${["od", "os"].map((eye) => `<tr><th>${eye.toUpperCase()}</th><td>${fmtRx(w[eye]?.sph)}</td><td>${w[eye]?.cyl ? fmtRx(w[eye].cyl) : "—"}</td><td>${w[eye]?.axis ?? "—"}</td><td>${fmtRx(w[`pd_${eye}`], 1, false)}</td></tr>`).join("")}
+    </tbody></table>
+    <p class="muted">${esc(t("adm.f17.print.noAdd"))}${w.pd_note ? ` · ${esc(t("adm.f17.pdNote"))}` : ""}</p>`;
+};
+
+/**
  * Ficha de laboratorio: una por línea con lentes. Sin precios ni pagos.
  * `copyKey` (opcional) pone al pie de qué copia se trata: la ficha se imprime
  * doble, como el recibo (jobDuoHtml).
@@ -165,13 +197,15 @@ export function jobHtml(doc, copyKey = null) {
     ${doc.print.reprint ? `<div class="reprint">${esc(t("adm.doc.reprint", { date: fmtDate(new Date().toISOString(), lang) }))}</div>` : ""}
     ${doc.sale.status === "voided" ? `<div class="reprint">${esc(t("adm.doc.voided"))}</div>` : ""}
     <div class="pt">${esc(doc.customer.name || "—")}</div>
+    ${rxUseBanner(tk.rx_use || "full", doc.sale.rx_multifocal, t)}
     <table class="kv"><tbody>
       <tr><td>${esc(t("adm.doc.job.ordered"))}</td><td>${esc(fmtDate(doc.sale.created_at, lang))}</td></tr>
       <tr><td>${esc(t("adm.doc.job.submitted"))}</td><td>${esc([doc.sale.seller_code, doc.terminal.code].filter(Boolean).join(" · ") || "—")}</td></tr>
       <tr><td>${esc(t("adm.doc.job.updated"))}</td><td>${esc(fmtDate(doc.sale.updated_at, lang))}</td></tr>
       <tr><td>${esc(t("adm.doc.job.promised"))}</td><td>${esc(doc.sale.promised_on || "—")}</td></tr>
     </tbody></table>
-    <h4>${esc(t("adm.doc.job.rx"))}</h4>
+    ${tk.rx_use === "distance" || tk.rx_use === "near" ? workingTableHtml(tk.working_rx, t) : ""}
+    <h4>${esc(tk.rx_use === "distance" || tk.rx_use === "near" ? t("adm.f17.rxRef") : t("adm.doc.job.rx"))}</h4>
     <table><thead><tr><th></th><th>SPH</th><th>CYL</th><th>${esc(t("adm.doc.job.axis"))}</th><th>ADD</th><th>${esc(t("adm.doc.job.prism"))}</th><th>${esc(t("adm.doc.job.seg"))}</th><th>${esc(t("adm.doc.job.pd"))}</th></tr></thead><tbody>
       ${["od", "os"].map((eye) => {
         const e = tk.rx?.[eye] || {};
@@ -295,6 +329,7 @@ export function receiptHtml(doc) {
       ${doc.sale.seller_code ? `<tr><td>${esc(t("adm.doc.rcpt.served"))}</td><td class="r">${esc(doc.sale.seller_code)}</td></tr>` : ""}
       ${doc.customer.name ? `<tr><td>${esc(t("adm.doc.rcpt.customer"))}</td><td class="r">${esc(doc.customer.name)}</td></tr>` : ""}
     </tbody></table>
+    ${rxUseBanner(doc.sale.rx_use || "full", doc.sale.rx_multifocal, t)}
     <hr/>
     <table><tbody>
       ${doc.lines.map((l) => {
@@ -365,6 +400,7 @@ function duoCopyHtml(doc, t, lang, copyKey) {
     </div>
     ${doc.print.reprint ? `<div class="reprint">${esc(t("adm.doc.reprint", { date: fmtDate(new Date().toISOString(), lang) }))}</div>` : ""}
     ${doc.sale.status === "voided" ? `<div class="reprint">${esc(t("adm.doc.voided"))}</div>` : ""}
+    ${rxUseBanner(doc.sale.rx_use || "full", doc.sale.rx_multifocal, t)}
     <div class="who">
       <div><b>${esc(t("adm.doc.rcpt.customer"))}:</b> ${esc(doc.customer.name || "—")}${doc.customer.phone ? ` · ${esc(t("adm.doc.rcpt.phone"))} ${esc(doc.customer.phone)}` : ""}</div>
       <div><b>${esc(t("adm.doc.rcpt.delivery"))}:</b> ${esc(t(doc.sale.delivery === "ship" ? "adm.pos.pay.ship" : "adm.pos.pay.pickup"))}</div>
@@ -488,6 +524,10 @@ function withLocalPhotos(doc, localPhotos) {
   };
 }
 
+/**
+ * Componente React `SaleDocuments`. Props: saleId, compact, printer, localPhotos, rxPending. El contexto, los
+ * datos y las reglas están en la cabecera de este archivo.
+ */
 export default function SaleDocuments({ saleId, compact = false, printer = null, localPhotos = null, rxPending = false }) {
   const { t } = useLang();
   const { toast } = useFeedback();

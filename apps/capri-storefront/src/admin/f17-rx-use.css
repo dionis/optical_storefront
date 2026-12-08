@@ -1,0 +1,34 @@
+/* F17 «Para qué se hacen los lentes»: selector del paso Receta, rótulo de lo que se cotiza, línea de resumen y tabla «Graduación a fabricar».
+   El segmentado es el del sistema (.pos-rx-type, pos-rx.css); aquí solo el contenedor, el táctil de 44 px y los rótulos.
+   Mapa del módulo: pos/RxUseNote.jsx · pos/StepRx.jsx · pos/StepLenses.jsx · PosSaleSummary.jsx · SaleDetailPanel.jsx · PosConfig.jsx */
+.pos-rxuse { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); background: var(--adm-surface); }
+.pos-rxuse h4 { margin: 0; font-size: var(--adm-fs-md, 14px); color: var(--adm-navy); }
+.pos .pos-rxuse .pos-rx-type button { min-height: 44px; padding: 8px 16px; }
+.pos-rxuse-make { margin: 2px 0 0; font-size: var(--adm-fs-md, 14px); font-variant-numeric: tabular-nums; }
+.pos-rxuse-err { color: var(--adm-red); font-weight: 700; }
+.pos-rxuse-kept { display: block; }
+@media (max-width: 720px) {
+  .pos .pos-rxuse .pos-rx-type { flex-direction: column; border-radius: var(--adm-r-md, 10px); }
+  .pos .pos-rxuse .pos-rx-type { align-items: stretch; overflow: hidden; }
+  .pos .pos-rxuse .pos-rx-type button { white-space: normal; text-align: center; width: 100%; box-sizing: border-box; margin: 0; }
+}
+
+/* Rótulo de lo que se cotiza (paso Lentes) y línea de resumen */
+.pos-rxuse-label { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 12px; border-radius: 999px; background: var(--adm-gold-soft, #fff4d6); border: 1px solid var(--adm-gold, #c99a00); font-size: var(--adm-fs-sm, 13px); font-weight: 700; color: var(--adm-navy); }
+.pos-rxuse-label.plain { background: var(--adm-surface-2, #f4f6fa); border-color: var(--adm-line); font-weight: 600; }
+.pos-rxuse-line { margin: 4px 0 0; font-size: var(--adm-fs-sm, 13px); color: var(--adm-muted); }
+.pos-rxuse-line.strong { color: var(--adm-navy); font-weight: 800; }
+.pos-rxuse-chip { margin-left: 4px; }
+
+/* Tabla «Graduación a fabricar» en pantalla (detalle de la venta, resumen) */
+.pos-rxuse-make-box { margin: 8px 0 4px; max-width: 100%; overflow-x: auto; box-sizing: border-box; padding: 8px 10px; border: 2px solid var(--adm-navy); border-radius: var(--adm-r-md, 10px); }
+.pos-rxuse-table { border-collapse: collapse; margin: 4px 0; width: 100%; font-variant-numeric: tabular-nums; }
+.pos-rxuse-table th, .pos-rxuse-table td { border: 1px solid var(--adm-line); padding: 3px 5px; text-align: center; font-size: var(--adm-fs-sm, 13px); }
+.pos-rxuse-table thead th { background: var(--adm-surface-2, #f4f6fa); font-size: var(--adm-fs-xs, 12px); letter-spacing: .04em; }
+
+/* Configuración del POS: tarjeta «Uso de la receta» */
+.pos-rxuse-cfg { display: flex; flex-direction: column; gap: 14px; }
+.pos-rxuse-cfg .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pos-rxuse-cfg .row > div { flex: 1 1 280px; min-width: 0; }
+.pos-rxuse-cfg .row small { display: block; color: var(--adm-muted); margin-top: 2px; }
+.pos-rxuse-cfg .row.off { opacity: .55; }

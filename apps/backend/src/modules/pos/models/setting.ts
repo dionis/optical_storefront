@@ -13,5 +13,7 @@ export const PosSetting = model.define("pos_setting", {
   lab_surcharges: model.json().nullable(),
   /** Days back each role may date a sale (lib/sale-date.ts); null = a year for all. */
   backdate_limits: model.json().nullable(),
+  /** F17 (lib/rx-use.ts): { enabled, default } — lenses only for distance / near with a multifocal prescription; null = on, "full". */
+  rx_use: model.json().nullable(),
   updated_by: model.text().nullable(),
 });

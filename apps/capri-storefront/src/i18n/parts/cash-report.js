@@ -1,5 +1,13 @@
 // Caja → «Movimientos» (CashReport.jsx) y el motivo de cada entrada/salida de
 // efectivo (PosCash.jsx). Claves adm.cash.*; las de serie siguen en translations.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 167 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.cash.* (162), adm.err.* (3), adm.audit.* (2).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: CashReport.jsx, PosCash.jsx, CashClosePanel.jsx, CashMovementPanel.jsx, CashDeposits.jsx, ExecutiveHub.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.cash.tab.day": "Caja del día",

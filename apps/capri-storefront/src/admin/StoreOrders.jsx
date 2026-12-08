@@ -45,17 +45,30 @@
 // Las claves que no vengan no cambian nada. `paramsKey(params)` resume las que
 // cuentan; los componentes reaccionan a ese resumen, no a la identidad del objeto.
 // ───────────────────────────────────────────────────────────────────────────
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `storeorders` (Pedidos de tienda) · sin entrada en el menú del dueño (allí se ve el Ejecutivo) ·
+//           supervisor y encargado
+// Lee: GET /admin/order-board, /admin/sales-analytics/sales (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/order-board/:id/stage (toda escritura invalida la caché por prefijo)
+// Usa: CostBreakdown.jsx, DataTable.jsx, GlobalFilterBar.jsx, SaleDetailPanel.jsx, StageBar.jsx, StoreFilter.jsx,
+//      adminApi.js, adminAuth.js, adminCache.js y 10 más
+// Estilos: exec.css
+// Lo usan: AdminDashboard.jsx, ExecutiveHub.jsx, SellerPanel.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
+import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
 import { adminGet } from "./adminApi.js";
+import { useRefreshBump } from "./adminCache.js";
+import { PAGE_LIMIT, shiftDay, storeOrdersQueries, WORK_TTL } from "./bootQueries.js";
 import { isDemoLogin } from "./adminAuth.js";
 import { STAGES, STAGE_BY_KEY, money as fmtMoney, setOrderStage, stageErrorText } from "./adminOrders.js";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { WEB_STORE, onlineStoreOf } from "./useStoreTheme.js";
-import { useSortable } from "./useSortable.js";
-import SortTh from "./SortTh.jsx";
+import DataTable from "./DataTable.jsx";
+import ErrorState from "./ui/ErrorState.jsx";
 import { PERIODS, applyPeriodParams, usePeriodFilter } from "./periodStore.js";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
@@ -74,7 +87,7 @@ const MAX_PAGES = 10;
  * REAL de página se deduce de la primera respuesta, así que pedir 200 nunca
  * rompe nada: solo parte en dos el número de viajes cuando ya esté desplegado.
  */
-const PAGE_LIMIT = 200;
+
 /**
  * Páginas que se piden a la vez cuando la respuesta no trae `total` y hay que
  * descubrir el final a tientas. Antes se pedía una tras otra (hasta 10 viajes
@@ -86,35 +99,28 @@ const PAGE_BATCH = 4;
 export const STAGE_FILTERS = ["pending", "shipped", "in_transit", "delivered", "voided"];
 /** Claves de `params` que esta lista entiende (ver el contrato de arriba). */
 export const PARAM_KEYS = ["seller", "stage", "q", "late", "period", "from", "to", "store", "order"];
+/**
+ * Clave estable de los parámetros de una consulta de pedidos de tienda; sirve para la caché (misma consulta,
+ * misma clave).
+ */
 export const paramsKey = (p) => JSON.stringify([...PARAM_KEYS, "_n"].map((k) => (p && p[k] != null ? String(p[k]) : "")));
 const STUCK_DAYS = 7;
 
 const pad = (n) => String(n).padStart(2, "0");
+/** Fecha local de un Date en formato YYYY-MM-DD. */
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-/** Local Date bounds of a "YYYY-MM-DD" range (what analytics.js / realAnalytics.js take). */
+/** Local Date bounds of a "YYYY-MM-DD" range (the kind of range analytics.js takes; realAnalytics.js, which mapped the order board, was removed in F9 as dead code). */
 export const datesOf = ({ from, to }) => ({ from: new Date(`${from}T00:00:00`), to: new Date(`${to}T23:59:59.999`) });
+/** Porcentaje con una decimal («68.7%»), o «—» si el valor falta o no es un número. */
 export const pct = (v) => (v == null || Number.isNaN(Number(v)) ? "—" : `${Math.round(Number(v) * 10) / 10}%`);
-const shiftDay = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return ymd(d); };
 const DAY_MS = 86400_000;
 
 // El período (chips + desde/hasta) ya no vive aquí: es el GLOBAL del panel
 // (periodStore.js → usePeriodFilter, pintado por GlobalFilterBar en AdminShell).
 
 /** Las lecturas de la lista con caché (adminCache.js): volver a la pestaña pinta al instante. */
-const LIST_TTL = 60_000;
-/** Lo que pide la lista para un rango y una tienda (también lo usa AdminShell.prefetchTab). */
-export function storeOrdersQueries({ from, to, storeId }) {
-  // Mismo `limit` que useStoreSales: si no coincidiera, lo que se precarga
-  // quedaría en otra clave de caché y la lista lo pediría otra vez.
-  // `voided: 1`: the list paints voided sales too (grey row, «Anuladas» chip,
-  // status column); without it the server leaves them out and the chip read 0
-  // with four voided sales in the month (QA roles 5-nov-2026).
-  const q = { from, to, page: 0, limit: PAGE_LIMIT, voided: 1 };
-  if (storeId && storeId !== "all") q.stores = storeId;
-  const b = { from: shiftDay(from, -1), to: shiftDay(to, 1), view: "stages", limit: 300 };
-  if (storeId && storeId !== "all") b.store = storeId;
-  return [{ path: "/admin/sales-analytics/sales", query: q }, { path: "/admin/order-board", query: b }];
-}
+const LIST_TTL = WORK_TTL;
+export { storeOrdersQueries };
 
 /** Suma de la lista: la fila en negrita del final y las pastillas del acordeón. */
 export function salesTotals(rows) {
@@ -130,7 +136,7 @@ export function salesTotals(rows) {
     if (r.profit != null) {
       t.hasEcon = true;
       t.net += Number(r.net) || 0;
-      t.cost += (Number(r.cost) || 0) + (Number(r.fee) || 0);
+      t.cost += r.waterfall ? Number(r.waterfall.cogs) || 0 : Number(r.cost) || 0;
       t.profit += Number(r.profit) || 0;
       if (r.missing_cost) t.missing += 1;
     }
@@ -155,15 +161,18 @@ export function salesTotals(rows) {
 export function useStoreSales({ from, to, storeId }, enabled = true) {
   const [data, setData] = useState({ rows: [], access: null, state: "idle", truncated: false });
   const [tick, setTick] = useState(0);
+  const [rev, bumpRev, isSilent] = useRefreshBump();
   const demo = isDemoLogin();
   useEffect(() => {
     if (!enabled || demo || !from || !to || from > to) { setData((d) => ({ ...d, state: demo ? "demo" : "idle" })); return undefined; }
     let on = true;
-    setData((d) => ({ ...d, state: "loading" }));
+    // Repetición por «se refrescó por detrás»: se cambian las filas sin pasar por «cargando».
+    const silent = isSilent(rev);
+    if (!silent) setData((d) => ({ ...d, state: "loading" }));
     const getPage = (page) => {
       const q = { from, to, page, limit: PAGE_LIMIT, voided: 1 };
       if (storeId && storeId !== "all") q.stores = storeId;
-      return adminGet("/admin/sales-analytics/sales", { query: q, ttl: LIST_TTL, force: tick > 0 });
+      return adminGet("/admin/sales-analytics/sales", { query: q, ttl: LIST_TTL, force: tick > 0 && !silent, onFresh: () => on && bumpRev() });
     };
     (async () => {
       const first = await getPage(0);
@@ -212,7 +221,7 @@ export function useStoreSales({ from, to, storeId }, enabled = true) {
       if (on) setData({ rows: pages.flat(), access, state: "ok", truncated });
     })().catch(() => { if (on) setData({ rows: [], access: null, state: "error", truncated: false }); });
     return () => { on = false; };
-  }, [from, to, storeId, enabled, demo, tick]);
+  }, [from, to, storeId, enabled, demo, tick, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = useMemo(() => salesTotals(data.rows), [data.rows]);
   const reload = useCallback(() => setTick((n) => n + 1), []);
   return { ...data, totals, reload };
@@ -229,14 +238,16 @@ export function useStoreSales({ from, to, storeId }, enabled = true) {
 export function useOrderStages({ from, to, storeId }, enabled = true) {
   const [st, setSt] = useState({ byOrder: new Map(), state: "idle", truncated: false, scanLimit: 300 });
   const [tick, setTick] = useState(0);
+  const [rev, bumpRev, isSilent] = useRefreshBump();
   const demo = isDemoLogin();
   useEffect(() => {
     if (!enabled || demo || !from || !to || from > to) { setSt((s) => ({ ...s, state: demo ? "demo" : "idle" })); return undefined; }
     let on = true;
-    setSt((s) => ({ ...s, state: "loading" }));
+    const silent = isSilent(rev);
+    if (!silent) setSt((s) => ({ ...s, state: "loading" }));
     const q = { from: shiftDay(from, -1), to: shiftDay(to, 1), view: "stages", limit: 300 };
     if (storeId && storeId !== "all") q.store = storeId;
-    adminGet("/admin/order-board", { query: q, ttl: LIST_TTL, force: tick > 0 })
+    adminGet("/admin/order-board", { query: q, ttl: LIST_TTL, force: tick > 0 && !silent, onFresh: () => on && bumpRev() })
       .then((r) => {
         if (!on) return;
         const byOrder = new Map((r.orders || []).map((o) => [o.id, o]));
@@ -244,7 +255,7 @@ export function useOrderStages({ from, to, storeId }, enabled = true) {
       })
       .catch(() => { if (on) setSt({ byOrder: new Map(), state: "error", truncated: false, scanLimit: 300 }); });
     return () => { on = false; };
-  }, [from, to, storeId, enabled, demo, tick]);
+  }, [from, to, storeId, enabled, demo, tick, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = useCallback((order) => {
     if (!order?.id) return;
     setSt((s) => { const byOrder = new Map(s.byOrder); byOrder.set(order.id, { ...(byOrder.get(order.id) || {}), ...order }); return { ...s, byOrder }; });
@@ -284,18 +295,25 @@ export function lateDaysOf(r, board, stage, now = Date.now()) {
   if (!board || !stage || stage === "delivered" || stage === "voided" || r.status === "voided") return null;
   return daysLate(board.promised_on, now);
 }
+/** True si un pedido lleva más días en su etapa de los que se toleran (ver `lateDaysOf`). */
 export const isLate = (r, board, stage, now = Date.now()) => lateDaysOf(r, board, stage, now) != null;
 
-const costOf = (r) => (r.cost == null ? null : (Number(r.cost) || 0) + (Number(r.fee) || 0));
+// T18: «Costo» = solo materiales (la comisión del cobro es un gasto variable aparte).
+const costOf = (r) => (r.waterfall ? r.waterfall.cogs : r.cost == null ? null : Number(r.cost) || 0);
 
 /** Nº de la venta como se imprime: el número de caja o «Web» + cola del id. */
 export const saleNumber = (r, t) => r.number || (r.channel === "web" ? `${t("adm.ex.so.web")} ${String(r.order_id || "").slice(-6)}` : r.order_id);
 /** Lo que describe la venta (campos del servidor, con respaldo para filas antiguas sin ellos). */
 export const saleBrand = (r, t) => (r.frame_brand ? r.frame_brand : r.own_frame ? t("adm.rpt.ownFrame") : "");
+/** Modelo del armazón de una fila de pedido (vacío si no hay). */
 export const saleModel = (r) => r.frame_model || "";
+/** Color del armazón de una fila de pedido (vacío si no hay). */
 export const saleColor = (r) => r.frame_color || "";
+/** «Sí»/«No» según el pedido lleve receta, en el idioma activo; vacío si no se sabe. */
 export const saleRx = (r, t) => (r.has_rx == null ? "" : t(r.has_rx ? "adm.rpt.rx.yes" : "adm.rpt.rx.no"));
+/** «Sí»/«No» según el cliente traiga su propio armazón; vacío si no se sabe. */
 export const saleOwn = (r, t) => (r.own_frame == null ? "" : t(r.own_frame ? "adm.rpt.own.yes" : "adm.rpt.own.no"));
+/** Resumen del lente de la venta en el idioma activo (con respaldo al español). */
 export const saleLens = (r, { t, lang }) => (r.lens_summary ? r.lens_summary[lang] || r.lens_summary.es || "" : r.has_rx === false ? t("adm.rpt.frameOnly") : "");
 
 /**
@@ -605,106 +623,81 @@ export function StoreOrdersTable({ data, rows: givenRows, storeLabel, onOpen, co
     if (String(id).startsWith("order_")) sp.open({ orderId: id }, { economics: rows.find((r) => r.order_id === id) || null });
     else sp.open(id, { economics: rows.find((r) => r.sale_id === id) || null });
   }, [autoOpen?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Las cabeceras ordenan (useSortable.js); la fila de totales va aparte y queda siempre abajo.
-  const sorted = useSortable(rows, {
-    id: "store-orders", defaultKey: "sold_at", defaultDir: "desc", deps: [lang, byOrder],
-    getters: { number: (r) => saleNumber(r, t), brand: (r) => saleBrand(r, t), model: saleModel, color: saleColor, rx: (r) => r.has_rx, own: (r) => r.own_frame, lens: (r) => saleLens(r, { t, lang }), cost: costOf, stage: (r) => { const s = stageOf(r); return s === "voided" ? 99 : s == null ? 50 : s === "payment_pending" ? -1 : STAGE_INDEX[s]; } },
-  });
-  const th = (col, label, align = "") => <SortTh col={col} sort={sorted.sort} onSort={sorted.toggle} align={align}>{label}</SortTh>;
-  if (state === "loading" && !allRows.length) return <div className="adm-skel" style={{ height: 120 }} />;
-  if (state === "error") return <div className="adm-demo-banner">{t("adm.ex.loadFailed")}</div>;
+  // F6: DataTable (ordena, elige columnas, fila de totales y, en el móvil, tarjeta de 3 niveles). Las cifras y los textos de cada celda son los de siempre.
+  const cols = useMemo(() => {
+    const dash = <span className="muted">—</span>;
+    const c = [
+      { key: "number", header: t("adm.ex.so.number"), level: 1, get: (r) => saleNumber(r, t), render: (r) => <span><b>{saleNumber(r, t)}</b>{storeLabel && <small className="muted so-store"> · {storeLabel(r)}</small>}</span> },
+      { key: "sold_at", header: t("adm.ex.so.date"), level: 3, get: (r) => r.sold_at, render: (r) => when(r.sold_at) },
+      { key: "stage", header: t("adm.ex.stg.col"), level: 3, get: (r) => stageOf(r), cls: () => "so-stage-cell",
+        sortValue: (r) => { const s = stageOf(r); return s === "voided" ? 99 : s == null ? 50 : s === "payment_pending" ? -1 : STAGE_INDEX[s]; },
+        render: (r) => {
+          const stage = stageOf(r);
+          const board = byOrder?.get(r.order_id) || null;
+          const next = stage && stage !== "voided" ? nextForward(board) : null;
+          const late = lateDaysOf(r, board, stage);
+          return (
+            <span className="so-stage-wrap">
+              <StageChip stage={stage} t={t} small title={board?.pos_delivered_at ? t("adm.sd.stage.posDelivered") : undefined} />
+              {late != null && <span className="so-late" title={t("adm.so.lateDaysHint", { date: board.promised_on, n: late })} aria-label={t("adm.so.lateDaysHint", { date: board.promised_on, n: late })}><Icon name="calendar" size={10} />{t("adm.so.lateDays", { n: late })}</span>}
+              {next && onAdvance && (
+                <button type="button" className="so-adv adm-noprint" disabled={busyId === r.order_id} title={t("adm.ex.stg.advanceTo", { stage: stageLabel(next, t) })} aria-label={t("adm.ex.stg.advanceTo", { stage: stageLabel(next, t) })}
+                  onClick={(e) => { e.stopPropagation(); onAdvance(r, next); }}>
+                  <Icon name="arrowRight" size={11} />{stageLabel(next, t)}
+                </button>
+              )}
+            </span>
+          );
+        } },
+      { key: "customer", header: t("adm.ex.so.customer"), level: 3, get: (r) => r.customer || "", render: (r) => r.customer || "—" },
+      { key: "seller_code", header: t("adm.ex.so.seller"), level: 3, get: (r) => r.seller_code || "", render: (r) => (r.seller_code ? <span className="adm-chip gold">{r.seller_code}</span> : dash) },
+      { key: "brand", header: t("adm.rpt.col.brand"), level: 0, get: (r) => saleBrand(r, t), render: (r) => saleBrand(r, t) || dash },
+      { key: "model", header: t("adm.rpt.col.model"), level: 0, get: saleModel, render: (r) => <span title={r.items}>{saleModel(r) || <span className="muted">{r.items || "—"}</span>}</span> },
+      { key: "color", header: t("adm.rpt.col.color"), level: 0, get: saleColor, render: (r) => saleColor(r) || dash },
+      { key: "rx", header: t("adm.rpt.col.rx"), level: 0, get: (r) => r.has_rx, render: (r) => (r.has_rx == null ? dash : <span className={`adm-chip ${r.has_rx ? "ok" : "neutral"}`}>{saleRx(r, t)}</span>) },
+      { key: "own", header: t("adm.rpt.col.own"), level: 0, get: (r) => r.own_frame, render: (r) => (r.own_frame == null ? dash : <span className={`adm-chip ${r.own_frame ? "warn" : "neutral"}`}>{saleOwn(r, t)}</span>) },
+      { key: "lens", header: t("adm.rpt.col.lens"), level: 0, cls: () => "so-items muted", get: (r) => saleLens(r, { t, lang }), render: (r) => <span title={r.items}>{saleLens(r, { t, lang }) || "—"}</span>, totalRender: (v) => v },
+      { key: "total", header: t("adm.ex.so.price"), level: 2, type: "money", get: (r) => Number(r.total) || 0, render: (r) => <b>{m(r.total)}</b> },
+      { key: "discount", header: t("adm.ex.so.discount"), level: 0, type: "money", cls: () => "muted", get: (r) => Number(r.discount) || 0, render: (r) => (Number(r.discount) > 0 ? `−${m(r.discount)}` : "—"), totalRender: (v) => (v > 0 ? `−${m(v)}` : "—") },
+    ];
+    if (showEcon) c.push({ key: "cost", header: t("adm.ex.so.cost"), level: 0, type: "money", get: costOf, render: (r) => (
+      <>{costOf(r) == null ? "—" : (r.order_id || r.id) ? <CostBreakdown orderId={r.order_id || r.id} expected={costOf(r)}>{m(costOf(r))}</CostBreakdown> : m(costOf(r))}{r.missing_cost && <span className="adm-chip warn so-warn" title={t("adm.ex.so.missingCost")}><Icon name="alert" size={10} /></span>}</>) });
+    c.push({ key: "commission", header: t("adm.ex.so.commission"), level: 0, type: "money", get: (r) => (showCommission ? r.commission : null), render: (r) => (showCommission ? (r.commission == null ? "—" : m(r.commission)) : hidden) });
+    if (showEcon) {
+      c.push({ key: "profit", header: t("adm.ex.so.profit"), level: 0, type: "money", get: (r) => (r.profit == null ? null : Number(r.profit)), render: (r) => (r.profit == null ? "—" : <b className={Number(r.profit) < 0 ? "neg" : "pos"}>{m(Number(r.profit))}</b>), totalRender: (v) => <span className={v < 0 ? "neg" : "pos"}>{m(v)}</span> });
+      c.push({ key: "margin_pct", header: t("adm.ex.so.margin"), level: 0, type: "pct", get: (r) => r.margin_pct, render: (r) => <span className={`margin-pct ${r.margin_pct == null ? "" : r.margin_pct >= 30 ? "good" : r.margin_pct >= 15 ? "mid" : "bad"}`}>{pct(r.margin_pct)}</span>, totalRender: (v) => pct(v) });
+    }
+    c.push({ key: "paid", header: t("adm.ex.so.paid"), level: 0, type: "money", get: (r) => Number(r.paid) || 0, render: (r) => m(r.paid) });
+    c.push({ key: "balance", header: t("adm.ex.so.balance"), level: 3, type: "money", get: (r) => Number(r.balance) || 0, render: (r) => (Number(r.balance) > 0 ? <b className="neg">{m(r.balance)}</b> : <span className="muted">—</span>), totalRender: (v) => <span className={v > 0 ? "neg" : ""}>{m(v)}</span> });
+    return c;
+  }, [t, lang, byOrder, showEcon, showCommission, storeLabel, onAdvance, busyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tableTotals = useMemo(() => ({
+    lens: totals.units, total: totals.total, discount: totals.discount,
+    ...(showEcon ? { cost: totals.hasEcon ? totals.cost : null, profit: totals.hasEcon ? totals.profit : null, margin_pct: totals.hasEcon ? totals.margin_pct : null } : {}),
+    commission: showCommission && totals.hasCommission ? totals.commission : null,
+    paid: totals.paid, balance: totals.balance,
+  }), [totals, showEcon, showCommission]);
+
   if (state === "demo") return <div className="adm-demo-banner">{t("adm.ex.demo")}</div>;
-  if (!allRows.length) return <div className="adm-nodata">{t("adm.ex.so.empty")}</div>;
+  if (state === "error") return <ErrorState error={new Error("adm.ex.loadFailed")} onRetry={data.reload} />;
+  if (state !== "loading" && !allRows.length) return <div className="adm-nodata">{t("adm.ex.so.empty")}</div>;
   return (
-    <div className={`adm-table-wrap so-wrap ${compact ? "compact" : ""}`}>
+    <div className={`so-wrap ${compact ? "compact" : ""}`} aria-busy={state === "loading" || undefined}>
       {truncated && <div className="adm-demo-banner">{t("adm.ex.truncated")}</div>}
       {givenRows && givenRows.length !== allRows.length && <p className="so-showing muted">{t("adm.ex.flt.showing", { n: givenRows.length, total: allRows.length })}</p>}
-      {!rows.length ? <div className="adm-nodata">{t("adm.ex.flt.noMatch")}</div> : (
-        <table className="adm-table responsive so-table">
-          <thead>
-            <tr>
-              {th("number", t("adm.ex.so.number"))}
-              {th("sold_at", t("adm.ex.so.date"))}
-              {th("stage", t("adm.ex.stg.col"))}
-              {th("customer", t("adm.ex.so.customer"))}
-              {th("seller_code", t("adm.ex.so.seller"))}
-              {th("brand", t("adm.rpt.col.brand"))}
-              {th("model", t("adm.rpt.col.model"))}
-              {th("color", t("adm.rpt.col.color"))}
-              {th("rx", t("adm.rpt.col.rx"))}
-              {th("own", t("adm.rpt.col.own"))}
-              <SortTh col="lens" sort={sorted.sort} onSort={sorted.toggle} className="so-items">{t("adm.rpt.col.lens")}</SortTh>
-              {th("total", t("adm.ex.so.price"), "r")}
-              {th("discount", t("adm.ex.so.discount"), "r")}
-              {showEcon && th("cost", t("adm.ex.so.cost"), "r")}
-              {th("commission", t("adm.ex.so.commission"), "r")}
-              {showEcon && th("profit", t("adm.ex.so.profit"), "r")}
-              {showEcon && th("margin_pct", t("adm.ex.so.margin"), "r")}
-              {th("paid", t("adm.ex.so.paid"), "r")}
-              {th("balance", t("adm.ex.so.balance"), "r")}
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.rows.map((r) => {
-              const voided = r.status === "voided";
-              const profit = r.profit == null ? null : Number(r.profit);
-              const stage = stageOf(r);
-              const board = byOrder?.get(r.order_id) || null;
-              const next = stage && stage !== "voided" ? nextForward(board) : null;
-              const late = lateDaysOf(r, board, stage);
-              const current = sp.saleId && sp.saleId === r.sale_id || (sp.orderId && sp.orderId === r.order_id);
-              return (
-                <tr key={r.order_id || r.sale_id} className={`${clickable(r) ? "ord-row sd-open-row" : ""} ${current ? "sd-current" : ""} ${voided ? "so-voided" : ""} ${isStuck(r, stage) ? "so-stuck" : ""} ${late != null ? "so-late-row" : ""}`} onClick={clickable(r) ? () => onRow(r) : undefined} title={clickable(r) ? (r.sale_id ? t("adm.sd.openHint") : t("adm.ex.so.openOrder")) : undefined}>
-                  <td data-label={t("adm.ex.so.number")}><b>{saleNumber(r, t)}</b>{storeLabel && <small className="muted so-store"> · {storeLabel(r)}</small>}</td>
-                  <td data-label={t("adm.ex.so.date")}>{when(r.sold_at)}</td>
-                  <td data-label={t("adm.ex.stg.col")} className="so-stage-cell">
-                    <span className="so-stage-wrap">
-                      <StageChip stage={stage} t={t} small title={board?.pos_delivered_at ? t("adm.sd.stage.posDelivered") : undefined} />
-                      {late != null && <span className="so-late" title={t("adm.so.lateDaysHint", { date: board.promised_on, n: late })} aria-label={t("adm.so.lateDaysHint", { date: board.promised_on, n: late })}><Icon name="calendar" size={10} />{t("adm.so.lateDays", { n: late })}</span>}
-                      {next && onAdvance && (
-                        <button type="button" className="so-adv adm-noprint" disabled={busyId === r.order_id} title={t("adm.ex.stg.advanceTo", { stage: stageLabel(next, t) })} aria-label={t("adm.ex.stg.advanceTo", { stage: stageLabel(next, t) })}
-                          onClick={(e) => { e.stopPropagation(); onAdvance(r, next); }}>
-                          <Icon name="arrowRight" size={11} />{stageLabel(next, t)}
-                        </button>
-                      )}
-                    </span>
-                  </td>
-                  <td data-label={t("adm.ex.so.customer")}>{r.customer || "—"}</td>
-                  <td data-label={t("adm.ex.so.seller")}>{r.seller_code ? <span className="adm-chip gold">{r.seller_code}</span> : <span className="muted">—</span>}</td>
-                  <td data-label={t("adm.rpt.col.brand")}>{saleBrand(r, t) || <span className="muted">—</span>}</td>
-                  <td data-label={t("adm.rpt.col.model")} title={r.items}>{saleModel(r) || <span className="muted">{r.items || "—"}</span>}</td>
-                  <td data-label={t("adm.rpt.col.color")}>{saleColor(r) || <span className="muted">—</span>}</td>
-                  <td data-label={t("adm.rpt.col.rx")}>{r.has_rx == null ? <span className="muted">—</span> : <span className={`adm-chip ${r.has_rx ? "ok" : "neutral"}`}>{saleRx(r, t)}</span>}</td>
-                  <td data-label={t("adm.rpt.col.own")}>{r.own_frame == null ? <span className="muted">—</span> : <span className={`adm-chip ${r.own_frame ? "warn" : "neutral"}`}>{saleOwn(r, t)}</span>}</td>
-                  <td data-label={t("adm.rpt.col.lens")} className="so-items muted" title={r.items}>{saleLens(r, { t, lang }) || "—"}</td>
-                  <td data-label={t("adm.ex.so.price")} className="r num"><b>{m(r.total)}</b></td>
-                  <td data-label={t("adm.ex.so.discount")} className="r num muted">{Number(r.discount) > 0 ? `−${m(r.discount)}` : "—"}</td>
-                  {showEcon && <td data-label={t("adm.ex.so.cost")} className="r num">{costOf(r) == null ? "—" : m(costOf(r))}{r.missing_cost && <span className="adm-chip warn so-warn" title={t("adm.ex.so.missingCost")}><Icon name="alert" size={10} /></span>}</td>}
-                  <td data-label={t("adm.ex.so.commission")} className="r num">{showCommission ? (r.commission == null ? "—" : m(r.commission)) : hidden}</td>
-                  {showEcon && <td data-label={t("adm.ex.so.profit")} className="r num">{profit == null ? "—" : <b className={profit < 0 ? "neg" : "pos"}>{m(profit)}</b>}</td>}
-                  {showEcon && <td data-label={t("adm.ex.so.margin")} className="r num"><span className={`margin-pct ${r.margin_pct == null ? "" : r.margin_pct >= 30 ? "good" : r.margin_pct >= 15 ? "mid" : "bad"}`}>{pct(r.margin_pct)}</span></td>}
-                  <td data-label={t("adm.ex.so.paid")} className="r num">{m(r.paid)}</td>
-                  <td data-label={t("adm.ex.so.balance")} className="r num">{Number(r.balance) > 0 ? <b className="neg">{m(r.balance)}</b> : <span className="muted">—</span>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="so-total">
-              <td data-label={t("adm.ex.so.total")} colSpan="10"><b>{t("adm.ex.so.total")}</b> <small className="muted">{t("adm.ex.so.rows", { n: totals.count })}</small></td>
-              <td className="so-items muted">{totals.units}</td>
-              <td data-label={t("adm.ex.so.price")} className="r num"><b>{m(totals.total)}</b></td>
-              <td data-label={t("adm.ex.so.discount")} className="r num">{totals.discount > 0 ? `−${m(totals.discount)}` : "—"}</td>
-              {showEcon && <td data-label={t("adm.ex.so.cost")} className="r num">{totals.hasEcon ? <b>{m(totals.cost)}</b> : "—"}</td>}
-              <td data-label={t("adm.ex.so.commission")} className="r num">{showCommission && totals.hasCommission ? <b>{m(totals.commission)}</b> : hidden}</td>
-              {showEcon && <td data-label={t("adm.ex.so.profit")} className="r num">{totals.hasEcon ? <b className={totals.profit < 0 ? "neg" : "pos"}>{m(totals.profit)}</b> : "—"}</td>}
-              {showEcon && <td data-label={t("adm.ex.so.margin")} className="r num">{totals.hasEcon ? <b>{pct(totals.margin_pct)}</b> : "—"}</td>}
-              <td data-label={t("adm.ex.so.paid")} className="r num"><b>{m(totals.paid)}</b></td>
-              <td data-label={t("adm.ex.so.balance")} className="r num"><b className={totals.balance > 0 ? "neg" : ""}>{m(totals.balance)}</b></td>
-            </tr>
-          </tfoot>
-        </table>
-      )}
+      <DataTable
+        id="store-orders" cols={cols} rows={rows} rowKey={(r, i) => r.order_id || r.sale_id || i} totals={tableTotals}
+        totalsLabel={`${t("adm.ex.so.total")} · ${t("adm.ex.so.rows", { n: totals.count })}`}
+        defaultSort={{ key: "sold_at", dir: "desc" }} loading={state === "loading"} skeleton refreshing={state === "loading" && allRows.length > 0} cards dense
+        emptyText={t("adm.ex.flt.noMatch")} emptyIcon="orders"
+        onRowClick={(r) => { if (clickable(r)) onRow(r); }} rowTitle={t("adm.sd.openHint")}
+        rowClass={(r) => {
+          const stage = stageOf(r);
+          const board = byOrder?.get(r.order_id) || null;
+          const cur = (sp.saleId && sp.saleId === r.sale_id) || (sp.orderId && sp.orderId === r.order_id);
+          return [cur ? "sd-current" : "", r.status === "voided" ? "so-voided" : "", isStuck(r, stage) ? "so-stuck" : "", lateDaysOf(r, board, stage) != null ? "so-late-row" : ""].filter(Boolean).join(" ");
+        }}
+      />
       {sp.panel}
     </div>
   );

@@ -4,9 +4,16 @@
 // luego se puede editar») dice QUÉ falta y CÓMO completarlo, hasta que se
 // completa. La lista viene del servidor (`sale.missing`, backend lib/pos.ts
 // saleMissing): nombre, apellido, teléfono, dirección de envío, receta, anticipo.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: SaleDetailPanel.jsx, pos/StepDone.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 
+/**
+ * Componente React `MissingData`. Props: missing, onComplete, completeLabel, compact. El contexto, los datos y
+ * las reglas están en la cabecera de este archivo.
+ */
 export default function MissingData({ missing, onComplete, completeLabel, compact = false }) {
   const { t } = useLang();
   const list = Array.isArray(missing) ? missing : [];

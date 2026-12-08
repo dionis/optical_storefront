@@ -2,6 +2,10 @@
 // hook and no network: what comes out are numbers, booleans or dictionary KEYS,
 // so the xlsx test script (scripts/test-xlsx.mjs) can import this file in Node.
 // Shape of the data: docs/PRICE-MATRIX.md → GET /admin/pricing/matrix.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: pricing/PriceMatrix.jsx, pricing/matrix/BrandDialog.jsx, pricing/matrix/FrameDialog.jsx,
+//          pricing/matrix/ImageInput.jsx, pricing/matrix/LensCellDialog.jsx, pricing/matrix/Media.jsx,
+//          pricing/matrix/NumCell.jsx, pricing/matrix/TreatmentDialog.jsx y 1 más
 
 /** The sections of the matrix, in the order of the sub-tabs. */
 export const MATRIX_SECTIONS = ["frames", "cases", "lenses", "treatments"];
@@ -242,6 +246,63 @@ export function patchCell(groups, rowKey, storeId, patch) {
   }));
 }
 
+/**
+ * Exposure of every row of ONE group in ONE store, as `{ [rowKey]: exposed }`, plus the group's own brand rule there.
+ * It is the snapshot an optimistic group switch keeps so it can put things back if the server says no.
+ */
+export function groupExposure(groups, groupKey, storeId) {
+  const g = groups.find((x) => x.key === groupKey);
+  const rows = {};
+  for (const r of g?.rows || []) rows[r.key] = r.stores?.[storeId]?.exposed;
+  return { rows, rule: g?.stores?.[storeId]?.brand_rule };
+}
+
+/**
+ * Switch a whole group on or off in one store, at once (optimistic): `to` is a boolean for every row, or a snapshot
+ * from `groupExposure` to put each row back as it was. Rows of a lens design or treatment family that are
+ * discontinued or off for the chain (`available === false`, `active === false`) are left as they are, like the server does.
+ * The server stays the judge: a model with its OWN rule keeps it when a brand comes back on, so the screen reads again
+ * quietly afterwards and shows what each store really sells.
+ */
+export function setGroupExposure(groups, groupKey, storeId, to) {
+  const snap = typeof to === "object" && to !== null ? to : null;
+  return groups.map((g) => {
+    if (g.key !== groupKey) return g;
+    const rows = (g.rows || []).map((r) => {
+      if (r.available === false || r.active === false) return r;
+      const exposed = snap ? snap.rows[r.key] : to;
+      return { ...r, stores: { ...r.stores, [storeId]: { ...(r.stores?.[storeId] || {}), exposed } } };
+    });
+    const rule = snap ? snap.rule : to;
+    const stores = g.stores ? { ...g.stores, [storeId]: { ...(g.stores[storeId] || {}), brand_rule: rule } } : g.stores;
+    return { ...g, rows, stores };
+  });
+}
+
+/**
+ * Stores where NO frame is for sale although the frame cost is counted: every model is discontinued, hidden in that
+ * store, off for the chain or priced at zero. Only stores with at least one model are judged (an empty catalogue says
+ * nothing). Pure: it reads the matrix groups of the «frames» section and never changes anything.
+ * @param {Array} groups Matrix groups (section «frames»).
+ * @param {string[]} storeIds Columns to judge.
+ * @returns {Set<string>} Ids of the stores with models and none on sale.
+ */
+export function storesWithoutFrames(groups, storeIds) {
+  const out = new Set();
+  const rows = [];
+  for (const g of groups || []) for (const r of g.rows || []) rows.push([g, r]);
+  if (!rows.length) return out;
+  for (const sid of storeIds) {
+    const onSale = rows.some(([g, r]) => {
+      if (isDraft(r) || brandOff(g)) return false;
+      const cell = r.stores?.[sid];
+      return Boolean(cell) && cell.exposed !== false && Number(cell.price_cents) > 0;
+    });
+    if (!onSale) out.add(sid);
+  }
+  return out;
+}
+
 /** A slug like the server's for a new brand («Di Caprio» → «di-caprio»). */
 export const slugify = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
@@ -346,11 +407,13 @@ const SKU_RE = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,39}$/;
 // An uploaded file comes back as an absolute URL; a relative "/brands/…" path
 // (served by the panel origin) is accepted too.
 const URL_RE = /^(https?:\/\/\S+|\/[^\s/]\S*)$/i;
+/** True si el texto parece la dirección de una imagen. */
 export const isImageUrl = (v) => URL_RE.test(String(v || "").trim());
 /** Plausible millimetres; the server has the last word (`bad_measure`). */
 export const MEASURES = { eye_size: [30, 75], bridge_size: [8, 30], temple_length: [100, 165] };
 /** The other measures of the supplier sheet (A/B/ED/circumference), when known. */
 export const EXTRA_MEASURES = { a: [30, 75], b: [15, 65], ed: [30, 85], circ: [90, 230] };
+/** Largo máximo de la descripción de un producto. */
 export const DESCRIPTION_MAX = 2000;
 
 /**

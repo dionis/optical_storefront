@@ -48,6 +48,7 @@ import {
 import { lensRxProblems, rxConfirmationProblem, storedVerifiedByUser, type LensRxDesign } from "./pos-lens-rules";
 import { EMPTY_SALE_DETAIL, loadSaleDetails, type LensCodes } from "./pos-sale-detail";
 import { prescriptionColumns } from "./prescription-write";
+import { isRxUse, workingRx, type RxUse, type WorkingRx } from "./rx-use";
 import { projectOrder, voidFacts } from "./sale-facts";
 import { belowMinimum, lineMinimum, storeLinePrice } from "./store-pricing";
 import { openRules, productPrices } from "./store-pricing-data";
@@ -399,6 +400,13 @@ export interface StoredRx {
   seg_height: number | null;
   /** Visual acuity sc/cc and dominant eye (lib/visual-acuity.ts); null = not recorded. */
   clinical: Clinical | null;
+  /**
+   * F17 (lib/rx-use.ts): what the lenses made from this prescription were made for in the sale it came from —
+   * "full" (the whole prescription) | "distance" | "near". The values above are ALWAYS the whole prescription.
+   */
+  rx_use: RxUse;
+  /** F17: the prescription to make for `rx_use` (calculated on every read, never stored). */
+  working_rx: WorkingRx;
 }
 
 const n = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -407,8 +415,8 @@ const n = (v: unknown): number | null => (v === null || v === undefined || v ===
 // store's zone — that would move every prescription one day back.
 const isoDay = (v: unknown): string | null => (v ? new Date(v as string).toISOString().slice(0, 10) : null);
 
-function toStoredRx(r: Record<string, unknown>): StoredRx {
-  return {
+export function toStoredRx(r: Record<string, unknown>): StoredRx {
+  const rx = {
     id: String(r.id),
     kind: (r.kind as StoredRx["kind"]) ?? null,
     rx_number: (r.rx_number as string | null) ?? null,
@@ -424,6 +432,33 @@ function toStoredRx(r: Record<string, unknown>): StoredRx {
     seg_height: n(r.seg_height),
     clinical: r.clinical && typeof r.clinical === "object" ? (r.clinical as Clinical) : null,
   };
+  return { ...rx, rx_use: "full", working_rx: workingRx(rx, "full") };
+}
+
+/**
+ * F17: the `rx_use` of the sale each prescription was made for (pos_sale.rx_use, reached through the order's lens
+ * lines, which carry `prescription_id`). Only the ones that are not "full" are returned; a read that fails (no
+ * table, no sale: a web prescription) answers "full" for everything, never an error.
+ */
+export async function rxUseOfPrescriptions(container: MedusaContainer, ids: string[]): Promise<Map<string, RxUse>> {
+  const out = new Map<string, RxUse>();
+  const list = [...new Set(ids.filter(Boolean))];
+  if (!list.length) return out;
+  try {
+    const res = (await pgOf(container).raw(
+      `SELECT li.metadata->>'prescription_id' AS rid, ps.rx_use AS rx_use
+         FROM order_line_item li
+         JOIN order_item oi ON oi.item_id = li.id AND oi.deleted_at IS NULL
+         JOIN pos_sale ps ON ps.order_id = oi.order_id AND ps.deleted_at IS NULL
+        WHERE li.deleted_at IS NULL AND ps.rx_use <> 'full'
+          AND li.metadata->>'prescription_id' IN (${list.map(() => "?").join(",")})`,
+      list
+    )) as { rows: Array<{ rid: string; rx_use: string }> };
+    for (const row of res.rows) if (isRxUse(row.rx_use) && row.rx_use !== "full") out.set(String(row.rid), row.rx_use);
+  } catch {
+    // Without the link the prescription is read as the whole one, which is what it always is.
+  }
+  return out;
 }
 
 /**
@@ -436,7 +471,10 @@ async function customerPrescriptions(container: MedusaContainer, customerId: str
     .where({ customer_id: customerId })
     .orderBy("created_at", "asc")
     .limit(200);
-  return (rows as Array<Record<string, unknown>>).map(toStoredRx);
+  const list = (rows as Array<Record<string, unknown>>).map(toStoredRx);
+  // F17: the use of the sale each one was made for, with the prescription to make; the stored values stay whole.
+  const uses = await rxUseOfPrescriptions(container, list.map((r) => r.id));
+  return list.map((r) => (uses.has(r.id) ? { ...r, rx_use: uses.get(r.id) as RxUse, working_rx: workingRx(r, uses.get(r.id) as RxUse) } : r));
 }
 
 /**
@@ -487,7 +525,9 @@ export function checkPrescriptions(
   input: { new: RxInput | null; worn: RxInput | null },
   required: boolean,
   contexts: Array<{ usage_type?: string; eye_size?: number }> = [],
-  designs: LensRxDesign[] = []
+  designs: LensRxDesign[] = [],
+  /** F17 (lib/rx-use.ts): the use of the sale, already resolved; "full" = as before. */
+  rxUse: RxUse = "full"
 ): { warnings: unknown[] } {
   if (input.worn && !hasEyes(input.worn)) throw new PosError("bad_worn_prescription");
   if (!input.new) {
@@ -499,7 +539,7 @@ export function checkPrescriptions(
   const unconfirmed = rxConfirmationProblem(input.new.rx);
   if (unconfirmed) throw new PosError(unconfirmed, 422, { field: "verified_by_user" });
   // The ADD must fit the lens design (single vision without, multifocal with the same in both eyes).
-  const problem = lensRxProblems(designs, input.new.rx);
+  const problem = lensRxProblems(designs, input.new.rx, rxUse);
   if (problem) throw new PosError(problem.reason, 422, problem.details);
   const svc = container.resolve<PrescriptionModuleService>(PRESCRIPTION_MODULE);
   const warnings: unknown[] = [];
@@ -978,8 +1018,23 @@ export interface ApprovalRow {
   decided_at: string | null;
   decision_note: string | null;
   expires_at: string;
+  /** F16: the request lapsed without being used (`status === "expired"`: a pending or approved one past its `expires_at`). */
+  expired: boolean;
   sale_id: string | null;
   created_at: string;
+}
+
+/**
+ * F16 · THE definition of a live («pendiente») discount approval: `status` is still `pending` AND it has not expired. Every
+ * counter of «aprobaciones pendientes» (Estado de tienda, la franja «Ahora mismo», alertas de atención, `?status=pending`)
+ * uses it, so they cannot disagree. Pure; takes a raw row (`expires_at` a Date/ISO string) or an `ApprovalRow`.
+ * An approval with no `expires_at` never lapses. `now` is injectable for tests.
+ */
+export function isLiveApproval(row: { status: string; expires_at?: string | Date | null }, now: Date = new Date()): boolean {
+  if (row.status !== "pending") return false;
+  if (row.expires_at == null) return true;
+  const at = new Date(row.expires_at).getTime();
+  return Number.isNaN(at) ? false : at > now.getTime();
 }
 
 const toApproval = (r: Record<string, unknown>): ApprovalRow => ({
@@ -999,6 +1054,7 @@ const toApproval = (r: Record<string, unknown>): ApprovalRow => ({
   decided_at: r.decided_at ? new Date(r.decided_at as string).toISOString() : null,
   decision_note: (r.decision_note as string | null) ?? null,
   expires_at: new Date(r.expires_at as string).toISOString(),
+  expired: new Date(r.expires_at as string) < new Date() && (r.status === "pending" || r.status === "approved"),
   sale_id: (r.sale_id as string | null) ?? null,
   created_at: new Date(r.created_at as string).toISOString(),
 });
@@ -1019,7 +1075,10 @@ export async function listApprovals(
   if (filters.establishmentIds) where.establishment_id = filters.establishmentIds;
   if (filters.requestedBy) where.requested_by = filters.requestedBy;
   const rows = await pos(container).listDiscountApprovals(where as never, { take, order: { created_at: "DESC" } });
-  return rows.map((r) => toApproval(r as unknown as Record<string, unknown>));
+  // F16: «pendiente» = pending AND not expired (isLiveApproval). A lapsed request keeps `status = pending` in the table until
+  // someone touches it, so asking for the pending ones must drop it here; without a status filter it still comes back (`expired: true`).
+  const live = filters.status === "pending" ? rows.filter((r) => isLiveApproval(r as unknown as { status: string; expires_at: string | Date })) : rows;
+  return live.map((r) => toApproval(r as unknown as Record<string, unknown>));
 }
 
 export async function createApproval(
@@ -1209,6 +1268,8 @@ export interface CreateSaleInput {
    * and the lab ticket waits until the prescription is added from the sale.
    */
   rxPending?: boolean;
+  /** F17 (lib/rx-use.ts): what the lenses are made for — the whole prescription (default), distance only or near only. Already resolved. */
+  rxUse?: RxUse;
   /** The promotion the sale used (lib/pos-promotion.ts), copied onto the sale. */
   promotion?: AppliedPromotion | null;
   /** Patient data recorded as missing (lib/pos.ts missingCustomerData). */
@@ -1246,6 +1307,8 @@ export interface CreatedSale {
   replayed?: boolean;
   /** Sold with the prescription pending (lib/rx-pending.ts): the lab ticket waits for it. */
   rx_pending?: boolean;
+  /** F17 (lib/rx-use.ts): what the lenses were made for — "full" (the whole prescription) | "distance" | "near". */
+  rx_use?: RxUse;
   /** What the sale was recorded without (lib/pos.ts saleMissing): the till says it and how to complete it. */
   missing?: MissingKey[];
 }
@@ -1291,6 +1354,7 @@ async function replayOf(container: MedusaContainer, key: string): Promise<Create
     optical_change: null,
     replayed: true,
     rx_pending: sale.rx_pending === true,
+    rx_use: isRxUse(sale.rx_use) ? sale.rx_use : "full",
     missing: saleMissing(sale.missing, { rx_pending: sale.rx_pending === true, paid: Number(sale.paid_cents) / 100, insurance: Number(sale.insurance_cents) / 100, total: Number(sale.total_cents) / 100 }),
   };
 }
@@ -1369,6 +1433,8 @@ async function recordSale(container: MedusaContainer, input: CreateSaleInput): P
       balance_due_cents: p.balance_cents,
       paid_cents: p.paid_cents + p.insurance_cents,
       promised_on: promisedOn,
+      // F17: the order board shows what the lenses are made for (lib/rx-use.ts); only when it is not the whole prescription.
+      ...(withLenses && rx.newId && input.rxUse && input.rxUse !== "full" ? { rx_use: input.rxUse } : {}),
     });
   } catch (e) {
     logger.warn(`[pos] sale ${number}: could not stamp the order ${orderId}: ${(e as Error).message}`);
@@ -1410,6 +1476,7 @@ async function recordSale(container: MedusaContainer, input: CreateSaleInput): P
     promised_on: promisedOn,
     optical_change: change,
     rx_pending: (sale as unknown as { rx_pending?: boolean }).rx_pending === true,
+    rx_use: withLenses && rx.newId && input.rxUse ? input.rxUse : "full",
     sold_on: input.backdate?.date ?? null,
     delivered_at: deliveredAt,
     missing: saleMissing(input.missing, { rx_pending: (sale as unknown as { rx_pending?: boolean }).rx_pending === true, paid: p.paid_cents / 100, insurance: p.insurance_cents / 100, total: quote.total }),
@@ -1610,6 +1677,7 @@ async function placeOrderAndSale(container: MedusaContainer, input: CreateSaleIn
     // Only the private keys (the patient's frames): a store frame's photo is a public URL.
     own_frame_photo_keys: photoKeys.filter((k, i) => k && input.lines[i]?.kind === "own_frame") as unknown as Record<string, unknown>,
     rx_pending: input.rxPending === true && withLenses && !rx.newId,
+    rx_use: withLenses && rx.newId && input.rxUse ? input.rxUse : "full",
     promotion: (input.promotion ?? null) as unknown as Record<string, unknown> | null,
     missing: (input.missing?.length ? input.missing : null) as unknown as Record<string, unknown> | null,
   });
@@ -1777,6 +1845,8 @@ export interface SaleRow {
   wearing_photo_at: string | null;
   /** Lenses sold before the prescription exists; it is added from the sale (lib/rx-pending.ts). */
   rx_pending: boolean;
+  /** F17 (lib/rx-use.ts): "full" (the prescription as written, default) | "distance" | "near". The prescription is always stored whole. */
+  rx_use: RxUse;
   /** The promotion it used (lib/promotions.ts), as it was then; null = none. */
   promotion: AppliedPromotion | null;
   /** What is still to complete (lib/pos.ts saleMissing): patient data, prescription, deposit. [] = complete. */
@@ -1856,6 +1926,7 @@ export function toSale(s: Record<string, unknown>, payments: Array<Record<string
     has_wearing_photo: typeof s.wearing_photo_key === "string" && s.wearing_photo_key.length > 0,
     wearing_photo_at: iso(s.wearing_photo_at),
     rx_pending: s.rx_pending === true,
+    rx_use: isRxUse(s.rx_use) ? s.rx_use : "full",
     promotion: s.promotion && typeof s.promotion === "object" ? (s.promotion as AppliedPromotion) : null,
     missing: saleMissing(s.missing, { rx_pending: s.rx_pending === true, paid: Number(s.paid_cents ?? 0) / 100, insurance: Number(s.insurance_cents ?? 0) / 100, total: Number(s.total_cents ?? 0) / 100, status: String(s.status) }),
     backdate: s.backdate && typeof s.backdate === "object" ? (s.backdate as BackdateRecord) : null,

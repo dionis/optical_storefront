@@ -1,12 +1,17 @@
 // Panel de ventas contable (SalesBoard.jsx): barra fija de filtros (día /
 // semana / mes / año, tienda, vendedor), tira de totales siempre visible,
 // acordeones con su total en la cabecera y exportación a PDF / Excel / CSV.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 38 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sb.* (32), adm.ins.* (5), adm.ui.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: SalesBoard.jsx, GlobalFilterBar.jsx, ui/ExportMenu.jsx, ui.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.ui.xlsx": "Exportar a Excel (.xlsx)",
-    "adm.sb.preset.week": "Esta semana",
-    "adm.sb.preset.lastWeek": "Semana pasada",
-    "adm.sb.preset.range": "Rango",
     "adm.ins.grain.week": "Semana",
     "adm.ins.best.week": "La mejor semana: {label}, con {v}.",
     "adm.ins.trend.sales.week": "Ventas por semana",
@@ -22,15 +27,9 @@ export default {
     "adm.sb.compareHint": "Los primeros de una dimensión a lo largo del tiempo, en el mismo gráfico.",
     "adm.sb.compareBy": "Comparar por",
     "adm.sb.moreFilters": "Más filtros",
-    "adm.sb.pdf": "PDF",
-    "adm.sb.xlsx": "Excel",
-    "adm.sb.csv": "CSV",
-    "adm.sb.csvHint": "Todas las ventas del periodo, una por fila (CSV)",
     "adm.sb.kpi.units": "Unidades",
     "adm.sb.kpi.cost": "Costo",
     "adm.sb.kpi.commission": "Comisión",
-    "adm.sb.kpi.profit": "Ganancia bruta",
-    "adm.sb.kpi.margin": "Margen",
     "adm.sb.sec.series": "Serie temporal",
     "adm.sb.sec.store": "Por tienda",
     "adm.sb.sec.seller": "Por vendedor",
@@ -50,14 +49,9 @@ export default {
     "adm.sb.printMeta": "Tienda: {store} · Vendedor: {seller} · Periodo: {from} – {to}",
     "adm.sb.showAll": "Ver los {n}",
     "adm.sb.showLess": "Ver menos",
-    "adm.sb.openAll": "Abrir todo",
-    "adm.sb.closeAll": "Cerrar todo",
   },
   en: {
     "adm.ui.xlsx": "Export to Excel (.xlsx)",
-    "adm.sb.preset.week": "This week",
-    "adm.sb.preset.lastWeek": "Last week",
-    "adm.sb.preset.range": "Range",
     "adm.ins.grain.week": "Week",
     "adm.ins.best.week": "The best week: {label}, with {v}.",
     "adm.ins.trend.sales.week": "Sales per week",
@@ -73,15 +67,9 @@ export default {
     "adm.sb.compareHint": "The leaders of a dimension over time, on one chart.",
     "adm.sb.compareBy": "Compare by",
     "adm.sb.moreFilters": "More filters",
-    "adm.sb.pdf": "PDF",
-    "adm.sb.xlsx": "Excel",
-    "adm.sb.csv": "CSV",
-    "adm.sb.csvHint": "Every sale of the period, one per row (CSV)",
     "adm.sb.kpi.units": "Units",
     "adm.sb.kpi.cost": "Cost",
     "adm.sb.kpi.commission": "Commission",
-    "adm.sb.kpi.profit": "Gross profit",
-    "adm.sb.kpi.margin": "Margin",
     "adm.sb.sec.series": "Over time",
     "adm.sb.sec.store": "By store",
     "adm.sb.sec.seller": "By seller",
@@ -101,7 +89,5 @@ export default {
     "adm.sb.printMeta": "Store: {store} · Seller: {seller} · Period: {from} – {to}",
     "adm.sb.showAll": "Show all {n}",
     "adm.sb.showLess": "Show less",
-    "adm.sb.openAll": "Open all",
-    "adm.sb.closeAll": "Close all",
   },
 };

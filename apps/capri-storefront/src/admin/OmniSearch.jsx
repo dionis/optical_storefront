@@ -29,6 +29,10 @@
 // pinta al instante. Además, antes de enseñar «Buscando…» se mira la caché con
 // `peek()`: si la respuesta ya está, se pinta en el mismo render y el operador
 // no ve un parpadeo de estado de carga.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: StoreFilter.jsx, adminApi.js, adminAuth.js, adminCache.js, adminOrders.js, icons.jsx, i18n/LanguageContext.jsx
+// Estilos: omni-search.css
+// Lo usan: GlobalFilterBar.jsx
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

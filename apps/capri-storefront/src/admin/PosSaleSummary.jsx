@@ -2,11 +2,16 @@
 // confirmar, de un vistazo, para revisarlo con el cliente antes de cobrar. Solo
 // pinta lo que ya hay en el asistente: importes y artículos salen de la cotización
 // del servidor, nunca se recalculan aquí.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: PosFramePhoto.jsx, icons.jsx, pricing/promo.js, data/lensPricing.js, i18n/LanguageContext.jsx
+// Estilos: pricing/promo.css
+// Lo usan: pos/PosStepper.jsx, pos/StepPayment.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { FRAME_ONLY } from "../data/lensPricing.js";
 import Icon from "./icons.jsx";
 import PosFramePhoto from "./PosFramePhoto.jsx";
+import { RxUseLine, WorkingRxTable } from "./pos/RxUseNote.jsx";
 import { promoOf } from "./pricing/promo.js";
 import "./pricing/promo.css";
 
@@ -132,7 +137,12 @@ function Part({ title, icon, onEdit, wide, children }) {
   );
 }
 
-export default function PosSaleSummary({ customer, customerId, quote, lines, catalog, rx, noRx, rxPending = false, approval, delivery, notifyEmail, notifySms = false, receiptDetail, store, terminal, sellerCode, money, onEdit }) {
+/**
+ * Componente React `PosSaleSummary`. Props: customer, customerId, quote, lines, catalog, rx, noRx, rxPending,
+ * approval, delivery, notifyEmail, notifySms, receiptDetail, store, terminal, sellerCode, money, onEdit. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
+export default function PosSaleSummary({ customer, customerId, quote, lines, catalog, rx, noRx, rxPending = false, rxUse = "full", approval, delivery, notifyEmail, notifySms = false, receiptDetail, store, terminal, sellerCode, money, onEdit }) {
   const { t, lang } = useLang();
   const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ");
   const age = ageOf(customer.birth_date);
@@ -196,6 +206,9 @@ export default function PosSaleSummary({ customer, customerId, quote, lines, cat
                 </tbody>
               </table>
               <p className="muted">{[rx.pd && `${t("adm.pos.rx.pd")}: ${rx.pd}`, rx.seg_height && `${t("adm.pos.rx.seg")}: ${rx.seg_height}`, rx.rx_date && `${t("adm.pos.rx.date")}: ${rx.rx_date}`].filter(Boolean).join(" · ")}</p>
+              {/* F17: para qué se hacen los lentes y la graduación que realmente se fabrica */}
+              <RxUseLine use={rxUse} multi={rx.type === "multifocal"} />
+              <WorkingRxTable rx={rx} use={rxUse} />
             </>
           )}
         </Part>

@@ -1,11 +1,19 @@
 // Perfil de la óptica y «Primeros pasos» (GET/POST /admin/tenant,
 // GET /admin/tenant/setup). Como el resto de módulos sin hook de idioma, los
 // errores salen como CLAVES (`adm.err.tenant.<reason>`); traduce quien pinta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/tenant (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: POST /admin/tenant, POST /admin/tenant/brand, POST /admin/tenant/brand/logo, POST
+//          /admin/tenant/brand/publish, POST /admin/tenant/brand/revert, POST /admin/tenant/setup (toda escritura
+//          invalida la caché por prefijo)
+// Usa: adminApi.js
+// Lo usan: AdminDashboard.jsx, BrandEditor.jsx, Setup.jsx
 import { adminFetch } from "./adminApi.js";
 
 const reasonOf = (e) => (e && e.reason) || (e && e.payload && e.payload.reason) || null;
 const fieldOf = (e) => (e && e.field) || (e && e.payload && e.payload.field) || null;
 
+/** Llama a `GET /admin/tenant`. */
 export async function fetchTenantProfile() {
   try {
     return await adminFetch("/admin/tenant");
@@ -14,6 +22,10 @@ export async function fetchTenantProfile() {
   }
 }
 
+/**
+ * Llama a `POST /admin/tenant/setup`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export async function fetchSetup() {
   try {
     return await adminFetch("/admin/tenant/setup");
@@ -34,6 +46,7 @@ export async function saveTenantProfile(patch) {
   }
 }
 
+/** Redes sociales que la óptica puede configurar en su perfil. */
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "youtube", "x"];
 
 // ── Marca (GET/POST /admin/tenant/brand, …/revert, …/logo, …/publish) ─────────
@@ -45,6 +58,10 @@ function brandError(e, fallback) {
   return err;
 }
 
+/**
+ * Llama a `POST /admin/tenant/brand`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export async function fetchBrand() {
   try {
     return await adminFetch("/admin/tenant/brand");
@@ -62,6 +79,10 @@ export async function saveBrand(body) {
   }
 }
 
+/**
+ * Llama a `POST /admin/tenant/brand/revert`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export async function revertBrand() {
   try {
     return await adminFetch("/admin/tenant/brand/revert", { method: "POST", body: {} });
@@ -86,6 +107,10 @@ export async function uploadLogo(kind, file) {
   }
 }
 
+/**
+ * Llama a `POST /admin/tenant/brand/publish`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export async function publishBrand() {
   try {
     return await adminFetch("/admin/tenant/brand/publish", { method: "POST", body: {} });

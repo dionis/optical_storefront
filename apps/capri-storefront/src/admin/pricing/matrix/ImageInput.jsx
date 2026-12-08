@@ -8,6 +8,11 @@
 // JPG/PNG/WebP de hasta 8 MB van tal cual (un logo PNG conserva su fondo
 // transparente); una foto HEIC del iPhone o una de 15 MB se convierte antes a
 // JPEG de 1600 px (lib/imagePrep.js, la misma que usa la receta).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/catalog/uploads (toda escritura invalida la caché por prefijo)
+// Usa: icons.jsx, pricing/api.js, pricing/matrix/Media.jsx, pricing/matrix/model.js, i18n/LanguageContext.jsx,
+//      lib/imagePrep.js
+// Lo usan: pricing/matrix/BrandDialog.jsx, pricing/matrix/FrameDialog.jsx
 import { useEffect, useId, useRef, useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import { preparePrescriptionFile, withSniffedType } from "../../../lib/imagePrep.js";

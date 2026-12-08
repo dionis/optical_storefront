@@ -4,12 +4,27 @@
 // NO están cobradas: se llama al cliente y la venta se registra por el flujo
 // normal. Aquí solo se lee y se cambia el estado (nueva → contactada →
 // convertida / descartada, con vuelta atrás); nunca se borra.
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+// F6 (6-dic-2026): migrada al sistema de diseño — PageHeader, DataTable con
+// tarjeta móvil (cliente · total · fecha/teléfono/estado), esqueleto y ErrorState
+// con «Reintentar», y el detalle + los cambios de estado en un Drawer. La API
+// (offlineRequestsApi.js: listar, leer, cambiar estado) NO cambió. Los datos de
+// clientes viven solo en memoria (adminCache.js MEMORY_ONLY: `offline-requests`).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Pantalla: pestaña `offreq` (Solicitudes sin conexión) · grupo Comercial · dueño, superadmin, supervisor y encargado
+// Lee: GET /admin/offline-requests, /admin/offline-requests/:id (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: POST /admin/offline-requests/:id/status (toda escritura invalida la caché por prefijo)
+// Usa: DataTable.jsx, adminAuth.js, adminOrders.js, offlineRequestsApi.js, ui/index.js, components/Feedback.jsx,
+//      i18n/LanguageContext.jsx
+// Estilos: offline-requests.css
+// Lo usan: AdminDashboard.jsx
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { isDemoLogin } from "./adminAuth.js";
 import { money } from "./adminOrders.js";
-import Icon from "./icons.jsx";
+import DataTable from "./DataTable.jsx";
+import { Drawer, ErrorState, PageHeader, Section } from "./ui/index.js";
 import { OFFREQ_STATUSES, OFFREQ_PAGE, listOfflineRequests, fetchOfflineRequest, setOfflineRequestStatus } from "./offlineRequestsApi.js";
 import "./offline-requests.css";
 
@@ -86,6 +101,10 @@ function Detail({ id, t, lang }) {
   );
 }
 
+/**
+ * Pantalla de pestaña `offreq` (Solicitudes sin conexión). Sin props. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function OfflineRequests() {
   const { t, lang } = useLang();
   const { toast } = useFeedback();
@@ -122,6 +141,7 @@ export default function OfflineRequests() {
     try {
       await setOfflineRequestStatus(row.id, to);
       toast({ tone: "success", title: t("adm.offreq.changed", { status: t(`adm.offreq.status.${to}`) }) });
+      setOpen(null);
       load();
     } catch (e) {
       toast({ tone: "error", title: t(e.message === "adm.offreq.loadFailed" ? "adm.offreq.changeFailed" : e.message) });
@@ -133,19 +153,27 @@ export default function OfflineRequests() {
   const pick = (s) => { setStatus(s); setOffset(0); setOpen(null); };
   const from = data.count ? offset + 1 : 0;
   const to = Math.min(offset + OFFREQ_PAGE, data.count);
+  const openRow = open ? data.requests.find((r) => r.id === open) || null : null;
 
+  const cols = useMemo(() => [
+    { key: "date", header: `${t("adm.offreq.col.date")} (${t("adm.offreq.tz")})`, level: 3, get: (r) => r.client_created_at || r.created_at, render: (r) => fmtWhen(r.client_created_at || r.created_at, lang) },
+    { key: "name", header: t("adm.offreq.col.name"), level: 1, get: (r) => r.name, render: (r) => <b>{r.name}</b> },
+    { key: "phone", header: t("adm.offreq.col.phone"), level: 3, get: (r) => r.phone || "", render: (r) => (r.phone ? <a href={`tel:${r.phone}`} onClick={(e) => e.stopPropagation()}>{r.phone}</a> : "—") },
+    { key: "items", header: t("adm.offreq.col.items"), level: 0, sortable: false, get: (r) => (r.items || []).map(itemLine).join(" | "), render: (r) => <Items items={r.items} lang={lang} t={t} /> },
+    { key: "shown_total", header: t("adm.offreq.col.total"), level: 2, type: "money", get: (r) => (r.shown_total == null ? null : Number(r.shown_total)), render: (r) => (r.shown_total != null ? <>{money(r.shown_total, "usd", lang)}<br /><small className="muted">{t("adm.offreq.seen")}</small></> : "—") },
+    { key: "status", header: t("adm.offreq.col.status"), level: 3, get: (r) => t(`adm.offreq.status.${r.status}`), render: (r) => <span className={`orq-st ${r.status}`}>{t(`adm.offreq.status.${r.status}`)}</span> },
+  ], [t, lang]);
+
+  const blocked = state === "demo" || state === "forbidden" || state === "unavailable";
   return (
     <div className="adm-section orq">
-      <div className="adm-head-row">
-        <h2>{t("adm.tab.offreq")}</h2>
-      </div>
-      <p className="adm-sub">{t("adm.offreq.help")}</p>
+      <PageHeader title={t("adm.tab.offreq")} icon="phone" subtitle={t("adm.offreq.help")} />
 
       <div className="orq-tabs" role="tablist" aria-label={t("adm.offreq.filter")}>
         {[["", all], ...OFFREQ_STATUSES.map((s) => [s, Number(counts[s]) || 0])].map(([s, n]) => (
           <button key={s || "all"} type="button" role="tab" aria-selected={status === s} className={`orq-tab ${status === s ? "on" : ""}`} onClick={() => pick(s)}>
             {t(s ? `adm.offreq.status.${s}` : "adm.offreq.status.all")}
-            <em className={`orq-n ${s === "new" && n ? "hot" : ""}`}>{state === "demo" ? 0 : n}</em>
+            <em className={`orq-n ${s === "new" && n ? "hot" : ""}`}>{state === "demo" ? 0 : (state === "loading" || state === "error") && !data.requests.length && !data.count ? (state === "error" ? "—" : "…") : n}</em>
           </button>
         ))}
       </div>
@@ -153,73 +181,46 @@ export default function OfflineRequests() {
       {state === "demo" && <div className="adm-demo-banner">{t("adm.offreq.demo")}</div>}
       {state === "forbidden" && <div className="adm-demo-banner" role="alert">{t("adm.offreq.forbidden")}</div>}
       {state === "unavailable" && <div className="adm-demo-banner" role="alert">{t("adm.offreq.notAvailable")}</div>}
-      {state === "error" && (
-        <div className="adm-demo-banner" role="alert">
-          {t("adm.offreq.loadFailed")} <button type="button" className="btn-sm" onClick={load}>{t("adm.offreq.retry")}</button>
-        </div>
-      )}
-      {state === "loading" && <div className="adm-src-note loading" aria-busy="true">{t("adm.offreq.loading")}</div>}
-      {state === "ok" && data.requests.length === 0 && (
-        <div className="adm-card"><div className="adm-empty"><Icon name="phone" size={32} /><b>{t(status ? "adm.offreq.emptyFilter" : "adm.offreq.empty")}</b></div></div>
+      {state === "error" && <ErrorState error={new Error(t("adm.offreq.loadFailed"))} onRetry={load} stale={data.requests.length > 0} compact={data.requests.length > 0} />}
+
+      {!blocked && (
+        <Section title={t("adm.tab.offreq")} icon="phone" level={3} flush>
+          <DataTable
+            id="offreq" cols={cols} rows={data.requests} rowKey="id" cards dense skeleton
+            loading={state === "loading"} refreshing={state === "loading" && data.requests.length > 0}
+            emptyText={t(status ? "adm.offreq.emptyFilter" : "adm.offreq.empty")} emptyIcon="phone"
+            onRowClick={(r) => setOpen(r.id)} rowTitle={t("adm.offreq.details")} activeKey={open}
+          />
+          {data.requests.length > 0 && (
+            <div className="orq-pager">
+              <small className="muted">{t("adm.offreq.shown", { from, to, total: data.count })}</small>
+              <span>
+                <button type="button" className="ux-btn" disabled={offset === 0 || state === "loading"} onClick={() => { setOffset(Math.max(0, offset - OFFREQ_PAGE)); setOpen(null); }}>{t("adm.offreq.prev")}</button>
+                <button type="button" className="ux-btn" disabled={offset + OFFREQ_PAGE >= data.count || state === "loading"} onClick={() => { setOffset(offset + OFFREQ_PAGE); setOpen(null); }}>{t("adm.offreq.next")}</button>
+              </span>
+            </div>
+          )}
+        </Section>
       )}
 
-      {data.requests.length > 0 && (state === "ok" || state === "loading") && (
-        <div className="adm-card orq-card">
-          <table className="adm-table responsive">
-            <thead>
-              <tr>
-                <th>{t("adm.offreq.col.date")} <small className="muted">({t("adm.offreq.tz")})</small></th>
-                <th>{t("adm.offreq.col.name")}</th>
-                <th>{t("adm.offreq.col.phone")}</th>
-                <th>{t("adm.offreq.col.items")}</th>
-                <th className="r">{t("adm.offreq.col.total")}</th>
-                <th>{t("adm.offreq.col.status")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.requests.map((r) => {
-                const isOpen = open === r.id;
-                return (
-                  <Fragment key={r.id}>
-                    <tr>
-                      <td data-label={t("adm.offreq.col.date")}>{fmtWhen(r.client_created_at || r.created_at, lang)}</td>
-                      <td data-label={t("adm.offreq.col.name")}><b>{r.name}</b></td>
-                      <td data-label={t("adm.offreq.col.phone")}>{r.phone ? <a href={`tel:${r.phone}`}>{r.phone}</a> : "—"}</td>
-                      <td data-label={t("adm.offreq.col.items")}><Items items={r.items} lang={lang} t={t} /></td>
-                      <td data-label={t("adm.offreq.col.total")} className="r">
-                        {r.shown_total != null ? <>{money(r.shown_total, "usd", lang)}<br /><small className="muted">{t("adm.offreq.seen")}</small></> : "—"}
-                      </td>
-                      <td data-label={t("adm.offreq.col.status")} className="orq-statuscell">
-                        <span className={`orq-st ${r.status}`}>{t(`adm.offreq.status.${r.status}`)}</span>
-                        <div className="orq-actions">
-                          {(ACTIONS[r.status] || []).map((a) => (
-                            <button key={a.to} type="button" className={`btn-sm ${a.primary ? "primary" : ""} ${a.to === "discarded" ? "danger" : ""}`} disabled={busy === r.id} onClick={() => change(r, a.to)}>
-                              {t(a.undo ? "adm.offreq.undo" : `adm.offreq.act.${a.to}`, { status: t(`adm.offreq.status.${a.to}`) })}
-                            </button>
-                          ))}
-                          <button type="button" className="btn-sm ghost" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
-                            {t(isOpen ? "adm.offreq.hide" : "adm.offreq.details")}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {isOpen && (
-                      <tr className="ord-detail"><td className="full" colSpan={6}><Detail id={r.id} t={t} lang={lang} /></td></tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-          <div className="orq-pager">
-            <small className="muted">{t("adm.offreq.shown", { from, to, total: data.count })}</small>
-            <span>
-              <button type="button" className="btn-sm" disabled={offset === 0 || state === "loading"} onClick={() => { setOffset(Math.max(0, offset - OFFREQ_PAGE)); setOpen(null); }}>{t("adm.offreq.prev")}</button>
-              <button type="button" className="btn-sm" disabled={offset + OFFREQ_PAGE >= data.count || state === "loading"} onClick={() => { setOffset(offset + OFFREQ_PAGE); setOpen(null); }}>{t("adm.offreq.next")}</button>
-            </span>
-          </div>
-        </div>
-      )}
+      <Drawer open={Boolean(openRow)} onClose={() => setOpen(null)} width={560}
+        title={openRow ? openRow.name : ""} subtitle={openRow ? <>{fmtWhen(openRow.client_created_at || openRow.created_at, lang)} · <span className={`orq-st ${openRow.status}`}>{t(`adm.offreq.status.${openRow.status}`)}</span></> : undefined}
+        footer={openRow ? (ACTIONS[openRow.status] || []).map((a) => (
+          <button key={a.to} type="button" className={`ux-btn ${a.primary ? "primary" : ""} ${a.to === "discarded" ? "danger" : ""}`} disabled={busy === openRow.id} onClick={() => change(openRow, a.to)}>
+            {t(a.undo ? "adm.offreq.undo" : `adm.offreq.act.${a.to}`, { status: t(`adm.offreq.status.${a.to}`) })}
+          </button>
+        )) : null}>
+        {openRow && (
+          <>
+            <dl className="orq-dl">
+              <dt>{t("adm.offreq.col.phone")}</dt><dd>{openRow.phone ? <a href={`tel:${openRow.phone}`}>{openRow.phone}</a> : "—"}</dd>
+              <dt>{t("adm.offreq.col.total")}</dt><dd>{openRow.shown_total != null ? <>{money(openRow.shown_total, "usd", lang)} <small className="muted">{t("adm.offreq.seen")}</small></> : "—"}</dd>
+            </dl>
+            <Items items={openRow.items} lang={lang} t={t} />
+            <Detail id={openRow.id} t={t} lang={lang} />
+          </>
+        )}
+      </Drawer>
     </div>
   );
 }

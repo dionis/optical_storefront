@@ -8,6 +8,10 @@
 //           lo que cambia); antirreflejo: costo y grupo. Los precios POR TIENDA
 //           son casillas de la matriz, así que aquí no se repiten.
 // Los nombres van en los dos idiomas porque son lo que lee el cliente.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, pricing/api.js, pricing/matrix/BrandDialog.jsx, pricing/matrix/Modal.jsx, pricing/matrix/model.js,
+//      i18n/LanguageContext.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import { useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import Icon from "../../icons.jsx";
@@ -20,6 +24,10 @@ const CATS = PHOTO_CATS;
 const money2 = (v) => (v == null ? "" : Number(v).toFixed(2));
 const FIELD_OF = { bad_type: "type", bad_label: "label_es", bad_value: "price", code_taken: "label_es" };
 
+/**
+ * Componente React `TreatmentDialog`. Props: row, groups, presetType, costAccess, onClose, onCreated. El
+ * contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function TreatmentDialog({ row = null, groups = [], presetType = null, costAccess = true, onClose, onCreated }) {
   const { t } = useLang();
   const editing = Boolean(row);

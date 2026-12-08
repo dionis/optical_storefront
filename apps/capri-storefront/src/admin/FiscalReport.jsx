@@ -13,6 +13,11 @@
 // Las cifras salen del mismo libro que el estado de resultados y el resultado
 // por tienda (GET /admin/finance/statement, lib/financial-statement.ts): no hay
 // un segundo cálculo aquí, solo otra forma de presentarlo.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/finance/statement (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: FinancialStatement.jsx, adminOrders.js, exportUtils.js, finance/financeApi.js, finance/model.js, icons.jsx,
+//      pricing/matrix/Modal.jsx, components/Feedback.jsx, i18n/LanguageContext.jsx
+// Lo usan: pricing/RulesView.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";

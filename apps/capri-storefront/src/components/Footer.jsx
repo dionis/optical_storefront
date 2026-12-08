@@ -34,6 +34,7 @@ export default function Footer() {
           <button type="button" className="footer-link" onClick={() => setInfo("gar")}>{t("footer.arSvc")}</button>
           <button type="button" className="footer-link" onClick={() => setInfo("upload")}>{t("footer.uploadRx")}</button>
           <button type="button" className="footer-link" onClick={() => setInfo("contact")}>{t("footer.contact")}</button>
+          <Link to="/afiliados">{t("aff.footer")}</Link>
         </div>
         {/* Centro de políticas: un enlace por documento (páginas completas, a diferencia
             de las ventanas informativas de Ayuda y Servicio, que se quedan). */}

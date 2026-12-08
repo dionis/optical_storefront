@@ -1,0 +1,23 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   ui/actionbar.css — barra de acciones pegada abajo (ui/ActionBar.jsx). F11 · 6-dic-2026.
+   `sticky`, no `fixed`: ocupa su sitio (no tapa nada), sube con el teclado del teléfono y respeta la zona segura.
+   ───────────────────────────────────────────────────────────────────────────── */
+.ux-actionbar {
+  position: sticky; bottom: max(var(--pos-kb, 0px), env(keyboard-inset-height, 0px)); z-index: 8;
+  display: flex; align-items: center; gap: var(--adm-sp-3); flex-wrap: wrap; justify-content: flex-end;
+  margin: var(--adm-sp-4) calc(-1 * clamp(10px, 2vw, 22px)) 0;
+  padding: var(--adm-sp-2) clamp(10px, 2vw, 22px) calc(var(--adm-sp-2) + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--adm-bg) 94%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3);
+  border-top: 1px solid var(--adm-line);
+}
+.ux-actionbar-sum { margin-right: auto; min-width: 0; font-size: var(--adm-fs-sm); color: var(--adm-muted); }
+.ux-actionbar-sum b { color: var(--adm-ink); font-variant-numeric: tabular-nums; }
+.ux-actionbar-btns { display: flex; align-items: center; gap: var(--adm-sp-2); flex-wrap: wrap; justify-content: flex-end; }
+.ux-actionbar .ux-save { display: inline-flex; align-items: center; gap: var(--adm-sp-2); }
+@media (max-width: 768px) {
+  .ux-actionbar { gap: var(--adm-sp-2); }
+  .ux-actionbar-btns { flex: 1 1 auto; }
+  .ux-actionbar .ux-btn, .ux-actionbar .btn-sm { min-height: 44px; }
+}
+@media print { .ux-actionbar { display: none; } }

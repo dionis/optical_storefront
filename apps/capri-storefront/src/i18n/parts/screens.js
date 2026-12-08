@@ -1,6 +1,15 @@
 // Mapa de inicio (WelcomeBriefing.jsx, adm.wb.*), filtro de tienda compartido en
 // las pantallas de venta/caja/auditoría y sus acordeones (PosSales, PosApprovals,
 // AuditLog, StoreStatus, Sellers, StoreCosts…). Registrar en parts/index.js.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 93 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.wb.* (61), adm.scr.* (25), adm.crash.* (7).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: WelcomeBriefing.jsx, AdminErrorBoundary.jsx, StoreCosts.jsx, PosApprovals.jsx, PosSales.jsx,
+//          StoreStatement.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.wb.greeting": "Hola, {name}",
@@ -73,7 +82,6 @@ export default {
     "adm.scr.decided": "Ya decididas",
     "adm.scr.decidedAll": "Todas las decididas",
     "adm.scr.oldest": "la más antigua",
-    "adm.scr.events": "eventos",
     "adm.scr.storeShown": "Mostrando {store}",
     "adm.scr.storeHint": "Elige una tienda en el filtro para ver otra.",
     "adm.scr.sellersIn": "{n} en esta tienda",
@@ -175,7 +183,6 @@ export default {
     "adm.scr.decided": "Already decided",
     "adm.scr.decidedAll": "All decided",
     "adm.scr.oldest": "oldest",
-    "adm.scr.events": "events",
     "adm.scr.storeShown": "Showing {store}",
     "adm.scr.storeHint": "Pick a store in the filter to see another one.",
     "adm.scr.sellersIn": "{n} in this store",

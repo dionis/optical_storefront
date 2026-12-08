@@ -20,6 +20,10 @@
 // Los números del ejemplo se CALCULAN (finance/guideExample.js) con las mismas
 // reglas del libro; aquí solo se pintan. Es orientación para el dueño, no
 // asesoría fiscal: lo dice el pie.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, finance/guideExample.js, finance/model.js, icons.jsx, pricing/matrix/Modal.jsx,
+//      i18n/LanguageContext.jsx
+// Lo usan: pricing/RulesView.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { money } from "./adminOrders.js";
@@ -45,6 +49,10 @@ const KINDS = [
 ];
 const FREQS = ["daily", "weekly", "biweekly", "monthly", "quarterly", "annual", "oneTime", "perSale"];
 
+/**
+ * Componente React `AccountingGuide`. Props: pnl, month, scopeLabel, onClose. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function AccountingGuide({ pnl = null, month = "", scopeLabel = "", onClose }) {
   const { t, lang } = useLang();
   const [tab, setTab] = useState(() => { const v = ls.get("adm.fin.guide.tab", "kinds"); return TABS.includes(v) ? v : "kinds"; });

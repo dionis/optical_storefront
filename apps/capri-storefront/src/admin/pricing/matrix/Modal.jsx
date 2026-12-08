@@ -2,11 +2,20 @@
 // velo, Escape o el velo la cierran, el foco entra al primer campo y vuelve a
 // donde estaba al cerrar. Lo usan los altas (montura, estuche, tratamiento) y
 // la vista previa de la importación.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: AccountingGuide.jsx, FiscalReport.jsx, pricing/matrix/BrandDialog.jsx, pricing/matrix/FrameDialog.jsx,
+//          pricing/matrix/ImportDialog.jsx, pricing/matrix/LensCellDialog.jsx, pricing/matrix/LensDesignDialog.jsx,
+//          pricing/matrix/TreatmentDialog.jsx
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import Icon from "../../icons.jsx";
 
+/**
+ * Componente React `Modal`. Props: title, sub, onClose, footer, wide, children, initialFocus. El contexto, los
+ * datos y las reglas están en la cabecera de este archivo.
+ */
 export default function Modal({ title, sub, onClose, footer, wide = false, children, initialFocus }) {
   const { t } = useLang();
   const card = useRef(null);

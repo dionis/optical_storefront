@@ -4,6 +4,14 @@
 //          GET /admin/pricing/frames/across) — claves adm.price.across.*
 //   HU-15 historial de precios con quién, cuándo, antes y después
 //          (Tiendas → Precios, GET /admin/store-pricing/:id) — adm.pricing.hist.*
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 56 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.price.* (33), adm.pricing.* (23).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: StorePricing.jsx, pricing/FramesSection.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.price.across.title": "Un modelo en todas las tiendas",

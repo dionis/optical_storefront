@@ -10,6 +10,11 @@
 // `images`, `specs` por modelo y `color`/`sku`/`barcode`/`image` por color.
 // `frameLineFields(p, v)` convierte ese par en los campos que la línea de la
 // venta guarda, y es lo que la tarjeta lee.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, pricing/promo.js, data/frameSpecLabels.js, data/imageUrl.js, data/products.js,
+//      i18n/LanguageContext.jsx
+// Estilos: pos-frame-card.css, pricing/promo.css
+// Lo usan: PosFrameSearch.jsx, PosSale.jsx, pos/StepFrame.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";

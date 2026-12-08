@@ -20,6 +20,12 @@
 // VITE_ADMIN_DEMO_LOGIN=true restores the old open gate, for deploying the panel
 // as a disconnected showcase with no backend behind it. It is off by default and
 // must stay off anywhere real orders exist.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /auth/mfa/challenges/:id/verify, POST /auth/user/emailpass (toda escritura invalida la caché por
+//          prefijo)
+// Usa: adminApi.js, config/tenant.js
+// Lo usan: AdminDashboard.jsx, AiUsage.jsx, AuditLog.jsx, CatalogSync.jsx, Costs.jsx, Executive.jsx, ExecutiveCosts.jsx,
+//          ExecutiveHub.jsx y 17 más
 
 import { ADMIN_API_URL, getSession as getApiSession, login, logout as apiLogout, verifyMfa } from "./adminApi.js";
 import { TENANT } from "../config/tenant.js";
@@ -114,6 +120,7 @@ export async function completePasswordReset({ token, email, password }) {
   return { ok: false, error: "adm.err.generic" };
 }
 
+/** Sesión actual: la real (adminApi) o, en modo demostración (DEMO_LOGIN), la local de prueba. */
 export function getSession() {
   if (!DEMO_LOGIN) return getApiSession();
   try {
@@ -128,10 +135,12 @@ export function getSession() {
   }
 }
 
+/** True si hay una sesión válida. */
 export function isAuthed() {
   return !!getSession();
 }
 
+/** Cierra la sesión del servidor y la local. */
 export function logout() {
   apiLogout();
   try {

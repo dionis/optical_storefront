@@ -12,6 +12,12 @@
 // La validación del navegador repite los motivos del servidor para que un error
 // obvio no haga el viaje; el servidor tiene la última palabra y su motivo se
 // pinta en el campo que toca (o abajo, si no es de un campo).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/products/:id (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/catalog/brands (toda escritura invalida la caché por prefijo)
+// Usa: icons.jsx, pricing/api.js, pricing/matrix/BrandDialog.jsx, pricing/matrix/ImageInput.jsx,
+//      pricing/matrix/Modal.jsx, pricing/matrix/model.js, i18n/LanguageContext.jsx
+// Lo usan: pricing/PriceMatrix.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import Icon from "../../icons.jsx";
@@ -49,6 +55,10 @@ const emptyForm = (kind, brand) => ({
 });
 const toText = (prices) => Object.fromEntries(Object.entries(prices || {}).map(([sid, p]) => [sid, { price: p.price == null ? "" : String(p.price), discount: p.discount ? String(p.discount) : "" }]));
 
+/**
+ * Componente React `FrameDialog`. Props: kind, row, presetBrand, brands: brandsIn, stores, groups, costAccess,
+ * onClose, onSaved. El contexto, los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function FrameDialog({ kind = "frame", row = null, presetBrand = null, brands: brandsIn = null, stores = [], groups = [], costAccess = true, onClose, onSaved }) {
   const { t, tv } = useLang();
   const editing = Boolean(row);

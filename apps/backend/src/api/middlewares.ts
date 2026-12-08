@@ -16,9 +16,25 @@ import {
 import { sellerPublicRateLimit } from "./store/sellers/rate-limit";
 import { offlineRequestRateLimit } from "./store/offline-requests/rate-limit";
 import { OFFLINE_BODY_LIMIT } from "../lib/offline-request";
-import { promoterSelfEditRateLimit, referralTrackRateLimit } from "./store/referrals/rate-limit";
+import {
+  AFFILIATE_BODY_LIMIT,
+  affiliateApplyRateLimit,
+  affiliateConfigRateLimit,
+  affiliateDiscountRateLimit,
+  affiliateForgotRateLimit,
+  affiliateLoginRateLimit,
+  affiliateWebhookRateLimit,
+  promoterPayoutPrefRateLimit,
+  promoterStripeLinkRateLimit,
+  promoterStripeStatusRateLimit,
+  affiliateResetRateLimit,
+  promoterPasswordRateLimit,
+  promoterSelfEditRateLimit,
+  referralTrackRateLimit,
+} from "./store/referrals/rate-limit";
 import { revokeSessionsAfterPasswordRecovery } from "../lib/session-control";
 import { staffGuard } from "../lib/staff-guard";
+import { jsonCompression, serverTiming, timed } from "../lib/admin-http-perf";
 import { opContextMiddleware } from "../lib/operation-log-context";
 import { warmTenantProfile } from "../lib/tenant-profile";
 import { captureCartOrigin, storefrontOriginScope } from "../lib/storefront-origin-http";
@@ -349,7 +365,8 @@ export default defineMiddlewares({
       // superadmin pass, other roles only reach their allowlist. See
       // lib/staff-guard.ts.
       matcher: "/admin*",
-      middlewares: [staffGuard],
+      // T20: Server-Timing and gzip/brotli for JSON (lib/admin-http-perf.ts); the guard shows up as its own segment.
+      middlewares: [serverTiming, jsonCompression, timed("guard", staffGuard)],
     },
     {
       // Admin login: Medusa has no throttle of its own. Per IP and per email.
@@ -566,6 +583,20 @@ export default defineMiddlewares({
       method: ["POST"],
       middlewares: [referralPhotoUpload],
     },
+    // F18 · public affiliate routes: tiny JSON bodies, per-IP (and per-email) limits.
+    { matcher: "/store/affiliates/config", method: ["GET"], middlewares: [affiliateConfigRateLimit] },
+    { matcher: "/store/affiliates/apply", method: ["POST"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [affiliateApplyRateLimit] },
+    { matcher: "/store/affiliates/login", method: ["POST"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [affiliateLoginRateLimit] },
+    { matcher: "/store/affiliates/password/forgot", method: ["POST"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [affiliateForgotRateLimit] },
+    { matcher: "/store/affiliates/password/reset", method: ["POST"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [affiliateResetRateLimit] },
+    { matcher: "/store/affiliates/discount", method: ["POST"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [affiliateDiscountRateLimit] },
+    { matcher: "/store/promoter/password", method: ["POST"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [promoterPasswordRateLimit] },
+    // F19 · Stripe Connect for affiliates: limits on the panel routes; the webhook keeps its RAW body (the signature is over the exact bytes).
+    { matcher: "/store/promoter/stripe/connect", method: ["POST"], middlewares: [promoterStripeLinkRateLimit] },
+    { matcher: "/store/promoter/stripe/dashboard", method: ["POST"], middlewares: [promoterStripeLinkRateLimit] },
+    { matcher: "/store/promoter/stripe/status", method: ["GET"], middlewares: [promoterStripeStatusRateLimit] },
+    { matcher: "/store/promoter/payout-pref", method: ["PATCH"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [promoterPayoutPrefRateLimit] },
+    { matcher: "/hooks/affiliates/stripe", method: ["POST"], bodyParser: { preserveRawBody: true, sizeLimit: "1mb" }, middlewares: [affiliateWebhookRateLimit] },
     ...ocrSettingsMiddlewares,
     ...frameMediaMiddlewares,
   ],

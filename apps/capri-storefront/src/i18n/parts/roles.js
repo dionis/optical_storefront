@@ -2,6 +2,14 @@
 // GET /admin/pos/sales?pending=1 y POST …/:id/payments) y la lista «Mis ventas»
 // del panel del vendedor (MySales.jsx, GET /admin/sales-analytics/sales).
 // Pestañas del menú por rol (AdminShell.jsx navGroupsFor).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 43 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pb.* (30), adm.my.* (10), adm.tab.* (2), adm.err.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: PendingBalances.jsx, MySales.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.tab.pendingbalances": "Cobros pendientes",
@@ -11,7 +19,6 @@ export default {
     "adm.pb.title": "Cobros pendientes",
     "adm.pb.sub": "Ventas con saldo por cobrar en tus tiendas. Cobra desde aquí cuando el paciente vuelve, aunque la venta sea de otro vendedor.",
     "adm.pb.subSeller": "Ventas de tu tienda con saldo por cobrar, tuyas o de tus compañeros. Cobra aquí cuando el paciente vuelve.",
-    "adm.pb.loading": "Buscando saldos pendientes…",
     "adm.pb.empty": "No hay saldos pendientes.",
     "adm.pb.count": "pendientes",
     "adm.pb.balanceTotal": "saldo total",
@@ -37,7 +44,6 @@ export default {
     "adm.pb.totalRow": "Total",
     "adm.pb.frame": "Marca / modelo",
     "adm.pb.store": "Tienda",
-    "adm.pb.actions": "Acciones",
     "adm.pb.filtered": "Filtro: {what}",
     "adm.pb.onlyOverdue": "solo atrasados",
 
@@ -60,7 +66,6 @@ export default {
     "adm.pb.title": "Pending balances",
     "adm.pb.sub": "Sales with a balance due in your stores. Collect here when the customer comes back, even if another seller made the sale.",
     "adm.pb.subSeller": "Sales of your store with a balance due, yours or your colleagues'. Collect here when the customer comes back.",
-    "adm.pb.loading": "Looking for pending balances…",
     "adm.pb.empty": "No pending balances.",
     "adm.pb.count": "pending",
     "adm.pb.balanceTotal": "balance due",
@@ -86,7 +91,6 @@ export default {
     "adm.pb.totalRow": "Total",
     "adm.pb.frame": "Brand / model",
     "adm.pb.store": "Store",
-    "adm.pb.actions": "Actions",
     "adm.pb.filtered": "Filter: {what}",
     "adm.pb.onlyOverdue": "overdue only",
 

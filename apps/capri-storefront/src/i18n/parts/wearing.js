@@ -1,4 +1,12 @@
 // Foto del paciente con la montura puesta (admin/WearingPhoto.jsx, docs/WEARING-PHOTO.md).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 35 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.wear.* (28), adm.err.* (5), adm.audit.* (2).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: WearingPhoto.jsx, SaleDetailPanel.jsx, pos/StepDone.jsx, PosSale.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.wear.title": "Foto con la montura puesta",

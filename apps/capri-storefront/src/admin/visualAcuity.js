@@ -1,11 +1,19 @@
 // Copia del panel de backend/src/lib/visual-acuity.ts (agudeza visual sc/cc y
 // ojo dominante). Mismos casos en scripts/test-visual-acuity.mjs. El servidor
 // vuelve a validar todo; aquí se normaliza al salir del campo («100-2» → «20/100-2»).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: clinicalHistory.js
+// Lo usan: PosSale.jsx, SaleDetailPanel.jsx, VisualAcuityCard.jsx
 import { EMPTY_HISTORY, historyBody, historyForm, historyProblem, isEmptyHistory } from "./clinicalHistory.js";
 
 /** The Snellen lines of a standard 20-ft chart (denominators). */
 
+/**
+ * Denominadores de las líneas de Snellen (20/x) que se aceptan, de menor a mayor; sirven para llevar lo
+ * escrito a la línea más cercana.
+ */
 export const SNELLEN_LINES = [10, 12.5, 15, 16, 20, 25, 30, 32, 40, 50, 60, 63, 70, 80, 100, 125, 160, 200, 250, 320, 400, 500, 800];
+/** Códigos de baja visión (CF, HM, LP, NLP) que se aceptan como agudeza. */
 export const LOW_VISION = ["CF", "HM", "LP", "NLP"];
 const LOW_LOGMAR = { CF: 1.9, HM: 2.3, LP: 2.7, NLP: 3.0 };
 /** Spanish abbreviations the store writes, and their standard code. */
@@ -69,6 +77,7 @@ export function vaLogMar(va) {
 
 const EMPTY_SET = () => ({ od: "", os: "", ou: "" });
 
+/** True si el bloque clínico no tiene ningún dato (ni ojo dominante, ni historia, ni agudezas). */
 export const isEmptyClinical = (c) =>
   !c || (!c.dominant_eye && isEmptyHistory(c.history) && ["sc", "cc"].every((k) => ["od", "os", "ou"].every((e) => !c.va?.[k]?.[e])));
 
@@ -85,6 +94,7 @@ export function linesGained(c) {
   return { od: g("od"), os: g("os"), ou: g("ou") };
 }
 
+/** Bloque clínico vacío (agudeza sin y con corrección, ojo dominante, historia). */
 export const EMPTY_CLINICAL = { va: { sc: { od: "", os: "", ou: "" }, cc: { od: "", os: "", ou: "" } }, dominant_eye: null, history: EMPTY_HISTORY };
 /** Las sugerencias del campo (las líneas más usadas y los códigos de baja visión, en español). */
 export const VA_SUGGEST = ["20/15", "20/20", "20/25", "20/30", "20/40", "20/50", "20/60", "20/70", "20/80", "20/100", "20/200", "20/400", "CF", "HM", "LP", "NLP"];

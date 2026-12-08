@@ -1,5 +1,13 @@
 // Antecedentes clínicos y notas del doctor en la receta; historia clínica del
 // paciente (ClinicalHistoryCard.jsx; backend lib/clinical-history.ts). Dueño, 19-nov-2026.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 59 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.ch.* (58), adm.err.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: ClinicalHistoryCard.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.ch.title": "Antecedentes y notas del doctor",
@@ -60,9 +68,6 @@ export default {
     "adm.ch.notedOn": "anotado el {date}",
     "adm.ch.notedFromTo": "anotado del {from} al {to}",
     "adm.ch.notNow": "no marcado en la última visita",
-    "adm.ch.acc": "Historia clínica",
-    "adm.ch.accCount": "{n} visita(s) con antecedentes",
-    "adm.ch.badLong": "Las notas, los medicamentos o las alergias son demasiado largos.",
     "adm.err.pos.history_invalid": "Los antecedentes clínicos no son válidos (revisa las notas).",
   },
   en: {
@@ -124,9 +129,6 @@ export default {
     "adm.ch.notedOn": "noted on {date}",
     "adm.ch.notedFromTo": "noted from {from} to {to}",
     "adm.ch.notNow": "not marked at the last visit",
-    "adm.ch.acc": "Clinical history",
-    "adm.ch.accCount": "{n} visit(s) with history",
-    "adm.ch.badLong": "The notes, medications or allergies are too long.",
     "adm.err.pos.history_invalid": "The clinical history is not valid (check the notes).",
   },
 };

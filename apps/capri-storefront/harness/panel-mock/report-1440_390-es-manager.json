@@ -1,0 +1,46 @@
+{
+ "storeorders-manager-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 1045,
+  "text": 10227,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 7,
+  "errs": []
+ },
+ "orders-manager-1440": {
+  "sw": 1440,
+  "iw": 1440,
+  "sh": 900,
+  "text": 1704,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 8,
+  "errs": []
+ },
+ "storeorders-manager-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 31908,
+  "text": 9761,
+  "boundary": false,
+  "keys": [],
+  "zero": 0,
+  "calls": 7,
+  "errs": []
+ },
+ "orders-manager-390": {
+  "sw": 390,
+  "iw": 390,
+  "sh": 1573,
+  "text": 1557,
+  "boundary": false,
+  "keys": [],
+  "zero": 2,
+  "calls": 8,
+  "errs": []
+ }
+}

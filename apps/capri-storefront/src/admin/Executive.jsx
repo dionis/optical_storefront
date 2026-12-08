@@ -10,6 +10,12 @@
 //
 //   <Trends rows={sales.rows} range={{ from: Date, to: Date }} web={sf.isAll || sf.isWeb}
 //          sellers={sellerRows.rows} onSeller={openSeller} go={go} />
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/products (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: SellerPanel.jsx, StageBar.jsx, adminAuth.js, adminOrders.js, analytics.js, catalogAdmin.js, charts.jsx,
+//      icons.jsx, ui.jsx y 4 más
+// Estilos: fit.css
+// Lo usan: ExecutiveHub.jsx
 import { useEffect, useMemo, useState } from "react";
 import { LineChart, BarChart, DonutChart, AccessVsBuyChart, WeekdayChart } from "./charts.jsx";
 import { summarizeOrders } from "./analytics.js";
@@ -23,6 +29,7 @@ import Icon from "./icons.jsx";
 import { Card, useChartHeight } from "./ui.jsx";
 import { SellerChannels } from "./SellerPanel.jsx";
 import "./fit.css";
+import { tPlural } from "./ui/format.js";
 
 export { STAGE_ICON } from "./StageBar.jsx";
 const BRAND_LOGO_BY_NAME = Object.fromEntries(BRANDS.map((b) => [b.name, b.logo]));
@@ -73,7 +80,7 @@ export function SellersMini({ rows = [], zero = 0, onSeller, go, showCommission 
               </div>
             </div>
           ))}
-          {zero > 0 && <small className="muted">{t("adm.sp.zero", { n: zero })}</small>}
+          {zero > 0 && <small className="muted">{tPlural(t, "adm.sp.zero", zero)}</small>}
         </div>
       )}
     </Card>

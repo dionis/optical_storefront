@@ -1,6 +1,14 @@
 // Ficha de una venta (SaleDetailPanel.jsx): el cajón lateral que abre cualquier
 // pantalla al pulsar una venta — Ventas de tienda, Pedidos de la tienda, Estado
 // de cuenta. Cabecera, cliente, montura, importes, cobros, documentos e historial.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 126 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sd.* (126).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: SaleDetailPanel.jsx, PaymentCorrection.jsx, StoreOrders.jsx, OrdersTab.jsx, PosApprovals.jsx, PosSales.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.sd.title": "Venta",
@@ -35,7 +43,6 @@ export default {
     "adm.sd.ownFrame": "Montura del paciente",
     "adm.sd.ownNoDesc": "Sin descripción",
     "adm.sd.brand": "Marca",
-    "adm.sd.model": "Modelo",
     "adm.sd.color": "Color",
     "adm.sd.sku": "SKU",
     "adm.sd.lenses": "Lentes",
@@ -165,7 +172,6 @@ export default {
     "adm.sd.ownFrame": "Customer's own frame",
     "adm.sd.ownNoDesc": "No description",
     "adm.sd.brand": "Brand",
-    "adm.sd.model": "Model",
     "adm.sd.color": "Color",
     "adm.sd.sku": "SKU",
     "adm.sd.lenses": "Lenses",

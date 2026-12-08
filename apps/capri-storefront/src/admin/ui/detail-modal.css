@@ -1,0 +1,116 @@
+/* ============================================================================
+   ui/detail-modal.css — la «ventana de detalle» (DetailModal), la tarjeta que se abre
+   (indicio «ver detalle» idéntico en todas) y la tarjeta de sección (SectionCard). F12.
+   Solo tokens (--adm-*): sin colores ni tamaños sueltos.
+   ============================================================================ */
+/* ── Mapa del módulo (F13 · 6-dic-2026) ──
+   Lo importan: ui/DetailModal.jsx, ui/SectionCard.jsx
+*/
+
+/* ── La ventana ──────────────────────────────────────────────────────────── */
+/* Por debajo de las fichas (drawer = 80): una venta abierta desde una lista queda ENCIMA de la ventana. Por encima del menú, la barra y los globos (≤ 60). */
+.ux-scrim.modal.ux-detail-scrim { z-index: calc(var(--adm-z-drawer) - 10); }
+/* F15: la ventana que se abre DESDE una ficha (drawer) va encima de ella. */
+.ux-scrim.modal.ux-detail-scrim.over { z-index: var(--adm-z-modal); }
+.ux-panel.modal.xl { --ux-w: min(1320px, 96vw); width: var(--ux-w); height: min(86vh, 900px); max-height: min(86vh, 900px); }
+.ux-panel.ux-detail .ux-panel-head { align-items: flex-start; gap: var(--adm-sp-3); padding: var(--adm-sp-4) var(--adm-sp-5) var(--adm-sp-3); }
+.ux-panel-ico { flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--adm-r-md); background: var(--adm-accent-soft); color: var(--adm-accent-ink); }
+.ux-panel-hact { flex: 0 0 auto; display: flex; align-items: center; gap: var(--adm-sp-2); }
+.ux-panel.ux-detail .ux-panel-x { margin: 0; }
+.ux-panel.ux-detail .ux-panel-title { font-size: var(--adm-fs-lg); line-height: 36px; }
+.ux-panel.ux-detail .ux-panel-body { padding: var(--adm-sp-4) var(--adm-sp-5) var(--adm-sp-5); }
+.ux-panel.ux-detail .ux-panel-foot { justify-content: space-between; padding: var(--adm-sp-3) var(--adm-sp-5); }
+.ux-panel.ux-detail .ux-panel-foot:has(> :only-child) { justify-content: flex-end; }
+
+/* Cifra grande + variación + contexto (la cabecera fija) */
+.ux-dhead { margin-top: var(--adm-sp-1); }
+.ux-dfig { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--adm-sp-1) var(--adm-sp-3); }
+.ux-dfig-v { font: var(--adm-fw-bold) var(--adm-fs-kpi)/var(--adm-lh-tight) var(--adm-font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--adm-ink); }
+.ux-dfig-v.tone-pos { color: var(--adm-pos); }
+.ux-dfig-v.tone-neg { color: var(--adm-neg); }
+.ux-dfig-v.tone-warn { color: var(--adm-warn); }
+.ux-dfig-d { display: inline-flex; align-items: center; gap: var(--adm-sp-2); }
+.ux-dfig-d > .ux-delta { flex: none; container-type: normal; } /* como en .ux-kpi-foot: sin esto la píldora se encoge a su relleno y el texto se sale */
+.ux-dfig-h { color: var(--adm-faint); font-size: var(--adm-fs-xs); white-space: nowrap; }
+.ux-dctx { margin: var(--adm-sp-1) 0 0; color: var(--adm-muted); font-size: var(--adm-fs-sm); line-height: var(--adm-lh-base); }
+
+/* Cuerpo: bloques estándar */
+.ux-dbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--adm-sp-5); align-content: start; min-width: 0; }
+.ux-dhow { display: flex; align-items: flex-start; gap: var(--adm-sp-2); margin: 0; padding: var(--adm-sp-2) var(--adm-sp-3); border-radius: var(--adm-r-md); background: var(--adm-surface-2); color: var(--adm-muted); font-size: var(--adm-fs-sm); line-height: var(--adm-lh-base); }
+.ux-dhow:empty { display: none; }
+.ux-dhow .adm-ico { flex: 0 0 auto; margin-top: 2px; color: var(--adm-faint); }
+.ux-dhow b { color: var(--adm-ink); }
+.ux-dblock { min-width: 0; }
+.ux-dblock-head { display: flex; align-items: center; justify-content: space-between; gap: var(--adm-sp-3); margin: 0 0 var(--adm-sp-2); }
+.ux-dblock-title { margin: 0; color: var(--adm-muted); font: var(--adm-fw-bold) var(--adm-fs-xs)/var(--adm-lh-tight) var(--adm-font); text-transform: uppercase; letter-spacing: .06em; }
+.ux-dblock-aside { color: var(--adm-muted); font-size: var(--adm-fs-xs); }
+.ux-dnoexact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-3); padding: var(--adm-sp-3) var(--adm-sp-4); border: 1px dashed var(--adm-line); border-radius: var(--adm-r-md); color: var(--adm-muted); font-size: var(--adm-fs-sm); }
+.ux-dnoexact p { flex: 1 1 260px; margin: 0; }
+.ux-dnoexact .adm-ico { flex: 0 0 auto; color: var(--adm-faint); }
+/* Tabla de dos columnas «concepto · cifra» con fila Total (los desgloses cortos de las KPI) */
+.ux-dtab { width: 100%; border-collapse: collapse; font-size: var(--adm-fs-sm); font-variant-numeric: tabular-nums; }
+.ux-dtab th, .ux-dtab td { padding: var(--adm-sp-2) var(--adm-sp-3); border-bottom: 1px solid var(--adm-line-2); text-align: right; }
+.ux-dtab th:first-child, .ux-dtab td:first-child { text-align: left; font-weight: inherit; }
+.ux-dtab thead th { color: var(--adm-muted); font-size: var(--adm-fs-xs); font-weight: var(--adm-fw-bold); text-transform: uppercase; letter-spacing: .04em; background: var(--adm-surface-2); }
+.ux-dtab tfoot td { border-top: 2px solid var(--adm-line); border-bottom: 0; font-weight: var(--adm-fw-bold); color: var(--adm-ink); background: var(--adm-surface-2); }
+.ux-dtab small { color: var(--adm-faint); }
+.ux-dtab .neg { color: var(--adm-neg); }
+.ux-dbars { display: grid; gap: var(--adm-sp-1); }
+
+/* Teléfono: pantalla completa, sin radios, pie siempre a la vista. */
+@media (max-width: 640px) {
+  .ux-scrim.modal.ux-detail-scrim { align-items: stretch; padding: 0; }
+  .ux-panel.modal.xl { --ux-w: 100%; width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .ux-panel.ux-detail .ux-panel-head { flex-wrap: wrap; padding: var(--adm-sp-3) var(--adm-sp-4); }
+  .ux-panel.ux-detail .ux-panel-titles { flex-basis: calc(100% - 140px); }
+  .ux-panel.ux-detail .ux-panel-body { padding: var(--adm-sp-3) var(--adm-sp-4) var(--adm-sp-4); }
+  .ux-panel.ux-detail .ux-panel-foot { padding: var(--adm-sp-3) var(--adm-sp-4); padding-bottom: calc(var(--adm-sp-3) + env(safe-area-inset-bottom, 0px)); }
+  .ux-panel.ux-detail .ux-panel-foot .ux-btn { flex: 1 1 auto; min-height: 44px; }
+  .ux-dfig-v { font-size: var(--adm-fs-xl); }
+}
+
+/* ── Tarjeta que se abre: el MISMO indicio en todas (flecha en la esquina) ── */
+.ux-openable { position: relative; cursor: pointer; }
+.ux-open-hint { position: absolute; top: var(--adm-sp-2); right: var(--adm-sp-2); display: grid; place-items: center; width: 18px; height: 18px; border-radius: var(--adm-r-pill); color: var(--adm-faint); opacity: .7; transition: color var(--adm-dur-1) var(--adm-ease), background var(--adm-dur-1) var(--adm-ease), opacity var(--adm-dur-1) var(--adm-ease); pointer-events: none; }
+.ux-openable:hover .ux-open-hint, .ux-openable:focus-visible .ux-open-hint { opacity: 1; color: var(--adm-accent-ink); background: var(--adm-accent-soft); }
+
+/* ── Tarjeta de sección (icono · título · 2–3 cifras en una línea) ─────────── */
+.ux-scards { display: grid; gap: var(--adm-sp-3); grid-template-columns: repeat(var(--ux-c3, 3), minmax(0, 1fr)); }
+@media (max-width: 1279px) { .ux-scards { grid-template-columns: repeat(var(--ux-c2, 2), minmax(0, 1fr)); } }
+@media (max-width: 767px) { .ux-scards { grid-template-columns: minmax(0, 1fr); } }
+.ux-scard { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--adm-sp-1) var(--adm-sp-3); min-height: 64px; max-height: 76px; padding: var(--adm-sp-2) var(--adm-sp-5) var(--adm-sp-2) var(--adm-sp-3); border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg); background: var(--adm-surface); box-shadow: var(--adm-shadow-card); color: var(--adm-ink); text-align: left; font: inherit; width: 100%; transition: border-color var(--adm-dur-2) var(--adm-ease), box-shadow var(--adm-dur-2) var(--adm-ease), transform var(--adm-dur-2) var(--adm-ease); }
+.ux-scard:hover { border-color: var(--adm-accent-line); box-shadow: var(--adm-shadow-hover); }
+.ux-scard:active { transform: scale(.99); }
+.ux-scard:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.ux-scard-ico { grid-row: 1 / span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--adm-r-md); background: var(--adm-accent-soft); color: var(--adm-accent-ink); }
+.ux-scard-title { margin: 0; font: var(--adm-fw-bold) var(--adm-fs-md)/var(--adm-lh-tight) var(--adm-font); color: var(--adm-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ux-scard-sum { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--adm-sp-3); min-width: 0; max-height: 2.9em; color: var(--adm-muted); font-size: var(--adm-fs-xs); line-height: var(--adm-lh-base); overflow: hidden; }
+.ux-scard-sum > span { min-width: 0; white-space: nowrap; }
+.ux-scard-sum b { color: var(--adm-ink); font-weight: var(--adm-fw-bold); font-variant-numeric: tabular-nums; }
+.ux-scard .ux-skel { display: inline-block; height: 12px; width: 60%; vertical-align: middle; }
+.ux-scard .ux-open-hint { top: 50%; right: var(--adm-sp-2); margin-top: -9px; }
+
+/* Cifras de resumen en la cabecera de una ventana de sección, y la fórmula de una cifra (p. ej. el ticket) */
+.ux-dpills { display: inline-flex; flex-wrap: wrap; gap: var(--adm-sp-1) var(--adm-sp-5); color: var(--adm-muted); font-size: var(--adm-fs-md); }
+.ux-dpills b { color: var(--adm-ink); font-size: var(--adm-fs-lg); font-variant-numeric: tabular-nums; }
+.ux-dformula { margin: 0; font-size: var(--adm-fs-lg); font-variant-numeric: tabular-nums; }
+/* La ventana ya es el único sitio que se desplaza: las tablas de adentro no abren una segunda barra. */
+.ux-detail .so-wrap { max-height: none; overflow-x: auto; overflow-y: visible; }
+/* El cuerpo nunca desborda a lo ancho: lo que sea más ancho (tabla de pedidos, tira de etapas) se desplaza dentro de su propio bloque. */
+.ux-dbody > *, .ux-dblock > * { min-width: 0; max-width: 100%; }
+
+/* ── Tabla estándar de un desglose (DetailTable, F13): la fila Total siempre, también con la lista vacía ── */
+.ux-dlist tfoot td { border-top: 2px solid var(--adm-line); font-weight: var(--adm-fw-bold); color: var(--adm-ink); background: var(--adm-surface-2); font-variant-numeric: tabular-nums; }
+.ux-dlist .ux-dlist-empty td { padding: 0; background: transparent; }
+.ux-dlist .ux-dlist-empty:hover td { background: transparent; }
+
+/* F13: lista parcial (aviso) y paginación de las listas largas de las ventanas. */
+.ux-dpartial { margin: 0 0 var(--adm-s-2, 8px); padding: 8px 12px; border-radius: var(--adm-r-sm, 8px); background: var(--adm-warn-bg, #fff7e6); color: var(--adm-warn-ink, #8a5a00); font-size: var(--adm-fs-sm, 13px); }
+.ux-dpager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: var(--adm-fs-sm, 13px); color: var(--adm-ink-2, inherit); }
+
+/* F15: cuerpo de «fórmula» (una cuenta a la vista): la columna del signo es estrecha y la última línea (=) es la cifra de la tarjeta. */
+.ux-dformula td.ux-dop { width: 28px; padding-right: 0; text-align: center; color: var(--adm-ink-3, var(--adm-ink-2, inherit)); font-weight: var(--adm-fw-bold); }
+.ux-dformula tfoot td { font-size: 1.05em; }
+.ux-dnote2 { margin: 0 0 var(--adm-s-2, 8px); font-size: var(--adm-fs-sm, 13px); }
+
+.ux-dtotline { margin: 0 0 var(--adm-s-2, 8px); font-size: var(--adm-fs-sm, 13px); }

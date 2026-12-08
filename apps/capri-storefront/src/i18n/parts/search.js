@@ -13,6 +13,14 @@
 // (`t(\`adm.omni.group.${kind}\`, kind)`), así que un tipo nuevo del backend no
 // rompe nada: cae en su propio nombre hasta que se le añada la clave. El tipo
 // desconocido se agrupa con `other`.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 36 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.omni.* (36).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: OmniSearch.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     // ── La caja ───────────────────────────────────────────────────────────

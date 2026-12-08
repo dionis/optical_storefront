@@ -5,6 +5,11 @@
 // Edición (desde el ⋯ de la cabecera): renombrar, cambiar el logo, activar o
 // desactivar → POST /admin/catalog/brands/:slug. El tipo no se cambia al
 // editar: sus modelos ya son monturas o estuches.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, pricing/api.js, pricing/matrix/ImageInput.jsx, pricing/matrix/Media.jsx, pricing/matrix/Modal.jsx,
+//      pricing/matrix/model.js, i18n/LanguageContext.jsx
+// Lo usan: pricing/PriceMatrix.jsx, pricing/matrix/FrameDialog.jsx, pricing/matrix/LensCellDialog.jsx,
+//          pricing/matrix/LensDesignDialog.jsx, pricing/matrix/TreatmentDialog.jsx
 import { useState } from "react";
 import { useLang } from "../../../i18n/LanguageContext.jsx";
 import Icon from "../../icons.jsx";
@@ -19,6 +24,10 @@ const FIELD_OF = { bad_brand: "name", brand_taken: "name", slug_taken: "name", b
 /** A reason key that exists in the dictionary, else the generic one. */
 export const knownErr = (t, k, fallback = "adm.err.pricing.save_failed") => (k && t(k) !== k ? k : fallback);
 
+/**
+ * Componente React `BrandDialog`. Props: brand, kind, takenSlugs, onClose, onSaved, onAddFirst. El contexto,
+ * los datos y las reglas están en la cabecera de este archivo.
+ */
 export default function BrandDialog({ brand = null, kind = "frame", takenSlugs = new Set(), onClose, onSaved, onAddFirst }) {
   const { t } = useLang();
   const editing = Boolean(brand);

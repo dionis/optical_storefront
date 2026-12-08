@@ -84,6 +84,13 @@ export const PosSale = model.define("pos_sale", {
    * later). Cleared when it is added from the sale (lib/rx-pending.ts).
    */
   rx_pending: model.boolean().default(false),
+  /**
+   * F17 (SPEC-F17, lib/rx-use.ts): what the lenses are made for — "full" (the whole prescription, bifocal or
+   * progressive; the default and the only value for single vision), "distance" or "near" (single-vision lenses
+   * from a multifocal prescription). The prescription itself is always stored whole: this is the decision of
+   * THIS purchase, not a fact about the patient.
+   */
+  rx_use: model.text().default("full"),
   /** The promotion the sale used, copied (lib/promotions.ts AppliedPromotion); null = none. */
   promotion: model.json().nullable(),
   /** Patient data the sale was recorded without, still to complete (lib/pos.ts missingCustomerData); null = none. */

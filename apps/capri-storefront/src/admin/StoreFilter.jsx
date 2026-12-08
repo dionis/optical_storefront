@@ -16,18 +16,23 @@
 //   const { storeId, store, stores, setStoreId, param } = useStoreFilter(me);
 //   <StoreFilter me={me} />                 // en la barra de filtros
 //   fetch(`/admin/…?${param("establishment_id")}`)  // "" | "establishment_id=<id>" | "establishment_id=web"
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: icons.jsx, useStoreTheme.js, i18n/LanguageContext.jsx
+// Lo usan: AuditLog.jsx, BacklogStrip.jsx, CashReport.jsx, Costs.jsx, DiscountsVoids.jsx, ExecutiveHub.jsx,
+//          FinanceReport.jsx, GlobalFilterBar.jsx y 23 más
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import { WEB_STORE, defaultColorForStore, onlineStoreOf, setActiveStore, useStoreTheme, webStoreOf } from "./useStoreTheme.js";
 
+/** Valor del selector de tienda que significa «todas las tiendas» (consolidado). */
 export const ALL_STORES = "all";
 /** A partir de tantas opciones la lista lleva buscador. */
 const SEARCH_FROM = 7;
 
 /** Lo que una pantalla necesita para filtrar por la tienda activa del panel. */
 export function useStoreFilter(me) {
-  const { store, stores } = useStoreTheme(me);
+  const { store, stores, failed: storesFailed } = useStoreTheme(me);
   const isAdmin = !me || me.is_admin !== false;
   const storeId = store ? store.id : ALL_STORES;
   const setStoreId = useCallback((id) => setActiveStore(!id || id === ALL_STORES ? null : id), []);
@@ -49,11 +54,15 @@ export function useStoreFilter(me) {
   // web sin tienda propia). Para las pantallas de precios y costos, que son
   // por establecimiento.
   const establishmentId = storeId === ALL_STORES ? "" : isWeb ? online?.id || "" : storeId;
-  return { storeId, store, stores, options, setStoreId, param, isAdmin, isAll: storeId === ALL_STORES, isWeb, online, establishmentId };
+  return { storesFailed, storeId, store, stores, options, setStoreId, param, isAdmin, isAll: storeId === ALL_STORES, isWeb, online, establishmentId };
 }
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/**
+ * Componente React `StoreFilter`. Props: me, compact, className, allowAll. El contexto, los datos y las reglas
+ * están en la cabecera de este archivo.
+ */
 export default function StoreFilter({ me, compact = false, className = "", allowAll = true }) {
   const { t } = useLang();
   const { storeId, options, setStoreId, isAdmin } = useStoreFilter(me);

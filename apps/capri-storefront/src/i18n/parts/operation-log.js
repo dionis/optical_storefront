@@ -1,6 +1,14 @@
 // Registro de operaciones (OperationLog.jsx, /admin/operation-log): cada
 // escritura en la base de datos — quién, desde dónde, qué cambió — para
 // auditoría. Solo dueño y superadmin. docs/OPERATION-LOG.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 105 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.oplog.* (101), adm.err.* (3), adm.tab.* (1).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: OperationLog.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 const TABLES_ES = {
   pos_sale: "Venta (caja)",
   pos_sale_payment: "Pago de una venta",
@@ -257,11 +265,7 @@ export default {
     "adm.oplog.x.byOp": "Por operación",
     "adm.oplog.x.byTable": "Tablas más tocadas",
     "adm.oplog.x.byActor": "Personas",
-    "adm.oplog.x.preparing": "Preparando la exportación…",
     "adm.oplog.x.failed": "No se pudo preparar la exportación.",
-    "adm.oplog.x.pdf": "PDF",
-    "adm.oplog.x.xlsx": "Excel",
-    "adm.oplog.x.csv": "CSV",
     "adm.oplog.x.label": "Registro de operaciones",
     "adm.err.oplog.bad_op": "Operación no válida.",
     "adm.err.oplog.bad_source": "Origen no válido.",
@@ -369,11 +373,7 @@ export default {
     "adm.oplog.x.byOp": "By operation",
     "adm.oplog.x.byTable": "Most touched tables",
     "adm.oplog.x.byActor": "People",
-    "adm.oplog.x.preparing": "Preparing the export…",
     "adm.oplog.x.failed": "Could not prepare the export.",
-    "adm.oplog.x.pdf": "PDF",
-    "adm.oplog.x.xlsx": "Excel",
-    "adm.oplog.x.csv": "CSV",
     "adm.oplog.x.label": "Operation log",
     "adm.err.oplog.bad_op": "Invalid operation.",
     "adm.err.oplog.bad_source": "Invalid source.",

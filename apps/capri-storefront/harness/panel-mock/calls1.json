@@ -1,0 +1,142 @@
+{
+ "out": {
+  "posconfig": [
+   "GET /version",
+   "GET /admin/team/me",
+   "GET /admin/establishments",
+   "GET /admin/pos/start-map",
+   "GET /admin/sellers",
+   "GET /admin/ai-usage/status",
+   "GET /admin/tenant/setup",
+   "GET /admin/pos/context",
+   "GET /admin/pos/insurance-claims?status=pending",
+   "GET /admin/pos/payment-methods",
+   "GET /admin/pos/settings"
+  ],
+  "sellers": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/sellers/stats?from=2026-12-01&to=2026-12-05&kind=counter",
+   "GET /admin/sellers?kind=counter",
+   "GET /admin/pos/terminals"
+  ],
+  "referrals": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/referrals",
+   "GET /admin/referrals/stats?from=2026-12-01&to=2026-12-05"
+  ],
+  "catalogsync": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/catalog-sync"
+  ],
+  "security": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/security-status"
+  ],
+  "aiusage": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/ai-usage?from=2026-11-06&to=2026-12-05"
+  ],
+  "finreport": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/finance/category-report?from=2026-12-01&to=2026-12-05&store=all&group=month"
+  ],
+  "patients": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/patients?limit=200&sort=recent"
+  ],
+  "offreq": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/offline-requests?limit=20&offset=0"
+  ],
+  "promotions": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/store-promotions"
+  ],
+  "team": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/team"
+  ],
+  "audit": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/team",
+   "GET /admin/audit"
+  ],
+  "oplog": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/operation-log?from=2026-12-01T06%3A00%3A00.000Z&to=2026-12-06T05%3A59%3A59.999Z&sort=at&dir=desc&page=1&limit=50"
+  ],
+  "alerts": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/sales-alerts/rules",
+   "GET /admin/sales-alerts/deliveries",
+   "GET /admin/team"
+  ],
+  "setup": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/tenant",
+   "GET /admin/tenant/brand"
+  ],
+  "products": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/pricing/matrix?section=frames",
+   "GET /admin/catalog/brands"
+  ],
+  "mysales": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/sales-analytics/me"
+  ],
+  "approvals": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/team",
+   "GET /admin/pos/discount-approvals?status=pending",
+   "GET /admin/pos/discount-approvals"
+  ],
+  "stores": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/web-showcase",
+   "GET /admin/web-channel"
+  ],
+  "cash": [
+   "GET /admin/team/me",
+   "GET /admin/pos/start-map",
+   "GET /admin/sellers",
+   "GET /admin/pos/cash-sessions?limit=40&store=est_01"
+  ],
+  "possales": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/pos/sales",
+   "GET /admin/sales-analytics/sales?from=NaN-NaN-NaN&to=NaN-NaN-NaN&page=0&voided=1"
+  ],
+  "pos": [
+   "GET /admin/team/me",
+   "GET /admin/sellers",
+   "GET /admin/pos/lens-matrix?store=est_01"
+  ],
+  "statement": [
+   "GET /admin/team/me",
+   "GET /admin/pos/start-map?store=est_01",
+   "GET /admin/sellers",
+   "GET /admin/store-costs/statement?from=2026-12&store=est_01&to=2026-12"
+  ]
+ },
+ "errs": []
+}

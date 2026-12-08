@@ -7,6 +7,14 @@
 // pinta el mismo HelpTip.jsx (los pasos y los errores frecuentes van en una
 // sola cadena separada por \n: HelpTip los lista). Español primero; inglés con
 // las MISMAS claves.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 45 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.bl.* (31), adm.help.* (14).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: BacklogStrip.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     // ── La franja ──────────────────────────────────────────────────────────
@@ -38,8 +46,8 @@ export default {
     "adm.bl.h.onStreet": "Lo que los pacientes deben hoy, vengan las ventas de cuando vengan.",
     "adm.bl.h.toApprove": "Descuentos pedidos por un vendedor y pendientes de tu aprobación.",
     "adm.bl.h.openTills": "Cajas de un día anterior que nadie cerró. Hasta cerrarlas el efectivo no cuadra.",
-    "adm.bl.h.yesterday": "Lo vendido ayer. Al pulsar, el Ejecutivo entero pasa a ese día.",
-    "adm.bl.h.today": "Lo vendido hoy hasta ahora. Al pulsar, el Ejecutivo entero pasa a hoy.",
+    "adm.bl.h.yesterday": "Lo vendido ayer (día completo, hora de Texas). Al pulsar se abre la lista de esas ventas.",
+    "adm.bl.h.today": "Lo vendido hoy hasta ahora. Al pulsar se abre la lista de esas ventas.",
     // Estados de la franja
     "adm.bl.clear": "No hay nada pendiente: el laboratorio está al día, no quedan saldos atrasados ni cajas sin cerrar.",
     "adm.bl.error": "No se pudieron leer los pendientes ahora mismo. Los botones siguen llevando a su pantalla.",
@@ -88,8 +96,8 @@ export default {
     "adm.bl.h.onStreet": "What customers owe today, whenever the sales came from.",
     "adm.bl.h.toApprove": "Discounts a seller asked for and that wait for your approval.",
     "adm.bl.h.openTills": "Registers from an earlier day that nobody closed. Until they are closed the cash does not add up.",
-    "adm.bl.h.yesterday": "What was sold yesterday. Clicking switches the whole Executive to that day.",
-    "adm.bl.h.today": "What has been sold today so far. Clicking switches the whole Executive to today.",
+    "adm.bl.h.yesterday": "What was sold yesterday (whole day, Texas time). Clicking opens the list of those sales.",
+    "adm.bl.h.today": "What has been sold today so far. Clicking opens the list of those sales.",
     "adm.bl.clear": "Nothing is pending: the laboratory is up to date, there are no overdue balances and no register is left open.",
     "adm.bl.error": "The pending figures could not be read right now. The buttons still take you to their screen.",
     "adm.bl.partial": "There are more open sales than fit in one read: these figures are partial.",

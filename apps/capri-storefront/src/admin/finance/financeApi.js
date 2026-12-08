@@ -3,6 +3,15 @@
 // /admin/pricing/{commissions,taxes,costs/toggle}). Módulo SIN hook de idioma:
 // los errores viajan como CLAVE (adm.err.fin.<reason>, con respaldo en
 // adm.err.pricing.<reason>) y traduce quien pinta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/finance/category-report, /admin/finance/rules, /admin/finance/statement (rutas detectadas en el
+//      código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/costing/rules/:id, DELETE /admin/store-costs/:id, POST /admin/finance/rules/import, POST
+//          /admin/pricing/commissions, POST /admin/pricing/costs/toggle, POST /admin/pricing/taxes, PUT
+//          /admin/costing/rules (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js
+// Lo usan: FinancialStatement.jsx, FiscalReport.jsx, finance/RulesIO.jsx, finance/useDefaultCommission.js,
+//          pricing/CommissionsSection.jsx, pricing/CostsSection.jsx, pricing/RulesView.jsx
 import { adminFetch } from "../adminApi.js";
 
 /** La clave de un error del servidor: `reason` → adm.err.fin.<reason>. */
@@ -55,6 +64,10 @@ export const deleteCostItem = (id) => call(`/admin/store-costs/${id}`, { method:
 
 /** Una regla de costo por venta (lote de una: PUT /admin/costing/rules hace upsert por id o (kind, match_key)). */
 export const saveCostRule = (rule) => call("/admin/costing/rules", { method: "PUT", body: { rules: [rule] } });
+/**
+ * Llama a `DELETE /admin/costing/rules/:id`. Al ser una escritura, quien la llama debe invalidar la caché de
+ * lo que cambia.
+ */
 export const deleteCostRule = (id) => call(`/admin/costing/rules/${id}`, { method: "DELETE" });
 
 /** «Se cobra» de una regla en UNA tienda. */
@@ -80,4 +93,5 @@ export const importRules = (payload, apply = false) => call("/admin/finance/rule
 /** Estado de resultados: from/to YYYY-MM-DD, store id|web|all, group month|quarter|year. */
 /** Informe contable por categorías (FinanceReport.jsx): el estado del período con las piezas de cada línea. */
 export const fetchCategoryReport = ({ from, to, store = "all", group = "month" }) => call("/admin/finance/category-report", { query: { from, to, store, group } }, "adm.err.fin.load_failed");
+/** Llama a `GET /admin/finance/statement`. */
 export const fetchStatement = ({ from, to, store = "all", group = "month" }) => call("/admin/finance/statement", { query: { from, to, store, group } }, "adm.err.fin.load_failed");

@@ -3,7 +3,23 @@
 // laboratorio, envío, comisión de pago), Distribución % (lo que se lleva cada
 // partida de cada venta: atención al cliente, renta, webmaster, impuestos… y la
 // ganancia objetivo) y Precios (lo que ve el cliente). Backend: /admin/costing/*.
-import { useEffect, useMemo, useRef, useState } from "react";
+//
+// F4 (5-dic-2026): Rentabilidad lee el período y la tienda de la barra global (se quitaron los chips 30d/90d/año/todo
+// propios). Sus cifras salen del `waterfall` de la respuesta (la ventana y cada pedido), con los nombres canónicos de la
+// cascada: Venta bruta, Ingreso neto, Costo de lo vendido, Ganancia bruta (y su %), Margen de contribución. Debajo, la
+// misma cascada que el Estado mensual y la banda «Cuadra ✔». Cada costo sigue abriendo su desglose. Lo que NO es
+// cascada se queda con su propio nombre: el objetivo de ganancia del dueño y su brecha (`profit_gap`, `profit_target_*`)
+// son del reparto % (campos viejos del servidor, pendientes de pasar a la cascada) y el precio sugerido.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11b) ──
+// Pantalla: pestaña `costs` (Rentabilidad) · grupo Comercial · dueño y superadmin
+// Lee: GET /admin/costing/orders/:id, /admin/costing/rules, /admin/costing/summary (rutas detectadas en el código; las
+//      de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/costing/rules/:id, PUT /admin/costing/orders/:id, PUT /admin/costing/rules (toda escritura
+//          invalida la caché por prefijo)
+// Usa: CostBreakdown.jsx, ExecutiveCosts.jsx, Reconcile.jsx, StoreFilter.jsx, adminAuth.js, adminCosting.js,
+//      adminOrders.js, exportUtils.js, icons.jsx y 5 más
+// Lo usan: AdminDashboard.jsx, pricing/RulesView.jsx
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { isDemoLogin } from "./adminAuth.js";
@@ -13,18 +29,23 @@ import Icon from "./icons.jsx";
 import { Card, SubTabs, ExportMenu, InfoTip } from "./ui.jsx";
 import { printElement } from "./exportUtils.js";
 import { AllocationBar } from "./ExecutiveCosts.jsx";
+import CostBreakdown, { Cascade } from "./CostBreakdown.jsx";
+import { useStoreFilter } from "./StoreFilter.jsx";
+import { usePeriodFilter } from "./periodStore.js";
+import { ReconcileBand } from "./Reconcile.jsx";
+import DataTable from "./DataTable.jsx";
+import { useSortable } from "./useSortable.js";
+import { ErrorState, KpiRow, Money, Pct, Section, Skeleton, Waterfall, detailContext } from "./ui/index.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { plainCard } from "./detail/StatKpi.jsx";
+import { BODY } from "./detail/registry.jsx";
+import { CogsBody } from "./CostBreakdown.jsx";
 
-const ymd = (d) => new Date(d).toISOString().slice(0, 10);
-const RANGES = ["30d", "90d", "ytd", "all"];
-function rangeFrom(k) {
-  if (k === "all") return "";
-  if (k === "ytd") return `${new Date().getFullYear()}-01-01`;
-  const days = { "30d": 30, "90d": 90 }[k] || 30;
-  return ymd(Date.now() - days * 864e5);
-}
 const pct = (v) => (v == null || Number.isNaN(v) ? "—" : `${Math.round(v * 10) / 10}%`);
 const capriUrl = (sku) => `https://caprioptics.com/product/${String(sku || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}/`;
 const slug = (name) => String(name || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+
+/** Cuerpo de la ventana «Costo de lo vendido»: el desglose de siempre (estricto: si no cuadra con la tarjeta, sin desglose). */
 
 /** Etiqueta legible de una regla: la del servidor o, si falta, el catálogo. */
 function ruleLabel(rule, catalog, t) {
@@ -113,7 +134,7 @@ function RulesEditor({ data, onSaved }) {
                 <Icon name={g.icon} size={16} />
                 <span className="cost-acc-title">{t(`adm.cost.g.${g.key}`)}</span>
                 <small className="cost-acc-count">{list.length}</small>
-                {undef > 0 && <span className="adm-chip warn" style={{ fontSize: 11, padding: "1px 7px" }}><Icon name="alert" size={11} />{undef}</span>}
+                {undef > 0 && <span className="adm-chip warn" style={{ fontSize: 12, padding: "1px 7px" }}><Icon name="alert" size={11} />{undef}</span>}
                 <Icon name="chevronDown" size={14} className="cost-acc-arrow" />
               </summary>
               <div className="cost-acc-body">
@@ -255,7 +276,7 @@ function AllocationEditor({ data, onSaved, lang, go }) {
  * partidas por porcentaje y comisión del vendedor → ganancia del dueño, frente
  * al objetivo (30 % del neto) y el precio que habría cubierto todo.
  */
-function Waterfall({ sheet, lines, dirty, cur, lang }) {
+function OrderWaterfall({ sheet, lines, dirty, cur, lang }) {
   const { t } = useLang();
   const sum = (g) => lines.filter((l) => (l.group || "manual") === g).reduce((a, l) => a + (Number(l.amount) || 0) * (Number(l.qty) || 1), 0);
   const gross = Number(sheet.gross ?? sheet.revenue) || 0;
@@ -274,6 +295,8 @@ function Waterfall({ sheet, lines, dirty, cur, lang }) {
   );
   return (
     <div className="wf">
+      {!dirty && sheet.waterfall ? <Cascade w={sheet.waterfall} m={(v) => fmtMoney(v, cur, lang)} t={t} /> : (
+        <>
       {row("gross", "dollar", t("adm.cost.wf.gross"), fmtMoney(gross, cur, lang))}
       {row("minus", "truck", t("adm.cost.wf.deductions"), `− ${fmtMoney(ded, cur, lang)}`, t("adm.cost.wf.deductionsSub"))}
       {row("net", "wallet", t("adm.cost.wf.net"), fmtMoney(net, cur, lang), t("adm.cost.wf.netSub"))}
@@ -281,6 +304,8 @@ function Waterfall({ sheet, lines, dirty, cur, lang }) {
       {row("minus", "percent", t("adm.cost.wf.percent"), `− ${fmtMoney(per, cur, lang)}`, net > 0 ? pct((per / net) * 100) + " " + t("adm.cost.ofNetShort") : undefined)}
       {sel > 0 && row("minus", "sellers", t("adm.cost.wf.seller"), `− ${fmtMoney(sel, cur, lang)}`, net > 0 ? pct((sel / net) * 100) + " " + t("adm.cost.ofNetShort") : undefined)}
       {row(`profit ${gap == null ? "" : gap >= 0 ? "good" : "bad"}`, "trendUp", t("adm.cost.wf.profit"), fmtMoney(profit, cur, lang), net > 0 ? pct((profit / net) * 100) + " " + t("adm.cost.ofNetShort") : undefined)}
+        </>
+      )}
       {target != null && (
         <div className={`alloc-sum ${gap >= 0 ? "good" : "bad"}`}>
           <span>{t("adm.cost.targetLine", { pct: tp })} = {fmtMoney(target, cur, lang)}</span>
@@ -315,6 +340,7 @@ export function OrderCostSheet({ orderId, onClose, onChanged, go }) {
   useEffect(load, [orderId]);
 
   const total = useMemo(() => lines.reduce((a, l) => a + (Number(l.amount) || 0) * (Number(l.qty) || 1), 0), [lines]);
+  const cogsTotal = useMemo(() => lines.filter((l) => (l.group || "manual") === "material" || (l.group || "manual") === "manual").reduce((a, l) => a + (Number(l.amount) || 0) * (Number(l.qty) || 1), 0), [lines]);
   const revenue = Number(sheet?.gross ?? sheet?.revenue) || 0;
   const cur = sheet?.currency_code || "usd";
   const byKind = useMemo(() => lines.map((l, i) => ({ key: `${l.key}-${i}`, label: l.label, amount: (Number(l.amount) || 0) * (Number(l.qty) || 1), kind: l.kind, group: l.group })), [lines]);
@@ -366,10 +392,10 @@ export function OrderCostSheet({ orderId, onClose, onChanged, go }) {
               </div>
             ))}
             <div className="ord-edit-row adm-noprint"><button type="button" className="btn-sm" onClick={addLine}><Icon name="plus" size={14} />{t("adm.cost.addLine")}</button></div>
-            <div className="cost-line total"><span>{t("adm.cost.cost")}</span><span /><span /><span className="r num">{fmtMoney(total, cur, lang)}</span><span /></div>
+            <div className="cost-line total"><span>{t("adm.cb.cogsTotal")}</span><span /><span /><span className="r num">{!dirty && sheet.waterfall ? <CostBreakdown orderId={sheet.order_id} expected={sheet.waterfall.cogs}>{fmtMoney(sheet.waterfall.cogs, cur, lang)}</CostBreakdown> : fmtMoney(cogsTotal, cur, lang)}</span><span /></div>
           </div>
           <div>
-            <Waterfall sheet={sheet} lines={lines} dirty={dirty} cur={cur} lang={lang} />
+            <OrderWaterfall sheet={sheet} lines={lines} dirty={dirty} cur={cur} lang={lang} />
             <b style={{ display: "block", margin: "10px 0 6px", fontSize: 13 }}>{t("adm.cost.allocation")}</b>
             <AllocationBar byKind={byKind} revenue={revenue} targetAmount={sheet.profit_target_amount} lang={lang} go={go || (() => {})} />
           </div>
@@ -387,86 +413,146 @@ export function OrderCostSheet({ orderId, onClose, onChanged, go }) {
  */
 export function Profitability({ sellers, focusOrder, go }) {
   const { t, lang } = useLang();
-  const [range, setRange] = useState(focusOrder ? "all" : "30d");
+  const dt = useDetail({ go });
+  // F4: el período y la tienda son los de la barra global (antes había chips 30d/90d/año/todo propios que
+  // contradecían a la barra). Solo el vendedor se elige aquí.
+  const sf = useStoreFilter();
+  const { from: pFrom, to: pTo } = usePeriodFilter();
+  const store = sf.isAll ? "" : sf.storeId;
   const [seller, setSeller] = useState("");
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading");
-  const [sort, setSort] = useState(["created_at", -1]);
   const [open, setOpen] = useState(focusOrder || "");
   const [q, setQ] = useState("");
+  // F11b: la lista de pedidos es un DataTable (15 por página en escritorio, 12 en teléfono con fila de 2 líneas; la exportación CSV usa todas las filas).
   const tableRef = useRef(null);
+  // Solo la última petición pinta: al cambiar de período o vendedor deprisa, la
+  // respuesta lenta de la selección anterior se descarta (no se cuela como la nueva).
+  const loadSeq = useRef(0);
   const load = () => {
+    const seq = ++loadSeq.current;
     setState("loading");
-    fetchCostSummary({ from: rangeFrom(range), seller }).then((d) => { setData(d); setState("ok"); }).catch(() => setState("error"));
+    fetchCostSummary({ from: pFrom, to: pTo, seller, store })
+      .then((d) => { if (seq === loadSeq.current) { setData(d); setState("ok"); } })
+      .catch(() => { if (seq === loadSeq.current) { setData(null); setState("error"); } });
   };
-  useEffect(load, [range, seller]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [pFrom, pTo, seller, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = useMemo(() => {
-    const list = (data?.orders || []).filter((o) => !q || `${o.display_id} ${o.customer_name || ""} ${o.seller_code || ""}`.toLowerCase().includes(q.toLowerCase()));
-    const [k, dir] = sort;
-    return list.slice().sort((a, b) => ((a[k] ?? "") > (b[k] ?? "") ? 1 : (a[k] ?? "") < (b[k] ?? "") ? -1 : 0) * dir);
-  }, [data, sort, q]);
-  const th = (key, label, cls = "") => (
-    <th className={`sortable ${cls} ${sort[0] === key ? "on" : ""}`} onClick={() => setSort(([k, d]) => [key, k === key ? -d : -1])}>{label}{sort[0] === key ? (sort[1] > 0 ? " ↑" : " ↓") : ""}</th>
-  );
+  // Las cifras de cada pedido salen de SU `waterfall` (la cuenta única); los campos viejos (`gross`, `net_base`,
+  // `margin`, `profit_pct_net`) solo se leen si el servidor no mandó la cuenta.
+  const figs = (o) => {
+    const w = o.waterfall;
+    return {
+      gross: w ? w.gross : o.gross ?? o.revenue,
+      net: w ? w.net : o.net_base,
+      cogs: w ? w.cogs : o.cogs ?? o.cost_total,
+      profit: w ? w.gross_profit : o.margin,
+      pct: w ? w.gross_profit_pct : o.profit_pct_net,
+    };
+  };
+  const filtered = useMemo(() => (data?.orders || []).filter((o) => !q || `${o.display_id} ${o.customer_name || ""} ${o.seller_code || ""}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
+  // Orden: el mismo de antes (fecha, el más reciente primero) y las mismas columnas ordenables; las cifras salen de la cascada del pedido.
+  const sorted = useSortable(filtered, { defaultKey: "created_at", defaultDir: "desc", getters: { gross: (o) => figs(o).gross, net: (o) => figs(o).net, cogs: (o) => figs(o).cogs, profit: (o) => figs(o).profit, pct: (o) => figs(o).pct }, deps: [data] });
+  const rows = sorted.rows;
   const tot = data?.totals || {};
+  const w = data?.waterfall || null;
   const cur = "usd";
   const undefinedOrders = (data?.orders || []).filter((o) => o.undefined_costs > 0).length;
-  const csvCols = [[t("adm.col.order"), "display_id"], [t("adm.col.date"), (o) => shortDate(o.created_at, lang)], [t("adm.ord.colCustomer"), "customer_name"], [t("adm.ord.seller"), "seller_code"], [t("adm.cost.gross"), "gross"], [t("adm.cost.netBase"), "net_base"], [t("adm.cost.cost"), "cost_total"], [t("adm.cost.ownerProfit"), "margin"], [t("adm.cost.pctNet"), "profit_pct_net"], [t("adm.cost.suggested"), "suggested_price"]];
+  const csvCols = [[t("adm.col.order"), "display_id"], [t("adm.col.date"), (o) => shortDate(o.created_at, lang)], [t("adm.ord.colCustomer"), "customer_name"], [t("adm.ord.seller"), "seller_code"], [t("adm.wf.gross"), (o) => figs(o).gross], [t("adm.wf.net"), (o) => figs(o).net], [t("adm.wf.cogs"), (o) => figs(o).cogs], [t("adm.wf.grossProfit"), (o) => figs(o).profit], [t("adm.f4.rent.col.pct"), (o) => figs(o).pct], [t("adm.cost.suggested"), "suggested_price"]];
+  const refreshing = state === "loading" && Boolean(data);
+  const cascadeCols = useMemo(() => (w ? [{ key: "w", label: t("adm.cb.amount"), w }] : []), [w, t]);
+  const renderCascadeCell = useCallback((row, col, text) => (row.key === "cogs"
+    ? <CostBreakdown from={pFrom} to={pTo} store={store} seller={seller} expected={col.w.cogs} title={`${t("adm.cb.title")} · ${pFrom} → ${pTo}`}>{text}</CostBreakdown>
+    : text), [pFrom, pTo, store, seller, t]);
+  // F13b: las 5 cifras de la cascada abren la ventana común. Pedidos/venta bruta/ganancia bruta/margen: una fila por pedido de la
+  // lista (el Total es la suma de esas filas; si la lista viene truncada o no cuadra, «sin desglose»). Costo de lo vendido: el
+  // desglose por tipo y por pedido de siempre (CostBreakdownBody, estricto).
+  const dCtx = detailContext(t, lang, { store: sf.isAll || !sf.store ? t("adm.ex.scope.all") : [sf.store.code, sf.store.name].filter(Boolean).join(" · "), label: t("adm.costs2.month"), from: pFrom, to: pTo });
+  const dOrders = data?.orders || [];
+  const dCols = (head, pick) => [
+    { key: "o", label: t("adm.col.order"), cell: (o) => <b>#{o.display_id}</b> },
+    { key: "d", label: t("adm.col.date"), cell: (o) => shortDate(o.created_at, lang) },
+    { key: "c", label: t("adm.ord.colCustomer"), cell: (o) => o.customer_name || "—" },
+    { key: "v", label: head, align: "r", cell: (o) => <Money v={pick(o)} /> },
+  ];
+  const dRows = (id, label, figure, pick, raw, extra = {}) => dt.card({
+    id, lite: true, icon: "costs", title: label, figure, context: dCtx, how: t(`adm.d.how.rent.${id}`),
+    full: extra.full, Body: BODY.rows,
+    bodyProps: { cols: dCols(label, pick), rows: dOrders, figures: dOrders.map(pick), raw, count: extra.count, title: t("adm.d.rent.list"), emptyTitle: t("adm.cost.noOrders"), rowKey: (o) => o.id },
+  });
+  const dCogs = dt.card({
+    id: "cogs", lite: true, icon: "costs", title: t("adm.wf.cogs"), figure: fmtMoney(w ? w.cogs : tot.cost, cur, lang), context: dCtx, how: t("adm.d.how.rent.cogs"),
+    Body: CogsBody, bodyProps: { from: pFrom, to: pTo, store, seller, expected: w ? w.cogs : null },
+  });
+  // F15 · Margen de contribución: una fila por pedido con `contribution_margin` (contrato F16 §4). Servidor sin el campo → «sin desglose»; un pedido sin todos
+  // sus costos (`contribution_partial`) → «sin desglose» con su porqué: nunca un margen aproximado.
+  const ctHas = dOrders.length === 0 || dOrders.some((o) => "contribution_margin" in o);
+  const ctRows = ctHas && !tot.contribution_partial && dOrders.every((o) => o.contribution_margin != null);
+  const ctWhy = !ctHas ? t("adm.d.rent.ct.wait") : t("adm.d.rent.ct.partial");
+  const kpiItems = data ? [
+    { key: "orders", label: t("adm.kpi.orders"), value: <span className="ux-num">{tot.orders ?? 0}</span>, ...dRows("orders", t("adm.kpi.orders"), String(tot.orders ?? 0), () => 1, tot.orders ?? 0, { count: "adm.d.unit.orders", full: { tab: "orders", params: { preset: "all" } } }) },
+    { key: "gross", label: t("adm.wf.gross"), value: <Money v={w ? w.gross : tot.gross ?? tot.revenue} dim={refreshing} />, hint: w ? `${t("adm.wf.net")}: ${fmtMoney(w.net, cur, lang)}` : null, ...dRows("gross", t("adm.wf.gross"), fmtMoney(w ? w.gross : tot.gross ?? tot.revenue, cur, lang), (o) => figs(o).gross, w ? w.gross : tot.gross ?? tot.revenue, { full: { tab: "exec", params: { sub: "sales" } } }) },
+    { key: "cogs", label: t("adm.wf.cogs"), value: <Money v={w ? w.cogs : tot.cost} dim={refreshing} />, ...dCogs },
+    { key: "gp", label: t("adm.wf.grossProfit"), value: <Money v={w ? w.gross_profit : tot.profit ?? tot.margin} dim={refreshing} />, hint: <Pct v={w ? w.gross_profit_pct : tot.profit_pct_net} />, ...dRows("gp", t("adm.wf.grossProfit"), fmtMoney(w ? w.gross_profit : tot.profit ?? tot.margin, cur, lang), (o) => figs(o).profit, w ? w.gross_profit : tot.profit ?? tot.margin, { full: { tab: "exec", params: { sub: "costs" } } }) },
+    { key: "ct", label: t("adm.wf.contribution"), value: <Money v={w ? w.contribution : null} dim={refreshing} />, hint: w?.contribution_pct == null ? null : <Pct v={w.contribution_pct} />, ...(w ? (ctRows ? dRows("ct", t("adm.wf.contribution"), fmtMoney(w.contribution, cur, lang), (o) => o.contribution_margin, w.contribution) : plainCard(dt, { id: "ct", icon: "layers", title: t("adm.wf.contribution"), figure: fmtMoney(w.contribution, cur, lang), context: dCtx, how: t("adm.d.how.rent.ct"), why: ctWhy })) : {}) },
+    { key: "target", label: t("adm.f4.rent.target"), value: tot.profit_target_pct == null ? "—" : <><Pct v={tot.profit_target_pct} /> · <Money v={tot.profit_target_amount} /></>, hint: tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : `${t("adm.cost.gap", { v: fmtMoney(tot.profit_gap, cur, lang) })} · ${t("adm.f4.rent.ownerNote", { v: fmtMoney(tot.profit ?? tot.margin, cur, lang) })}`, tone: tot.profit_target_pct == null ? "none" : tot.profit_gap >= 0 ? "pos" : "neg", onClick: () => go?.("costs", { sub: "allocation" }) },
+    { key: "incomplete", label: t("adm.cost.incomplete"), value: <span className="ux-num">{undefinedOrders}</span>, hint: t("adm.cost.incompleteHint"), tone: undefinedOrders ? "warn" : "none", onClick: () => go?.("costs", { sub: "rules" }) },
+  ] : [];
+
+  // Columnas de la lista de pedidos (DataTable). F11b: en teléfono cada pedido son 2 líneas (n.º de pedido e ingreso; cliente, vendedor y ganancia).
+  const orderCols = useMemo(() => [
+    { key: "display_id", header: t("adm.col.order"), level: 1, get: (o) => o.display_id, render: (o) => (<><b>#{o.display_id}</b>{o.manual && <span className="adm-chip gold" style={{ marginLeft: 6, fontSize: 12 }}><Icon name="edit" size={11} /></span>}{o.undefined_costs > 0 && <span className="adm-chip warn" style={{ marginLeft: 6, fontSize: 12 }} title={t("adm.cost.incompleteHint")}><Icon name="alert" size={11} />{o.undefined_costs}</span>}</>) },
+    { key: "created_at", header: t("adm.col.date"), level: 3, phoneRank: 4, get: (o) => o.created_at, render: (o) => shortDate(o.created_at, lang) },
+    { key: "customer_name", header: t("adm.ord.colCustomer"), level: 3, phoneRank: 1, get: (o) => o.customer_name || "", render: (o) => o.customer_name || "—" },
+    { key: "seller_code", header: t("adm.ord.seller"), level: 3, phoneRank: 5, get: (o) => o.seller_code || "", render: (o) => o.seller_code || "—" },
+    { key: "gross", header: t("adm.wf.gross"), level: 2, type: "money", get: (o) => figs(o).gross, render: (o) => <Money v={figs(o).gross} /> },
+    { key: "net", header: t("adm.wf.net"), level: 3, phoneRank: 6, type: "money", get: (o) => figs(o).net, cls: () => "muted", render: (o) => <Money v={figs(o).net} /> },
+    { key: "cogs", header: t("adm.wf.cogs"), level: 3, phoneRank: 3, type: "money", get: (o) => figs(o).cogs, render: (o) => (o.cogs != null ? <CostBreakdown orderId={o.id} expected={o.cogs}><Money v={figs(o).cogs} /></CostBreakdown> : <Money v={figs(o).cogs} />) },
+    { key: "profit", header: t("adm.wf.grossProfit"), level: 3, phoneRank: 2, type: "money", get: (o) => figs(o).profit, render: (o) => <Money v={figs(o).profit} /> },
+    { key: "pct", header: t("adm.f4.rent.col.pct"), level: 3, phoneRank: 7, align: "r", get: (o) => figs(o).pct, render: (o) => <span className={`margin-pct ${marginTone(figs(o).pct)}`}><Pct v={figs(o).pct} /></span> },
+    { key: "suggested_price", header: t("adm.cost.suggested"), level: 3, phoneRank: 8, type: "money", get: (o) => o.suggested_price, render: (o) => (o.suggested_price == null ? "—" : <span title={t("adm.cost.suggestedHint")}>{fmtMoney(o.suggested_price, cur, lang)} <small className={o.suggested_delta > 0 ? "bad" : "good"}>({o.suggested_delta > 0 ? "+" : ""}{fmtMoney(o.suggested_delta, cur, lang)})</small></span>) },
+  ], [t, lang, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
+      {dt.render()}
       <div className="adm-head-row compact">
         <div className="adm-orders-tools">
-          <div className="adm-range">{RANGES.map((k) => <button key={k} className={range === k ? "on" : ""} onClick={() => setRange(k)}>{t(`adm.range.${k}`)}</button>)}</div>
-          <select className="adm-sel" style={{ width: "auto" }} value={seller} onChange={(e) => setSeller(e.target.value)}>
+          <span className="adm-chip neutral" title={t("adm.ux.period")}><Icon name="calendar" size={12} /> {t("adm.f4.rent.period", { from: pFrom, to: pTo })}</span>
+          <select className="adm-sel" style={{ width: "auto" }} value={seller} onChange={(e) => setSeller(e.target.value)} aria-label={t("adm.ord.seller")}>
             <option value="">{t("adm.cost.allSellers")}</option>
             <option value="none">{t("adm.ord.noSeller")}</option>
             {sellers.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
           </select>
           <label className="adm-find compact"><Icon name="search" size={15} /><input placeholder={t("adm.cost.searchPh")} value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          <button className="btn-sm ghost" onClick={load} title={t("adm.sec.refresh")}><Icon name="refresh" size={15} /></button>
+          <button className="btn-sm ghost" onClick={load} title={t("adm.sec.refresh")} aria-label={t("adm.sec.refresh")}><Icon name="refresh" size={15} /></button>
         </div>
       </div>
-      {state === "loading" && !data && <div className="adm-src-note loading">{t("adm.real.loading")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.cost.loadFailed")}</div>}
+      {state === "loading" && !data && <Skeleton kind="kpi" count={5} />}
+      {state === "error" && <ErrorState onRetry={load} title={t("adm.err.cost.loadFailed")} />}
       {data && (
-        <>
-          <div className="cost-kpi-row">
-            <button type="button" className="cost-kpi" onClick={() => go?.("orders", { preset: "all" })}><small><Icon name="orders" size={13} />{t("adm.kpi.orders")}</small><b>{tot.orders ?? 0}</b></button>
-            <button type="button" className="cost-kpi" onClick={() => go?.("exec", { sub: "sales" })}><small><Icon name="dollar" size={13} />{t("adm.cost.gross")}</small><b>{fmtMoney(tot.gross ?? tot.revenue, cur, lang)}</b><em>{t("adm.cost.netBase")}: {fmtMoney(tot.net_base, cur, lang)}</em></button>
-            <button type="button" className="cost-kpi bad" onClick={() => go?.("costs", { sub: "rules" })}><small><Icon name="receipt" size={13} />{t("adm.cost.cost")}</small><b>{fmtMoney(tot.cost, cur, lang)}</b><em>{t("adm.cost.deductionsSub", { v: fmtMoney(tot.deductions, cur, lang) })}</em></button>
-            <button type="button" className={`cost-kpi ${tot.profit_gap == null ? (marginTone(tot.margin_pct) === "bad" ? "bad" : "good") : tot.profit_gap >= 0 ? "good" : "bad"}`} onClick={() => go?.("exec", { sub: "costs" })}><small><Icon name="trendUp" size={13} />{t("adm.cost.ownerProfit")}</small><b>{fmtMoney(tot.profit ?? tot.margin, cur, lang)}</b><em>{t("adm.cost.ofNet", { pct: pct(tot.profit_pct_net) })}</em></button>
-            <button type="button" className={`cost-kpi ${tot.profit_target_pct == null ? "" : tot.profit_gap >= 0 ? "good" : "bad"}`} onClick={() => go?.("costs", { sub: "allocation" })}><small><Icon name="gauge" size={13} />{t("adm.cost.target")}</small><b>{tot.profit_target_pct == null ? "—" : `${pct(tot.profit_target_pct)} · ${fmtMoney(tot.profit_target_amount, cur, lang)}`}</b><em>{tot.profit_target_pct == null ? t("adm.cost.noTargetShort") : t("adm.cost.gap", { v: fmtMoney(tot.profit_gap, cur, lang) })}</em></button>
-            <button type="button" className={`cost-kpi ${undefinedOrders ? "bad" : "good"}`} onClick={() => go?.("costs", { sub: "rules" })}><small><Icon name="alert" size={13} />{t("adm.cost.incomplete")}</small><b>{undefinedOrders}</b><em>{t("adm.cost.incompleteHint")}</em></button>
-          </div>
+        <div className={refreshing ? "adm-revalidating" : undefined} aria-busy={refreshing || undefined}>
+          <KpiRow items={kpiItems} dim={refreshing} label={t("adm.cost.tab.profit")} className="cost-kpis-f4" />
           {data.truncated && <div className="adm-find-note muted">{t("adm.ord.truncated", { n: 300 })}</div>}
+          <ReconcileBand go={go} over={{ from: pFrom, to: pTo, store }} />
+          {w && (
+            <Section title={t("adm.f4.rent.cascade")} subtitle={t("adm.f4.rent.cascadeSub")} icon="layers" collapsible defaultOpen={false} rememberAs="costs.cascade"
+              summary={<span className="ux-num">{t("adm.wf.contribution")}: {fmtMoney(w.contribution, cur, lang)}</span>}>
+              <Waterfall columns={cascadeCols} renderCell={renderCascadeCell} caption={t("adm.f4.rent.cascade")} testid="rent-cascade" />
+            </Section>
+          )}
           {open && <div style={{ marginBottom: 14 }}><OrderCostSheet orderId={open} onClose={() => setOpen("")} onChanged={load} go={go} /></div>}
           <Card icon="sales" title={t("adm.cost.byOrder")} hint={t("adm.cost.byOrderHint")} name="rentabilidad" csv={{ cols: csvCols, rows }} className="tight">
-            <div className="adm-table-wrap" ref={tableRef}>
-              <table className="adm-table responsive">
-                <thead><tr>{th("display_id", t("adm.col.order"))}{th("created_at", t("adm.col.date"))}{th("customer_name", t("adm.ord.colCustomer"))}{th("seller_code", t("adm.ord.seller"))}{th("gross", t("adm.cost.gross"), "r")}{th("net_base", t("adm.cost.netBase"), "r")}{th("cost_total", t("adm.cost.cost"), "r")}{th("margin", t("adm.cost.ownerProfit"), "r")}{th("profit_pct_net", t("adm.cost.pctNet"), "r")}{th("suggested_price", t("adm.cost.suggested"), "r")}<th /></tr></thead>
-                <tbody>
-                  {rows.length === 0 ? <tr><td colSpan="11" className="full"><div className="adm-empty"><Icon name="costs" size={36} /><b>{t("adm.cost.noOrders")}</b></div></td></tr> : rows.map((o) => (
-                    <tr key={o.id} className={`ord-row ${open === o.id ? "open" : ""}`} onClick={() => setOpen(open === o.id ? "" : o.id)}>
-                      <td data-label={t("adm.col.order")}><b>#{o.display_id}</b>{o.manual && <span className="adm-chip gold" style={{ marginLeft: 6, fontSize: 10.5 }}><Icon name="edit" size={11} /></span>}{o.undefined_costs > 0 && <span className="adm-chip warn" style={{ marginLeft: 6, fontSize: 10.5 }} title={t("adm.cost.incompleteHint")}><Icon name="alert" size={11} />{o.undefined_costs}</span>}</td>
-                      <td data-label={t("adm.col.date")}>{shortDate(o.created_at, lang)}</td>
-                      <td data-label={t("adm.ord.colCustomer")}>{o.customer_name || "—"}</td>
-                      <td data-label={t("adm.ord.seller")}>{o.seller_code || "—"}</td>
-                      <td data-label={t("adm.cost.gross")} className="r num">{fmtMoney(o.gross ?? o.revenue, cur, lang)}</td>
-                      <td data-label={t("adm.cost.netBase")} className="r num muted">{fmtMoney(o.net_base, cur, lang)}</td>
-                      <td data-label={t("adm.cost.cost")} className="r num">{fmtMoney(o.cost_total, cur, lang)}</td>
-                      <td data-label={t("adm.cost.ownerProfit")} className="r num">{fmtMoney(o.margin, cur, lang)}</td>
-                      <td data-label={t("adm.cost.pctNet")} className="r"><span className={`margin-pct ${o.profit_gap == null ? marginTone(o.margin_pct) : o.profit_gap >= 0 ? "good" : "bad"}`}>{pct(o.profit_pct_net)}</span></td>
-                      <td data-label={t("adm.cost.suggested")} className="r num">{o.suggested_price == null ? "—" : <span title={t("adm.cost.suggestedHint")}>{fmtMoney(o.suggested_price, cur, lang)} <small className={o.suggested_delta > 0 ? "bad" : "good"}>({o.suggested_delta > 0 ? "+" : ""}{fmtMoney(o.suggested_delta, cur, lang)})</small></span>}</td>
-                      <td className="r"><Icon name={open === o.id ? "chevronUp" : "chevronDown"} size={14} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div ref={tableRef}>
+              <DataTable
+                id="profit-orders" bar={false} cols={orderCols} rows={filtered} sort={sorted} rowKey="id" cards dense
+                onRowClick={(o) => setOpen(open === o.id ? "" : o.id)} rowTitle={t("adm.cost.byOrderHint")} activeKey={open}
+                emptyText={t("adm.cost.noOrders")} emptyIcon="costs"
+              />
             </div>
           </Card>
-          <div className="adm-grid-2 tight" style={{ marginTop: 14 }}>
+          <Section title={`${t("adm.cost.byKind")} · ${t("adm.cost.allocation")}`} icon="layers" level={3} collapsible defaultOpen={false} rememberAs="costs.dist" className="cost-dist">
+          <div className="adm-grid-2 tight">
             <Card icon="layers" title={t("adm.cost.byKind")} hint={t("adm.cost.h.topConcepts")} name="conceptos" csv={{ cols: [[t("adm.cost.line"), "label"], [t("adm.cost.amount"), "amount"]], rows: data.by_kind || [] }} className="tight">
               {(data.by_kind || []).length === 0 ? <div className="adm-nodata">{t("adm.chart.noData")}</div> : (
                 <div className="adm-thumbbars tight">
@@ -486,10 +572,11 @@ export function Profitability({ sellers, focusOrder, go }) {
             </Card>
             <Card icon="layers" title={t("adm.cost.allocation")} hint={t("adm.cost.allocationHint")} name="reparto" className="tight" onGo={() => go?.("costs", { sub: "allocation" })} goLabel={t("adm.cost.tab.allocation")}>
               <AllocationBar byKind={data.by_kind} revenue={tot.gross ?? tot.revenue} targetAmount={tot.profit_target_amount} lang={lang} go={go || (() => {})} />
-              <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, margin: "10px 0 0" }}>{t("adm.cost.howBody")}</p>
+              <details className="cost-how"><summary>{t("adm.f11b.cost.how")}</summary><p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, margin: "6px 0 0" }}>{t("adm.cost.howBody")}</p></details>
             </Card>
           </div>
-        </>
+          </Section>
+        </div>
       )}
     </>
   );

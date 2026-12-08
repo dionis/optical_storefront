@@ -3,6 +3,20 @@
 // saldo real de la consola) menos el costo medido de cada llamada; ritmo de gasto,
 // días restantes, alertas de saldo bajo y el desglose del consumo por actividad,
 // modelo y día. Backend: /admin/ai-usage.
+//
+// F8 (6-dic-2026): solo la cabecera pasa a <PageHeader> (título + subtítulo + «Añadir recarga» como acción principal visible, la nota de
+// estimación como ayuda). Los formularios de recarga/alerta, sus llamadas (saveAlert, addCreditEntry, deleteAlert, deleteCreditEntry) y
+// la confirmación al borrar NO se tocan. docs-panel/ADMINISTRACION.md.
+// F11 (6-dic-2026): tres pestañas (Saldos y alertas · Consumo · Llamadas) en vez de una columna larga; mismos datos y mismas llamadas.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// Pantalla: pestaña `aiusage` (Consumo IA) · grupo Administración · dueño y superadmin
+// Lee: GET /admin/ai-usage (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/ai-usage/alerts/:id, DELETE /admin/ai-usage/entries/:id, POST /admin/ai-usage/entries (toda
+//          escritura invalida la caché por prefijo)
+// Usa: adminAuth.js, aiUsage.js, charts.jsx, icons.jsx, ui.jsx, ui/index.js, components/Feedback.jsx,
+//      i18n/LanguageContext.jsx
+// Estilos: admin-f8.css, ai-usage.css
+// Lo usan: AdminDashboard.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
@@ -14,7 +28,9 @@ import {
   ACTIVITIES, ALERT_UNITS, PROVIDERS, STATE_TONE, addCreditEntry, aiErrorKey, dailySeries,
   deleteAlert, deleteCreditEntry, fetchAiUsage, formatDuration, isoDay, needsAttention, saveAlert, usdFine,
 } from "./aiUsage.js";
+import { PageHeader, TabPanel, Tabs } from "./ui/index.js";
 import "./ai-usage.css";
+import "./admin-f8.css";
 
 const dateTime = (v, lang) => (v ? new Date(v).toLocaleString(lang === "en" ? "en-US" : "es-US", { dateStyle: "medium", timeStyle: "short" }) : "—");
 const int = (v, lang) => new Intl.NumberFormat(lang === "en" ? "en-US" : "es-US").format(Number(v || 0));
@@ -147,6 +163,10 @@ function alertText(a, t, lang) {
   return t(`adm.ai.rule.${a.unit}`, { provider: t(`adm.ai.provider.${a.provider}`), value });
 }
 
+/**
+ * Pantalla de pestaña `aiusage` (Consumo IA). Sin props. El contexto, los datos y las reglas están en la
+ * cabecera de este archivo.
+ */
 export default function AiUsage() {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
@@ -158,6 +178,7 @@ export default function AiUsage() {
   const [alertForm, setAlertForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showAllCalls, setShowAllCalls] = useState(false);
+  const [tab, setTab] = useState("balances"); // F11: Saldos y alertas · Consumo · Llamadas
 
   const load = useCallback(async () => {
     try {
@@ -244,16 +265,17 @@ export default function AiUsage() {
 
   return (
     <div className="ai-wrap">
-      <div className="adm-card">
-        <div className="adm-head-row">
-          <h3><Icon name="sparkles" size={18} /> {t("adm.ai.title")}</h3>
-          <button className="btn-sm primary" onClick={() => setEntryForm({ provider: providers[0]?.provider || "gemini", kind: "deposit" })}>
+      <PageHeader
+        title={t("adm.ai.title")}
+        subtitle={t("adm.ai.sub")}
+        icon="sparkles"
+        actions={(
+          <button type="button" className="ux-btn primary" onClick={() => setEntryForm({ provider: providers[0]?.provider || "gemini", kind: "deposit" })}>
             <Icon name="plus" size={14} /> {t("adm.ai.addDeposit")}
           </button>
-        </div>
-        <p className="adm-sub">{t("adm.ai.sub")}</p>
-        <p className="ai-note muted">{t("adm.ai.estimateNote", { date: data.rates_read_on })}</p>
-      </div>
+        )}
+      />
+      <p className="ai-note muted">{t("adm.ai.estimateNote", { date: data.rates_read_on })}</p>
 
       {attention.length > 0 && (
         <div className="ai-banner" role="alert">
@@ -274,6 +296,13 @@ export default function AiUsage() {
 
       {entryForm && <EntryForm key={`${entryForm.provider}-${entryForm.kind}`} initial={entryForm} t={t} busy={busy} onSave={submitEntry} onCancel={() => setEntryForm(null)} />}
 
+      <Tabs idBase="ai" items={[
+        { key: "balances", label: t("adm.f11.sc.ai.balances") },
+        { key: "usage", label: t("adm.f11.sc.ai.usage") },
+        { key: "calls", label: t("adm.ai.calls") },
+      ]} value={tab} onChange={setTab} ariaLabel={t("adm.ai.title")} />
+
+      <TabPanel idBase="ai" value="balances" current={tab} keep>
       {providers.length ? (
         <div className="ai-prov-grid">
           {providers.map((p) => <ProviderCard key={p.provider} p={p} t={t} lang={lang} onEntry={(provider, kind) => setEntryForm({ provider, kind })} />)}
@@ -309,6 +338,28 @@ export default function AiUsage() {
         <p className="ai-note muted">{t("adm.ai.noCreditAuto")}</p>
       </Card>
 
+      <Card icon="wallet" title={t("adm.ai.entries")} hint={t("adm.ai.entriesHint")} name="consumo-ia-recargas">
+        {data.entries?.length ? (
+          <table className="adm-table responsive">
+            <thead><tr><th>{t("adm.ai.col.when")}</th><th>{t("adm.ai.col.provider")}</th><th>{t("adm.ai.f.kind")}</th><th className="num">{t("adm.ai.f.amount")}</th><th>{t("adm.ai.f.note")}</th><th /></tr></thead>
+            <tbody>
+              {data.entries.map((e) => (
+                <tr key={e.id}>
+                  <td data-label={t("adm.ai.col.when")}>{dateTime(e.effective_at, lang)}</td>
+                  <td data-label={t("adm.ai.col.provider")}>{t(`adm.ai.provider.${e.provider}`)}</td>
+                  <td data-label={t("adm.ai.f.kind")}>{t(`adm.ai.kind.${e.kind}`)}</td>
+                  <td data-label={t("adm.ai.f.amount")} className="num"><b>{usdFine(e.amount_usd, lang)}</b></td>
+                  <td data-label={t("adm.ai.f.note")}>{e.note || "—"}</td>
+                  <td><button className="btn-xs" onClick={() => removeEntry(e)} aria-label={t("adm.ai.delete")} title={t("adm.ai.delete")}><Icon name="trash" size={12} /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="adm-sub">{t("adm.ai.noEntries")}</p>}
+      </Card>
+      </TabPanel>
+
+      <TabPanel idBase="ai" value="usage" current={tab} keep>
       <div className="adm-card ai-filters">
         <div className="adm-form-grid">
           <label className="adm-field">{t("adm.ai.from")}<input className="adm-input" type="date" value={filters.from} max={filters.to} onChange={(e) => setFilter("from", e.target.value)} /></label>
@@ -388,6 +439,9 @@ export default function AiUsage() {
         ) : <p className="adm-sub">{t("adm.ai.noUsage")}</p>}
       </Card>
 
+      </TabPanel>
+
+      <TabPanel idBase="ai" value="calls" current={tab} keep>
       <Card icon="history" title={t("adm.ai.calls")} hint={t("adm.ai.callsHint")} name="consumo-ia-llamadas">
         {calls?.length ? (
           <>
@@ -417,26 +471,7 @@ export default function AiUsage() {
           </>
         ) : <p className="adm-sub">{t("adm.ai.noUsage")}</p>}
       </Card>
-
-      <Card icon="wallet" title={t("adm.ai.entries")} hint={t("adm.ai.entriesHint")} name="consumo-ia-recargas">
-        {data.entries?.length ? (
-          <table className="adm-table responsive">
-            <thead><tr><th>{t("adm.ai.col.when")}</th><th>{t("adm.ai.col.provider")}</th><th>{t("adm.ai.f.kind")}</th><th className="num">{t("adm.ai.f.amount")}</th><th>{t("adm.ai.f.note")}</th><th /></tr></thead>
-            <tbody>
-              {data.entries.map((e) => (
-                <tr key={e.id}>
-                  <td data-label={t("adm.ai.col.when")}>{dateTime(e.effective_at, lang)}</td>
-                  <td data-label={t("adm.ai.col.provider")}>{t(`adm.ai.provider.${e.provider}`)}</td>
-                  <td data-label={t("adm.ai.f.kind")}>{t(`adm.ai.kind.${e.kind}`)}</td>
-                  <td data-label={t("adm.ai.f.amount")} className="num"><b>{usdFine(e.amount_usd, lang)}</b></td>
-                  <td data-label={t("adm.ai.f.note")}>{e.note || "—"}</td>
-                  <td><button className="btn-xs" onClick={() => removeEntry(e)} aria-label={t("adm.ai.delete")} title={t("adm.ai.delete")}><Icon name="trash" size={12} /></button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <p className="adm-sub">{t("adm.ai.noEntries")}</p>}
-      </Card>
+      </TabPanel>
     </div>
   );
 }

@@ -68,6 +68,11 @@
 //   El reporte de vendedores de todas las tiendas, por ejemplo:
 //   { …, groupBy: { get: (r) => r.establishment_id, label: storeLabel, colorOf, order: "total-desc", subtotalKeys: ["sales"] },
 //     sortBy: { key: "sales", dir: "desc" }, dropZero: { key: "sales" } }
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: adminOrders.js, exportUtils.js, exportXlsx.js, useSortable.js, config/tenant.js
+// Estilos: report-share.css, report.css
+// Lo usan: ExecutiveHub.jsx, GlobalFilterBar.jsx, OperationLog.jsx, StoreStatement.jsx, StoreStatus.jsx, ui.jsx,
+//          ui/ExportMenu.jsx
 import { TENANT } from "../config/tenant.js";
 import { money } from "./adminOrders.js";
 import { downloadText, printHtml, rowsToCsv } from "./exportUtils.js";
@@ -106,6 +111,10 @@ export function cellText(c, r, lang) {
   if (typeof c.text === "function") return c.text(r);
   return fmtByType(rawOf(c, r), c.type, lang);
 }
+/**
+ * Da formato a un valor de un informe según el tipo de su columna (dinero, entero, porcentaje, fecha, texto) y
+ * el idioma; vacío o ausente sale «—» en las numéricas.
+ */
 export function fmtByType(v, type, lang) {
   if (v == null || v === "") return type === "money" || type === "int" || type === "pct" ? "—" : "";
   if (type === "money") return money(v, "usd", lang);

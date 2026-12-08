@@ -9,3 +9,5 @@
 export * from "./seller";
 export * from "./referral-visit";
 export * from "./referral-payout";
+export * from "./affiliate-setting";
+export * from "./affiliate-payout-event";

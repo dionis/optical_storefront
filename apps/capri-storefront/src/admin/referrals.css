@@ -1,5 +1,8 @@
 /* Referrals / Promoters UI — uses native --adm-* tokens from admin.css so
    both light mode and dark mode render with proper surface contrast. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: Referrals.jsx, pages/SellerDashboard.jsx
+*/
 
 .ref-form {
   display: flex;
@@ -37,7 +40,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: var(--adm-fs-sm, 13px);
   font-weight: 700;
   color: var(--adm-ink);
 }
@@ -81,7 +84,7 @@
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 20px;
+  font-size: var(--adm-fs-xl, 20px);
   color: var(--adm-accent-ink);
   background: var(--adm-accent-soft);
   border: 2px solid var(--adm-gold);
@@ -98,7 +101,7 @@
   border: 1px solid var(--adm-gold-line);
   color: var(--adm-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-size: var(--adm-fs-sm, 13px);
   font-weight: 800;
   letter-spacing: 0.06em;
   width: fit-content;
@@ -143,7 +146,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: var(--adm-fs-sm, 13px);
   font-weight: 700;
   color: var(--adm-ink);
   margin-bottom: 4px;
@@ -155,13 +158,6 @@
   gap: 10px;
   flex-wrap: wrap;
   padding-top: 6px;
-}
-
-.ref-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0;
 }
 
 .ref-modal-backdrop {
@@ -200,7 +196,7 @@
   height: 220px;
   padding: 10px;
   background: #ffffff;
-  border-radius: 12px;
+  border-radius: var(--adm-r-lg, 14px);
   border: 1px solid var(--adm-line);
 }
 
@@ -255,7 +251,7 @@
   color: var(--adm-ink);
   border: 1px solid var(--adm-line);
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--adm-fs-sm, 13px);
 }
 
 @media (max-width: 640px) {

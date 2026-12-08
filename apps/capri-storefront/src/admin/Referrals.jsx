@@ -2,12 +2,29 @@
 // Alta/edición de promotores con foto de perfil, redes sociales (TikTok, Instagram,
 // Facebook, YouTube, WhatsApp + otras), cuenta de pago, duración configurable (30d → indefinido),
 // enlace corto + QR, seguimiento de accesos/clics, ventas web y liquidaciones.
+// F7 (6-dic-2026): mismo patrón que Vendedores — tarjeta compacta (enlaces plegados, acciones secundarias en «⋯») y detalle en `Drawer`
+// (ReferralDetailPanel.jsx). Lee GET /admin/referrals, /admin/referrals/stats, /admin/referrals/:id/activity; escribe POST/PATCH/DELETE
+// /admin/referrals[/:id], rotate-link y liquidaciones (payouts) con los mismos cuerpos de siempre.
+// ── Mapa del módulo (FD · 6-dic-2026 · F11) ──
+// F11 (parte 0 pendiente): activar/desactivar un promotor es optimista (ui/useOptimisticToggle: cambia en el mismo fotograma, vuelve atrás con «Reintentar»
+//      si falla); la escritura y su cuerpo son los de siempre.
+// Pantalla: pestaña `referrals` (Referidos / Promotores) · grupo Comercial · dueño y superadmin; privilegio
+//           referrals.manage
+// Lee: GET /admin/referrals, /admin/referrals/:id, /admin/referrals/stats (rutas detectadas en el código; las de lectura
+//      pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/referrals/:id, PATCH /admin/referrals/:id, POST /admin/referrals, POST
+//          /admin/referrals/:id/rotate-link, POST /admin/referrals/photo (toda escritura invalida la caché por prefijo)
+// Usa: GlobalFilterBar.jsx, PayoutAccountFields.jsx, ReferralDetailPanel.jsx, adminAuth.js, adminOrders.js,
+//      adminReferrals.js, adminSellers.js, icons.jsx, periodStore.js y 8 más
+// Estilos: referrals.css, screens.css
+// Lo usan: AdminDashboard.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { isDemoLogin } from "./adminAuth.js";
-import { money as fmtMoney, shortDate, stageErrorText } from "./adminOrders.js";
+import { money as fmtMoney, stageErrorText } from "./adminOrders.js";
 import {
+  approveReferral,
   createReferral,
   deleteReferral,
   downloadQrSvg,
@@ -15,21 +32,32 @@ import {
   fetchReferrals,
   fetchReferralStats,
   fixPromoterOrigin,
+  promoterLinks,
   qrSvgMarkup,
+  readAffiliateSettings,
+  rejectReferral,
   rotateReferralLink,
+  saveAffiliateSettings,
+  fetchAffiliateSettings,
   updateReferral,
   uploadReferralPhoto,
 } from "./adminReferrals.js";
 import { copyText } from "./adminSellers.js";
-import { TENANT } from "../config/tenant.js";
 import Icon from "./icons.jsx";
-import { SOURCE_ICON, SocialLinks } from "./sellerShared.jsx";
+import { ApproveModal, ByAffiliateTable, ByChannelPanel, ChannelLinks, CreatedLinkCard, PublicLinkCard, RequestsPanel } from "./ReferralsParts.jsx";
 import PayoutAccountFields, { cleanPayoutPayload, hydratePayoutAccount } from "./PayoutAccountFields.jsx";
 import ReferralDetailPanel from "./ReferralDetailPanel.jsx";
-import { Card } from "./ui.jsx";
+import AutoPayoutsCard from "./AutoPayoutsCard.jsx";
+import PayoutsTab from "./PayoutsTab.jsx";
+import { PayBadges } from "./payoutParts.jsx";
+import { useFailedPayouts } from "./useFailedPayouts.js";
+import { readPayoutSettings } from "./adminPayouts.js";
+import { ActionMenu, Badge, ErrorState, TabPanel, Tabs, detailContext, useTabState, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import { usePeriodFilter } from "./periodStore.js";
+import { useDetail } from "./detail/DetailHost.jsx";
+import { StatKpi, peopleCard } from "./detail/StatKpi.jsx";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import "./screens.css";
 import "./referrals.css";
@@ -44,6 +72,7 @@ const EMPTY = {
   phone: "",
   photo_url: "",
   commission_pct: "",
+  customer_discount_pct: "",
   attribution_days: "30",
   storefront_origin: "",
   allow_self_edit: true,
@@ -55,7 +84,10 @@ const EMPTY = {
 
 const initials = (name) => String(name || "?").split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
-function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, onCancel, busy }) {
+// F18 · «Nuevo promotor» en 4 campos (nombre, email, celular, comisión) y un botón «Crear y copiar enlace». Todo lo demás (código,
+// descuento al cliente, días de atribución, redes, forma de pago, notas, foto) está bajo «Más opciones», plegado. Al EDITAR se ve todo.
+// El cuerpo de la alta rápida lleva solo lo que la persona tocó: `{ name, email, phone, commission_pct }` y, si los llenó, lo opcional.
+function PromoterForm({ initial, defaultPct, origins, canEditPayout, discountOff, onSubmit, onCancel, busy }) {
   const { t } = useLang();
   const { toast } = useFeedback();
   const isEdit = Boolean(initial?.id);
@@ -72,6 +104,7 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
       phone: initial.phone || "",
       photo_url: initial.photo_url || "",
       commission_pct: String(initial.commission_pct ?? ""),
+      customer_discount_pct: initial.customer_discount_pct == null ? "" : String(initial.customer_discount_pct),
       attribution_days: initial.attribution_days == null ? "indefinite" : String(initial.attribution_days),
       storefront_origin: initial.storefront_origin || "",
       allow_self_edit: initial.allow_self_edit !== false,
@@ -107,13 +140,17 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
       social: { ...x.social, other: (x.social.other || []).filter((_, i) => i !== idx) },
     }));
 
+  const discNum = f.customer_discount_pct === "" ? null : Number(f.customer_discount_pct);
   const problems = {
     name: nameProblem(f.name, true),
-    email: emailProblem(f.email),
-    phone: phoneProblem(f.phone),
+    email: emailProblem(f.email, !isEdit),
+    phone: phoneProblem(f.phone, !isEdit),
     whatsapp: phoneProblem(f.social.whatsapp),
+    commission: String(f.commission_pct).trim() === "" ? (isEdit ? null : "val.required") : Number(f.commission_pct) >= 0 && Number(f.commission_pct) <= 100 ? null : "adm.aff.err.pct",
+    discount: discNum == null || (discNum >= 0 && discNum <= 50) ? null : "adm.aff.err.discount",
   };
   const shown = (k) => (showErrors || (f[k] ?? f.social[k]) ? problems[k] : null);
+  const shownAlways = (k) => (showErrors ? problems[k] : null);
 
   const handlePhoto = async (e) => {
     const file = e.target.files?.[0];
@@ -137,13 +174,35 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
       setShowErrors(true);
       return;
     }
+    const commission = String(f.commission_pct).trim() === "" ? undefined : Number(f.commission_pct) || 0;
+    const discount = discNum == null || discountOff ? undefined : discNum;
+    if (!isEdit) {
+      // Alta rápida: lo mínimo + solo lo que se tocó en «Más opciones».
+      const touchedSocial = Object.entries(f.social).some(([k, v]) => (k === "other" ? (v || []).some((r) => r.label || r.value) : String(v || "").trim()));
+      onSubmit({
+        name: f.name.trim(),
+        email: f.email.trim(),
+        phone: f.phone.trim(),
+        commission_pct: commission,
+        ...(f.code.trim() ? { code: f.code.trim() } : {}),
+        ...(discount !== undefined && discount > 0 ? { customer_discount_pct: discount } : {}),
+        ...(f.attribution_days !== "30" ? { attribution_days: f.attribution_days === "indefinite" ? null : Number(f.attribution_days) || 30 } : {}),
+        ...(f.photo_url.trim() ? { photo_url: f.photo_url.trim() } : {}),
+        ...(f.storefront_origin ? { storefront_origin: f.storefront_origin } : {}),
+        ...(f.allow_self_edit === false ? { allow_self_edit: false } : {}),
+        ...(f.notes.trim() ? { notes: f.notes.trim() } : {}),
+        ...(touchedSocial ? { social: f.social } : {}),
+        ...(canEditPayout && f.payout.method ? { payout_account: cleanPayoutPayload(f.payout) } : {}),
+      });
+      return;
+    }
     const payload = {
       name: f.name.trim(),
-      ...(!isEdit && f.code.trim() ? { code: f.code.trim() } : {}),
       email: f.email.trim() || null,
       phone: f.phone.trim() || null,
       photo_url: f.photo_url.trim() || null,
-      commission_pct: String(f.commission_pct).trim() === "" ? undefined : Number(f.commission_pct) || 0,
+      commission_pct: commission,
+      ...(discount !== undefined ? { customer_discount_pct: discount } : discNum == null && !discountOff && initial.customer_discount_pct ? { customer_discount_pct: 0 } : {}),
       attribution_days: f.attribution_days === "indefinite" ? null : Number(f.attribution_days) || 30,
       storefront_origin: f.storefront_origin || null,
       allow_self_edit: Boolean(f.allow_self_edit),
@@ -157,10 +216,33 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
 
   const isCustomDays = !ATTR_PRESETS.includes(f.attribution_days);
 
-  return (
-    <form className="adm-card ref-form" onSubmit={submit}>
-      <h3><Icon name={isEdit ? "edit" : "plus"} size={16} />{isEdit ? t("adm.ref.editTitle", { name: initial.name }) : t("adm.ref.newTitle")}</h3>
+  const core = (
+    <div className="f18-core">
+      <label className="adm-field">
+        {t("adm.ref.fullName")} *
+        <input className="adm-input" required maxLength={LIMITS.name} aria-invalid={shown("name") ? true : undefined} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("adm.sel.namePh")} data-testid="np-name" />
+        <FieldError error={shown("name")} />
+      </label>
+      <label className="adm-field">
+        {t("adm.login.email")}{isEdit ? "" : " *"}
+        <input className="adm-input" type="email" maxLength={LIMITS.email} aria-invalid={shown("email") ? true : undefined} value={f.email} onChange={(e) => set("email", typedEmail(e.target.value))} data-testid="np-email" />
+        <FieldError error={shown("email")} />
+      </label>
+      <label className="adm-field">
+        {t("adm.sel.phone")}{isEdit ? "" : " *"}
+        <input className="adm-input" type="tel" inputMode="tel" maxLength={LIMITS.phone} aria-invalid={shown("phone") ? true : undefined} value={f.phone} onChange={(e) => set("phone", typedPhone(e.target.value))} data-testid="np-phone" />
+        <FieldError error={shown("phone")} />
+      </label>
+      <label className="adm-field">
+        {t("adm.sel.commission")} *
+        <input className="adm-input" type="number" min="0" max="100" step="0.5" inputMode="decimal" aria-invalid={shownAlways("commission") ? true : undefined} value={f.commission_pct} onChange={(e) => set("commission_pct", e.target.value)} data-testid="np-commission" />
+        <FieldError error={shownAlways("commission")} />
+      </label>
+    </div>
+  );
 
+  const more = (
+    <>
       <div className="ref-avatar-wrap">
         {f.photo_url ? (
           <img src={f.photo_url} alt={f.name || "avatar"} className="ref-avatar-img lg" />
@@ -188,36 +270,23 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
           <span className="ref-section-title"><Icon name="user" size={15} />{t("adm.ref.secGeneral")}</span>
         </div>
         <div className="ref-form-grid">
-          <label className="adm-field">
-            {t("adm.ref.fullName")} *
-            <input className="adm-input" required maxLength={LIMITS.name} aria-invalid={shown("name") ? true : undefined} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("adm.sel.namePh")} />
-            <FieldError error={shown("name")} />
-          </label>
-
           <div className="adm-field">
             {t("adm.sel.code")}
             {isEdit ? (
               <span className="ref-code-ro" title={t("adm.sel.codeFixed")}>{initial.code}</span>
             ) : (
-              <input className="adm-input" maxLength={12} value={f.code} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder={t("adm.ref.codePh")} />
+              <input className="adm-input" maxLength={12} value={f.code} onChange={(e) => set("code", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} placeholder={t("adm.aff.codePh")} data-testid="np-code" />
             )}
           </div>
 
           <label className="adm-field">
-            {t("adm.login.email")}
-            <input className="adm-input" type="email" maxLength={LIMITS.email} aria-invalid={shown("email") ? true : undefined} value={f.email} onChange={(e) => set("email", typedEmail(e.target.value))} />
-            <FieldError error={shown("email")} />
-          </label>
-
-          <label className="adm-field">
-            {t("adm.sel.phone")}
-            <input className="adm-input" type="tel" maxLength={LIMITS.phone} aria-invalid={shown("phone") ? true : undefined} value={f.phone} onChange={(e) => set("phone", typedPhone(e.target.value))} />
-            <FieldError error={shown("phone")} />
-          </label>
-
-          <label className="adm-field">
-            {t("adm.sel.commission")}
-            <input className="adm-input" type="number" min="0" max="100" step="0.5" value={f.commission_pct} onChange={(e) => set("commission_pct", e.target.value)} />
+            {t("adm.aff.discount")}
+            <span className="f18-unit">
+              <input className="adm-input" type="number" min="0" max="50" step="0.5" inputMode="decimal" disabled={discountOff} aria-invalid={shownAlways("discount") ? true : undefined} value={f.customer_discount_pct} onChange={(e) => set("customer_discount_pct", e.target.value)} placeholder="0" data-testid="np-discount" />
+              <i>%</i>
+            </span>
+            <FieldError error={shownAlways("discount")} />
+            <small className="f18-disc-help">{discountOff ? t("adm.aff.discountOffShort") : t("adm.aff.discountHelp")}</small>
           </label>
 
           <label className="adm-field">
@@ -255,13 +324,15 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
             </label>
           )}
 
-          <label className="adm-field">
-            {t("adm.sel.status")}
-            <select className="adm-input" value={f.active ? "1" : "0"} onChange={(e) => set("active", e.target.value === "1")}>
-              <option value="1">{t("adm.sel.statusActive")}</option>
-              <option value="0">{t("adm.sel.statusInactive")}</option>
-            </select>
-          </label>
+          {isEdit && (
+            <label className="adm-field">
+              {t("adm.sel.status")}
+              <select className="adm-input" value={f.active ? "1" : "0"} onChange={(e) => set("active", e.target.value === "1")}>
+                <option value="1">{t("adm.sel.statusActive")}</option>
+                <option value="0">{t("adm.sel.statusInactive")}</option>
+              </select>
+            </label>
+          )}
 
           <label className="adm-field">
             {t("adm.ref.selfEdit")}
@@ -311,24 +382,37 @@ function PromoterForm({ initial, defaultPct, origins, canEditPayout, onSubmit, o
         {t("adm.sel.notes")}
         <input className="adm-input" value={f.notes} onChange={(e) => set("notes", e.target.value)} />
       </label>
+    </>
+  );
 
+  return (
+    <form className="adm-card ref-form" onSubmit={submit} noValidate data-testid={isEdit ? "edit-form" : "new-form"}>
+      <h3><Icon name={isEdit ? "edit" : "plus"} size={16} />{isEdit ? t("adm.ref.editTitle", { name: initial.name }) : t("adm.ref.newTitle")}</h3>
+      {core}
+      {isEdit ? more : (
+        <details className="f18-more" data-testid="more-options">
+          <summary>{t("adm.aff.more")}</summary>
+          {more}
+        </details>
+      )}
       <div className="ref-form-foot">
-        <button className="btn-sm primary" disabled={busy || uploadingPhoto}><Icon name="save" size={14} />{t("adm.sel.save")}</button>
+        <button className="btn-sm primary" disabled={busy || uploadingPhoto} data-testid="np-submit"><Icon name={isEdit ? "save" : "link"} size={14} />{isEdit ? t("adm.sel.save") : t("adm.aff.createCopy")}</button>
         <button type="button" className="btn-sm" onClick={onCancel}>{t("adm.ord.cancel")}</button>
       </div>
     </form>
   );
 }
 
-function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onOpen, onQr }) {
+// F7 «Comercial»: misma tarjeta compacta que Vendedores. A la vista: promotor, ventana de atribución, cuenta de pago, % y cifras del período;
+// plegado: enlace corto + QR, redes y portal. Acciones: «Ver detalle» (abre el cajón), «Editar» y el resto en «⋯». Mismos manejadores.
+function PromoterCard({ p, stat, lang, origins, onEdit, onToggle, onDelete, onRotate, onOpen, onQr }) {
   const { t } = useLang();
   const { toast } = useFeedback();
-  const text = t("adm.sel.shareText", { name: TENANT.name });
   const copy = async (v, label) => { toast({ tone: (await copyText(v)) ? "success" : "error", title: label }); };
-  const mainLink = p.referral_url || p.short_url;
+  const mainLink = promoterLinks(p, origins).link;
 
   return (
-    <div className={`sel-card ${p.active ? "" : "off"}`}>
+    <div className={`sel-card sel-compact ${p.active ? "" : "off"}`}>
       <div className="sel-head">
         {p.photo_url ? (
           <img className="ref-avatar-img" src={p.photo_url} alt={p.name} />
@@ -342,14 +426,17 @@ function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onO
         <span className="sel-code" title={t("adm.sel.codeTitle")}>{p.code}</span>
       </div>
 
-      <div className="ref-badges">
-        <span className="adm-chip neutral">{p.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: p.attribution_days })}</span>
+      <div className="sel-tags">
+        <Badge tone="info" icon="percent">{t("adm.f7.sel.pct", { pct: p.commission_pct })}</Badge>
+        {Number(p.customer_discount_pct) > 0 && <Badge tone="ok" icon="tag">{t("adm.aff.badge.discount", { pct: p.customer_discount_pct })}</Badge>}
+        <Badge tone="neutral">{p.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: p.attribution_days })}</Badge>
         {p.payout_account_masked ? (
-          <span className="adm-chip ok" title={p.payout_account_masked.summary}><Icon name="wallet" size={11} />{p.payout_account_masked.summary}</span>
+          <Badge tone="ok" icon="wallet" title={p.payout_account_masked.summary}>{p.payout_account_masked.summary}</Badge>
         ) : (
-          <span className="adm-chip neutral">{t("adm.ref.payoutEmpty")}</span>
+          <Badge tone="neutral">{t("adm.ref.payoutEmpty")}</Badge>
         )}
-        {!p.active && <span className="adm-chip bad"><Icon name="alert" size={11} />{t("adm.sel.inactive")}</span>}
+        <PayBadges t={t} lang={lang} p={p} />
+        {p.status === "rejected" ? <Badge tone="bad" icon="alert">{t("adm.aff.badge.rejected")}</Badge> : !p.active && <Badge tone="bad" icon="alert">{t("adm.sel.inactive")}</Badge>}
       </div>
 
       <div className="sel-stats sp-rowlink" onClick={() => onOpen(p)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onOpen(p); }}>
@@ -358,65 +445,88 @@ function PromoterCard({ p, stat, lang, onEdit, onToggle, onDelete, onRotate, onO
         <div className="sel-stat"><small>{t("adm.sel.commissionShort", { pct: p.commission_pct })}</small><b>{fmtMoney(stat?.commission ?? 0, "usd", lang)}</b></div>
       </div>
 
-      <div className="sel-link" title={mainLink}>
-        <Icon name="link" size={14} />
-        <code>{mainLink}</code>
-        <button type="button" className="btn-xs" onClick={() => copy(mainLink, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
-        <button type="button" className="btn-xs" onClick={() => onQr(p)} title={t("adm.ref.qrShow")}><Icon name="qr" size={13} /></button>
-      </div>
-
-      <SocialLinks seller={p} text={text} stat={stat} onCopy={copy} />
-
-      <div className="sel-link" title={p.dashboard_url}>
-        <Icon name="dashboard" size={14} />
-        <code>{t("adm.ref.portalLink")}</code>
-        <button type="button" className="btn-xs" onClick={() => copy(p.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
-        <a className="btn-xs" href={p.dashboard_url} target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} /></a>
-      </div>
+      <details className="sel-more">
+        <summary>{t("adm.f7.sel.links")}</summary>
+        <div className="sel-link" title={mainLink}>
+          <Icon name="link" size={14} />
+          <code>{mainLink}</code>
+          <button type="button" className="btn-xs" onClick={() => copy(mainLink, t("adm.sel.copied"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
+          <button type="button" className="btn-xs" onClick={() => onQr({ ...p, referral_url: mainLink })} title={t("adm.ref.qrShow")} aria-label={t("adm.ref.qrShow")}><Icon name="qr" size={13} /></button>
+        </div>
+        <ChannelLinks p={p} origins={origins} stat={stat} />
+        <div className="sel-link" title={p.dashboard_url}>
+          <Icon name="dashboard" size={14} />
+          <code>{t("adm.ref.portalLink")}</code>
+          <button type="button" className="btn-xs" onClick={() => copy(p.dashboard_url, t("adm.sel.copiedDash"))}><Icon name="copy" size={13} />{t("adm.sel.copy")}</button>
+          <a className="btn-xs" href={p.dashboard_url} target="_blank" rel="noopener noreferrer" aria-label={t("adm.ref.portalLink")}><Icon name="external" size={13} /></a>
+        </div>
+      </details>
 
       <div className="sel-actions">
-        <button type="button" className="btn-xs" onClick={() => onOpen(p)}><Icon name="overview" size={13} />{t("adm.ref.detailBtn")}</button>
+        <button type="button" className="btn-xs primary" onClick={() => onOpen(p)}><Icon name="overview" size={13} />{t("adm.ref.detailBtn")}</button>
         <button type="button" className="btn-xs" onClick={() => onEdit(p)}><Icon name="edit" size={13} />{t("adm.sel.edit")}</button>
-        <button type="button" className="btn-xs" onClick={() => onToggle(p)}><Icon name={p.active ? "lock" : "check"} size={13} />{p.active ? t("adm.sel.deactivate") : t("adm.sel.activate")}</button>
-        <button type="button" className="btn-xs" onClick={() => onRotate(p)} title={t("adm.sel.rotateHint")}><Icon name="rotate" size={13} /></button>
-        <button type="button" className="btn-xs warn" onClick={() => onDelete(p)}><Icon name="trash" size={13} /></button>
+        <ActionMenu label={t("adm.f7.moreActions")} items={[
+          { key: "toggle", icon: p.active ? "lock" : "check", label: p.active ? t("adm.sel.deactivate") : t("adm.sel.activate"), onSelect: () => onToggle(p) },
+          { key: "rotate", icon: "rotate", label: t("adm.sel.rotate"), onSelect: () => onRotate(p) },
+          { key: "delete", icon: "trash", label: t("adm.sel.delete"), tone: "danger", onSelect: () => onDelete(p) },
+        ]} />
       </div>
     </div>
   );
 }
 
-export default function Referrals({ onChanged, go }) {
+/**
+ * Pantalla de pestaña `referrals` (Referidos / Promotores). Props: onChanged, go. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ * F18: enlace público de afiliados con sus ajustes, «Nuevo promotor» en 4 campos, pestañas Promotores · Solicitudes (n) ·
+ * Por afiliado · Por canal.
+ */
+export default function Referrals({ onChanged, go, me }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
   const demo = isDemoLogin();
   const { from, to, label: periodLabel } = usePeriodFilter();
+  const dt = useDetail({ go });
   const [promoters, setPromoters] = useState([]);
   const [stats, setStats] = useState(null);
   const [caps, setCaps] = useState({ can_payout: false, can_view_payout_secret: false });
   const [origins, setOrigins] = useState([]);
   const [defaultPct, setDefaultPct] = useState(0);
+  const [settings, setSettings] = useState(null);
+  // F19: ajustes de pagos automáticos. undefined = aún no se sabe; { supported:false } = el servidor es anterior a F19 (no se ofrece nada).
+  const [pay, setPay] = useState(undefined);
+  const [discountOff, setDiscountOff] = useState(false);
   const [state, setState] = useState("loading");
   const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState(null);
   const [editing, setEditing] = useState(null);
   const [detail, setDetail] = useState(null);
   const [qrTarget, setQrTarget] = useState(null);
+  const [approveRow, setApproveRow] = useState(null);
   const [busy, setBusy] = useState(false);
+  const failToast = useToastRetry();
+  const toggles = useToggleQueue({ onIdle: () => { load(true); onChanged?.(); } });
   const [q, setQ] = useState("");
   const rootRef = useRef(null);
 
   const loadSeq = useRef(0);
-  const load = () => {
+  const load = (silent = false) => {
     const seq = ++loadSeq.current;
-    if (demo) { setState("demo"); return; }
-    setState("loading");
-    Promise.all([fetchReferrals(), fetchReferralStats({ from, to })])
-      .then(([a, b]) => {
+    if (demo) { setPay(null); setState("demo"); return; }
+    if (silent !== true) setState("loading"); // F11: tras un interruptor la relectura va en segundo plano
+    // Los ajustes son de F18: si el servidor aún no tiene la ruta, la pantalla sigue sin esa tarjeta (degradación limpia).
+    Promise.all([fetchReferrals(), fetchReferralStats({ from, to }), fetchAffiliateSettings().catch(() => null)])
+      .then(([a, b, c]) => {
         if (seq !== loadSeq.current) return;
         setPromoters((a.promoters || []).map(fixPromoterOrigin));
         setCaps(a.capabilities || { can_payout: false, can_view_payout_secret: false });
         setOrigins(a.storefront_origins || []);
         setDefaultPct(a.default_commission_pct ?? 0);
         setStats(b);
+        const st = readAffiliateSettings(c);
+        setSettings(st);
+        setPay(readPayoutSettings(c));
+        setDiscountOff((a.affiliate_discount_enabled ?? st?.discount_enabled) === false);
         setState("ok");
       })
       .catch(() => { if (seq === loadSeq.current) setState("error"); });
@@ -424,7 +534,21 @@ export default function Referrals({ onChanged, go }) {
   useEffect(load, [from, to, demo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const statBy = useMemo(() => Object.fromEntries((stats?.promoters || []).map((s) => [s.id, s])), [stats]);
-  const list = promoters.filter((p) => !q || `${p.name} ${p.code} ${p.email || ""}`.toLowerCase().includes(q.toLowerCase()));
+  const pendingRows = useMemo(() => promoters.filter((p) => p.status === "pending"), [promoters]);
+  const approved = useMemo(() => promoters.filter((p) => p.status !== "pending"), [promoters]);
+  const list = approved.filter((p) => !q || `${p.name} ${p.code} ${p.email || ""}`.toLowerCase().includes(q.toLowerCase()));
+
+  const { failed: failedPay } = useFailedPayouts(!demo && pay?.supported === true);
+  const tabItems = [
+    { key: "list", label: t("adm.aff.tab.list"), count: approved.length },
+    { key: "requests", label: t("adm.aff.tab.requests"), count: pendingRows.length },
+    { key: "byAff", label: t("adm.aff.tab.byAff") },
+    { key: "byChan", label: t("adm.aff.tab.byChan") },
+    ...(pay === undefined || pay?.supported ? [{ key: "payouts", label: t("adm.f19.tab"), count: failedPay?.n || undefined }] : []),
+  ];
+  const tab = useTabState(tabItems, { defaultValue: "list" });
+  // Un servidor anterior a F19 no tiene la pestaña: si la dirección pedía `sub=payouts`, se vuelve a la lista.
+  useEffect(() => { if (tab.value === "payouts" && (demo || (pay !== undefined && !pay?.supported))) tab.set("list"); }, [pay, demo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openEdit = async (p) => {
     setCreating(false);
@@ -454,6 +578,42 @@ export default function Referrals({ onChanged, go }) {
     }
   };
 
+  // F18 · «Crear y copiar enlace»: crea con los 4 campos, copia el enlace y enseña la tarjeta con el enlace grande y los canales.
+  const createQuick = async (body) => {
+    setBusy(true);
+    try {
+      const res = await createReferral(body);
+      const p = fixPromoterOrigin(res?.promoter || res || {});
+      const { link } = promoterLinks(p, origins);
+      const copied = link ? await copyText(link) : false;
+      toast({ tone: "success", title: t(copied ? "adm.aff.createdCopied" : "adm.ref.created") });
+      setCreating(false);
+      setEditing(null);
+      setCreated(p);
+      tab.set("list");
+      load();
+      onChanged?.();
+    } catch (e) {
+      toast({ tone: "error", title: stageErrorText(t, e, "adm.err.sel.saveFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // F11 · 0.A: activar/desactivar cambia en el mismo fotograma; updateReferral (la misma escritura) va por detrás y la relectura va
+  // después, en segundo plano. Si falla, vuelve y ofrece «Reintentar».
+  const flipActive = (x) => {
+    const put = (v) => setPromoters((l) => l.map((y) => (y.id === x.id ? { ...y, active: v } : y)));
+    toggles.run(`referral:${x.id}`, !x.active, {
+      base: Boolean(x.active),
+      apply: put,
+      revert: put,
+      send: (v) => updateReferral(x.id, { active: v }),
+      onSaved: (v) => { toast({ tone: "success", title: t(v ? "adm.sel.activated" : "adm.sel.deactivated") }); setCreating(false); setEditing(null); },
+      onFail: (e, retry) => failToast(stageErrorText(t, e, "adm.err.sel.saveFailed"), retry),
+    });
+  };
+
   const onDelete = async (p) => {
     if (!(await confirm({ tone: "danger", title: t("adm.ref.deleteTitle", { name: p.name }), message: t("adm.ref.deleteBody"), confirmLabel: t("adm.sel.delete") }))) return;
     run(() => deleteReferral(p.id), "adm.ref.deleted");
@@ -464,6 +624,40 @@ export default function Referrals({ onChanged, go }) {
     run(() => rotateReferralLink(p.id), "adm.sel.rotated");
   };
 
+  // F18 · solicitudes: aprobar (con comisión y descuento) y rechazar (con confirmación).
+  const doApprove = async (body) => {
+    const row = approveRow;
+    setBusy(true);
+    try {
+      await approveReferral(row.id, body);
+      toast({ tone: "success", title: t("adm.aff.approved", { name: row.name }) });
+      setApproveRow(null);
+      load();
+      onChanged?.();
+    } catch (e) {
+      toast({ tone: "error", title: stageErrorText(t, e, "adm.err.sel.saveFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const doReject = async (row) => {
+    if (!(await confirm({ tone: "danger", title: t("adm.aff.reject.title", { name: row.name }), message: t("adm.aff.reject.body"), confirmLabel: t("adm.aff.reject") }))) return;
+    setBusy(true);
+    try {
+      await rejectReferral(row.id);
+      toast({ tone: "success", title: t("adm.aff.rejected", { name: row.name }) });
+      load();
+      onChanged?.();
+    } catch (e) {
+      toast({ tone: "error", title: stageErrorText(t, e, "adm.err.sel.saveFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const errText = (e) => stageErrorText(t, e, "adm.err.sel.saveFailed");
+  const rankRows = useMemo(() => (stats?.promoters || []).filter((p) => p.status !== "pending").slice().sort((a, b) => b.revenue - a.revenue || b.visits - a.visits), [stats]);
+  const channelRows = stats?.channels || [];
   const rankCols = [
     [t("adm.sel.name"), "name"],
     [t("adm.sel.code"), "code"],
@@ -472,17 +666,33 @@ export default function Referrals({ onChanged, go }) {
     [t("adm.ref.kpiConv"), "conversion_rate"],
     [t("adm.sel.sales"), "revenue"],
     [t("adm.sel.commissions"), "commission"],
+    [t("adm.ref.paidAll"), "commission_paid"],
     [t("adm.ref.pendingAll"), "commission_pending"],
   ];
-  const rankRows = useMemo(() => (stats?.promoters || []).slice().sort((a, b) => b.revenue - a.revenue || b.visits - a.visits), [stats]);
+  const chanCols = [
+    [t("adm.aff.col.channel"), "channel"],
+    [t("adm.ref.kpiVisits"), "visits"],
+    [t("adm.kpi.orders"), "orders"],
+    [t("adm.ref.kpiConv"), "conversion_pct"],
+    [t("adm.sel.sales"), "revenue"],
+    [t("adm.sel.commissions"), "commission"],
+  ];
 
+  // F13b: las cifras de arriba abren la ventana común: una fila por promotor; su Total es la cifra de la tarjeta (o «sin desglose»).
+  const dRows = stats?.promoters || [];
+  const dCtx = detailContext(t, lang, { store: t("adm.ref.onlineOnly"), label: periodLabel(t), from, to });
+  const dCard = (id, icon, title, figure, rows, pick, raw, o = {}) => peopleCard(dt, { id, icon, title, figure, rows, pick, raw, context: dCtx, how: t(`adm.d.how.ref.${id}`), t, listTitle: t("adm.d.ref.list"), emptyTitle: t("adm.ref.empty"), ...o });
+  const activeRows = promoters.filter((p) => p.active);
   useRegisterExport(stats ? menuHandlers({
     targetRef: rootRef,
     title: t("adm.tab.referrals"),
-    name: "referidos-promotores",
+    name: tab.value === "byChan" ? "referidos-por-canal" : "referidos-promotores",
     meta: `${periodLabel(t)} · ${from} → ${to}`,
-    csv: { cols: rankCols, rows: rankRows },
+    csv: tab.value === "byChan" ? { cols: chanCols, rows: channelRows } : { cols: rankCols, rows: rankRows },
   }) : null);
+
+  const totalsAff = stats ? { visits: stats.totals.visits, unique_visitors: stats.totals.unique_visitors, orders: stats.totals.orders, revenue: stats.totals.revenue, commission: stats.totals.commission, commission_paid: stats.totals.commission_paid, commission_pending: stats.totals.commission_pending } : null;
+  const openFull = (r) => { const full = promoters.find((x) => x.id === r.id); if (full) setDetail(full); };
 
   return (
     <div className="adm-section" ref={rootRef}>
@@ -493,96 +703,94 @@ export default function Referrals({ onChanged, go }) {
         </div>
         <div className="adm-orders-tools">
           <label className="adm-find compact"><Icon name="search" size={15} /><input placeholder={t("adm.ref.searchPh")} value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          <button className="btn-sm primary" disabled={demo} onClick={() => { setCreating(true); setEditing(null); }}><Icon name="plus" size={14} />{t("adm.ref.new")}</button>
+          <button className="btn-sm primary" disabled={demo} onClick={() => { setCreating(true); setEditing(null); setCreated(null); tab.set("list"); }} data-testid="new-promoter"><Icon name="plus" size={14} />{t("adm.ref.new")}</button>
         </div>
       </div>
 
+      {dt.render()}
       {demo && <div className="adm-demo-banner">{t("adm.sec.demoNote")}</div>}
-      {state === "error" && <div className="adm-login-err">{t("adm.err.ref.loadFailed")}</div>}
+      {state === "error" && <ErrorState title={t("adm.err.ref.loadFailed")} onRetry={load} />}
+
+      {!demo && state !== "error" && settings && (
+        <PublicLinkCard origins={origins} settings={settings} setSettings={setSettings} toggles={toggles} failToast={failToast} errText={errText}
+          saveSettings={async (body) => { await saveAffiliateSettings(body); }} />
+      )}
+
+      {!demo && state !== "error" && pay?.supported && (
+        <AutoPayoutsCard pay={pay} setPay={setPay} toggles={toggles} failToast={failToast} errText={errText} />
+      )}
 
       {stats && (
         <div className="cost-kpi-row">
-          <div className="cost-kpi"><small><Icon name="megaphone" size={13} />{t("adm.ref.kpiActive")}</small><b>{stats.totals.active}</b><em>{t("adm.ref.onlineOnly")}</em></div>
-          <div className="cost-kpi"><small><Icon name="eye" size={13} />{t("adm.ref.kpiVisits")}</small><b>{stats.totals.visits}</b><em>{t("adm.ref.uniqueN", { n: stats.totals.unique_visitors })}</em></div>
-          <div className="cost-kpi"><small><Icon name="orders" size={13} />{t("adm.ref.kpiOrders")}</small><b>{stats.totals.orders}</b><em>{t("adm.ref.kpiConvVal", { pct: stats.totals.conversion_rate })}</em></div>
-          <div className="cost-kpi"><small><Icon name="dollar" size={13} />{t("adm.sel.sales")}</small><b>{fmtMoney(stats.totals.revenue, "usd", lang)}</b></div>
-          <div className="cost-kpi good"><small><Icon name="percent" size={13} />{t("adm.ref.kpiEarned")}</small><b>{fmtMoney(stats.totals.commission, "usd", lang)}</b></div>
-          <div className="cost-kpi warn"><small><Icon name="wallet" size={13} />{t("adm.ref.pendingAll")}</small><b>{fmtMoney(stats.totals.commission_pending, "usd", lang)}</b></div>
+          <StatKpi icon="megaphone" label={t("adm.ref.kpiActive")} {...dCard("active", "megaphone", t("adm.ref.kpiActive"), String(stats.totals.active), activeRows, () => 1, stats.totals.active, { count: "adm.d.unit.promoters" })}><b>{stats.totals.active}</b><em>{t("adm.ref.onlineOnly")}</em></StatKpi>
+          <StatKpi icon="eye" label={t("adm.ref.kpiVisits")} {...dCard("visits", "eye", t("adm.ref.kpiVisits"), String(stats.totals.visits), dRows, (r) => r.visits, stats.totals.visits, { count: "adm.d.unit.visits" })}><b>{stats.totals.visits}</b><em>{t("adm.ref.uniqueN", { n: stats.totals.unique_visitors })}</em></StatKpi>
+          <StatKpi icon="orders" label={t("adm.ref.kpiOrders")} {...dCard("orders", "orders", t("adm.ref.kpiOrders"), String(stats.totals.orders), dRows, (r) => r.orders, stats.totals.orders, { count: "adm.d.unit.orders" })}><b>{stats.totals.orders}</b><em>{t("adm.ref.kpiConvVal", { pct: stats.totals.conversion_rate })}</em></StatKpi>
+          <StatKpi icon="dollar" label={t("adm.sel.sales")} {...dCard("revenue", "dollar", t("adm.sel.sales"), fmtMoney(stats.totals.revenue, "usd", lang), dRows, (r) => r.revenue, stats.totals.revenue, { money: true })}><b>{fmtMoney(stats.totals.revenue, "usd", lang)}</b></StatKpi>
+          <StatKpi icon="percent" tone="good" label={t("adm.ref.kpiEarned")} {...dCard("earned", "percent", t("adm.ref.kpiEarned"), fmtMoney(stats.totals.commission, "usd", lang), dRows, (r) => r.commission, stats.totals.commission, { money: true, tone: "pos" })}><b>{fmtMoney(stats.totals.commission, "usd", lang)}</b></StatKpi>
+          <StatKpi icon="wallet" tone="warn" label={t("adm.ref.pendingAll")} {...dCard("pending", "wallet", t("adm.ref.pendingAll"), fmtMoney(stats.totals.commission_pending, "usd", lang), dRows, (r) => r.commission_pending, stats.totals.commission_pending, { money: true, tone: "warn" })}><b>{fmtMoney(stats.totals.commission_pending, "usd", lang)}</b></StatKpi>
         </div>
       )}
 
+      {created && <CreatedLinkCard p={created} origins={origins} onClose={() => setCreated(null)} />}
       {creating && (
         <div style={{ marginBottom: 16 }}>
-          <PromoterForm defaultPct={defaultPct} origins={origins} canEditPayout busy={busy} onCancel={() => setCreating(false)} onSubmit={(body) => run(() => createReferral(body), "adm.ref.created")} />
+          <PromoterForm defaultPct={settings?.default_commission_pct ?? defaultPct} origins={origins} canEditPayout discountOff={discountOff} busy={busy} onCancel={() => setCreating(false)} onSubmit={createQuick} />
         </div>
       )}
       {editing && (
         <div style={{ marginBottom: 16 }}>
-          <PromoterForm key={editing.id} initial={editing} defaultPct={defaultPct} origins={origins} canEditPayout={caps.can_view_payout_secret || !editing.payout_account_masked} busy={busy} onCancel={() => setEditing(null)} onSubmit={(body) => run(() => updateReferral(editing.id, body), "adm.ref.updated")} />
+          <PromoterForm key={editing.id} initial={editing} defaultPct={defaultPct} origins={origins} discountOff={discountOff} canEditPayout={caps.can_view_payout_secret || !editing.payout_account_masked} busy={busy} onCancel={() => setEditing(null)} onSubmit={(body) => run(() => updateReferral(editing.id, body), "adm.ref.updated")} />
         </div>
       )}
 
-      {state === "loading" && !promoters.length ? (
-        <div className="adm-skel-rows"><div className="adm-skel" style={{ height: 160 }} /></div>
-      ) : !demo && list.length === 0 ? (
-        <div className="adm-card"><div className="adm-empty"><Icon name="megaphone" size={40} /><b>{t("adm.ref.empty")}</b><p>{t("adm.ref.emptyHint")}</p><button className="btn-sm primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />{t("adm.ref.new")}</button></div></div>
-      ) : (
-        <div className="sel-grid">
-          {list.map((p) => (
-            <PromoterCard
-              key={p.id}
-              p={p}
-              stat={statBy[p.id]}
-              lang={lang}
-              onEdit={openEdit}
-              onToggle={(x) => run(() => updateReferral(x.id, { active: !x.active }), x.active ? "adm.sel.deactivated" : "adm.sel.activated")}
-              onDelete={onDelete}
-              onRotate={onRotate}
-              onOpen={setDetail}
-              onQr={setQrTarget}
-            />
-          ))}
-        </div>
-      )}
+      <div className="f18-tabs">
+        <Tabs idBase="refs" items={tabItems} value={tab.value} onChange={tab.set} ariaLabel={t("adm.tab.referrals")} />
+        <TabPanel idBase="refs" value="list" current={tab.value}>
+          {state === "loading" && !promoters.length ? (
+            <div className="adm-skel-rows"><div className="adm-skel" style={{ height: 160 }} /></div>
+          ) : !demo && list.length === 0 ? (
+            <div className="adm-card"><div className="adm-empty"><Icon name="megaphone" size={40} /><b>{t("adm.ref.empty")}</b><p>{t("adm.ref.emptyHint")}</p><button className="btn-sm primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />{t("adm.ref.new")}</button></div></div>
+          ) : (
+            <div className="sel-grid">
+              {list.map((p) => (
+                <PromoterCard
+                  key={p.id}
+                  p={p}
+                  stat={statBy[p.id]}
+                  lang={lang}
+                  origins={origins}
+                  onEdit={openEdit}
+                  onToggle={flipActive}
+                  onDelete={onDelete}
+                  onRotate={onRotate}
+                  onOpen={setDetail}
+                  onQr={setQrTarget}
+                />
+              ))}
+            </div>
+          )}
+        </TabPanel>
+        <TabPanel idBase="refs" value="requests" current={tab.value}>
+          <RequestsPanel rows={pendingRows} lang={lang} busy={busy} onApprove={setApproveRow} onReject={doReject} />
+        </TabPanel>
+        <TabPanel idBase="refs" value="byAff" current={tab.value}>
+          {stats ? <ByAffiliateTable rows={rankRows} totals={totalsAff} lang={lang} onOpen={openFull} /> : <div className="adm-skel-rows"><div className="adm-skel" style={{ height: 120 }} /></div>}
+        </TabPanel>
+        <TabPanel idBase="refs" value="byChan" current={tab.value}>
+          {stats ? <ByChannelPanel rows={channelRows} totals={stats.totals} lang={lang} hasData={Array.isArray(stats.channels)} /> : <div className="adm-skel-rows"><div className="adm-skel" style={{ height: 120 }} /></div>}
+        </TabPanel>
+        <TabPanel idBase="refs" value="payouts" current={tab.value}>
+          {!demo && pay?.supported ? <PayoutsTab me={me} go={go} pay={pay} /> : null}
+        </TabPanel>
+      </div>
 
-      {stats && rankRows.length > 0 && (
-        <Card icon="sales" title={`${t("adm.ref.ranking")} · ${periodLabel(t)}`} name="ranking-referidos" style={{ marginTop: 16 }}>
-          <div className="adm-table-wrap">
-            <table className="adm-table responsive">
-              <thead>
-                <tr>
-                  <th>#</th><th>{t("adm.sel.name")}</th><th>{t("adm.sel.code")}</th>
-                  <th className="r">{t("adm.ref.kpiVisits")}</th><th className="r">{t("adm.kpi.orders")}</th><th className="r">{t("adm.ref.kpiConv")}</th>
-                  <th className="r">{t("adm.sel.sales")}</th><th className="r">{t("adm.sel.commissions")}</th><th className="r">{t("adm.ref.pendingAll")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rankRows.map((r, i) => {
-                  const full = promoters.find((x) => x.id === r.id);
-                  return (
-                    <tr key={r.id} className="sp-rowlink" onClick={() => full && setDetail(full)}>
-                      <td data-label="#">{i + 1}</td>
-                      <td data-label={t("adm.sel.name")}><b>{r.name}</b></td>
-                      <td data-label={t("adm.sel.code")}><span className="sel-code">{r.code}</span></td>
-                      <td data-label={t("adm.ref.kpiVisits")} className="r num">{r.visits}</td>
-                      <td data-label={t("adm.kpi.orders")} className="r num">{r.orders}</td>
-                      <td data-label={t("adm.ref.kpiConv")} className="r num">{r.conversion_rate}%</td>
-                      <td data-label={t("adm.sel.sales")} className="r num"><b>{fmtMoney(r.revenue, "usd", lang)}</b></td>
-                      <td data-label={t("adm.sel.commissions")} className="r num">{fmtMoney(r.commission, "usd", lang)}</td>
-                      <td data-label={t("adm.ref.pendingAll")} className="r num"><b>{fmtMoney(r.commission_pending, "usd", lang)}</b></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+      <ApproveModal row={approveRow} settings={settings} discountOff={discountOff} busy={busy} onClose={() => setApproveRow(null)} onConfirm={doApprove} />
 
       {detail && (
         <ReferralDetailPanel
           promoter={detail}
           stat={statBy[detail.id]}
+          origins={origins}
           from={from}
           to={to}
           canPayout={caps.can_payout}

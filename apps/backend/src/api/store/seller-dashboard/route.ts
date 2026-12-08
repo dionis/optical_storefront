@@ -6,8 +6,12 @@ import { fetchBoardOrdersByIds } from "../../../lib/order-board";
 import { computePayoutBalance, listSellerPayouts } from "../../../lib/referral-payouts";
 import { conversionRatePct, visitStatsBySeller } from "../../../lib/referral-visits";
 import { referralSourcesByOrder, sellerFactOrders } from "../../../lib/sales-analytics";
+import { channelFromOrderMeta } from "../../../lib/affiliate-core";
+import { effectiveDiscountPct, getAffiliateSettings } from "../../../lib/affiliates";
+import { payoutRowView, promoterPayoutsBlock } from "../../../lib/affiliate-dashboard";
 import {
   attributeSale,
+  channelBreakdown,
   currentMonthRange,
   customerInitials,
   dashboardFigures,
@@ -28,6 +32,17 @@ import {
  * For `kind === "promoter"`, strictly filters to `channel === "web"` orders and
  * enriches with visit/click counts, conversion rate, masked payout account,
  * payout history, and pending balance.
+ *
+ * F18, promoters only: `by_channel`, `link`, `links_by_channel`, `customer_discount_pct`, `has_password`
+ * (top level, and the same link fields inside `seller`), and `orders` rows `{ date, display_id, total, commission, channel }`
+ * (plus the legacy keys) with NO customer data: not even the initials the counter-seller rows carry.
+ */
+/**
+ * F19, promoters only, at the top level: `payout_pref` ({ schedule, day? | weekday? | threshold_cents? }), `payout_pref_default`, `stripe` ({ status:
+ * "not_started"|"pending"|"complete", payouts_enabled, bank_payout_failed }), `available_cents` / `available` (payable today; null when it could not be worked
+ * out), `on_hold_cents` / `on_hold`, `hold_days`, `min_cents`, `next_payout` ({ date: "YYYY-MM-DD"|null, reason: "scheduled"|"not_connected"|"payouts_disabled"|
+ * "auto_off"|"below_min"|"below_threshold"|"on_hold"|"no_balance"|"inactive"|"unavailable", release? }). Each `payouts[]` row adds `amount_cents`, `failure_reason`
+ * (a code, only when failed), `failure_message` (plain words in `?lang=es|en`, default es) and `trigger` (`auto`|`manual`|`retry`|null).
  */
 const MAX_ROWS = 200;
 
@@ -92,10 +107,21 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     const board = new Map((await fetchBoardOrdersByIds(req.scope, page.map((o) => o.id))).map((b) => [b.id, b]));
     const currency = String(board.values().next().value?.currency_code ?? "usd");
     const links = sellerLinks(seller);
+    // What the shopper really gets: 0 while the link discount is switched off (F18 S5), never the stored figure.
+    let shownDiscountPct = 0;
+    try {
+      shownDiscountPct = effectiveDiscountPct(seller, await getAffiliateSettings(req.scope));
+    } catch {
+      shownDiscountPct = 0;
+    }
 
     const periodVisits = periodVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
     const allVisits = allVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
     const balance = computePayoutBalance(figures.all_time.commission, payouts);
+    const by_channel = isPromoter ? channelBreakdown(figures.in_period, pct, periodVisits.visits_by_source) : undefined;
+    // F19: how she chose to be paid, her Stripe state, what is payable today and when the next payout comes (promoters only).
+    const locale = query.lang === "en" ? "en" : "es";
+    const payoutsBlock = isPromoter ? await promoterPayoutsBlock(req.scope, { seller, orders: mine, payouts }) : null;
 
     res.json({
       seller: {
@@ -110,11 +136,19 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         allow_self_edit: seller.allow_self_edit,
         referral_url: links.referral_url,
         short_url: links.short_url,
+        link: links.link,
+        links_by_channel: links.links_by_channel,
+        status: seller.status,
+        customer_discount_pct: shownDiscountPct,
+        has_password: seller.has_password,
         promoter_dashboard_url: links.promoter_dashboard_url,
         social_links: links.social_links,
         social: seller.social,
         payout_account_masked: seller.payout_account_masked,
       },
+      ...(isPromoter
+        ? { by_channel, link: links.link, links_by_channel: links.links_by_channel, customer_discount_pct: shownDiscountPct, has_password: seller.has_password, ...payoutsBlock }
+        : {}),
       period: { from, to },
       totals: {
         ...figures.period,
@@ -132,34 +166,26 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         conversion_rate: conversionRatePct(figures.all_time.orders, allVisits.unique_visitors),
       },
       balance,
-      payouts: payouts.map((p) => ({
-        id: p.id,
-        amount: p.amount,
-        currency_code: p.currency_code,
-        method: p.method,
-        provider: p.provider,
-        status: p.status,
-        reference: p.reference,
-        period_from: p.period_from,
-        period_to: p.period_to,
-        paid_at: p.paid_at,
-        created_at: p.created_at,
-      })),
+      payouts: payouts.map((p) => payoutRowView(p, locale)),
       truncated: facts.truncated,
       orders: page.map((o) => {
         const b = board.get(o.id);
+        const channel = isPromoter ? (channelFromOrderMeta(o.seller_source, null) ?? "link") : sellerSourceOf(o);
         return {
           display_id: b?.display_id ?? null,
           number: b?.pos_sale_number ?? null,
+          date: o.created_at,
           created_at: o.created_at,
           total: Number(o.total ?? 0) || 0,
           currency_code: b?.currency_code ?? currency,
           stage: b?.stage ?? null,
           terminal: b?.terminal ?? null,
           commission: saleCommission(o, pct),
-          customer: customerInitials(b?.customer.name),
+          // A promoter never gets anything about the buyer; the counter-seller rows keep their initials as before.
+          ...(isPromoter ? {} : { customer: customerInitials(b?.customer.name) }),
           items: o.units ?? 0,
-          source: sellerSourceOf(o),
+          source: channel,
+          channel,
         };
       }),
     });

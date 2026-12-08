@@ -1,6 +1,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";
+import { saleRefsOf } from "./sale-refs";
+import { channelFromOrderMeta } from "./affiliate-core";
 
 /**
  * Dashboards over sale_fact (functional document E8, E9; HU-50 to HU-53,
@@ -70,7 +72,11 @@ export interface Summary {
   tax: number;
 }
 
-async function summaryOf(pg: Knex, f: AnalyticsFilter): Promise<Summary> {
+/**
+ * One period's figures over a filter (`total` = Σ total_cents, `tax`, `discount`, distinct orders). Exported (F16) because the sales
+ * list's `totals` must be THESE numbers, not a second sum: the list, `summary.current` and the insights read the same tally.
+ */
+export async function summaryOf(pg: Knex, f: AnalyticsFilter): Promise<Summary> {
   const [row] = (await applyFilter(pg("sale_fact"), f).select(
     pg.raw("COALESCE(SUM(total_cents), 0)::bigint AS total"),
     pg.raw("COUNT(DISTINCT order_id)::int AS count"),
@@ -93,7 +99,32 @@ export function previousPeriod(from: string, to: string): { from: string; to: st
   return { from: iso(a - len * day), to: iso(a - day) };
 }
 
-export async function salesSummary(container: MedusaContainer, f: AnalyticsFilter): Promise<{ current: Summary; previous: Summary; balance_due: number; insurance_due: number }> {
+/** F16 · A claim an insurer still owes, one row of `insurance_rows`. Dollars. No clinical data: insurer, folio and amount. */
+export interface InsuranceDueRow {
+  claim_id: string;
+  sale_id: string;
+  /** Medusa's order number of the sale (null when it could not be read). */
+  display_id: number | null;
+  /** Till ticket number of the sale. */
+  number: string | null;
+  insurer: string;
+  amount_due: number;
+}
+
+/** At most this many `insurance_rows` travel; past it the answer says `insurance_rows_partial` and the panel does not break down. */
+export const INSURANCE_ROWS_MAX = 200;
+
+/** `salesSummary` options. */
+export interface SalesSummaryOptions {
+  /** F16: also return `insurance_rows` (one extra read). Off by default: Estado de tienda calls the summary three times and has its own list. */
+  insuranceRows?: boolean;
+}
+
+export async function salesSummary(
+  container: MedusaContainer,
+  f: AnalyticsFilter,
+  opts: SalesSummaryOptions = {}
+): Promise<{ current: Summary; previous: Summary; balance_due: number; insurance_due: number; insurance_rows?: InsuranceDueRow[]; insurance_rows_partial?: boolean }> {
   const pg = pgOf(container);
   const prev = previousPeriod(f.from, f.to);
   const [current, previous] = await Promise.all([summaryOf(pg, f), summaryOf(pg, { ...f, ...prev })]);
@@ -110,7 +141,38 @@ export async function salesSummary(container: MedusaContainer, f: AnalyticsFilte
     bal.select(pg.raw("COALESCE(SUM(balance_cents), 0)::bigint AS v")),
     f.sellers?.length ? Promise.resolve([{ v: 0 }]) : ins.select(pg.raw("COALESCE(SUM(covered_cents), 0)::bigint AS v")),
   ]) as Array<Array<{ v: string | number }>>;
-  return { current, previous, balance_due: Number(b?.v ?? 0) / 100, insurance_due: Number(i?.v ?? 0) / 100 };
+  const out = { current, previous, balance_due: Number(b?.v ?? 0) / 100, insurance_due: Number(i?.v ?? 0) / 100 };
+  if (!opts.insuranceRows) return out;
+  // F16: the claims behind `insurance_due`: the SAME set (pending/submitted, same stores, none for a seller's own filter, which reads 0 above).
+  // A breakdown must never take the summary down: if the rows cannot be read, say `partial` (the panel then shows no breakdown).
+  let rows: InsuranceDueRow[] = [];
+  let failed = false;
+  try {
+    rows = f.sellers?.length ? [] : await insuranceDueRows(pg, f);
+  } catch {
+    failed = true;
+  }
+  const partial = failed || rows.length > INSURANCE_ROWS_MAX;
+  return { ...out, insurance_rows: partial ? rows.slice(0, INSURANCE_ROWS_MAX) : rows, insurance_rows_partial: partial };
+}
+
+/** The open claims (pending or submitted) of the filter's stores, newest first, one more than the cap so the caller can tell it was cut. */
+async function insuranceDueRows(pg: Knex, f: AnalyticsFilter): Promise<InsuranceDueRow[]> {
+  const q = pg("insurance_claim as c").whereNull("c.deleted_at").whereIn("c.status", ["pending", "submitted"]);
+  if (f.stores) {
+    const physical = f.stores.filter((s) => s !== "web");
+    q.whereIn("c.establishment_id", physical.length ? physical : ["-"]);
+  }
+  const rows = (await q.select("c.id", "c.sale_id", "c.payer_name", "c.covered_cents").orderBy([{ column: "c.created_at", order: "desc" }, { column: "c.id", order: "asc" }]).limit(INSURANCE_ROWS_MAX + 1)) as Array<{ id: string; sale_id: string; payer_name: string; covered_cents: number | string }>;
+  const refs = await saleRefsOf(pg, rows.map((r) => r.sale_id));
+  return rows.map((r) => ({
+    claim_id: String(r.id),
+    sale_id: String(r.sale_id),
+    display_id: refs.get(String(r.sale_id))?.display_id ?? null,
+    number: refs.get(String(r.sale_id))?.number ?? null,
+    insurer: String(r.payer_name),
+    amount_due: Number(r.covered_cents) / 100,
+  }));
 }
 
 /**
@@ -238,8 +300,12 @@ export async function referralSourcesByOrder(container: MedusaContainer, orderId
   for (let i = 0; i < ids.length; i += 500) {
     const rows = (await pg("order")
       .whereIn("id", ids.slice(i, i + 500))
-      .select("id", pg.raw("metadata->>'seller_source' AS seller_source"))) as Array<{ id: string; seller_source: string | null }>;
-    for (const r of rows) if (r.seller_source) out.set(String(r.id), String(r.seller_source));
+      .select("id", pg.raw("metadata->>'seller_source' AS seller_source"), pg.raw("metadata->>'referral_source' AS referral_source"))) as Array<{ id: string; seller_source: string | null; referral_source?: string | null }>;
+    // F18: the cart's `referral_source` first, then the older `seller_source`; both through the canonical channel list.
+    for (const r of rows) {
+      const channel = channelFromOrderMeta(r.referral_source, r.seller_source);
+      if (channel) out.set(String(r.id), channel);
+    }
   }
   return out;
 }
@@ -330,7 +396,10 @@ export interface SaleListRow {
   customer: string | null;
   sold_at: string;
   total: number;
+  /** Discount given on the sale (Σ discount_cents): the same definition as `summary.current.discount`. Visible to every caller who sees the sale. */
   discount: number;
+  /** F16: sales tax of the sale (Σ tax_cents), dollars. Not redacted: it is not a cost (`total − tax` is the net). */
+  tax?: number;
   units: number;
   status: string;
   items: string;
@@ -367,6 +436,8 @@ export interface SaleListRaw {
   sold_at: string | Date;
   total: string | number;
   discount: string | number;
+  /** F16: Σ tax_cents of the sale (absent in older callers: reads as 0). */
+  tax?: string | number;
   units: string | number;
   status: string;
   items: string | null;
@@ -428,6 +499,7 @@ export function saleListRowOf(r: SaleListRaw, x: SaleListLookups = {}): SaleList
     sold_at: new Date(r.sold_at as string).toISOString(),
     total,
     discount: Number(r.discount) / 100,
+    tax: Number(r.tax ?? 0) / 100,
     units: Number(r.units),
     status: String(r.status),
     items: String(r.items ?? ""),
@@ -506,6 +578,7 @@ export async function salesList(container: MedusaContainer, f: AnalyticsFilter, 
       pg.raw("MIN(sale_fact.sold_at) AS sold_at"),
       pg.raw("SUM(sale_fact.total_cents)::bigint AS total"),
       pg.raw("SUM(sale_fact.discount_cents)::bigint AS discount"),
+      pg.raw("SUM(sale_fact.tax_cents)::bigint AS tax"),
       pg.raw("SUM(sale_fact.qty)::int AS units"),
       pg.raw("MAX(sale_fact.status) AS status"),
       pg.raw("STRING_AGG(sale_fact.title, ' · ') AS items"),

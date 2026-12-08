@@ -1,7 +1,24 @@
+// F8: «audit» y «oplog» pasan a una sola entrada «logbook» (Bitácora); mismos roles.
 // Dónde se usa: armazón del panel corporativo (/admin): barra lateral con iconos
 // (contraíble en escritorio, cajón "hamburguesa" en móvil), barra superior con
 // buscador global, idioma y sesión, y el área de trabajo. Las secciones son
 // claves (`adm.tab.*`) y el diccionario pone las palabras.
+//
+// F3 (5-dic-2026): UN solo selector de tienda (la píldora de la cabecera solo sale
+// donde la barra de filtros no tiene el suyo) y UN solo buscador por pantalla (el
+// de precios — `find` — solo en Productos y precios y Costos: AdminDashboard pasa
+// `null` en el resto). Pie del menú con «Resumen del día» (`onWelcome`) para volver
+// a abrir la bienvenida, que sale una vez al día. Detalle y capturas: docs-panel/SHELL.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: AdminErrorBoundary.jsx, GlobalFilterBar.jsx, icons.jsx, useStoreTheme.js, config/tenant.js,
+//      i18n/LanguageContext.jsx
+// Estilos: admin-theme.css, f9-pulido.css, polish.css, responsive.css, shell-f3.css
+// Lo usan: AdminDashboard.jsx, BacklogStrip.jsx, ExecutiveHub.jsx, WelcomeBriefing.jsx
+// Regla: Roles (navGroupsFor): dueño y superadmin ven todo; vendedor solo mysales, pos, pendingbalances,
+//        receivablesaging, cash y profile; supervisor y encargado, Mi trabajo + Estado de tienda, Ejecutivo, pedidos de
+//        tienda, solicitudes y pacientes (+ salesboard, statement, alerts, posconfig, storecosts/journal, referrals
+//        según rol o privilegio).
+// Regla: Ocultar una pestaña es comodidad: el servidor rechaza igual toda ruta fuera de alcance (lib/staff-guard.ts).
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { TENANT } from "../config/tenant.js";
@@ -9,11 +26,15 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 import AdminErrorBoundary from "./AdminErrorBoundary.jsx";
 import { COLOR_MODES, themeVars, useColorMode, useStoreTheme } from "./useStoreTheme.js";
-import GlobalFilterBar, { ExportRegistry } from "./GlobalFilterBar.jsx";
+import GlobalFilterBar, { ExportRegistry, barOptionsFor } from "./GlobalFilterBar.jsx";
 import "./admin-theme.css";
 // Capa final de tableta y celular (objetivos táctiles, cabecera y barra compactas): va la última.
 import "./polish.css";
 import "./responsive.css";
+// F3: barra de filtros sin recortes, filtros del celular en un Drawer y menú sin truncar. La última de todas.
+import "./shell-f3.css";
+// F9: movimiento reducido, foco visible y objetivos táctiles de todo el panel. La última de las últimas.
+import "./f9-pulido.css";
 
 /**
  * Secciones del panel en grupos pequeños, por tarea: cada grupo es un submenú
@@ -26,6 +47,8 @@ export const NAV_GROUPS = [
     { key: "exec", icon: "dashboard" },
     { key: "storestatus", icon: "store" },
     { key: "salesboard", icon: "sales" },
+    // FC-1: ¿cuadran el Ejecutivo, los pedidos y el libro? Solo dueño y superadmin (este grupo no existe para los demás roles).
+    { key: "reconcile", icon: "checkCircle" },
   ] },
   { key: "stores", icon: "store", items: [
     { key: "stores", icon: "store" },
@@ -33,6 +56,9 @@ export const NAV_GROUPS = [
     // Toda la contabilidad del período por categorías, con cada partida y PDF (solo dueño y superadmin).
     { key: "finreport", icon: "layers" },
     { key: "statement", icon: "clipboard" },
+    // F4: libro diario del período (FC-8) y descuentos y anulaciones por vendedor (FC-7, solo dueño y superadmin).
+    { key: "journal", icon: "receipt" },
+    { key: "discountsvoids", icon: "tag" },
     { key: "posconfig", icon: "settings" },
   ] },
   // Regla del dueño: «en Comercial va todo lo que tenga que ver con manejo de
@@ -66,9 +92,9 @@ export const NAV_GROUPS = [
     // dentro de Tiendas: son reglas del negocio, no de una tienda. El
     // supervisor sigue configurando LAS SUYAS (navGroupsFor, más abajo).
     { key: "alerts", icon: "bell" },
-    { key: "audit", icon: "history" },
-    // Cada escritura en la base de datos, con quién y desde dónde (docs/OPERATION-LOG.md): solo dueño y superadmin.
-    { key: "oplog", icon: "database" },
+    // F8: «Bitácora» = la antigua Auditoría (cambios) + el Registro de operaciones (cada escritura en la base de datos, con quién y desde
+    // dónde, docs/OPERATION-LOG.md): una sola entrada, solo dueño y superadmin (los mismos que veían las dos). `?tab=audit` y `?tab=oplog` redirigen.
+    { key: "logbook", icon: "history" },
     { key: "security", icon: "security" },
     // Créditos y consumo de los proveedores de IA: solo dueño y superadmin.
     { key: "aiusage", icon: "sparkles" },
@@ -88,6 +114,8 @@ const WORK_GROUP = { key: "work", icon: "dollar", items: [
 const ADMIN_WORK_GROUP = { key: "work", icon: "dollar", items: [
   ...WORK_GROUP.items.map((i) => (i.key === "profile" ? { ...i, navHidden: true } : i)),
   { key: "pendingbalances", icon: "hand" },
+  // F4 (FC-2): antigüedad de lo que los pacientes y las aseguradoras todavía deben.
+  { key: "receivablesaging", icon: "clock" },
   { key: "approvals", icon: "hand" },
 ] };
 
@@ -107,6 +135,7 @@ export function navGroupsFor(me) {
       { key: "mysales", icon: "trendUp" },
       { key: "pos", icon: "dollar" },
       { key: "pendingbalances", icon: "hand" },
+      { key: "receivablesaging", icon: "clock" },
       { key: "cash", icon: "wallet" },
       { key: "profile", icon: "user" },
     ] }];
@@ -120,7 +149,7 @@ export function navGroupsFor(me) {
     // El supervisor configura sus propias alertas (matriz acordada: «Las suyas»).
     ...(me.role === "supervisor" ? [{ key: "alerts", icon: "bell" }] : []),
     // Costos y resultado: privilegio por persona, sea cual sea el rol.
-    ...((me.privileges || []).some((p) => p === "costs.view" || p === "costs.manage") ? [{ key: "storecosts", icon: "costs" }] : []),
+    ...((me.privileges || []).some((p) => p === "costs.view" || p === "costs.manage") ? [{ key: "storecosts", icon: "costs" }, { key: "journal", icon: "receipt" }] : []),
     // Estado de cuenta del período: supervisor y encargado, sobre sus tiendas.
     ...(me.role === "supervisor" || me.role === "manager" ? [{ key: "statement", icon: "clipboard" }] : []),
     // Referidos / Promotores (solo tienda online): delegable vía privilegio `referrals.manage`.
@@ -131,11 +160,16 @@ export function navGroupsFor(me) {
   const lead = me.role === "supervisor" || me.role === "manager"
     ? [{ key: "storestatus", icon: "store" }, { key: "exec", icon: "dashboard" }]
     : [];
-  const items = [...lead, ...WORK_GROUP.items, { key: "pendingbalances", icon: "hand" }];
+  const items = [...lead, ...WORK_GROUP.items, { key: "pendingbalances", icon: "hand" }, { key: "receivablesaging", icon: "clock" }];
   if (me.role === "supervisor" || me.role === "manager") items.push({ key: "storeorders", icon: "orders" }, { key: "offreq", icon: "phone" }, { key: "patients", icon: "user" });
   return [{ ...WORK_GROUP, items: [...items, ...extra] }];
 }
+/** Claves de pestaña (`exec`, `cash`, …) de una lista de grupos de menú, en el orden en que aparecen. */
 export const tabsOf = (groups) => groups.flatMap((g) => g.items.map((i) => i.key));
+/**
+ * Todas las pestañas del menú del dueño (y del superadmin), en orden; el resto de roles usan
+ * `navGroupsFor(role)`.
+ */
 export const TABS = tabsOf(navGroupsFor(null));
 
 const NAV_KEY = "adm_nav_collapsed";
@@ -168,7 +202,7 @@ const readCollapsed = () => { try { return localStorage.getItem(NAV_KEY) === "1"
  * El cajón móvil se cierra solo al elegir sección, al pulsar Escape o al tocar
  * el fondo; en escritorio la barra recuerda si estaba contraída.
  */
-export default function AdminShell({ tab, onTab, user, onLogout, goTo = null, find, onFind, badges = {}, groups = navGroupsFor(null), me = null, children }) {
+export default function AdminShell({ tab, onTab, onPrefetch, user, onLogout, goTo = null, find, onFind, onWelcome = null, badges = {}, groups = navGroupsFor(null), me = null, children }) {
   const { t, lang, toggle } = useLang();
   const [collapsedPref, setCollapsedPref] = useState(readCollapsed);
   const [tabletPref, setTabletPref] = useState(readTabletCollapsed);
@@ -291,6 +325,9 @@ export default function AdminShell({ tab, onTab, user, onLogout, goTo = null, fi
         type="button"
         className={`adm-nav-item ${sub ? "sub" : ""} ${on ? "on" : ""}`}
         onClick={() => go(it.key)}
+        onMouseEnter={onPrefetch ? () => onPrefetch(it.key) : undefined}
+        onFocus={onPrefetch ? () => onPrefetch(it.key) : undefined}
+        onTouchStart={onPrefetch ? () => onPrefetch(it.key) : undefined}
         aria-current={on ? "page" : undefined}
         title={collapsed && !sub ? t(`adm.tab.${it.key}`) : undefined}
       >
@@ -377,6 +414,12 @@ export default function AdminShell({ tab, onTab, user, onLogout, goTo = null, fi
         {nav}
         {flyout}
         <div className="adm-side-foot">
+          {onWelcome && (
+            <button type="button" className="adm-nav-item ghost adm-welcome-again" onClick={() => { onWelcome(); setDrawer(false); }} title={t("adm.shell.welcome.reopenTitle")}>
+              <span className="adm-nav-ico"><Icon name="sparkles" size={19} /></span>
+              <span className="adm-nav-txt">{t("adm.shell.welcome.reopen")}</span>
+            </button>
+          )}
           <Link to="/" className="adm-nav-item ghost" title={collapsed ? t("adm.viewStore") : undefined}>
             <span className="adm-nav-ico"><Icon name="store" size={19} /></span>
             <span className="adm-nav-txt">{t("adm.viewStore")}</span>
@@ -399,10 +442,14 @@ export default function AdminShell({ tab, onTab, user, onLogout, goTo = null, fi
             {/* Solo dueño y superadmin: un vendedor o un encargado no administran el panel. */}
             {me?.is_admin !== false && <em className="adm-badge">ADMIN</em>}
             {/* Dónde estoy: punto del color de la tienda + su nombre, siempre visible. */}
-            <span className="adm-store-pill" title={`${t("adm.theme.current")}: ${storeLabel}`} aria-label={`${t("adm.theme.current")}: ${storeLabel}`}>
-              <i className="adm-store-dot" aria-hidden="true" style={dotStyle} />
-              <span className="adm-store-pill-txt">{storeLabel}</span>
-            </span>
+            {/* F3: UN solo selector de tienda. Donde la barra de filtros ya lo trae, la
+                píldora sobra; se queda solo donde no hay otro (equipo, perfil, POS…). */}
+            {!barOptionsFor(tab).store && (
+              <span className="adm-store-pill" title={`${t("adm.theme.current")}: ${storeLabel}`} aria-label={`${t("adm.theme.current")}: ${storeLabel}`}>
+                <i className="adm-store-dot" aria-hidden="true" style={dotStyle} />
+                <span className="adm-store-pill-txt">{storeLabel}</span>
+              </span>
+            )}
           </div>
           {find !== null && <label className="adm-find" title={t("adm.findPriceTitle")}>
             <Icon name="search" size={16} />

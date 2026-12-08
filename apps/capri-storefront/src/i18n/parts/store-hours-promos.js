@@ -1,6 +1,14 @@
 // Horario de cada tienda (StoreHoursEditor.jsx, Stores.jsx, caja y recibos) y
 // promociones por tienda (Promotions.jsx, caja y recibos). Backend:
 // lib/store-hours.ts y lib/promotions.ts; docs/PROMOCIONES.md.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 147 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.promo.* (76), adm.hours.* (43), adm.err.* (19), adm.doc.* (5), adm.audit.* (3).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: Promotions.jsx, StoreHoursEditor.jsx, pos/StepPrice.jsx, adminPromotions.js, SaleDocuments.jsx, Stores.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     // ── Horario ──

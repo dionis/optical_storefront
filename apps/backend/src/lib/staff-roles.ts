@@ -219,7 +219,8 @@ const RESTRICTED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "DELETE", path: /^\/admin\/pos\/terminals\/[^/]+$/ },
   { method: "POST", path: /^\/admin\/pos\/insurance-claims\/[^/]+$/ },
   { method: "GET", path: /^\/admin\/pos\/cash-sessions$/ },
-  { method: "GET", path: /^\/admin\/pos\/start-map$/ },
+  // «Ahora mismo» (F14): the cifras and, under /detail, the exact rows of each box; both scope to the person (lib/start-map.ts).
+  { method: "GET", path: /^\/admin\/pos\/start-map(\/detail)?$/ },
   // Cash movements report and the store statement: each route scopes to the person's stores (lib/pos-route.ts).
   { method: "GET", path: /^\/admin\/pos\/(cash-report|statement)$/ },
   { method: "POST", path: /^\/admin\/pos\/cash-sessions(\/[^/]+\/(movement|close))?$/ },
@@ -227,6 +228,10 @@ const RESTRICTED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // Approving a difference (POST …/approve) is deliberately NOT here: owner and superadmin only (the route checks is_admin).
   { method: "GET", path: /^\/admin\/pos\/cash-sessions\/[^/]+(\/document)?$/ },
   { method: "POST", path: /^\/admin\/pos\/cash-sessions\/[^/]+\/email$/ },
+  // Bank deposits of the cash a closed register counted (lib/cash-deposit.ts): read, record and edit follow the closing's rule (own stores);
+  // voiding one (POST …/:id/void) is deliberately NOT here: owner and superadmin only (the route checks is_admin).
+  { method: "GET", path: /^\/admin\/pos\/cash-deposits(\/(pending|report))?$/ },
+  { method: "POST", path: /^\/admin\/pos\/cash-deposits(\/[^/]+)?$/ },
   // Store status: the route lets in admins, supervisors and managers, for their stores.
   { method: "GET", path: /^\/admin\/store-status$/ },
   // Patient files: the routes let in supervisors and managers, patients of their stores only.
@@ -243,6 +248,9 @@ const RESTRICTED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/admin\/search$/ },
   // Dashboards: every role, each scoped by lib/analytics-route.ts (a seller sees their own).
   { method: "GET", path: /^\/admin\/sales-analytics\/(summary|insights|breakdown|timeseries|sales|export|me)$/ },
+  // F4 · FC-2 «Antigüedad de cuentas por cobrar»: abierta a los mismos roles que «Cobros pendientes»; la ruta acota por tienda
+  // y deja las aseguradoras solo a quien gestiona la tienda (managesStore).
+  { method: "GET", path: /^\/admin\/finance\/receivables-aging$/ },
   // Requests left while the server was down (T14b): the routes let in admins, supervisors and managers
   // (offlineAccessFor, lib/offline-request.ts); only admins get the prescription in the detail.
   { method: "GET", path: /^\/admin\/offline-requests(\/[^/]+)?$/ },
@@ -257,8 +265,8 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   { method: "GET", path: /^\/admin\/pos\/payment-methods$/, privilege: "payments.manage" },
   { method: "POST", path: /^\/admin\/pos\/payment-methods(\/[^/]+)?$/, privilege: "payments.manage" },
   // Costs (E13): edited with costs.manage, read with costs.view or costs.manage.
-  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown)?$/, privilege: "costs.view" },
-  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown)?$/, privilege: "costs.manage" },
+  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/journal|\/accounts(\/\d{4})?)?$/, privilege: "costs.view" },
+  { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/journal|\/accounts(\/\d{4})?)?$/, privilege: "costs.manage" },
   { method: "POST", path: /^\/admin\/store-costs(\/[^/]+)?$/, privilege: "costs.manage" },
   { method: "DELETE", path: /^\/admin\/store-costs\/[^/]+$/, privilege: "costs.manage" },
   // Frame costs and the price band: the guard lets the privilege in, and
@@ -272,12 +280,15 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   { method: "POST", path: /^\/admin\/pos\/sales\/[^/]+\/store-frame-cost$/, privilege: "costs.manage" },
   // Online-store referral promoters: authorized team members with `referrals.manage`
   // can manage promoters, photos, links and view stats/activity; payouts stay admin / payments.manage.
-  { method: "GET", path: /^\/admin\/referrals(\/stats|\/[^/]+(\/activity)?)?$/, privilege: "referrals.manage" },
-  { method: "POST", path: /^\/admin\/referrals(\/photo|\/[^/]+\/rotate-link)?$/, privilege: "referrals.manage" },
+  { method: "GET", path: /^\/admin\/referrals(\/stats|\/(?!payouts$)[^/]+(\/activity)?)?$/, privilege: "referrals.manage" },
+  { method: "POST", path: /^\/admin\/referrals(\/photo|\/[^/]+\/(rotate-link|approve|reject))?$/, privilege: "referrals.manage" },
   { method: "PATCH", path: /^\/admin\/referrals\/[^/]+$/, privilege: "referrals.manage" },
   { method: "DELETE", path: /^\/admin\/referrals\/[^/]+$/, privilege: "referrals.manage" },
   { method: "GET", path: /^\/admin\/referrals\/[^/]+\/payouts$/, privilege: "payments.manage" },
   { method: "POST", path: /^\/admin\/referrals\/[^/]+\/payouts(\/[^/]+\/void)?$/, privilege: "payments.manage" },
+  // F19 · automatic payouts: the plan, the history, running now, retrying and closing a failed one. Money: payments.manage (each route checks it again).
+  { method: "GET", path: /^\/admin\/referrals\/payouts(\/preview)?$/, privilege: "payments.manage" },
+  { method: "POST", path: /^\/admin\/referrals\/payouts\/(run|[^/]+\/(retry|resolve))$/, privilege: "payments.manage" },
 ];
 
 /**

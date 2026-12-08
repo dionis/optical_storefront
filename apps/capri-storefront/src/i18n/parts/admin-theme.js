@@ -2,6 +2,14 @@
 // la barra superior que dice siempre en qué tienda se está, el selector de
 // tienda compartido (StoreFilter.jsx) y el botón de modo claro / oscuro /
 // sistema que va junto al idioma.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 17 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.bar.* (7), adm.theme.* (6), adm.mode.* (4).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: GlobalFilterBar.jsx, StoreFilter.jsx, AdminShell.jsx, ui/FilterBar.jsx, DiscountsVoids.jsx, Journal.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.theme.current": "Tienda actual",

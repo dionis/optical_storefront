@@ -5,6 +5,7 @@ import { dismissReferralBanner, getReferralMeta, REFERRAL_EVENT } from "../data/
 /**
  * Subtle banner confirming an active referral link in the online store.
  * Shows the promoter's avatar + name once resolved by `/store/referrals/track`.
+ * F18: si el enlace trae descuento (`discount_pct`, decidido por el servidor) el aviso lo anuncia.
  */
 export default function ReferralBanner() {
   const { t } = useLang();
@@ -46,7 +47,11 @@ export default function ReferralBanner() {
           style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(15,37,55,.15)" }}
         />
       )}
-      <span>{t("ref.banner", { name: meta.name })}</span>
+      <span>
+        {Number(meta.discount_pct) > 0
+          ? t("ref.bannerDiscount", { name: meta.name, pct: Number(meta.discount_pct) })
+          : t("ref.banner", { name: meta.name })}
+      </span>
       <button
         type="button"
         onClick={dismissReferralBanner}

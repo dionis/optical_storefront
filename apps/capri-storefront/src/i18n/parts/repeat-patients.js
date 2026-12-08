@@ -1,5 +1,13 @@
 // Historial de compras del paciente en la caja y promociones «desde la N.ª compra»
 // (PosSale.jsx, Promotions.jsx; backend lib/patient-purchases.ts). Dueño, 18-nov-2026.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 15 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.pos.* (9), adm.promo.* (4), adm.err.* (2).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: pos/StepCustomer.jsx, Promotions.jsx, pos/StepPrice.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.pos.repeat.tier.new": "Nuevo",

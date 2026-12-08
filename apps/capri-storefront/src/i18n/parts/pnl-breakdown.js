@@ -1,6 +1,14 @@
 // Desglose de las tarjetas de «Resultado por tienda» (PnlBreakdown.jsx) y el
 // autocompletado / copia de costos entre tiendas (CostNameInput.jsx,
 // StoreCosts.jsx, pricing/CostsSection.jsx). Dueño, 17-nov-2026.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 83 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.brk.* (65), adm.cst.* (18).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: PnlBreakdown.jsx, StoreCosts.jsx, pricing/CostsSection.jsx, CostBreakdown.jsx, CostNameInput.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.brk.title": "Desglose",
@@ -16,9 +24,7 @@ export default {
     "adm.brk.tab.margin": "Margen %",
     "adm.brk.tab.breakeven": "Punto de equilibrio",
     "adm.brk.sales.lead": "Lo que se vendió en el mes (ventas activas: sin anuladas ni eliminadas), sin el impuesto de venta, que se cobra para el estado y no es tuyo.",
-    "adm.brk.sales.gross": "Cobrado a los pacientes",
     "adm.brk.sales.grossSrc": "{n} venta(s) del mes, impuesto incluido",
-    "adm.brk.sales.tax": "Impuesto de venta",
     "adm.brk.sales.taxSrc": "Se cobra para el estado (se declara aparte; no es ingreso)",
     "adm.brk.sales.pos": "En la caja",
     "adm.brk.sales.web": "En la tienda online",
@@ -29,12 +35,10 @@ export default {
     "adm.brk.sales.shipping": "Entrega cobrada (web)",
     "adm.brk.sales.shippingSrc": "Lo que pagaron los pedidos web por la entrega: cuenta como ingreso en el margen y el resultado",
     "adm.brk.sales.count": "ventas",
-    "adm.brk.sales.countShort": "Ventas",
     "adm.brk.sales.avg": "ticket promedio (neto)",
     "adm.brk.sales.where": "Sale de las ventas registradas en la caja (y de los pedidos web en la tienda online), por la fecha de la venta en la hora de la tienda.",
     "adm.brk.sales.see": "Ver las ventas",
     "adm.brk.costs.lead": "Todo lo que costó el mes, partida por partida, con cómo se calculó cada una.",
-    "adm.brk.costs.cogs": "Costo de lo vendido",
     "adm.brk.costs.cogsSrc": "Costo de cada montura, lente y tratamiento vendido (listas del proveedor, reglas de costo y costo de la celda del lente)",
     "adm.brk.costs.frames": "Monturas y estuches",
     "adm.brk.costs.lenses": "Lentes",
@@ -48,7 +52,6 @@ export default {
     "adm.brk.costs.commHow": "{net} × {pct} %",
     "adm.brk.costs.varSrc": "Partidas variables de la tienda y las que se cobran en cada venta",
     "adm.brk.costs.fixedSrc": "Partidas fijas de la tienda, llevadas a un mes",
-    "adm.brk.costs.sharedSrc": "La parte de esta tienda en los costos compartidos",
     "adm.brk.costs.where": "Las partidas se editan en Productos y precios → Reglas y comisiones (o aquí abajo, «Costos registrados»).",
     "adm.brk.how.monthly": "{amount} al mes",
     "adm.brk.how.freq": "{amount} {freq} × {factor} = {monthly} este mes",
@@ -62,9 +65,6 @@ export default {
     "adm.brk.result.loss": "Este mes los costos superan las ventas en {v}.",
     "adm.brk.result.profit": "Este mes queda una ganancia de {v}.",
     "adm.brk.margin.lead": "El margen de contribución: qué parte de cada dólar vendido queda después de los costos que dependen de vender (lo vendido, comisiones, cobros y variables).",
-    "adm.brk.margin.income": "Ventas netas + entrega",
-    "adm.brk.margin.variable": "Costos que dependen de vender",
-    "adm.brk.margin.variableSrc": "Costo de lo vendido + comisiones del cobro + comisiones de vendedores + variables",
     "adm.brk.margin.per100": "De cada $100 vendidos quedan {v} para pagar los costos fijos.",
     "adm.brk.margin.where": "Cuanto más alto, menos hay que vender para cubrir los fijos.",
     "adm.brk.be.lead": "Lo que hay que vender en el mes para cubrir los costos fijos (con la parte compartida): costos fijos ÷ margen de contribución.",
@@ -109,9 +109,7 @@ export default {
     "adm.brk.tab.margin": "Margin %",
     "adm.brk.tab.breakeven": "Break-even",
     "adm.brk.sales.lead": "What was sold in the month (active sales: not voided nor deleted), without sales tax, which is collected for the state and is not yours.",
-    "adm.brk.sales.gross": "Charged to patients",
     "adm.brk.sales.grossSrc": "{n} sale(s) of the month, tax included",
-    "adm.brk.sales.tax": "Sales tax",
     "adm.brk.sales.taxSrc": "Collected for the state (filed separately; not income)",
     "adm.brk.sales.pos": "At the till",
     "adm.brk.sales.web": "In the online store",
@@ -122,12 +120,10 @@ export default {
     "adm.brk.sales.shipping": "Delivery charged (web)",
     "adm.brk.sales.shippingSrc": "What web orders paid for delivery: counts as income in the margin and the result",
     "adm.brk.sales.count": "sales",
-    "adm.brk.sales.countShort": "Sales",
     "adm.brk.sales.avg": "average ticket (net)",
     "adm.brk.sales.where": "From the sales recorded at the till (and the web orders in the online store), by sale date in the store's time.",
     "adm.brk.sales.see": "See the sales",
     "adm.brk.costs.lead": "Everything the month cost, item by item, with how each was computed.",
-    "adm.brk.costs.cogs": "Cost of goods sold",
     "adm.brk.costs.cogsSrc": "Cost of each frame, lens and treatment sold (supplier lists, cost rules and lens cell cost)",
     "adm.brk.costs.frames": "Frames and cases",
     "adm.brk.costs.lenses": "Lenses",
@@ -141,7 +137,6 @@ export default {
     "adm.brk.costs.commHow": "{net} × {pct}%",
     "adm.brk.costs.varSrc": "The store's variable items and those charged on each sale",
     "adm.brk.costs.fixedSrc": "The store's fixed items, brought to one month",
-    "adm.brk.costs.sharedSrc": "This store's part of the shared costs",
     "adm.brk.costs.where": "Items are edited in Products and prices → Rules and commissions (or below, “Recorded costs”).",
     "adm.brk.how.monthly": "{amount} a month",
     "adm.brk.how.freq": "{amount} {freq} × {factor} = {monthly} this month",
@@ -155,9 +150,6 @@ export default {
     "adm.brk.result.loss": "This month costs exceed sales by {v}.",
     "adm.brk.result.profit": "This month leaves a profit of {v}.",
     "adm.brk.margin.lead": "The contribution margin: what part of each dollar sold is left after the costs that depend on selling (goods, commissions, payment fees and variables).",
-    "adm.brk.margin.income": "Net sales + delivery",
-    "adm.brk.margin.variable": "Costs that depend on selling",
-    "adm.brk.margin.variableSrc": "Cost of goods + payment fees + seller commissions + variables",
     "adm.brk.margin.per100": "Of each $100 sold, {v} is left to pay the fixed costs.",
     "adm.brk.margin.where": "The higher it is, the less you need to sell to cover the fixed costs.",
     "adm.brk.be.lead": "What has to be sold in the month to cover the fixed costs (shared part included): fixed costs ÷ contribution margin.",

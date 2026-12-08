@@ -1,0 +1,45 @@
+/* ============================================================================
+   ui/statement.css — la tabla de estado de resultados única del panel (F4).
+   Reglas visuales fijas: subtotal = UNA raya fina; total = fina arriba y DOBLE
+   debajo; cifras tabulares; negativos entre paréntesis (los pone fmtAcc).
+   Solo variables --adm-*: el modo oscuro sale solo.
+   ============================================================================ */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: ui/StatementTable.jsx
+*/
+.ux-st-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.ux-st { width: 100%; border-collapse: collapse; font-size: var(--adm-fs-sm); color: var(--adm-ink); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.ux-st-cap, .ux-st-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ux-st th, .ux-st td { padding: 7px var(--adm-sp-3); text-align: left; vertical-align: baseline; border-bottom: 1px solid var(--adm-line-2); font-weight: 400; }
+.ux-st thead th { font-size: var(--adm-fs-xs); font-weight: var(--adm-fw-medium); color: var(--adm-muted); border-bottom: 1px solid var(--adm-line); white-space: nowrap; }
+.ux-st .n { text-align: right; white-space: nowrap; }
+.ux-st .ux-st-l { min-width: 160px; font-weight: 400; }
+.ux-st small { display: block; color: var(--adm-muted); font-size: var(--adm-fs-xs); font-weight: 400; margin-top: 1px; }
+.ux-st .ux-st-pct { display: inline; margin: 0; }
+.ux-st .k-section th { padding-top: var(--adm-sp-4); font-size: var(--adm-fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--adm-muted); border-bottom: 1px solid var(--adm-line); }
+.ux-st .k-item .ux-st-l { padding-left: var(--adm-sp-5); color: var(--adm-muted); }
+.ux-st .k-group th, .ux-st .k-group td { font-weight: var(--adm-fw-medium); background: var(--adm-surface-2); }
+/* Subtotal: UNA raya fina encima. */
+.ux-st .k-sub th, .ux-st .k-sub td { font-weight: var(--adm-fw-bold); border-top: 1px solid var(--adm-ink); }
+/* Total: raya fina encima y DOBLE debajo. */
+.ux-st .k-total th, .ux-st .k-total td, .ux-st .k-key th, .ux-st .k-key td { font-weight: var(--adm-fw-bold); border-top: 1px solid var(--adm-ink); border-bottom: 4px double var(--adm-ink); }
+.ux-st .k-key th, .ux-st .k-key td { background: var(--adm-surface-2); }
+.ux-st .strong { font-weight: var(--adm-fw-bold); }
+.ux-st-toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: var(--adm-fw-medium); cursor: pointer; }
+.ux-st-toggle:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }
+.ux-st-bar { display: block; height: 3px; margin-top: 3px; background: var(--adm-line-2); border-radius: 2px; max-width: 160px; }
+.ux-st-bar i { display: block; height: 100%; background: var(--adm-accent); border-radius: 2px; }
+.ux-st button.cb-trigger, .ux-st .cb-trigger { font: inherit; }
+@media (max-width: 640px) {
+  .ux-st th, .ux-st td { padding: 6px var(--adm-sp-2); }
+  .ux-st .ux-st-l { min-width: 120px; position: sticky; left: 0; background: var(--adm-surface); z-index: 1; }
+  .ux-st .k-key .ux-st-l, .ux-st .k-group .ux-st-l { background: var(--adm-surface-2); }
+  .ux-st:not(.wide) .sec { display: none; }
+}
+@media print {
+  .ux-st-scroll { overflow: visible; }
+  .ux-st .ux-st-l { position: static; }
+}
+/* Resultado por tienda (F4): fila de accesos a los desgloses y separación de las tarjetas. */
+.sc-detail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-2); margin-top: var(--adm-sp-3); font-size: var(--adm-fs-xs); color: var(--adm-muted); }
+.sc-kpis-f4 { margin-bottom: var(--adm-sp-3); }

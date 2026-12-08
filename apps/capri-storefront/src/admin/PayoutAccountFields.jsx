@@ -1,3 +1,9 @@
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Qué es: Campos del destino de pago (banco, Zelle, PayPal, Venmo, CashApp; Stripe Connect y PayPal Payouts para
+//         liquidaciones automáticas futuras), compartidos por el formulario de Referidos del panel y el portal del
+//         promotor (`/promotor`).
+// Usa: icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: ReferralDetailPanel.jsx, Referrals.jsx, pages/SellerDashboard.jsx
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
 
@@ -8,6 +14,10 @@ import Icon from "./icons.jsx";
  * and PayPal Payouts identifiers for future automated settlements.
  */
 
+/**
+ * Métodos de cobro que se pueden elegir para un promotor (cuenta bancaria, Zelle, PayPal, Venmo, CashApp…),
+ * con su clave de texto.
+ */
 export const PAYOUT_METHOD_OPTIONS = [
   "bank_transfer",
   "paypal",
@@ -18,6 +28,10 @@ export const PAYOUT_METHOD_OPTIONS = [
   "other",
 ];
 
+/**
+ * Cuenta de cobro vacía: método sin elegir y todos los campos (banco, Zelle, PayPal, Venmo, CashApp, Stripe
+ * Connect…) en blanco.
+ */
 export const EMPTY_PAYOUT_ACCOUNT = {
   method: "",
   holder_name: "",
@@ -38,6 +52,10 @@ export const EMPTY_PAYOUT_ACCOUNT = {
   notes: "",
 };
 
+/**
+ * Convierte la cuenta que guardó el servidor en el estado del formulario. Con `masked`, los datos sensibles
+ * llegan enmascarados y el formulario no los puede reescribir sin teclearlos de nuevo.
+ */
 export function hydratePayoutAccount(source, masked) {
   const base = { ...EMPTY_PAYOUT_ACCOUNT };
   const s = source || masked || null;
@@ -67,6 +85,10 @@ export function hydratePayoutAccount(source, masked) {
   };
 }
 
+/**
+ * Convierte el formulario en el cuerpo que se envía al servidor (solo los campos del método elegido, sin
+ * espacios). Devuelve null si no hay método.
+ */
 export function cleanPayoutPayload(form) {
   if (!form || !form.method) return null;
   const out = {
@@ -96,6 +118,10 @@ export function cleanPayoutPayload(form) {
   return out;
 }
 
+/**
+ * Componente React `PayoutAccountFields`. Props: value, onChange, readOnly. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function PayoutAccountFields({ value, onChange, readOnly = false }) {
   const { t } = useLang();
   const v = value || EMPTY_PAYOUT_ACCOUNT;

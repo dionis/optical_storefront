@@ -8,6 +8,14 @@
 // primero; sin ella no hay botones de cámara). Se lee como Blob desde
 // GET /admin/pos/sales/:id/wearing-photo (nunca un enlace) y cada lectura
 // queda en Auditoría; el object URL se libera al cerrar la ficha.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/sales/:id/wearing-photo (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: DELETE /admin/pos/sales/:id/wearing-photo, POST /admin/pos/sales/:id/wearing-photo (toda escritura invalida
+//          la caché por prefijo)
+// Usa: PosCapture.jsx, icons.jsx, posApi.js, components/Feedback.jsx, i18n/LanguageContext.jsx
+// Estilos: wearing-photo.css
+// Lo usan: SaleDetailPanel.jsx, pos/StepPayment.jsx
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../i18n/LanguageContext.jsx";

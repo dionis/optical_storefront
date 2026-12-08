@@ -10,6 +10,7 @@ import { absoluteImageUrl } from "./image-url";
 import { maskPayoutAccount, type MaskedPayoutAccount } from "./payout-account";
 import { conversionRatePct, visitStatsBySeller, type VisitSourceSummary } from "./referral-visits";
 import { computePayoutBalance, listPayoutsBySellers } from "./referral-payouts";
+import { affiliateLinks, normalizeChannel, type AffiliateChannel } from "./affiliate-core";
 
 /**
  * Sellers (vendedores): referral codes, dashboard links and sales stats.
@@ -215,6 +216,8 @@ export function verifySellerToken(token: unknown): SellerTokenPayload | null {
 // ── Rows and links ───────────────────────────────────────────────────────────
 
 export type SellerKind = "counter" | "promoter";
+export type SellerStatus = "pending" | "approved" | "rejected";
+export const SELLER_STATUSES: readonly SellerStatus[] = ["pending", "approved", "rejected"];
 
 export interface SocialOtherEntry {
   label: string;
@@ -261,6 +264,17 @@ export interface SellerRow {
   notes: string | null;
   token_version: number;
   social: SellerSocial | null;
+  /** F18: `pending` (applied, waiting for the owner) | `approved` | `rejected`. Rows that predate F18 are `approved`. */
+  status: SellerStatus;
+  /** Whether a login password is set. The hash itself never leaves the server. */
+  has_password: boolean;
+  /** % off for a customer who arrives through this promoter's link (0–50). */
+  customer_discount_pct: number;
+  applied_at: string | Date | null;
+  approved_at: string | Date | null;
+  signup_note: string | null;
+  /** F19: how she chose to be paid (null = the default: monthly, day 1). */
+  payout_pref: Record<string, unknown> | null;
   created_at?: string | Date | null;
   updated_at?: string | Date | null;
   deleted_at?: string | Date | null;
@@ -273,6 +287,9 @@ export interface SellerLinks {
   promoter_dashboard_url: string;
   /** One referral link per network, tagged with `src=` so the sale is attributed to it. */
   social_links: Record<SellerSource, string>;
+  /** F18: the one short link `<origin>/r/CODE`, and the same per channel `<origin>/r/CODE/<channel>`. */
+  link: string;
+  links_by_channel: Record<AffiliateChannel, string>;
 }
 
 export interface Seller extends SellerRow, SellerLinks {}
@@ -309,12 +326,15 @@ export function sellerLinks(
   }
   const promoter_dashboard_url = `${origin}/promotor?t=${token}`;
   const dashboard_url = isPromoter ? promoter_dashboard_url : `${origin}/vendedor?t=${token}`;
+  const { link, links_by_channel } = affiliateLinks(origin, seller.code);
   return {
     referral_url,
     short_url,
     dashboard_url,
     promoter_dashboard_url,
     social_links,
+    link,
+    links_by_channel,
   };
 }
 
@@ -408,6 +428,13 @@ export function projectSeller(row: Record<string, unknown>): Seller {
     notes: (row["notes"] as string | null) ?? null,
     token_version: Math.max(1, Number(row["token_version"] ?? 1) || 1),
     social: normalizeSocial(row["social"]),
+    status: SELLER_STATUSES.includes(row["status"] as SellerStatus) ? (row["status"] as SellerStatus) : "approved",
+    has_password: typeof row["password_hash"] === "string" && row["password_hash"].length > 0,
+    customer_discount_pct: Math.max(0, Number(row["customer_discount_pct"] ?? 0) || 0),
+    applied_at: (row["applied_at"] as string | Date | null) ?? null,
+    approved_at: (row["approved_at"] as string | Date | null) ?? null,
+    signup_note: (row["signup_note"] as string | null) ?? null,
+    payout_pref: row["payout_pref"] && typeof row["payout_pref"] === "object" && !Array.isArray(row["payout_pref"]) ? (row["payout_pref"] as Record<string, unknown>) : null,
     created_at: (row["created_at"] as string | null) ?? null,
     updated_at: (row["updated_at"] as string | null) ?? null,
   };
@@ -908,6 +935,95 @@ export async function sellerStats(
   };
 }
 
+// ── Channel breakdown (F18) ──────────────────────────────────────────────────
+
+/** One channel of one promoter (or, summed, of all): clicks, buyers, money. Money in dollars, exact to the cent. */
+export interface ChannelStatRow {
+  channel: string;
+  visits: number;
+  unique_visitors: number;
+  orders: number;
+  /** What the customers paid. */
+  revenue: number;
+  /** Σ per sale of `saleCommission` — the same cents as the promoter's total. */
+  commission: number;
+  /** Orders over unique visitors, one decimal. */
+  conversion_pct: number;
+}
+
+const toCents = (dollars: unknown): number => Math.round((Number(dollars) || 0) * 100);
+
+function sortChannels(rows: ChannelStatRow[]): ChannelStatRow[] {
+  return rows.sort((a, b) => b.revenue - a.revenue || b.orders - a.orders || b.visits - a.visits || a.channel.localeCompare(b.channel));
+}
+
+/**
+ * Pure: one promoter's channels. `orders` are the sales already attributed to
+ * them (web, not terminal); `visits` their visit tally per stored source. Orders
+ * and visits are keyed by the canonical channel (`normalizeChannel`, so an old
+ * `seller_source` like "tt" counts as tiktok and an unknown one as "other").
+ * Money is summed in integer cents so Σ channels equals the promoter's totals
+ * (`groupSellerStats`) to the cent.
+ */
+export function channelBreakdown(orders: readonly StatOrder[], pct: number, visits: readonly VisitSourceSummary[] = []): ChannelStatRow[] {
+  const acc = new Map<string, { visits: number; unique: number; orders: number; revenue: number; commission: number }>();
+  const row = (channel: string) => {
+    let r = acc.get(channel);
+    if (!r) acc.set(channel, (r = { visits: 0, unique: 0, orders: 0, revenue: 0, commission: 0 }));
+    return r;
+  };
+  for (const o of orders) {
+    if (!countsForRevenue(o)) continue;
+    const r = row(normalizeChannel(o.seller_source));
+    r.orders++;
+    r.revenue += toCents(o.total);
+    r.commission += toCents(saleCommission(o, pct));
+  }
+  for (const v of visits) {
+    const r = row(normalizeChannel(v.source));
+    r.visits += Number(v.visits) || 0;
+    r.unique += Number(v.unique_visitors) || 0;
+  }
+  return sortChannels(
+    [...acc.entries()].map(([channel, r]) => ({
+      channel,
+      visits: r.visits,
+      unique_visitors: r.unique,
+      orders: r.orders,
+      revenue: r.revenue / 100,
+      commission: r.commission / 100,
+      conversion_pct: conversionRatePct(r.orders, r.unique),
+    }))
+  );
+}
+
+/** Pure: channel rows of several promoters added up (cents), for the owner's global view. */
+export function mergeChannelRows(lists: ReadonlyArray<readonly ChannelStatRow[]>): ChannelStatRow[] {
+  const acc = new Map<string, { visits: number; unique: number; orders: number; revenue: number; commission: number }>();
+  for (const list of lists) {
+    for (const c of list) {
+      const r = acc.get(c.channel) ?? { visits: 0, unique: 0, orders: 0, revenue: 0, commission: 0 };
+      r.visits += c.visits;
+      r.unique += c.unique_visitors;
+      r.orders += c.orders;
+      r.revenue += toCents(c.revenue);
+      r.commission += toCents(c.commission);
+      acc.set(c.channel, r);
+    }
+  }
+  return sortChannels(
+    [...acc.entries()].map(([channel, r]) => ({
+      channel,
+      visits: r.visits,
+      unique_visitors: r.unique,
+      orders: r.orders,
+      revenue: r.revenue / 100,
+      commission: r.commission / 100,
+      conversion_pct: conversionRatePct(r.orders, r.unique),
+    }))
+  );
+}
+
 export interface PromoterStatRow extends SellerStatRow {
   visits: number;
   unique_visitors: number;
@@ -916,6 +1032,8 @@ export interface PromoterStatRow extends SellerStatRow {
   commission_all_time: number;
   commission_paid: number;
   commission_pending: number;
+  /** F18: this promoter's channels (visits, buyers and money), Σ orders/revenue/commission = the row's totals. */
+  by_channel: ChannelStatRow[];
 }
 
 export interface PromoterStats {
@@ -936,6 +1054,8 @@ export interface PromoterStats {
   };
   unattributed: { orders: number; revenue: number };
   sources: Array<SourceStatRow & { visits: number; unique_visitors: number }>;
+  /** F18: the same channel rows summed over every promoter. */
+  channels: ChannelStatRow[];
   access: { profit: boolean };
   truncated: boolean;
 }
@@ -1000,6 +1120,17 @@ export async function promoterStats(
   const allTimeGrouped = groupSellerStats(allTimeOrders, promoters, null);
   const allTimeById = new Map(allTimeGrouped.sellers.map((r) => [r.id, r]));
 
+  const promoterCodes = new Map(promoters.map((p) => [p.code, true]));
+  const ordersByCode = new Map<string, StatOrder[]>();
+  for (const o of periodOrders) {
+    if (!countsForRevenue(o)) continue;
+    const code = attributeSale(o, new Map(), promoterCodes);
+    if (!code) continue;
+    const list = ordersByCode.get(code) ?? [];
+    list.push(o);
+    ordersByCode.set(code, list);
+  }
+
   const visitBySourceAll = new Map<string, { visits: number; unique_visitors: number }>();
   const rows: PromoterStatRow[] = grouped.sellers.map((s) => {
     const v = visitMap.get(s.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
@@ -1020,6 +1151,7 @@ export async function promoterStats(
       commission_all_time: bal.earned,
       commission_paid: bal.paid,
       commission_pending: bal.pending,
+      by_channel: channelBreakdown(ordersByCode.get(s.code) ?? [], s.commission_pct, v.visits_by_source),
     };
   });
 
@@ -1074,6 +1206,7 @@ export async function promoterStats(
     totals,
     unattributed: grouped.unattributed,
     sources: mergedSources,
+    channels: mergeChannelRows(rows.map((r) => r.by_channel)),
     access: { profit: profitLoader !== null },
     truncated: periodFacts.truncated || allTimeFacts.truncated,
   };

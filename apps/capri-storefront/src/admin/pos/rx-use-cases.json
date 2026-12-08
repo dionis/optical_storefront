@@ -1,0 +1,101 @@
+{
+  "_comment": "F17 — casos de workingRx(rx, use). Archivo IDÉNTICO en apps/backend/tests/fixtures/rx-use-cases.json y apps/capri-storefront/src/admin/pos/rx-use-cases.json (lo comprueba scripts/check-rx-use-cases.mjs). `expect` es una coincidencia parcial: solo se comparan las claves que aparecen.",
+  "cases": [
+    {
+      "name": "near, esfera negativa + adicion (-2.00 +2.50 -> +0.50)",
+      "use": "near",
+      "rx": { "od": { "sph": -2.0, "cyl": -0.5, "axis": 90, "add": 2.5 }, "os": { "sph": -2.0, "cyl": 0, "axis": null, "add": 2.5 } },
+      "expect": { "use": "near", "od": { "sph": 0.5, "cyl": -0.5, "axis": 90, "add": null }, "os": { "sph": 0.5, "add": null }, "error": null }
+    },
+    {
+      "name": "near, esfera positiva (+1.00 +2.00 -> +3.00)",
+      "use": "near",
+      "rx": { "od": { "sph": 1.0, "add": 2.0 }, "os": { "sph": 1.25, "add": 2.0 } },
+      "expect": { "od": { "sph": 3.0, "add": null }, "os": { "sph": 3.25, "add": null }, "error": null }
+    },
+    {
+      "name": "near, plano (0.00 + 2.00 -> +2.00)",
+      "use": "near",
+      "rx": { "od": { "sph": 0, "add": 2.0 }, "os": { "sph": 0, "add": 2.0 } },
+      "expect": { "od": { "sph": 2.0 }, "os": { "sph": 2.0 }, "error": null }
+    },
+    {
+      "name": "near, un ojo sin adicion: ese ojo conserva su esfera",
+      "use": "near",
+      "rx": { "od": { "sph": -1.0, "add": 2.25 }, "os": { "sph": -3.0, "add": null } },
+      "expect": { "od": { "sph": 1.25 }, "os": { "sph": -3.0, "add": null }, "error": null }
+    },
+    {
+      "name": "near, adiciones distintas por ojo (cada ojo con la suya)",
+      "use": "near",
+      "rx": { "od": { "sph": -0.5, "add": 1.75 }, "os": { "sph": -0.75, "add": 2.25 } },
+      "expect": { "od": { "sph": 1.25 }, "os": { "sph": 1.5 } }
+    },
+    {
+      "name": "near, cilindro, eje, prisma y base intactos",
+      "use": "near",
+      "rx": { "od": { "sph": -1.0, "cyl": -1.75, "axis": 175, "add": 2.0, "prism": 1.5, "base": "in" }, "os": { "sph": -1.5, "cyl": -0.25, "axis": 5, "add": 2.0 } },
+      "expect": { "od": { "sph": 1.0, "cyl": -1.75, "axis": 175, "prism": 1.5, "base": "in" }, "os": { "sph": 0.5, "cyl": -0.25, "axis": 5 } }
+    },
+    {
+      "name": "near, receta sin adicion: invalido (error near_needs_add)",
+      "use": "near",
+      "rx": { "od": { "sph": -1.0, "add": null }, "os": { "sph": -1.0, "add": 0 } },
+      "expect": { "error": "near_needs_add" }
+    },
+    {
+      "name": "near, DP: sin DP de cerca se conserva la de lejos y se anota",
+      "use": "near",
+      "rx": { "od": { "sph": 1, "add": 2 }, "os": { "sph": 1, "add": 2 }, "pd": 63, "pd_od": 31.5, "pd_os": 31.5 },
+      "expect": { "pd": 63, "pd_od": 31.5, "pd_os": 31.5, "pd_note": "far_pd_for_near" }
+    },
+    {
+      "name": "near, DP: con DP de cerca se usa esa y no hay nota",
+      "use": "near",
+      "rx": { "od": { "sph": 1, "add": 2 }, "os": { "sph": 1, "add": 2 }, "pd": 63, "pd_od": 31.5, "pd_os": 31.5, "pd_near_od": 29.5, "pd_near_os": 30 },
+      "expect": { "pd_od": 29.5, "pd_os": 30, "pd": 59.5, "pd_note": null }
+    },
+    {
+      "name": "near, sin ninguna DP: sin nota (no hay cifra que ajustar)",
+      "use": "near",
+      "rx": { "od": { "sph": 1, "add": 2 }, "os": { "sph": 1, "add": 2 } },
+      "expect": { "pd": null, "pd_od": null, "pd_os": null, "pd_note": null }
+    },
+    {
+      "name": "near, sin altura de montaje (es vision sencilla)",
+      "use": "near",
+      "rx": { "od": { "sph": 1, "add": 2 }, "os": { "sph": 1, "add": 2 }, "seg_height": 18 },
+      "expect": { "seg_height": null }
+    },
+    {
+      "name": "distance, sin adicion, esfera cilindro y eje de lejos",
+      "use": "distance",
+      "rx": { "od": { "sph": -2.0, "cyl": -0.5, "axis": 90, "add": 2.5 }, "os": { "sph": -2.25, "cyl": 0, "add": 2.5 }, "pd": 62, "pd_od": 31, "pd_os": 31, "seg_height": 18 },
+      "expect": { "use": "distance", "od": { "sph": -2.0, "cyl": -0.5, "axis": 90, "add": null }, "os": { "sph": -2.25, "add": null }, "pd": 62, "pd_note": null, "seg_height": null, "error": null }
+    },
+    {
+      "name": "full, la receta tal cual (adicion y altura incluidas)",
+      "use": "full",
+      "rx": { "od": { "sph": -2.0, "cyl": -0.5, "axis": 90, "add": 2.5 }, "os": { "sph": -2.0, "add": 2.5 }, "pd": 62, "pd_od": 31, "pd_os": 31, "seg_height": 18 },
+      "expect": { "use": "full", "od": { "sph": -2.0, "cyl": -0.5, "axis": 90, "add": 2.5 }, "os": { "sph": -2.0, "add": 2.5 }, "pd": 62, "seg_height": 18, "pd_note": null, "error": null }
+    },
+    {
+      "name": "valores escritos como texto del formulario (+2.50, -2.00)",
+      "use": "near",
+      "rx": { "od": { "sph": "-2.00", "cyl": "-0.50", "axis": "90", "add": "+2.50" }, "os": { "sph": "-2.00", "cyl": "", "axis": "", "add": "+2.50" }, "pd_od": "31.5", "pd_os": "31.5" },
+      "expect": { "od": { "sph": 0.5, "cyl": -0.5, "axis": 90 }, "os": { "sph": 0.5, "cyl": null, "axis": null }, "pd_od": 31.5 }
+    },
+    {
+      "name": "uso desconocido se trata como full",
+      "use": "bogus",
+      "rx": { "od": { "sph": 1, "add": 2 }, "os": { "sph": 1, "add": 2 } },
+      "expect": { "use": "full", "od": { "add": 2 } }
+    },
+    {
+      "name": "sin receta: no revienta",
+      "use": "full",
+      "rx": null,
+      "expect": { "od": { "sph": null, "add": null }, "os": { "sph": null }, "pd": null }
+    }
+  ]
+}

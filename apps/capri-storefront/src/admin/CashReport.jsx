@@ -5,6 +5,12 @@
 // acota por rol: aquí solo se elige periodo, tienda y persona dentro de lo
 // permitido; motivo y caja se filtran en el navegador. Cada movimiento abre
 // CashMovementPanel.jsx con todo el detalle (quién, cuándo, dónde, venta…).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pos/cash-report (rutas detectadas en el código; las de lectura pasan por useAdminQuery/adminCache)
+// Usa: CashMovementPanel.jsx, HelpTip.jsx, SaleDetailPanel.jsx, SortTh.jsx, StoreFilter.jsx, adminApi.js,
+//      adminOrders.js, charts.jsx, exportUtils.js y 4 más
+// Estilos: cash-report.css, cash.css
+// Lo usan: PosCash.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Icon from "./icons.jsx";
@@ -18,6 +24,7 @@ import "./cash-report.css";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
+import { ErrorState } from "./ui/index.js";
 import { useSalePanel } from "./SaleDetailPanel.jsx";
 import { useMovementPanel } from "./CashMovementPanel.jsx";
 import "./cash.css";
@@ -76,6 +83,7 @@ export default function CashReport({ ctx, me }) {
   const [data, setData] = useState(null);
   const [people, setPeople] = useState([]);
   const [error, setError] = useState(null);
+  const [tryN, setTryN] = useState(0); // F13b: «Reintentar» del error de carga
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
 
@@ -111,7 +119,7 @@ export default function CashReport({ ctx, me }) {
       .catch((e) => { if (alive) { setError(errKey(e)); setData(null); } })
       .finally(() => { if (alive) setBusy(false); });
     return () => { alive = false; };
-  }, [range.from, range.to, storeId, personId]);
+  }, [range.from, range.to, storeId, personId, tryN]);
 
   // La comisión del procesador es un costo: el servidor la redacta (manda
   // `fee_cents: null` y `access.fees: false`) para quien no puede ver costos,
@@ -264,7 +272,7 @@ export default function CashReport({ ctx, me }) {
         </span>
       </div>
 
-      {error && <div className="adm-src-note error">{t(error)}</div>}
+      {error && <ErrorState title={t(error)} onRetry={() => setTryN((n) => n + 1)} />}
       {!data && !error && <div className="adm-src-note loading">{t("adm.cash.rep.loading")}</div>}
 
       {data && (

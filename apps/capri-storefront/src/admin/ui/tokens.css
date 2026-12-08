@@ -1,0 +1,111 @@
+/* ============================================================================
+   ui/tokens.css — escala cerrada del sistema de diseño del panel (F2).
+   ----------------------------------------------------------------------------
+   Para qué sirve: SISTEMA-DE-DISENO §1. Los colores ya existen (--adm-* en
+   admin.css, con su pareja oscura en `.adm-shell[data-mode="dark"]`); lo que no
+   había era una ESCALA cerrada de tipografía, espaciado, radios, capas y
+   movimiento, ni un mapa único de «tonos de dinero». Esto es ese mapa.
+   Cuándo usarlo: en cualquier CSS del panel, en lugar de números sueltos
+   (font-size: 12.5px, z-index: 60, border-radius: 9px…).
+   Ejemplo:  .mi-tarjeta { padding: var(--adm-sp-4); border-radius: var(--adm-r-lg);
+                           font-size: var(--adm-fs-sm); z-index: var(--adm-z-popover); }
+
+   REGLA: ningún color hex nuevo fuera de este archivo, y aquí tampoco: los tonos
+   se derivan SIEMPRE de variables --adm-* existentes, por eso el modo oscuro
+   funciona sin escribir nada más.
+
+   Nombres: llevan el prefijo --adm- (el documento de diseño los llamaba --fs-*,
+   --sp-*…) para no chocar con --dur-1/2/3 de la tienda pública ni con --fs-ink,
+   --fs-navy… de otras hojas.
+   ============================================================================ */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: ui/ui.css
+*/
+
+/* Escalas que NO dependen del tema: van en :root. */
+:root {
+  /* Tipografía: 6 tamaños. 12 px es el mínimo absoluto (antes había etiquetas de 10-11 px). */
+  --adm-fs-xs: 12px;     /* etiquetas, chips, notas al pie */
+  --adm-fs-sm: 13px;     /* tablas, controles */
+  --adm-fs-md: 14px;     /* cuerpo */
+  --adm-fs-lg: 16px;     /* título de sección */
+  --adm-fs-xl: 20px;     /* título de pantalla (Fraunces) */
+  --adm-fs-kpi: 28px;    /* cifra principal de una tarjeta KPI */
+  --adm-lh-tight: 1.15;
+  --adm-lh-base: 1.45;
+  --adm-fw-medium: 600;
+  --adm-fw-bold: 700;
+
+  /* Espaciado 4/8. Gutter de página 16 (móvil) / 24 (escritorio); entre secciones 24; dentro de tarjeta 16. */
+  --adm-sp-1: 4px;
+  --adm-sp-2: 8px;
+  --adm-sp-3: 12px;
+  --adm-sp-4: 16px;
+  --adm-sp-5: 24px;
+  --adm-sp-6: 32px;
+  --adm-sp-7: 48px;
+  --adm-gutter: 16px;
+
+  /* Radios (ya existen --adm-radius 14 / --adm-radius-sm 10 / --adm-radius-pill; estos son sus alias de escala). */
+  --adm-r-sm: 6px;
+  --adm-r-md: 10px;
+  --adm-r-lg: 14px;
+  --adm-r-pill: 999px;
+
+  /* Capas: antes valores sueltos 1, 2, 3, 5, 6, 7, 30, 40, 50, 60, 80, 200, 400. */
+  --adm-z-sticky: 10;
+  --adm-z-nav: 40;
+  --adm-z-popover: 60;
+  --adm-z-drawer: 80;
+  --adm-z-modal: 100;
+  --adm-z-toast: 120;
+
+  /* Movimiento: 3 duraciones; la curva es --adm-ease. Todo detrás de prefers-reduced-motion. */
+  --adm-dur-1: 120ms;
+  --adm-dur-2: 200ms;
+  --adm-dur-3: 320ms;
+
+  --adm-dim-opacity: .5;      /* dato anterior atenuado mientras llega el nuevo */
+}
+@media (min-width: 768px) {
+  :root { --adm-gutter: 24px; }
+}
+
+/* Lo que se DERIVA del tema (claro/oscuro) se declara en el armazón y no en :root:
+   una variable de :root que apunta a otra se resuelve en :root y no vería la
+   pareja oscura que redefine `.adm-shell[data-mode="dark"]`. `.ux-scope` es el
+   mismo mapa para una página suelta (harness) o un portal fuera del armazón. */
+.adm-shell,
+.ux-scope {
+  /* Tonos de dinero: UN mapa para Money, Delta, Badge y KpiCard. */
+  --adm-pos: var(--adm-green-dark);          /* ingreso, ganancia, a favor */
+  --adm-pos-soft: var(--adm-green-soft);
+  --adm-pos-line: var(--adm-green-line);
+  --adm-neg: var(--adm-red-dark);            /* costo, atraso, en contra */
+  --adm-neg-soft: var(--adm-red-soft);
+  --adm-neg-line: var(--adm-red-line);
+  --adm-warn: var(--adm-amber-dark);         /* pendiente, por vigilar */
+  --adm-warn-soft: var(--adm-amber-soft);
+  --adm-warn-line: var(--adm-danger-line);
+  --adm-info: var(--adm-blue-dark);
+  --adm-info-soft: var(--adm-blue-soft);
+  --adm-info-line: var(--adm-blue-line);
+  /* Esqueletos de carga: dos tonos de la propia superficie. */
+  --adm-skel-a: var(--adm-line-2);
+  --adm-skel-b: var(--adm-line);
+  /* Anillo de foco visible (2 px de aire + 2 px de acento). */
+  --adm-ring: 0 0 0 2px var(--adm-surface), 0 0 0 4px var(--adm-accent);
+}
+
+/* F13b (C2): ventana baja de escritorio (≤ 760 px de alto, p. ej. 1280×720). Se aprieta el ESPACIADO entre secciones y dentro de tarjetas
+   (no el texto, ni los objetivos táctiles, ni se oculta nada): las pantallas largas ganan ~10 % de altura. */
+@media (min-width: 1025px) and (max-height: 760px) {
+  :root { --adm-sp-4: 12px; --adm-sp-5: 16px; --adm-sp-6: 24px; }
+}
+/* F15 (C): lo mismo para las filas de los estados (StatementTable): 2 px menos de aire arriba y abajo de cada fila (el texto no cambia y las filas no son
+   objetivos táctiles; sus botones de plegar conservan su propio alto). Estado mensual baja de 1,86 a ≤ 1,8 ventanas a 1280×720. */
+@media (min-width: 1025px) and (max-height: 760px) {
+  html .ux-st th, html .ux-st td { padding-top: 5px; padding-bottom: 5px; }
+  /* Las tarjetas de cifras (KpiRow): 2 px menos entre rótulo, cifra y apoyo y 2 px menos de relleno arriba y abajo; el texto y el área clicable (la tarjeta entera) siguen igual. */
+  html .ux-kpi { gap: 4px; padding-block: 10px; }
+}

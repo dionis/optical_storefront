@@ -10,6 +10,9 @@
    · En teléfono la lista se abre a PANTALLA COMPLETA por debajo de la cabecera:
      un desplegable de 320 px con seis resultados agrupados no es usable a 360
      px de ancho, y el clic fuera no tiene dónde caer. */
+/* ── Mapa del módulo (FD · 6-dic-2026) ──
+   Lo importan: OmniSearch.jsx
+*/
 
 .adm-omni { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; font-family: var(--adm-font); }
 
@@ -26,7 +29,7 @@
 .adm-omni-box:focus-within .adm-omni-ico { color: var(--adm-accent-ink); }
 .adm-omni-input {
   flex: 1 1 auto; min-width: 0; border: 0; background: transparent; outline: none;
-  color: var(--adm-ink); font: 600 12.5px var(--adm-font); padding: 4px 0;
+  color: var(--adm-ink); font: 600 var(--adm-fs-sm, 13px) var(--adm-font); padding: 4px 0;
 }
 .adm-omni-input::placeholder { color: var(--adm-faint); font-weight: 600; }
 /* El aspa nativa de `type="search"` en WebKit no respeta el tema: la nuestra sí. */
@@ -40,8 +43,8 @@
 .adm-omni-x:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 1px; }
 /* El atajo, apagado: es una pista, no un botón. */
 .adm-omni-kbd {
-  flex: 0 0 auto; padding: 1px 6px; border: 1px solid var(--adm-line); border-radius: 6px;
-  background: var(--adm-surface-2); color: var(--adm-faint); font: 700 10.5px var(--adm-font); white-space: nowrap;
+  flex: 0 0 auto; padding: 1px 6px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-sm, 6px);
+  background: var(--adm-surface-2); color: var(--adm-faint); font: 700 var(--adm-fs-xs, 12px) var(--adm-font); white-space: nowrap;
 }
 
 /* ── La lista ────────────────────────────────────────────────────────────── */
@@ -49,7 +52,7 @@
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 80;
   width: max(100%, min(420px, 92vw)); max-width: min(480px, 92vw);
   background: var(--adm-surface); color: var(--adm-ink);
-  border: 1px solid var(--adm-line); border-radius: 12px; box-shadow: var(--adm-shadow-lg);
+  border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg, 14px); box-shadow: var(--adm-shadow-lg);
   padding: 6px; animation: admOmniIn .16s var(--adm-ease) both;
 }
 @keyframes admOmniIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -59,7 +62,7 @@
 .adm-omni-list { list-style: none; margin: 0; padding: 0; max-height: min(56vh, 420px); overflow: auto; overscroll-behavior: contain; }
 .adm-omni-head {
   display: flex; align-items: center; gap: 6px; padding: 7px 9px 4px;
-  color: var(--adm-faint); font: 800 10.5px var(--adm-font); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--adm-faint); font: 800 var(--adm-fs-xs, 12px) var(--adm-font); letter-spacing: .06em; text-transform: uppercase;
 }
 .adm-omni-head .adm-ico { color: var(--adm-faint); }
 .adm-omni-head + .adm-omni-opt { margin-top: 0; }
@@ -68,22 +71,22 @@
 
 .adm-omni-opt {
   display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 5px 9px;
-  border-radius: 8px; cursor: pointer; color: var(--adm-ink);
+  border-radius: var(--adm-r-md, 10px); cursor: pointer; color: var(--adm-ink);
 }
 .adm-omni-opt.active { background: var(--adm-accent-soft); }
 .adm-omni-opt-ico { flex: 0 0 auto; color: var(--adm-muted); }
 .adm-omni-opt.active .adm-omni-opt-ico { color: var(--adm-accent-ink); }
 .adm-omni-txt { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
-.adm-omni-txt b { font: 700 13px var(--adm-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.adm-omni-txt small { font: 600 11.5px var(--adm-font); color: var(--adm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.adm-omni-amt { flex: 0 0 auto; font: 800 12.5px var(--adm-font); color: var(--adm-ink); font-variant-numeric: tabular-nums; }
+.adm-omni-txt b { font: 700 var(--adm-fs-sm, 13px) var(--adm-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-omni-txt small { font: 600 var(--adm-fs-xs, 12px) var(--adm-font); color: var(--adm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-omni-amt { flex: 0 0 auto; font: 800 var(--adm-fs-sm, 13px) var(--adm-font); color: var(--adm-ink); font-variant-numeric: tabular-nums; }
 .adm-omni-go { flex: 0 0 auto; color: var(--adm-faint); opacity: 0; transition: opacity .12s; }
 .adm-omni-opt.active .adm-omni-go { opacity: 1; color: var(--adm-accent-ink); }
 
 /* ── Estados (escribiendo · sin resultados · error · apunte) ─────────────── */
 .adm-omni-note { padding: 9px 10px; display: grid; gap: 3px; justify-items: start; }
-.adm-omni-note b { display: flex; align-items: center; gap: 6px; font: 700 12.5px var(--adm-font); color: var(--adm-ink); }
-.adm-omni-note p { margin: 0; font: 600 11.5px var(--adm-font); color: var(--adm-muted); line-height: 1.45; }
+.adm-omni-note b { display: flex; align-items: center; gap: 6px; font: 700 var(--adm-fs-sm, 13px) var(--adm-font); color: var(--adm-ink); }
+.adm-omni-note p { margin: 0; font: 600 var(--adm-fs-xs, 12px) var(--adm-font); color: var(--adm-muted); line-height: 1.45; }
 .adm-omni-note.busy { display: flex; align-items: center; gap: 8px; color: var(--adm-muted); }
 .adm-omni-note.busy .adm-ico { animation: admOmniSpin 1s linear infinite; }
 @keyframes admOmniSpin { to { transform: rotate(360deg); } }

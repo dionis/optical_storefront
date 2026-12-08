@@ -20,6 +20,8 @@
 // Columna: { key, essential?: true, hiddenByDefault?: true, always?: true }.
 // De serie se ve todo menos `hiddenByDefault` (o solo `defaults` si se pasa);
 // `always` se ve siempre y no sale en el selector (una columna de acciones).
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: DataTable.jsx, PendingBalances.jsx, PosSales.jsx, StoreCosts.jsx
 import { useCallback, useMemo, useState } from "react";
 
 const LS_PREFIX = "adm.cols.";

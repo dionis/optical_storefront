@@ -6,6 +6,10 @@
 // servidor tampoco: 422 import_has_errors). Mismo enfoque que la importación
 // de la matriz de precios (pricing/matrix/ImportDialog.jsx), en componente
 // propio. Nada se borra al importar.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Escribe: POST /admin/finance/rules/import (toda escritura invalida la caché por prefijo)
+// Usa: adminOrders.js, exportXlsx.js, finance/financeApi.js, finance/rulesXlsx.js, icons.jsx, i18n/LanguageContext.jsx
+// Lo usan: pricing/RulesView.jsx
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../../i18n/LanguageContext.jsx";
@@ -59,6 +63,10 @@ function Dialog({ title, sub, onClose, footer, children }) {
   );
 }
 
+/**
+ * Componente React `RulesIO`. Props: data, who, business, onApplied, onError. El contexto, los datos y las
+ * reglas están en la cabecera de este archivo.
+ */
 export default function RulesIO({ data, who, business, onApplied, onError }) {
   const { t, lang } = useLang();
   const fileRef = useRef(null);

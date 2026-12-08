@@ -1,5 +1,13 @@
 // Equipo de administradores del panel (API real /admin/team). Módulo sin hook
 // de idioma: los errores viajan como CLAVES adm.err.team.* y traduce quien pinta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/team, /admin/team/me (rutas detectadas en el código; las de lectura pasan por
+//      useAdminQuery/adminCache)
+// Escribe: DELETE /admin/team/:id, DELETE /admin/team/:id/sessions, DELETE /admin/team/me/sessions, POST /admin/team,
+//          POST /admin/team/:id/owner, POST /admin/team/:id/password, POST /admin/team/:id/profile, POST
+//          /admin/team/:id/role y 5 más (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js
+// Lo usan: AlertRules.jsx, AuditLog.jsx, PosApprovals.jsx, StaffProfile.jsx, Team.jsx, adminBoot.js, pages/AdminPage.jsx
 import { adminFetch, getSession, login } from "./adminApi.js";
 
 const reasonKey = (e, fallback) => {
@@ -7,12 +15,15 @@ const reasonKey = (e, fallback) => {
   return r ? `adm.err.team.${r}` : fallback;
 };
 
+/** Llama a `GET /admin/team`. */
 export async function fetchTeam() {
   return adminFetch("/admin/team");
 }
 
-export async function fetchMe() {
-  return adminFetch("/admin/team/me");
+// Quién soy: se guarda 5 min (adminApi.READ_TTL) para que recargar o volver al
+// panel no espere otro viaje; `fresh` lo relee (tras un 403 «inactive»).
+export async function fetchMe({ fresh = false } = {}) {
+  return adminFetch("/admin/team/me", fresh ? { cache: false } : undefined);
 }
 
 // Roles que se pueden asignar desde el panel, de más a menos permisos. "owner"
@@ -58,6 +69,10 @@ export async function setRole(id, role, seller) {
   }
 }
 
+/**
+ * Llama a `DELETE /admin/team/:id`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export async function deleteAdmin(id) {
   try {
     return await adminFetch(`/admin/team/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -82,6 +97,10 @@ export async function setActive(id, active) {
   }
 }
 
+/**
+ * Llama a `POST /admin/team/password`. Al ser una escritura, quien la llama debe invalidar la caché de lo que
+ * cambia.
+ */
 export async function changeOwnPassword({ currentPassword, newPassword }) {
   let result;
   try {
@@ -145,10 +164,18 @@ const profileErr = (e, fallback) => {
 /** Privilegios que el dueño concede persona a persona (aprobar descuentos no se delega). */
 export const PRIVILEGES = ["costs.manage", "costs.view", "payments.manage", "sale.void", "catalog.edit", "referrals.manage"];
 
+/**
+ * Llama a `POST /admin/team/:id/profile`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export async function fetchProfile(id) {
   return adminFetch(`/admin/team/${encodeURIComponent(id)}/profile`);
 }
 
+/**
+ * Llama a `POST /admin/team/:id/profile`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export async function saveProfile(id, patch) {
   try {
     return await adminFetch(`/admin/team/${encodeURIComponent(id)}/profile`, { method: "POST", body: patch });
@@ -157,10 +184,18 @@ export async function saveProfile(id, patch) {
   }
 }
 
+/**
+ * Llama a `POST /admin/team/me/profile`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export async function fetchMyProfile() {
   return adminFetch("/admin/team/me/profile");
 }
 
+/**
+ * Llama a `POST /admin/team/me/profile`. Al ser una escritura, quien la llama debe invalidar la caché de lo
+ * que cambia.
+ */
 export async function saveMyProfile(patch) {
   try {
     return await adminFetch("/admin/team/me/profile", { method: "POST", body: patch });

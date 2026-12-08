@@ -6,12 +6,16 @@
 // campo), y las dos cuelgan del mismo «% sobre el maestro» de la tienda. Esto
 // vive aquí para que partir la pantalla en pestañas no duplique la celda ni el
 // formulario del porcentaje: si cambia la forma de guardar, cambia en un sitio.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, adminOrders.js, pricing/api.js, i18n/LanguageContext.jsx
+// Lo usan: pricing/RulesView.jsx
 import { useEffect, useState } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import { money } from "../adminOrders.js";
 import HelpTip from "../HelpTip.jsx";
 import { savePricingLens } from "./api.js";
 
+/** Centavos a texto de dólares con dos decimales («12.50»); vacío si falta. */
 export const dollars = (cents) => (cents == null ? "" : (Math.round(Number(cents)) / 100).toFixed(2));
 
 /** Etiqueta de una fila del servidor en el idioma elegido (nunca el código). */

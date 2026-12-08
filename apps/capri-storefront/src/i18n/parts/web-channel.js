@@ -1,5 +1,13 @@
 // La tienda online dentro del panel (docs/TIENDA-ONLINE-UNIFICADA.md): de dónde
 // viene cada pedido y el estado de la conexión de la web con este backend.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Contenido: 44 claves de texto (es y en llevan las mismas; lo comprueba scripts/check-i18n.mjs). Prefijos principales:
+//            adm.sec.* (17), adm.web.* (14), adm.pos.* (6), adm.err.* (3), adm.ord.* (2).
+// Registro: se suma al diccionario del panel desde i18n/parts/index.js → i18n/adminDict.js (solo panel; la tienda tiene
+//           su propio diccionario en i18n/translations.js).
+// Lo usan: WebStoreCard.jsx, pos/StepPayment.jsx, OrdersTab.jsx, PosSaleSummary.jsx, Security.jsx, Stores.jsx
+// Ojo: no borrar claves a mano: varias se componen en código (`t(prefijo + estado)`); la lista de las posiblemente
+//      dinámicas está en docs-final/PENDIENTES.md.
 export default {
   es: {
     "adm.ord.colOrigin": "Origen",

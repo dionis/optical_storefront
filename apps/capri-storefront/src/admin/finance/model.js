@@ -4,16 +4,26 @@
 // apps/backend/src/lib/store-costs.ts (la fuente): si cambias una, cambia la
 // otra. El servidor recalcula todo lo que se guarda; esto es solo la vista
 // previa mientras se escribe.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lo usan: AccountingGuide.jsx, FinanceReport.jsx, FinancialStatement.jsx, FiscalReport.jsx, finance/Accordion.jsx,
+//          finance/explain.js, finance/guideExample.js, finance/rulesXlsx.js y 1 más
 
+/** Frecuencias de una partida de costo (diaria … única). Copia de lib/store-costs.ts del servidor. */
 export const FREQUENCIES = ["daily", "weekly", "biweekly", "monthly", "quarterly", "annual", "one_time"];
 
 /** Equivalente mensual de cada frecuencia (numerador / denominador). */
 export const MONTHLY_FACTOR = { daily: [365, 12], weekly: [52, 12], biweekly: [26, 12], monthly: [1, 1], quarterly: [1, 3], annual: [1, 12] };
 
+/**
+ * Categorías fiscales (estilo Schedule C) a las que se puede asignar un costo. Copia de lib/store-costs.ts del
+ * servidor: si cambia una, cambia la otra.
+ */
 export const TAX_CATEGORIES = ["cost_of_goods", "rent", "utilities", "payroll", "payroll_taxes", "insurance", "advertising", "software", "professional_fees", "bank_fees", "repairs", "supplies", "taxes_licenses", "depreciation", "other"];
 
+/** Categoría fiscal por defecto de cada categoría de costo del dueño. */
 export const CATEGORY_TAX = { rent: "rent", maintenance: "repairs", utilities: "utilities", salaries: "payroll", insurance: "insurance", licenses: "taxes_licenses", subscriptions: "software", equipment: "depreciation", supplies: "supplies", shipping: "other", repairs: "repairs", remakes: "cost_of_goods", accounting: "professional_fees", other: "other" };
 
+/** Categoría de costo del dueño que corresponde a cada categoría fiscal. */
 export const TAX_DEFAULT_CATEGORY = { cost_of_goods: "remakes", rent: "rent", utilities: "utilities", payroll: "salaries", payroll_taxes: "salaries", insurance: "insurance", advertising: "other", software: "subscriptions", professional_fees: "accounting", bank_fees: "other", repairs: "repairs", supplies: "supplies", taxes_licenses: "licenses", depreciation: "equipment", other: "other" };
 
 /** Línea de Schedule C (Form 1040) y de Form 1120-S. Copia de TAX_LINES (lib/financial-statement.ts), para el libro de Excel. */
@@ -22,6 +32,7 @@ export const SCHEDULE_C = { cost_of_goods: "4", rent: "20b", utilities: "25", pa
 /** Línea de Form 1120-S de cada categoría. Copia de TAX_LINES (lib/financial-statement.ts). */
 export const F1120S = { cost_of_goods: "2", rent: "11", utilities: "19", payroll: "8", payroll_taxes: "12", insurance: "19", advertising: "16", software: "19", professional_fees: "19", bank_fees: "19", repairs: "9", supplies: "19", taxes_licenses: "12", depreciation: "14", other: "19" };
 
+/** Categoría fiscal de una partida: la que tenga fijada o, si no, la que sale de su categoría. */
 export const taxOf = (item) => (TAX_CATEGORIES.includes(item?.tax_category) ? item.tax_category : CATEGORY_TAX[item?.category] || "other");
 
 /** El equivalente mensual de un costo, en DÓLARES (un costo por venta: × las ventas del mes). */
@@ -36,6 +47,7 @@ export function monthlyOf(item, salesPerMonth = null) {
   return Math.round((cents * a) / b) / 100;
 }
 
+/** Categorías que se agrupan como «impuestos y licencias». */
 export const TAX_GROUP = new Set(["taxes_licenses", "payroll_taxes"]);
 
 /** En qué acordeón va un costo: por venta > impuestos > compartido > fijo / variable. */
@@ -46,6 +58,7 @@ export function groupOf(item) {
   return item.kind === "fixed" ? "fixed" : "variable";
 }
 
+/** Grupos de partidas del panel de costos: fijos, variables, compartidos, por venta e impuestos. */
 export const GROUPS = ["fixed", "variable", "shared", "perSale", "taxes"];
 
 /** Un costo nuevo de un acordeón, con lo que ese acordeón supone. */

@@ -1,6 +1,14 @@
 // Llamadas de «Precios y costos» (/admin/pricing/*). Módulo SIN hook de
 // idioma: lo que llegue a la pantalla viaja como CLAVE de diccionario
 // (adm.err.pricing.<reason>) y traduce quien pinta.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Lee: GET /admin/pricing/lens-materials, /admin/pricing/overview, /admin/products/:id (rutas detectadas en el código;
+//      las de lectura pasan por useAdminQuery/adminCache)
+// Escribe: DELETE /admin/catalog/brands, POST /admin/catalog/uploads (toda escritura invalida la caché por prefijo)
+// Usa: adminApi.js, data/capriPrices.js, data/lensCatalog.js
+// Lo usan: pricing/FramesSection.jsx, pricing/PriceMatrix.jsx, pricing/RulesView.jsx, pricing/lensShared.jsx,
+//          pricing/matrix/BrandDialog.jsx, pricing/matrix/FrameDialog.jsx, pricing/matrix/ImageInput.jsx,
+//          pricing/matrix/LensCellDialog.jsx y 2 más
 import { adminFetch, adminGet, adminUpload, invalidateCache } from "../adminApi.js";
 // RESPALDO, no fuente: la lista de Capri que vivía en el navegador. Solo se usa
 // si el servidor no contesta los costos (ver `loadFrameCosts`), para que la

@@ -3,6 +3,10 @@
 // laboratorio de la tienda (ESF · CIL · EJE · ADD · PRISMA · BASE · DNP · ALT), con
 // el tipo de receta delante y las reglas optométricas de rxRules.js. Lo que se
 // escribe se ajusta al paso y al formato de la hoja al salir de la casilla.
+// ── Mapa del módulo (FD · 6-dic-2026) ──
+// Usa: HelpTip.jsx, rxRules.js, data/fieldRules.js, i18n/LanguageContext.jsx
+// Estilos: pos-rx.css
+// Lo usan: SaleDetailPanel.jsx, pos/StepCustomer.jsx, pos/StepRx.jsx
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { LIMITS, typedDecimal, typedSigned } from "../data/fieldRules.js";
