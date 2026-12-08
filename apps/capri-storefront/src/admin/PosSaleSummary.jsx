@@ -11,6 +11,7 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { FRAME_ONLY } from "../data/lensPricing.js";
 import Icon from "./icons.jsx";
 import PosFramePhoto from "./PosFramePhoto.jsx";
+import { RxUseLine, WorkingRxTable } from "./pos/RxUseNote.jsx";
 import { promoOf } from "./pricing/promo.js";
 import "./pricing/promo.css";
 
@@ -141,7 +142,7 @@ function Part({ title, icon, onEdit, wide, children }) {
  * approval, delivery, notifyEmail, notifySms, receiptDetail, store, terminal, sellerCode, money, onEdit. El
  * contexto, los datos y las reglas están en la cabecera de este archivo.
  */
-export default function PosSaleSummary({ customer, customerId, quote, lines, catalog, rx, noRx, rxPending = false, approval, delivery, notifyEmail, notifySms = false, receiptDetail, store, terminal, sellerCode, money, onEdit }) {
+export default function PosSaleSummary({ customer, customerId, quote, lines, catalog, rx, noRx, rxPending = false, rxUse = "full", approval, delivery, notifyEmail, notifySms = false, receiptDetail, store, terminal, sellerCode, money, onEdit }) {
   const { t, lang } = useLang();
   const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ");
   const age = ageOf(customer.birth_date);
@@ -205,6 +206,9 @@ export default function PosSaleSummary({ customer, customerId, quote, lines, cat
                 </tbody>
               </table>
               <p className="muted">{[rx.pd && `${t("adm.pos.rx.pd")}: ${rx.pd}`, rx.seg_height && `${t("adm.pos.rx.seg")}: ${rx.seg_height}`, rx.rx_date && `${t("adm.pos.rx.date")}: ${rx.rx_date}`].filter(Boolean).join(" · ")}</p>
+              {/* F17: para qué se hacen los lentes y la graduación que realmente se fabrica */}
+              <RxUseLine use={rxUse} multi={rx.type === "multifocal"} />
+              <WorkingRxTable rx={rx} use={rxUse} />
             </>
           )}
         </Part>

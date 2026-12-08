@@ -50,6 +50,7 @@ import RxForm from "./PosRx.jsx";
 import { EMPTY_RX, fromRx, hasRxErrors, inferType, num, toRx, validateRx } from "./rxRules.js";
 import PaymentCorrection from "./PaymentCorrection.jsx";
 import SaleDocuments from "./SaleDocuments.jsx";
+import { RxUseChip, RxUseLine, WorkingRxTable } from "./pos/RxUseNote.jsx";
 import PosFramePhoto from "./PosFramePhoto.jsx";
 import { WearingPhotoPanel } from "./WearingPhoto.jsx";
 import { StageChip, STAGE_ICON, STAGE_INDEX, nextForward, stageLabel } from "./StageBar.jsx";
@@ -906,6 +907,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                         <div className="sd-chips">
                           {lens.length ? lens.map((x) => <span key={x} className="adm-chip neutral">{x}</span>) : <span className="adm-chip neutral">{t("adm.sd.frameOnly")}</span>}
                           <span className={`adm-chip ${l.prescription_id ? "ok" : "neutral"}`}>{l.prescription_id ? t("adm.sd.rxYes") : t("adm.sd.rxNo")}</span>
+                          {l.prescription_id && <RxUseChip use={s.rx_use || "full"} />}
                         </div>
                         {l.frame?.off_catalog && perms.can_edit && s.status !== "voided" && (
                           <StoreFramePhotoControl saleId={s.id} has={Boolean(l.image_url)}
@@ -924,6 +926,9 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                               <>
                                 <div className="sd-rx-head">{rx.rx_number && <span>{t("adm.sd.rxNumber")} <b>{rx.rx_number}</b></span>}{rx.seg_height != null && <span className="sd-muted">{t("adm.sd.rx.seg")}: {fmtRx(rx.seg_height, 2, false)}</span>}</div>
                                 <RxGrid rx={rx} />
+                                {/* F17: para qué se hacen los lentes y la graduación que se fabrica (la receta de arriba es la completa) */}
+                                <RxUseLine use={s.rx_use || "full"} multi={Boolean(rxDoc?.sale?.rx_multifocal)} />
+                                <WorkingRxTable rx={rx} use={s.rx_use || "full"} work={(rxDoc?.tickets || []).find((tk) => tk.working_rx)?.working_rx || null} />
                                 <VisualAcuityView clinical={rx.clinical} />
                                 {perms.can_edit && mode !== "edit" && (
                                   <button type="button" className="btn-sm sd-rx-edit adm-noprint" disabled={busy} onClick={() => { setEditRx(true); setMode("edit"); panelRef.current?.querySelector(".sd-body")?.scrollTo({ top: 0, behavior: "smooth" }); }}>

@@ -29,11 +29,11 @@ import { EMPTY_PAYMENT, STEPS, centsText, toCents } from "./posSaleRules.js";
  * setPayments, rowProblem, payState, soldOn, setSoldOn, busy, wear, setWear. El contexto, los datos y las
  * reglas están en la cabecera de este archivo.
  */
-export default function StepPayment({ customer, customerId, q, lines, catalog, rxNew, noRx, pendingRx, approval, delivery, setDelivery, notifyEmail, setNotifyEmail, hasEmail, notifySms, setNotifySms, receiptDetail, setReceiptDetail, store, terminal, ctx, m, setStep, total, payRows, methods, payments, setPayments, rowProblem, payState, soldOn, setSoldOn, busy, wear, setWear }) {
+export default function StepPayment({ customer, customerId, q, lines, catalog, rxNew, noRx, pendingRx, rxUse = "full", approval, delivery, setDelivery, notifyEmail, setNotifyEmail, hasEmail, notifySms, setNotifySms, receiptDetail, setReceiptDetail, store, terminal, ctx, m, setStep, total, payRows, methods, payments, setPayments, rowProblem, payState, soldOn, setSoldOn, busy, wear, setWear }) {
   const { t, lang } = useLang();
   return (
     <>
-      <PosSaleSummary customer={customer} customerId={customerId} quote={q.quote} lines={lines} catalog={catalog} rx={rxNew} noRx={noRx} rxPending={pendingRx} approval={approval} delivery={delivery} notifyEmail={notifyEmail && hasEmail} notifySms={notifySms} receiptDetail={receiptDetail} store={store} terminal={terminal} sellerCode={ctx.seller_code} money={m} onEdit={(s) => setStep(STEPS.indexOf(s))} />
+      <PosSaleSummary customer={customer} customerId={customerId} quote={q.quote} lines={lines} catalog={catalog} rx={rxNew} noRx={noRx} rxPending={pendingRx} rxUse={rxUse} approval={approval} delivery={delivery} notifyEmail={notifyEmail && hasEmail} notifySms={notifySms} receiptDetail={receiptDetail} store={store} terminal={terminal} sellerCode={ctx.seller_code} money={m} onEdit={(s) => setStep(STEPS.indexOf(s))} />
       <dl className="pos-totals">
         <dt className="big">{t("adm.pos.price.total")}</dt><dd className="big">{m(total)}</dd>
       </dl>

@@ -1,0 +1,47 @@
+/* F18 · Afiliados simples (panel del dueño). Todo con tokens --adm-*; ningún valor suelto de fuente. */
+.f18-hint { font-size: var(--adm-fs-sm, 13px); margin: 0; }
+.f18-public { margin-bottom: var(--adm-sp-3, 12px); display: grid; gap: var(--adm-sp-2, 8px); }
+.f18-public-head { display: flex; align-items: center; gap: var(--adm-sp-3, 12px); flex-wrap: wrap; }
+.f18-public-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--adm-ink); }
+.f18-public-url { flex: 1 1 220px; min-width: 0; padding: 8px 12px; border-radius: var(--adm-r-md, 10px); background: var(--adm-surface-2); border: 1px solid var(--adm-line); font-size: var(--adm-fs-md, 14px); word-break: break-all; }
+.f18-settings > summary { cursor: pointer; font-weight: 600; font-size: var(--adm-fs-sm, 13px); color: var(--adm-muted); min-height: 32px; display: flex; align-items: center; }
+.f18-set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--adm-sp-3, 12px) var(--adm-sp-4, 16px); align-items: end; margin-top: 8px; }
+.f18-set-row { display: flex; align-items: center; gap: 10px; font-size: var(--adm-fs-md, 14px); min-height: 40px; cursor: pointer; }
+.f18-num { margin: 0; }
+.f18-unit { display: flex; align-items: center; gap: 6px; }
+.f18-unit input { min-width: 0; width: 100%; }
+.f18-unit i { font-style: normal; color: var(--adm-muted); }
+.f18-save { justify-self: start; min-height: 40px; }
+.f18-warnline { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--adm-r-md, 10px); background: var(--adm-warn-soft, #fdf8ec); border: 1px solid var(--adm-warn-line, #e6d7ab); color: var(--adm-amber-dark); font-size: var(--adm-fs-sm, 13px); }
+
+.f18-created { margin-bottom: var(--adm-sp-3, 12px); display: grid; gap: 10px; border-color: var(--adm-green); }
+.f18-created-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.f18-created-head b { display: inline-flex; align-items: center; gap: 8px; color: var(--adm-green-dark); }
+.f18-bigrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.f18-biglink { flex: 1 1 260px; min-width: 0; padding: 12px 14px; border-radius: var(--adm-r-md, 10px); background: var(--adm-surface-2); border: 1px solid var(--adm-line); font-size: var(--adm-fs-lg, 16px); font-weight: 700; word-break: break-all; }
+.f18-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.f18-qr { display: grid; gap: 8px; justify-items: center; }
+.f18-chs { display: flex; flex-wrap: wrap; gap: 6px; }
+.f18-ch { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-pill, 999px); background: var(--adm-surface); color: var(--adm-ink); font: inherit; font-size: var(--adm-fs-sm, 13px); font-weight: 600; cursor: pointer; }
+.f18-ch:hover { background: var(--adm-surface-2); }
+.f18-ch .adm-chip { margin-left: 2px; }
+.f18-approve { display: grid; gap: 12px; }
+.f18-note { display: inline-block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.f18-rowact { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.f18-bar { margin-bottom: var(--adm-sp-3, 12px); }
+.f18-bar h4 { margin: 0 0 8px; font-size: var(--adm-fs-md, 14px); }
+.f18-disc-help { font-size: var(--adm-fs-sm, 13px); color: var(--adm-muted); margin: 4px 0 0; }
+.f18-more { grid-column: 1 / -1; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); padding: 0 12px 12px; }
+.f18-more > summary { cursor: pointer; font-weight: 700; padding: 12px 0; min-height: 24px; }
+.f18-core { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--adm-sp-3, 12px); margin-bottom: var(--adm-sp-3, 12px); }
+.f18-tabs { margin-top: var(--adm-sp-3, 12px); }
+.f18-pending-pill { margin-left: 6px; }
+@media (max-width: 768px) {
+  .f18-public-url, .f18-biglink { flex-basis: 100%; }
+  .f18-public-head .btn-sm, .f18-bigrow .btn-sm { min-height: 44px; }
+}
+
+.f18-detail-ch { margin-bottom: 14px; display: grid; gap: 10px; }
+.f18-detail-ch h4 { margin: 0; font-size: 13px; }
+
+.f18-set-row .ux-tog { min-height: 40px; min-width: 46px; align-items: center; justify-content: center; }

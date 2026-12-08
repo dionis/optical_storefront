@@ -17,6 +17,7 @@ import { FRAME_ONLY, PHOTO_COLORS, arGroupFor } from "../../data/lensPricing.js"
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
 import { finishFor, isMulti, maxPower } from "./posSaleRules.js";
+import "../f17-rx-use.css";
 
 /**
  * Combinaciones de un toque para la montura que trae el cliente (línea
@@ -26,9 +27,10 @@ import { finishFor, isMulti, maxPower } from "./posSaleRules.js";
  * acabado por defecto. Rellenan `selection`; el selector de abajo sigue
  * editable. No calculan importes: el total lo da el servidor.
  */
-export function lensPresets(catalog, rxForm) {
+export function lensPresets(catalog, rxForm, multiOffer = isMulti(rxForm)) {
   const { DESIGNS, MATERIALS, PHOTO, AR, FINISHES } = catalog;
-  const multi = isMulti(rxForm);
+  // F17: `multiOffer` = se ofrecen bifocal/progresivo (receta multifocal Y uso «completa»); por defecto, como siempre.
+  const multi = multiOffer;
   const power = maxPower(rxForm);
   const recommended = MATERIALS.find((m) => power <= m.maxAbs) || MATERIALS[MATERIALS.length - 1];
   const firstOf = (cat) => DESIGNS.find((d) => d.cat === cat) || null;
@@ -53,9 +55,9 @@ export function lensPresets(catalog, rxForm) {
  * Componente React `LensPresets`. Props: line, onChange, catalog, rxForm. El contexto, los datos y las reglas
  * están en la cabecera de este archivo.
  */
-export function LensPresets({ line, onChange, catalog, rxForm }) {
+export function LensPresets({ line, onChange, catalog, rxForm, multi = isMulti(rxForm) }) {
   const { t } = useLang();
-  const presets = lensPresets(catalog, rxForm);
+  const presets = lensPresets(catalog, rxForm, multi);
   if (!presets.length) return null;
   const sel = line.selection;
   const active = (p) => ["design_code", "material_code", "photo_code", "ar_code"].every((k) => (sel[k] || null) === (p.selection[k] || null)) && (sel.finish || finishFor(catalog, sel.design_code)) === p.selection.finish;
@@ -75,7 +77,7 @@ export function LensPresets({ line, onChange, catalog, rxForm }) {
 }
 
 /** Diseño, material y tratamientos de una línea, con las mismas reglas que el asistente web. */
-export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = false }) {
+export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = false, multi = isMulti(rxForm) }) {
   const { t, lang } = useLang();
   const { DESIGNS, MATERIALS, BASE_MATERIALS, PHOTO, AR, FINISHES } = catalog;
   const L = (o) => (o ? o[lang] ?? o.es : "");
@@ -91,7 +93,7 @@ export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = 
   const set = (patch) => onChange({ ...line, selection: { ...sel, ...patch } });
   // Filtro por tipo de receta: monofocal → solo visión sencilla; multifocal → bifocal o progresivo.
   // Con la graduación pendiente todavía no se sabe si es monofocal o multifocal: se ofrecen todos.
-  const designs = noRx ? [] : rxPending ? DESIGNS : DESIGNS.filter((d) => (isMulti(rxForm) ? d.cat !== "sv" : d.cat === "sv"));
+  const designs = noRx ? [] : rxPending ? DESIGNS : DESIGNS.filter((d) => (multi ? d.cat !== "sv" : d.cat === "sv"));
   // Stock o tallado digital: solo donde el diseño admite los dos (visión
   // sencilla y bifocal). Un acabado sin precio en la lista se ve pero no se
   // elige: el servidor lo rechazaría con `finish_unavailable`.
@@ -103,6 +105,7 @@ export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = 
       <label>
         <span>{t("adm.pos.lens.design")}<HelpTip topic="pos.step.lenses" /></span>
         <select value={sel.design_code} onChange={(e) => set({ design_code: e.target.value, material_code: e.target.value === "frame-only" ? null : sel.material_code || recommended?.id, photo_code: null, ar_code: null, finish: finishFor(catalog, e.target.value) })}>
+          {sel.design_code === "" && <option value="" disabled>{t("adm.f17.pickLens")}</option>}
           {line.kind !== "own_frame" && <option value="frame-only">{t("adm.pos.lens.frameOnly")}</option>}
           {designs.map((d) => <option key={d.id} value={d.id}>{L(d.label)}</option>)}
         </select>
@@ -171,4 +174,15 @@ export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = 
       {sel.design_code !== "frame-only" && recommended && <small className="muted">{t("adm.pos.lens.recommended", { m: L(recommended.label) })}</small>}
     </div>
   );
+}
+
+/**
+ * F17: lo que se está cotizando, arriba del paso Lentes. Con receta multifocal y «solo para lejos / cerca»:
+ * «Visión sencilla · solo para lejos (receta multifocal)»; con «completa»: «Receta completa (multifocal) · bifocal o
+ * progresivo». Con receta monofocal no se añade nada.
+ */
+export function RxUseLabel({ multi, use }) {
+  const { t } = useLang();
+  if (!multi) return null;
+  return <p className={`pos-rxuse-label ${use === "full" ? "plain" : ""}`} data-testid="rx-use-label" data-use={use}><Icon name="eye" size={14} /> {t(`adm.f17.lensLabel.${use}`)}</p>;
 }

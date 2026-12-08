@@ -25,5 +25,6 @@ import arChooser from "./ar-chooser.js";
 import notFound from "./not-found.js";
 import policies from "./policies.js";
 import offline from "./offline.js";
+import f18AffiliatesStore from "./f18-affiliates-store.js";
 
-export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, arChooser, notFound, policies, offline];
+export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, arChooser, notFound, policies, offline, f18AffiliatesStore];

@@ -72,6 +72,61 @@ export const createReferralPayout = (id, body) => adminFetch(`/admin/referrals/$
 export const voidReferralPayout = (id, payoutId, reason = "") =>
   adminFetch(`/admin/referrals/${encodeURIComponent(id)}/payouts/${encodeURIComponent(payoutId)}/void`, { method: "POST", body: { reason } });
 
+/**
+ * F18 · Ajustes del programa de afiliados. `GET /admin/referrals/settings` (se lee con o sin envoltorio `settings`) y
+ * `PATCH /admin/referrals/settings` con las claves planas: affiliate_signup_enabled, affiliate_auto_approve,
+ * affiliate_default_commission_pct, affiliate_default_discount_pct.
+ */
+export const fetchAffiliateSettings = () => adminFetch("/admin/referrals/settings");
+export const saveAffiliateSettings = (body) => adminFetch("/admin/referrals/settings", { method: "PATCH", body });
+/** `POST /admin/referrals/:id/approve { commission_pct?, customer_discount_pct? }` → aprobado y activo. */
+export const approveReferral = (id, body = {}) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}/approve`, { method: "POST", body });
+/** `POST /admin/referrals/:id/reject` → rechazado e inactivo. */
+export const rejectReferral = (id) => adminFetch(`/admin/referrals/${encodeURIComponent(id)}/reject`, { method: "POST", body: {} });
+
+/** Canales canónicos del enlace único `/r/CODIGO/<canal>` (el mismo orden que el servidor). */
+export const CHANNELS = ["facebook", "instagram", "tiktok", "youtube", "whatsapp", "x", "telegram", "email", "other"];
+
+/** Lectura tolerante de los ajustes: con o sin envoltorio `settings`. */
+export function readAffiliateSettings(res) {
+  const s = res && typeof res === "object" ? (res.settings && typeof res.settings === "object" ? res.settings : res) : null;
+  if (!s) return null;
+  return {
+    signup_enabled: s.affiliate_signup_enabled !== false,
+    auto_approve: s.affiliate_auto_approve === true,
+    default_commission_pct: Number(s.affiliate_default_commission_pct ?? 10),
+    default_discount_pct: Number(s.affiliate_default_discount_pct ?? 0),
+    discount_enabled: s.affiliate_discount_enabled === false ? false : s.affiliate_discount_enabled === true ? true : undefined,
+  };
+}
+
+/**
+ * El enlace de un promotor y el de cada canal. Usa lo que manda el servidor (`link`, `links_by_channel`) y, si falta (servidor sin
+ * redesplegar), lo arma con la misma regla: `<origen>/r/CODIGO` y `<origen>/r/CODIGO/<canal>`.
+ */
+export function promoterLinks(p, origins = []) {
+  if (!p) return { link: "", byChannel: {} };
+  const origin = String(p.storefront_origin || origins[0] || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
+  const link = p.link || `${origin}/r/${p.code}`;
+  const given = p.links_by_channel && typeof p.links_by_channel === "object" ? p.links_by_channel : {};
+  const byChannel = Object.fromEntries(CHANNELS.map((c) => [c, given[c] || `${link.replace(/\/$/, "")}/${c}`]));
+  return { link, byChannel };
+}
+
+/** Origen público de la tienda para el enlace de afiliados (`<origen>/afiliados`). */
+export function affiliatesUrl(origins = []) {
+  const origin = String(origins[0] || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
+  return `${origin}/afiliados`;
+}
+
+/** Mensaje para enviar el enlace al promotor: `wa.me` (a su celular) y `mailto:` (a su correo). */
+export function promoterShareLinks(p, link, text) {
+  const digits = String(p?.phone || "").replace(/\D/g, "");
+  const wa = digits ? `https://wa.me/${digits.length === 10 ? `1${digits}` : digits}?text=${encodeURIComponent(`${text} ${link}`)}` : null;
+  const mail = p?.email ? `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(text)}&body=${encodeURIComponent(`${text}\n${link}`)}` : null;
+  return { wa, mail };
+}
+
 export { onThisOrigin };
 
 /**

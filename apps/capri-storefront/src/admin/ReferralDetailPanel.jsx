@@ -17,6 +17,7 @@ import { money as fmtMoney, shortDate, STAGE_BY_KEY, stageErrorText, TERMINAL_BY
 import { createReferralPayout, fetchReferralActivity, voidReferralPayout } from "./adminReferrals.js";
 import { PAYOUT_METHOD_OPTIONS } from "./PayoutAccountFields.jsx";
 import { SOURCE_ICON } from "./sellerShared.jsx";
+import { ChannelLinks, chLabel } from "./ReferralsParts.jsx";
 import { Drawer, Money, detailContext, exactly } from "./ui/index.js";
 import { useDetail } from "./detail/DetailHost.jsx";
 import { StatKpi, formulaCard, listCard, plainCard } from "./detail/StatKpi.jsx";
@@ -25,7 +26,7 @@ import { StatKpi, formulaCard, listCard, plainCard } from "./detail/StatKpi.jsx"
  * Componente React `ReferralDetailPanel`. Props: promoter, stat, from, to, canPayout, go, onClose,
  * onPayoutChanged. F15: sus cinco cifras abren su ventana de detalle (`over`: encima de este cajón). El contexto, los datos y las reglas están en la cabecera de este archivo.
  */
-export default function ReferralDetailPanel({ promoter, stat, from, to, canPayout, go, onClose, onPayoutChanged }) {
+export default function ReferralDetailPanel({ promoter, stat, origins = [], from, to, canPayout, go, onClose, onPayoutChanged }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
   const [tab, setTab] = useState("visits");
@@ -151,7 +152,7 @@ export default function ReferralDetailPanel({ promoter, stat, from, to, canPayou
   return (
     <Drawer open onClose={onClose} width={760}
       title={promoter.name}
-      subtitle={`${promoter.code} · ${promoter.commission_pct}% · ${promoter.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: promoter.attribution_days })}`}>
+      subtitle={`${promoter.code} · ${promoter.commission_pct}% · ${promoter.attribution_days == null ? t("adm.ref.indefinite") : t("adm.ref.daysCount", { n: promoter.attribution_days })}${Number(promoter.customer_discount_pct) > 0 ? ` · ${t("adm.aff.detail.discount", { pct: promoter.customer_discount_pct })}` : ""}`}>
       <div className="ref-drawer">
         {dt.render()}
         <div className="cost-kpi-row" style={{ marginBottom: 14 }}>
@@ -160,6 +161,18 @@ export default function ReferralDetailPanel({ promoter, stat, from, to, canPayou
           <StatKpi icon="trendUp" label={t("adm.ref.earnedAll")} {...earnedCard}><b>{fmtMoney(bal.earned, "usd", lang)}</b></StatKpi>
           <StatKpi icon="check" label={t("adm.ref.paidAll")} tone="good" {...paidCard}><b>{fmtMoney(bal.paid, "usd", lang)}</b></StatKpi>
           <StatKpi icon="clock" label={t("adm.ref.pendingAll")} tone="warn" {...pendCard}><b>{fmtMoney(bal.pending, "usd", lang)}</b></StatKpi>
+        </div>
+
+        <div className="adm-card f18-detail-ch" data-testid="detail-channels">
+          <h4>{t("adm.aff.detail.byChannel")}</h4>
+          {Array.isArray(stat?.by_channel) && stat.by_channel.length > 0 ? (
+            <div className="exec-sources">
+              {stat.by_channel.map((x) => (
+                <span key={x.channel} className="adm-chip neutral">{chLabel(t, x.channel)} · {x.visits} · {x.orders} · {fmtMoney(x.revenue, "usd", lang)}</span>
+              ))}
+            </div>
+          ) : <p className="muted" style={{ margin: 0 }}>{t("adm.aff.detail.noChannel")}</p>}
+          <ChannelLinks p={promoter} origins={origins} stat={stat} />
         </div>
 
         <div className="ref-tabs">

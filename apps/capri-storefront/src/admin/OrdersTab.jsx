@@ -42,6 +42,7 @@ import {
 import { fetchOrderCost, marginTone } from "./adminCosting.js";
 import CostBreakdown from "./CostBreakdown.jsx";
 import Icon from "./icons.jsx";
+import { RxUseChip } from "./pos/RxUseNote.jsx";
 import DataTable from "./DataTable.jsx";
 import { Drawer, ErrorState, FilterFold, FormRow, PageHeader, Section } from "./ui/index.js";
 import { useLazySalePanel } from "./ui/useLazySalePanel.jsx";
@@ -447,7 +448,7 @@ export function Orders({ onGoCosts, sellers = [], params = {}, me = null }) {
       )) },
     { key: "created_at", header: t("adm.col.date"), level: 3, get: (o) => o.created_at, render: (o) => shortDate(o.created_at, lang) },
     { key: "customer", header: t("adm.ord.colCustomer"), level: 3, phoneRank: 1, get: (o) => o.customer?.name || o.customer?.email || "", render: (o) => (
-      <span><span title={o.customer.email || ""}>{o.customer.name || o.customer.email || "—"}</span>{o.seller_code && <span className="adm-chip gold ord-seller-chip">{o.seller_code}</span>}</span>) },
+      <span><span title={o.customer.email || ""}>{o.customer.name || o.customer.email || "—"}</span>{o.seller_code && <span className="adm-chip gold ord-seller-chip">{o.seller_code}</span>}<RxUseChip use={o.rx_use} /></span>) },
     { key: "delivery", header: t("adm.ord.colDelivery"), level: 3, get: (o) => o.shipping_address?.city || t("adm.ord.pickup"), render: (o) => (
       <span className="ord-deliv"><Icon name={o.shipping_address?.city ? "truck" : "store"} size={13} />{o.shipping_address?.city || t("adm.ord.pickup")}</span>) },
     { key: "total", header: t("adm.col.total"), level: 2, type: "money", get: (o) => Number(o.total) || 0, render: (o) => fmtMoney(o.total, o.currency_code, lang), totalRender: (v) => fmtMoney(v, cur, lang) },

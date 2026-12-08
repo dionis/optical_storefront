@@ -12,16 +12,23 @@
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import PosFramePhoto from "../PosFramePhoto.jsx";
 import { LensPicker, LensPresets } from "./LensPicker.jsx";
-import { isMulti, num } from "./posSaleRules.js";
+import { num } from "./posSaleRules.js";
+import { RxUseLabel } from "./LensPicker.jsx";
 
 /**
- * Componente React `StepLenses`. Props: lines, setLines, catalog, rxNew, noRx, pendingRx. El contexto, los
+ * Componente React `StepLenses`. Props: lines, setLines, catalog, rxNew, noRx, pendingRx y (F17) `multi` (¿se ofrecen
+ * bifocal/progresivo?: receta multifocal Y uso «completa») y `rxUse`. El contexto, los
  * datos y las reglas están en la cabecera de este archivo.
  */
-export default function StepLenses({ lines, setLines, catalog, rxNew, noRx, pendingRx }) {
+export default function StepLenses({ lines, setLines, catalog, rxNew, noRx, pendingRx, multi, rxUse = "full" }) {
   const { t } = useLang();
+  // F17: sin que lo mande PosSale (otra pantalla que reutilice el paso), se deduce de la receta como siempre.
+  const offerMulti = multi ?? rxNew?.type === "multifocal";
+  const mustRepick = lines.some((l) => l.selection.design_code === "");
   return (
     <>
+    {!noRx && !pendingRx && <RxUseLabel multi={rxNew?.type === "multifocal"} use={rxUse} />}
+    {mustRepick && <div className="adm-demo-banner" role="alert" data-testid="relens">{t(offerMulti ? "adm.f17.relens.multi" : "adm.f17.relens.sv")}</div>}
     <ul className="pos-lens-lines">
       {lines.map((l) => (
         <li key={l.key}>
@@ -29,11 +36,11 @@ export default function StepLenses({ lines, setLines, catalog, rxNew, noRx, pend
             <PosFramePhoto line={l} size="md" />
             <b>{l.kind === "frame" ? `${l.title} · ${l.variant_title || ""}` : `${t(l.kind === "store_frame" ? "adm.pos.store.tag" : "adm.pos.own.tag")} · ${l.title || l.description}`}</b>
           </div>
-          {l.kind === "own_frame" && !noRx && <LensPresets line={l} catalog={catalog} rxForm={rxNew} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />}
-          <LensPicker line={l} catalog={catalog} rxForm={rxNew} noRx={noRx} rxPending={pendingRx} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />
+          {l.kind === "own_frame" && !noRx && <LensPresets line={l} catalog={catalog} rxForm={rxNew} multi={offerMulti} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />}
+          <LensPicker line={l} catalog={catalog} rxForm={rxNew} multi={offerMulti} noRx={noRx} rxPending={pendingRx} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />
         </li>
       ))}
-      {!noRx && !pendingRx && isMulti(rxNew) && num(rxNew.seg_height) === null && <div className="adm-demo-banner">{t("adm.pos.lens.needSeg")}</div>}
+      {!noRx && !pendingRx && offerMulti && num(rxNew.seg_height) === null && <div className="adm-demo-banner">{t("adm.pos.lens.needSeg")}</div>}
     </ul>
     {!catalog.live && <small className="muted pos-lens-offline" title={t("adm.pos.lens.offlineListHint")}>{t("adm.pos.lens.offlineList")}</small>}
     </>

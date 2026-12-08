@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loadCache, saveCache, clearPurchaseData } from "../lib/appCache.js";
 import { Link, useNavigate } from "react-router-dom";
-import { getReferral, getReferralSessionKey, getReferralSource } from "../data/referral.js";
+import { referralMetadata } from "../data/referral.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { useCart } from "../components/CartContext.jsx";
 import {
@@ -310,7 +310,7 @@ export default function MedusaCheckout() {
         email: f.email,
         shipping_address: shippingAddress(),
         // Preferencias que el backend usará para notificar (email/SMS) + idioma.
-        metadata: { phone: f.phone || null, notify_email: notify.email, notify_sms: notify.sms, locale: lang, seller_code: getReferral() || undefined, seller_source: getReferral() ? getReferralSource() : undefined, referral_session_key: getReferral() ? getReferralSessionKey() : undefined },
+        metadata: { phone: f.phone || null, notify_email: notify.email, notify_sms: notify.sms, locale: lang, ...referralMetadata() },
       });
       // Cotización FedEx/DHL del servidor (gratis desde el umbral). Si la ruta
       // aún no está desplegada, quoteShipping() devuelve null y caemos al flujo
@@ -353,7 +353,7 @@ export default function MedusaCheckout() {
     setErr(""); setBusy(true);
     try {
       await updateContact({
-        metadata: { phone: f.phone || null, notify_email: notify.email, notify_sms: notify.sms, locale: lang, seller_code: getReferral() || undefined, seller_source: getReferral() ? getReferralSource() : undefined, referral_session_key: getReferral() ? getReferralSessionKey() : undefined },
+        metadata: { phone: f.phone || null, notify_email: notify.email, notify_sms: notify.sms, locale: lang, ...referralMetadata() },
       });
       if (carriers && carrierSel) await selectCarrier(carrierSel);
       else if (shipId) await setShippingMethod(shipId);
@@ -383,7 +383,7 @@ export default function MedusaCheckout() {
       // are still on screen at that point — had the change silently dropped and
       // the order carried whatever was set on the earlier click.
       await updateContact({
-        metadata: { phone: f.phone || null, notify_email: notify.email, notify_sms: notify.sms, locale: lang, seller_code: getReferral() || undefined, seller_source: getReferral() ? getReferralSource() : undefined, referral_session_key: getReferral() ? getReferralSessionKey() : undefined },
+        metadata: { phone: f.phone || null, notify_email: notify.email, notify_sms: notify.sms, locale: lang, ...referralMetadata() },
       });
       // Transportista elegido (FedEx/DHL, re-cotizado en servidor) o, de
       // respaldo, la opción Medusa clásica.
@@ -649,6 +649,7 @@ export default function MedusaCheckout() {
             </ul>
             <div className="co-totals">
               {cart.item_total != null && <div><span>{L("subtotal")}</span><b>{money(cart.item_total)}</b></div>}
+              {Number(cart.discount_total) > 0 && <div className="co-ref-discount"><span>{t("checkout.refDiscount")}</span><b>−{money(cart.discount_total)}</b></div>}
               {(() => {
                 // Tarifa FIJA: en cuanto hay método de envío (cotizado solo al
                 // completar la dirección), la línea dice FedEx · $30 — el precio fijo.

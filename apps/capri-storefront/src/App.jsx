@@ -39,6 +39,9 @@ const Policies = lazy(withChunkReload(() => import("./pages/Policies.jsx")));
 const PolicyPage = lazy(withChunkReload(() => import("./pages/PolicyPage.jsx")));
 const MedusaCheckout = lazy(withChunkReload(() => import("./pages/MedusaCheckout.jsx")));
 const SellerDashboard = lazy(withChunkReload(() => import("./pages/SellerDashboard.jsx")));
+// F18 · Programa de afiliados: registro público y contraseña nueva (rutas diferidas: no pesan en la portada).
+const Affiliates = lazy(withChunkReload(() => import("./pages/Affiliates.jsx")));
+const AffiliatePassword = lazy(withChunkReload(() => import("./pages/AffiliatePassword.jsx")));
 import { captureReferral } from "./data/referral.js";
 import ReferralBanner from "./components/ReferralBanner.jsx";
 import { CartProvider } from "./components/CartContext.jsx";
@@ -55,15 +58,16 @@ const RouteFallback = () => (
 );
 
 function ReferralRedirect() {
-  const { code } = useParams();
+  // F18: `/r/FLOR/tiktok` — el canal del camino equivale a `?src=tiktok`.
+  const { code, channel } = useParams();
   const { search, pathname } = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
-    captureReferral(search, { codeOverride: code, pathname });
+    captureReferral(search, { codeOverride: code, channel, pathname });
     const rawTo = new URLSearchParams(search).get("to") || "/";
     const safeTo = rawTo.startsWith("/") && !rawTo.startsWith("//") ? rawTo : "/";
     navigate(safeTo, { replace: true });
-  }, [code, search, pathname, navigate]);
+  }, [code, channel, search, pathname, navigate]);
   return <Home />;
 }
 
@@ -128,7 +132,7 @@ export default function App() {
             <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/" element={<Home />} />
-              <Route path="/r/:code" element={<ReferralRedirect />} />
+              <Route path="/r/:code/:channel?" element={<ReferralRedirect />} />
               <Route path="/catalogo" element={<Catalog />} />
               <Route path="/marca/:slug" element={<Catalog />} />
               <Route path="/producto/:slug" element={<ProductDetail />} />
@@ -147,6 +151,8 @@ export default function App() {
               <Route path="/politicas/:slug" element={<PolicyPage />} />
               <Route path="/vendedor" element={<SellerDashboard />} />
               <Route path="/promotor" element={<SellerDashboard />} />
+              <Route path="/afiliados" element={<Affiliates />} />
+              <Route path="/afiliados/clave" element={<AffiliatePassword />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>

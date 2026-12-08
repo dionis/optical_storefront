@@ -9,6 +9,8 @@ import { hooks as HOOKS5, f4 } from "./routes5.mjs";
 import { hooks as HOOKS6 } from "./routes6.mjs";
 import { hooks as HOOKS7 } from "./routes7.mjs";
 import { hooks as HOOKS8 } from "./routes8.mjs";
+import { hooks as HOOKS17, f17 } from "./routes17.mjs";
+import { hooks as HOOKS18 } from "./routes18.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 // F15: interruptor del contrato de F16 (servidor con las listas de desglose). MOCK_F16=1 (por omisión) → los campos nuevos viajan; MOCK_F16=0 → servidor sin
@@ -143,7 +145,7 @@ function startMap(q) {
 }
 function posContext() {
   const r = ROLES[mode.role] || ROLES.owner; const mine = r.stores.length ? STORES.filter((s) => r.stores.includes(s.id)) : STORES;
-  return { role: r.role, is_admin: r.is_admin, seller_code: r.seller_code, seller_block: null, assigned: mode.role === "manager" || mode.role === "seller" ? { establishment_id: r.stores[0], terminal_id: "t_" + r.stores[0] } : null, privileges: r.privileges, stores: mine.map((s) => ({ ...s, terminals: [{ id: "t_" + s.id, code: "T1", name: "Caja 1", receipt_locale: "es", ticket_locale: "en" }], payment_methods: ["cash", "credit", "debit", "zelle", "insurance"], promotions: [] })), payment_methods: [{ code: "cash", name: { es: "Efectivo", en: "Cash" }, is_active: true, fee_pct: 0, builtin: true, kind: "cash", counts_as_cash: true, reference_fields: [] }, { code: "credit", name: { es: "Tarjeta de crédito", en: "Credit card" }, is_active: true, fee_pct: 2.9, fee_fixed_cents: 30, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }, { key: "auth_no", required: false }] }, { code: "debit", name: { es: "Débito", en: "Debit" }, is_active: true, fee_pct: 1.5, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }] }, { code: "zelle", name: { es: "Zelle", en: "Zelle" }, is_active: true, fee_pct: 0, builtin: true, kind: "transfer", reference_fields: [{ key: "confirmation", required: true }, { key: "sender", required: false }] }, { code: "insurance", name: { es: "Seguro (VSP)", en: "Insurance (VSP)" }, is_active: true, fee_pct: 0, builtin: true, kind: "insurance", receivable: true, reference_fields: [{ key: "payer", required: true }, { key: "member_id", required: true }] }], discount_limit_pct: 100, can_void: true, void_reasons: ["error", "return"], optical_thresholds: {}, timezone: "America/Chicago", backdate_max_days: 30, settings: {} };
+  return { role: r.role, is_admin: r.is_admin, seller_code: r.seller_code, seller_block: null, assigned: mode.role === "manager" || mode.role === "seller" ? { establishment_id: r.stores[0], terminal_id: "t_" + r.stores[0] } : null, privileges: r.privileges, stores: mine.map((s) => ({ ...s, terminals: [{ id: "t_" + s.id, code: "T1", name: "Caja 1", receipt_locale: "es", ticket_locale: "en" }], payment_methods: ["cash", "credit", "debit", "zelle", "insurance"], promotions: [] })), rx_use: f17.rx_use, payment_methods: [{ code: "cash", name: { es: "Efectivo", en: "Cash" }, is_active: true, fee_pct: 0, builtin: true, kind: "cash", counts_as_cash: true, reference_fields: [] }, { code: "credit", name: { es: "Tarjeta de crédito", en: "Credit card" }, is_active: true, fee_pct: 2.9, fee_fixed_cents: 30, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }, { key: "auth_no", required: false }] }, { code: "debit", name: { es: "Débito", en: "Debit" }, is_active: true, fee_pct: 1.5, builtin: true, kind: "card", reference_fields: [{ key: "last4", required: true }] }, { code: "zelle", name: { es: "Zelle", en: "Zelle" }, is_active: true, fee_pct: 0, builtin: true, kind: "transfer", reference_fields: [{ key: "confirmation", required: true }, { key: "sender", required: false }] }, { code: "insurance", name: { es: "Seguro (VSP)", en: "Insurance (VSP)" }, is_active: true, fee_pct: 0, builtin: true, kind: "insurance", receivable: true, reference_fields: [{ key: "payer", required: true }, { key: "member_id", required: true }] }], discount_limit_pct: 100, can_void: true, void_reasons: ["error", "return"], optical_thresholds: {}, timezone: "America/Chicago", backdate_max_days: 30, settings: {} };
 }
 
 // F10: «Entradas posteriores al mes» del estado mensual (late_entries). Forma real del servidor (lib/late-entries.ts). Dos entradas de
@@ -234,7 +236,7 @@ function respondBase(method, p, u) {
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];
   if (ex) return j(ex);
   f4.role = mode.role;
-  const hooks = [...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
+  const hooks = [...HOOKS18, ...HOOKS17, ...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
   for (const h of hooks) { const r = h(method, p, q, u); if (r) return r; }
   return base21(method, p, u);
 }

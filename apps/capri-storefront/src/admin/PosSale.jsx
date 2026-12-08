@@ -69,6 +69,7 @@ import {
   read, rxFilled, storeCostBad, storePriceBad, withSuggestedAmounts, write,
 } from "./pos/posSaleRules.js";
 import { useKeyboardInset } from "./pos/useKeyboardInset.js";
+import { effectiveRxUse, rxUseSetting, wantsMultifocalLens } from "./pos/rxUse.js";
 import PosHead from "./pos/PosHead.jsx";
 import PosStepper from "./pos/PosStepper.jsx";
 import PosNav from "./pos/PosNav.jsx";
@@ -152,11 +153,20 @@ export default function PosSale({ me, params = null, go = null }) {
   // la venta se termina igual y la receta se agrega desde la venta (backend lib/rx-pending.ts).
   const [rxPending, setRxPending] = useState(false);
   const [rxNew, setRxNew] = useState(EMPTY_RX);
+  // F17 «Para qué se hacen los lentes»: lo que eligió quien vende (null = nadie lo tocó → el defecto de la tienda). La receta
+  // se guarda siempre completa; esto solo cambia qué lentes se ofrecen y qué se fabrica (pos/rxUse.js). Solo en memoria.
+  const [rxUseChoice, setRxUseChoice] = useState(null);
   // Agudeza visual sin/con lentes y ojo dominante de la receta nueva (VisualAcuityCard.jsx).
   const [clinical, setClinical] = useState(EMPTY_CLINICAL);
   // Sin receta escrita y sin marcar nada: la venta sigue como «graduación pendiente» (dueño, 17-nov-2026:
   // «se debe poder registrar la venta aunque falten datos»). Se avisa al pasar de paso y al registrar.
   const pendingRx = rxPending || (!noRx && !rxFilled(rxNew));
+  // F17: el selector solo sale con receta multifocal escrita y el ajuste de la tienda activo; el uso vigente es «full» en todo lo demás.
+  const rxUseSet = rxUseSetting(ctx?.rx_use);
+  const rxUseOn = rxUseSet.enabled && !noRx && !pendingRx && isMulti(rxNew);
+  const rxUseEff = effectiveRxUse(rxUseChoice, rxUseSet, { multi: isMulti(rxNew), noRx, pending: pendingRx });
+  // Lo que se ofrece en Lentes: bifocal o progresivo solo con receta multifocal Y uso «completa»; si no, visión sencilla.
+  const multiLens = wantsMultifocalLens(isMulti(rxNew), rxUseEff);
   const [ocr, setOcr] = useState({ status: "idle", confirmed: true });
   const [rxWorn, setRxWorn] = useState(EMPTY_RX);
   const [worn, setWorn] = useState({ source: "previous_rx", dateMode: "exact", date: "", months: "" });
@@ -355,8 +365,10 @@ export default function PosSale({ me, params = null, go = null }) {
     if (STEPS[step] !== "lenses") return;
     setLines((ls) => ls.map((l) => {
       if (noRx) return { ...l, selection: { design_code: "frame-only", material_code: null, photo_code: null, ar_code: null, finish: null } };
-      const multi = isMulti(rxNew);
+      const multi = multiLens;
       const d = l.selection.design_code;
+      // F17: un lente que dejó de valer al cambiar «para qué se hacen» queda sin elegir (el vendedor lo elige de nuevo, nunca en silencio).
+      if (d === "") return l;
       // Sin graduación todavía, cualquier diseño vale (lo decide lo que el paciente compra).
       const fits = d === "frame-only" ? l.kind !== "own_frame" : catalog.DESIGNS.some((x) => x.id === d && (pendingRx || (multi ? x.cat !== "sv" : x.cat === "sv")));
       if (fits && !(l.kind !== "own_frame" && d === "frame-only" && l.touched !== true && !noRx)) return l;
@@ -367,6 +379,27 @@ export default function PosSale({ me, params = null, go = null }) {
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
+
+  /**
+   * F17: cambia «para qué se hacen los lentes». Si ya había un lente elegido que deja de valer (un progresivo al pasar a
+   * «solo lejos»; visión sencilla al volver a «completa»), se quita CON un aviso claro y la línea queda sin elegir:
+   * nunca en silencio y nunca con un lente incompatible. La receta no se toca.
+   */
+  const changeRxUse = (next) => {
+    if (next === rxUseEff) return;
+    const nextMulti = wantsMultifocalLens(isMulti(rxNew), next);
+    const stale = (l) => {
+      const d = l.selection.design_code;
+      if (!d || d === "frame-only") return false;
+      const cat = catalog.DESIGNS.find((x) => x.id === d)?.cat;
+      return !cat || (nextMulti ? cat === "sv" : cat !== "sv");
+    };
+    setRxUseChoice(next);
+    if (lines.some(stale)) {
+      setLines((ls) => ls.map((l) => (stale(l) ? { ...l, touched: true, selection: { design_code: "", material_code: null, photo_code: null, ar_code: null, finish: null } } : l)));
+      toast({ tone: "warning", title: t(nextMulti ? "adm.f17.relens.multi" : "adm.f17.relens.sv") });
+    }
+  };
 
   const apiLines = () => lines.map((l) => ({ kind: l.kind, variant_id: l.variant_id, selection: l.selection, description: l.description || null, photo: l.photo || null, ...(l.kind === "own_frame" ? { own_frame: l.own_frame || null } : {}), ...(l.kind === "store_frame" ? { store_frame: { ...(l.own_frame || {}), price: l.store_price, cost: l.store_cost } } : {}) }));
   const wornBody = () => (wears && !noRx ? {
@@ -394,14 +427,16 @@ export default function PosSale({ me, params = null, go = null }) {
   const promoWaitsRef = Boolean(promo && promo.kind === "bogo" && !promoRef.trim());
   const promoParams = () => (promo && !promoWaitsRef ? { promotion_id: promo.id, promotion_ref: promo.kind === "bogo" ? promoRef.trim() : null } : {});
   const withRx = reached >= RX_FROM && !noRx && !rxPending && rxFilled(rxNew);
+  // F17: la cotización usa las mismas reglas de lentes que la venta (el servidor repite la comprobación).
+  const quoteUse = withRx && rxUseEff !== "full" ? { rx_use: rxUseEff } : {};
   // Una línea con lente pero sin material (la montura del cliente antes de
   // Lentes, o el material quitado) no tiene precio posible: no se pregunta.
   const quotable = lines.every((l) => l.selection.design_code === "frame-only" || l.selection.material_code);
   const quoteBody = useMemo(() => (store && lines.length && quotable && reached >= QUOTE_FROM && STEPS[step] !== "done"
-    ? JSON.stringify({ store: store.id, customer_id: customerId || null, lines: apiLines().map((l) => ({ ...l, photo: null })), discount_pct: discount || 0, ...promoParams(), prescription: withRx ? newBody() : null, worn: withRx ? wornBody() : null })
+    ? JSON.stringify({ store: store.id, customer_id: customerId || null, lines: apiLines().map((l) => ({ ...l, photo: null })), discount_pct: discount || 0, ...promoParams(), prescription: withRx ? newBody() : null, worn: withRx ? wornBody() : null, ...quoteUse })
     : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store?.id, customerId, lines, discount, promoId, promoRef, quotable && reached >= QUOTE_FROM && STEPS[step] !== "done", withRx, withRx && rxNew, withRx && rxWorn, withRx && worn, withRx && wornFrame, withRx && wears, withRx && ocr.status]);
+    [store?.id, customerId, lines, discount, promoId, promoRef, quotable && reached >= QUOTE_FROM && STEPS[step] !== "done", withRx, withRx && rxNew, withRx && rxWorn, withRx && worn, withRx && wornFrame, withRx && wears, withRx && ocr.status, withRx && rxUseEff]);
   useEffect(() => {
     if (!quoteBody) { quoteSeq.current += 1; setQ(null); setQStatus("idle"); return undefined; }
     const seq = ++quoteSeq.current;
@@ -699,6 +734,8 @@ export default function PosSale({ me, params = null, go = null }) {
         receipt_detail: notifyEmail && hasEmail && receiptDetail,
         idempotency_key: idem.current,
         rx_pending: pendingRx && !noRx,
+        // F17: para qué se hacen los lentes; la receta completa viaja arriba, en `prescriptions.new`, sin tocar.
+        rx_use: rxUseEff,
         sold_on: soldOnBody(soldOn, todayIn(ctx?.timezone)),
       });
       // Las fotos de la montura escrita a mano se quedan en esta pantalla: si el
@@ -732,7 +769,7 @@ export default function PosSale({ me, params = null, go = null }) {
     idem.current = null;
     acked.current.clear();
     setStep(0); setMaxStep(0); setTouched({}); setShowCustErrors(false); setCustomer(EMPTY_CUSTOMER); setCustomerId(null); setCustInfo(null); setWears(null);
-    setLines([]); setOwn(EMPTY_OWN); setFrameMode("catalog"); setOwnTried(false); setNoRx(false); setRxPending(false); setRxNew(EMPTY_RX); setClinical(EMPTY_CLINICAL); setRxWorn(EMPTY_RX); setOcr({ status: "idle", confirmed: true });
+    setLines([]); setOwn(EMPTY_OWN); setFrameMode("catalog"); setOwnTried(false); setNoRx(false); setRxPending(false); setRxNew(EMPTY_RX); setClinical(EMPTY_CLINICAL); setRxUseChoice(null); setRxWorn(EMPTY_RX); setOcr({ status: "idle", confirmed: true });
     setWorn({ source: "previous_rx", dateMode: "exact", date: "", months: "" });
     setDiscount(""); setQ(null); setQStatus("idle"); setApproval(null); setReason("");
     setDup({ phone: null, email: null }); dupDismissed.current = { phone: new Set(), email: new Set() };
@@ -771,11 +808,11 @@ export default function PosSale({ me, params = null, go = null }) {
         )}
 
         {stepName === "rx" && (
-          <StepRx frameCards={frameCards} rxPending={rxPending} setRxPending={setRxPending} noRx={noRx} setNoRx={setNoRx} lines={lines} ocr={ocr} setOcr={setOcr} onOcr={onOcr} wears={wears} wornSummary={wornSummary} setStep={setStep} rxNew={rxNew} setRxNew={setRxNew} rxCheck={rxCheck} clinical={clinical} setClinical={setClinical} />
+          <StepRx frameCards={frameCards} rxPending={rxPending} setRxPending={setRxPending} noRx={noRx} setNoRx={setNoRx} lines={lines} ocr={ocr} setOcr={setOcr} onOcr={onOcr} wears={wears} wornSummary={wornSummary} setStep={setStep} rxNew={rxNew} setRxNew={setRxNew} rxCheck={rxCheck} clinical={clinical} setClinical={setClinical} rxUseOn={rxUseOn} rxUse={rxUseEff} onRxUse={changeRxUse} />
         )}
 
         {stepName === "lenses" && (
-          <StepLenses lines={lines} setLines={setLines} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} />
+          <StepLenses lines={lines} setLines={setLines} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} multi={multiLens} rxUse={rxUseEff} />
         )}
 
         {stepName === "price" && (
@@ -783,7 +820,7 @@ export default function PosSale({ me, params = null, go = null }) {
         )}
 
         {stepName === "payment" && q && (
-          <StepPayment customer={customer} customerId={customerId} q={q} lines={lines} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} approval={approval} delivery={delivery} setDelivery={setDelivery} notifyEmail={notifyEmail} setNotifyEmail={setNotifyEmail} hasEmail={hasEmail} notifySms={notifySms} setNotifySms={setNotifySms} receiptDetail={receiptDetail} setReceiptDetail={setReceiptDetail} store={store} terminal={terminal} ctx={ctx} m={m} setStep={setStep} total={total} payRows={payRows} methods={methods} payments={payments} setPayments={setPayments} rowProblem={rowProblem} payState={payState} soldOn={soldOn} setSoldOn={setSoldOn} busy={busy} wear={wear} setWear={setWear} />
+          <StepPayment customer={customer} customerId={customerId} q={q} lines={lines} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} rxUse={rxUseEff} approval={approval} delivery={delivery} setDelivery={setDelivery} notifyEmail={notifyEmail} setNotifyEmail={setNotifyEmail} hasEmail={hasEmail} notifySms={notifySms} setNotifySms={setNotifySms} receiptDetail={receiptDetail} setReceiptDetail={setReceiptDetail} store={store} terminal={terminal} ctx={ctx} m={m} setStep={setStep} total={total} payRows={payRows} methods={methods} payments={payments} setPayments={setPayments} rowProblem={rowProblem} payState={payState} soldOn={soldOn} setSoldOn={setSoldOn} busy={busy} wear={wear} setWear={setWear} />
         )}
 
         {stepName === "done" && result && (

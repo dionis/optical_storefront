@@ -245,6 +245,50 @@ function Limits() {
   );
 }
 
+/**
+ * F17 · «Uso de la receta»: enciende o apaga el selector «Los lentes se hacen para…» del punto de venta y fija cuál
+ * viene marcado. El interruptor sigue el patrón F10/F11 (cambia al instante, la escritura va por detrás y vuelve si
+ * falla). Solo lo ve el administrador (la pestaña de límites).
+ */
+function RxUseConfig() {
+  const { t } = useLang();
+  const { toast } = useFeedback();
+  const failToast = useToastRetry();
+  const [cfg, setCfg] = useState(null);
+  const toggles = useToggleQueue({});
+  useEffect(() => { fetchPosSettings().then((r) => setCfg(r.settings?.rx_use || { enabled: true, default: "full" })).catch((e) => toast({ tone: "error", title: t(e.message) })); }, [t, toast]);
+  if (!cfg) return null;
+  const saved = () => toast({ tone: "success", title: t("adm.f17.cfg.saved") });
+  const flip = (v) => toggles.run("rxuse:enabled", v, {
+    base: Boolean(cfg.enabled),
+    apply: (x) => setCfg((c) => ({ ...c, enabled: x })),
+    revert: (x) => setCfg((c) => ({ ...c, enabled: x })),
+    send: async (x) => { const r = await savePosSettings({ rx_use: { enabled: x } }); setCfg(r.settings?.rx_use || { enabled: x, default: cfg.default }); },
+    onSaved: saved,
+    onFail: (e, retry) => failToast(t(e.message), retry),
+  });
+  const setDefault = async (e) => {
+    const next = e.target.value, prev = cfg.default;
+    setCfg((c) => ({ ...c, default: next }));
+    try { const r = await savePosSettings({ rx_use: { default: next } }); setCfg(r.settings?.rx_use || { ...cfg, default: next }); saved(); }
+    catch (err) { setCfg((c) => ({ ...c, default: prev })); failToast(t(err.message), () => setDefault(e)); }
+  };
+  return (
+    <Section title={t("adm.f17.cfg.title")} subtitle={t("adm.f17.cfg.sub")}>
+      <div className="pos-form" data-testid="rx-use-config">
+        <FormRow label={t("adm.f17.cfg.enabled")} hint={t("adm.f17.cfg.enabledHint")}>
+          <Toggle on={Boolean(cfg.enabled)} saving={toggles.isPending("rxuse:enabled")} label={t("adm.f17.cfg.enabled")} onChange={flip} />
+        </FormRow>
+        <FormRow label={t("adm.f17.cfg.default")} hint={t("adm.f17.cfg.defaultHint")}>
+          <select value={cfg.default} disabled={!cfg.enabled} onChange={setDefault}>
+            {["full", "distance", "near"].map((u) => <option key={u} value={u}>{t(`adm.f17.use.${u}`)}</option>)}
+          </select>
+        </FormRow>
+      </div>
+    </Section>
+  );
+}
+
 function Claims({ stores }) {
   const { t, lang } = useLang();
   const { toast } = useFeedback();
@@ -324,7 +368,7 @@ export default function PosConfig() {
       {/* Las tiendas donde se acepta solo las cambia quien las ve todas: con el
           privilegio solo se ven las propias y se quitaría sin querer de las demás. */}
       {payments && <TabPanel idBase="posconfig" value="methods" current={cur} keep><Methods stores={ctx.stores} canEditStores={admin} /></TabPanel>}
-      {admin && <TabPanel idBase="posconfig" value="limits" current={cur} keep><Limits /><LabSurcharges /></TabPanel>}
+      {admin && <TabPanel idBase="posconfig" value="limits" current={cur} keep><Limits /><RxUseConfig /><LabSurcharges /></TabPanel>}
       {(admin || manager) && <TabPanel idBase="posconfig" value="claims" current={cur} keep><Claims stores={ctx.stores} /></TabPanel>}
     </div>
   );

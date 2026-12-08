@@ -17,13 +17,15 @@ import PosCapture from "../PosCapture.jsx";
 import RxForm from "../PosRx.jsx";
 import VisualAcuityCard from "../VisualAcuityCard.jsx";
 import { rxFilled } from "./posSaleRules.js";
+import { RxUsePicker } from "./RxUseNote.jsx";
 
 /**
  * Componente React `StepRx`. Props: frameCards, rxPending, setRxPending, noRx, setNoRx, lines, ocr, setOcr,
- * onOcr, wears, wornSummary, setStep, rxNew, setRxNew, rxCheck, clinical, setClinical. El contexto, los datos
+ * onOcr, wears, wornSummary, setStep, rxNew, setRxNew, rxCheck, clinical, setClinical y (F17) rxUseOn, rxUse, onRxUse:
+ * el selector «Los lentes se hacen para…» solo sale con receta multifocal y el ajuste activo. El contexto, los datos
  * y las reglas están en la cabecera de este archivo.
  */
-export default function StepRx({ frameCards, rxPending, setRxPending, noRx, setNoRx, lines, ocr, setOcr, onOcr, wears, wornSummary, setStep, rxNew, setRxNew, rxCheck, clinical, setClinical }) {
+export default function StepRx({ frameCards, rxPending, setRxPending, noRx, setNoRx, lines, ocr, setOcr, onOcr, wears, wornSummary, setStep, rxNew, setRxNew, rxCheck, clinical, setClinical, rxUseOn = false, rxUse = "full", onRxUse = null }) {
   const { t } = useLang();
   return (
     <>
@@ -69,6 +71,8 @@ export default function StepRx({ frameCards, rxPending, setRxPending, noRx, setN
             )}
             <RxForm mode="new" idp="new" value={rxNew} onChange={setRxNew} type={rxNew.type} errors={rxCheck.errors} warnings={rxCheck.warnings}
               showErrors={rxFilled(rxNew)} source={ocr.status === "done" ? "ocr" : "manual"} disabled={ocr.status === "loading"} />
+            {/* F17: solo con receta multifocal; la receta de arriba se guarda siempre completa. */}
+            {rxUseOn && onRxUse && <RxUsePicker value={rxUse} onChange={onRxUse} rx={rxNew} disabled={ocr.status === "loading"} />}
             <VisualAcuityCard value={clinical} onChange={setClinical} disabled={ocr.status === "loading"} idp="new-va" />
           </div>
         </div>

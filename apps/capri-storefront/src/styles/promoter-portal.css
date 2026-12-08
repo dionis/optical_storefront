@@ -1,0 +1,47 @@
+/* F18 · Panel de la promotora (/promotor). Se diseña a 390 px: es donde lo va a mirar. Usa las variables del panel (--adm-*) que carga admin.css. */
+.pd-page { max-width: 760px; margin: 0 auto; padding: 20px 16px 72px; font-family: var(--adm-font); overflow-wrap: anywhere; }
+.pd-page .adm-card { margin-bottom: 14px; }
+.pd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.pd-head .sel-head { min-width: 0; }
+.pd-hello { font-size: 20px; font-family: var(--adm-display); line-height: 1.15; }
+.pd-range { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+.pd-range::-webkit-scrollbar { display: none; }
+.pd-range button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--adm-line); background: var(--adm-surface); color: var(--adm-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pd-range button.on { background: var(--adm-navy-fill, #182a4e); border-color: var(--adm-navy-fill, #182a4e); color: #fff; }
+.pd-custom { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.pd-custom label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.pd-custom input { min-height: 44px; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--adm-line); border-radius: 10px; background: var(--adm-surface); color: var(--adm-ink); }
+.pd-custom small { grid-column: 1 / -1; }
+.pd-period { margin: 0 0 10px; font-size: 13px; }
+
+.pd-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; transition: opacity .15s; }
+.pd-kpis.busy { opacity: .55; }
+.pd-kpi { background: var(--adm-surface); border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); padding: 12px 14px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.pd-kpi small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--adm-muted); font-weight: 600; }
+.pd-kpi b { font-family: var(--adm-display); font-size: 26px; line-height: 1.1; color: var(--adm-ink); font-variant-numeric: tabular-nums; }
+.pd-kpi em { font-style: normal; font-size: 12px; color: var(--adm-muted); }
+.pd-kpi.good b { color: var(--adm-green-dark); }
+.pd-kpi.warn { border-color: var(--adm-warn-line, #e6d7ab); background: var(--adm-warn-soft, #fdf8ec); }
+.pd-kpi.warn b { color: var(--adm-amber-dark); }
+.pd-kpi.wide { grid-column: 1 / -1; }
+
+.pd-linkrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pd-linkrow code { flex: 1 1 200px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--adm-surface-2); border: 1px solid var(--adm-line); font-size: 14px; word-break: break-all; }
+.pd-linkrow .btn-sm { min-height: 44px; }
+.pd-chbtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pd-chbtn { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 6px 6px; white-space: nowrap; min-width: 0; border: 1px solid var(--adm-line); border-radius: 10px; background: var(--adm-surface); color: var(--adm-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.pd-chbtn:hover { background: var(--adm-surface-2); }
+.pd-qr { margin-top: 12px; }
+.pd-qr .btn-xs { min-height: 40px; }
+.pd-fold > summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.pd-notice { padding: 10px 12px; border-radius: 10px; font-size: 13.5px; background: #faf6ec; border: 1px solid #e6d7ab; color: #5c4513; }
+.pd-page .adm-card h3 { display: flex; align-items: center; gap: 8px; }
+
+@media (min-width: 600px) {
+  .pd-kpis { grid-template-columns: repeat(5, 1fr); }
+  .pd-kpi.wide { grid-column: auto; }
+  .pd-chbtns { grid-template-columns: repeat(5, 1fr); }
+}
+@media (max-width: 380px) {
+  .pd-chbtns { grid-template-columns: repeat(2, 1fr); }
+}

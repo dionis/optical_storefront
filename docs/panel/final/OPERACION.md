@@ -53,6 +53,7 @@ Roles del simulador: `owner`, `supervisor`, `manager` (encargado), `seller` (ven
 | `f9-estilos.mjs rec out=huella.json.gz w=1440` y `f9-estilos.mjs cmp antes.json.gz despues.json.gz` | Huella de estilos calculados de todas las pestañas. Demuestra que una limpieza de CSS no cambió ningún estilo | diferencias (debe ser 0) |
 | `f9-estados.mjs out=estados.json [tabs=…]` | Carga lenta, error y vacío de cada pestaña: ninguna cifra en cero mientras carga, ninguna pantalla en blanco, «Reintentar» en error | JSON |
 | `shots.mjs w=1440,390 t=<pestañas> role=… dir=…` | Capturas sueltas (F3 a F5) | PNG |
+| `f17-uso-receta.mjs [only=1440,390] [shots=carpeta]` | F17: tres ventas con receta multifocal («solo cerca», «solo lejos», «completa») + el ajuste de la tienda apagado/encendido; comprueba selector, lentes ofrecidos, cuerpo enviado (`rx_use` y receta completa), resumen, ficha de laboratorio y recibos impresos (se lee el iframe de impresión). Usa `routes17.mjs` del simulador | consola OK/FALLA, `f17-resultados.json` y capturas |
 | `f6-venta.mjs`, `f7-guion.mjs`, `f8-guion.mjs` | Guiones de «no cambió nada»: graban todas las peticiones del panel; las escrituras deben ser idénticas byte a byte antes y después | JSON + comparadores `f7-comparar.mjs`, `f8-comparar.mjs` |
 
 Cómo se invocan los tres guiones de no-regresión:
@@ -80,3 +81,7 @@ No se hace desde aquí: el programa prohíbe git. El panel se publica con el flu
 - Cada archivo nuevo de `src/admin/**` lleva su «Mapa del módulo» (qué es, pantalla, rutas que lee y escribe, reglas y su origen, relacionados).
 - Cada función exportada lleva JSDoc.
 - Si cambias qué lee o escribe una pantalla, actualiza su cabecera, su ficha en `PANTALLAS.md` y, si toca dinero, `CONTABILIDAD.md`.
+
+## 6. En el mostrador: «solo para lejos / solo para cerca» (F17)
+
+Si el cliente trae receta multifocal pero quiere lentes solo para ver de lejos o solo para leer: en el paso Receta se escribe la receta completa como siempre y, debajo, se marca «Solo para lejos» o «Solo para cerca». La pantalla enseña la graduación que se va a fabricar; en el paso Lentes solo salen lentes de visión sencilla. La ficha de laboratorio sale con el rótulo grande «LENTES SOLO PARA LEJOS/CERCA» y la graduación a fabricar primero; el recibo del cliente lleva el rótulo, sin cifras de receta. Si se cambia de opinión después de elegir lentes, se vuelve al paso Receta, se cambia la opción y se elige otra vez el lente (el panel no lo sustituye solo). El dueño puede apagar esto en Punto de venta · Límites y recargos · «Uso de la receta».

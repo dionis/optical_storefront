@@ -5,7 +5,7 @@
 // the /store/carts/:id/configured-line route (the client never sends a total).
 import { medusa } from "./medusa.js";
 import { preparePrescriptionFile } from "../lib/imagePrep.js";
-import { getReferral, getReferralSessionKey, getReferralSource } from "./referral.js";
+import { applyReferralDiscount, getReferral, referralMetadata } from "./referral.js";
 
 const CART_KEY = "oer_medusa_cart";
 
@@ -14,7 +14,7 @@ export const DEFAULT_PROVIDER =
   (import.meta.env && import.meta.env.VITE_DEFAULT_PAYMENT_PROVIDER) || "pp_stripe_stripe";
 
 const CART_FIELDS =
-  "id,email,currency_code,region_id,total,item_total,shipping_total,tax_total,completed_at,locale," +
+  "id,email,currency_code,region_id,total,item_total,shipping_total,tax_total,discount_total,completed_at,locale," +
   "items.id,items.title,items.quantity,items.unit_price,items.total,items.thumbnail,items.metadata,items.product_handle," +
   "shipping_methods.id,shipping_methods.amount,shipping_address.*";
 
@@ -55,29 +55,39 @@ export async function ensureCart() {
   if (id) {
     try {
       const { cart } = await medusa.store.cart.retrieve(id, { fields: CART_FIELDS });
-      if (cart && !cart.completed_at) return cart;
+      if (cart && !cart.completed_at) {
+        // Un carrito creado antes de llegar por el enlace no lleva el código: el pago (`updateContact`) lo escribe en la metadata y
+        // aquí solo se intenta el descuento (el servidor valida el código del carrito; sin código no hace nada).
+        await syncReferralDiscount(cart.id);
+        return cart;
+      }
     } catch { /* fall through to create */ }
   }
-  const refCode = getReferral();
+  const refMeta = referralMetadata();
   const createPayload = {
     region_id: await regionId(),
     locale: activeLocale(),
-    ...(refCode
-      ? {
-          metadata: {
-            seller_code: refCode,
-            seller_source: getReferralSource() || "link",
-            referral_session_key: getReferralSessionKey(),
-          },
-        }
-      : {}),
+    // F18: código, canal canónico (`referral_source`) y sesión; `seller_source` queda por compatibilidad.
+    ...(getReferral() ? { metadata: refMeta } : {}),
   };
   const { cart } = await medusa.store.cart.create(
     createPayload,
     { fields: CART_FIELDS }
   );
   writeId(cart.id);
+  await syncReferralDiscount(cart.id);
   return cart;
+}
+
+/**
+ * F18: con un referido activo, pide al servidor que aplique el descuento del enlace al carrito (mejor esfuerzo: nunca rompe la
+ * compra y no espera más de 3 s). El porcentaje lo decide el servidor; aquí no se calcula nada.
+ */
+async function syncReferralDiscount(cartId) {
+  if (!getReferral()) return;
+  try {
+    await Promise.race([applyReferralDiscount(cartId), new Promise((r) => setTimeout(r, 3000))]);
+  } catch { /* la compra sigue */ }
 }
 
 export async function getCart() {
@@ -306,6 +316,10 @@ export async function updateContact({ email, shipping_address, metadata }) {
   // backend pueda enviar la confirmación del pedido por el canal elegido.
   if (metadata && typeof metadata === "object") body.metadata = metadata;
   const { cart } = await medusa.store.cart.update(id, body, { fields: CART_FIELDS });
+  // F18: el código ya está en la metadata del carrito (si el carrito es anterior al enlace, recién ahora): se pide el descuento.
+  if (body.metadata?.seller_code) {
+    try { await Promise.race([applyReferralDiscount(id, { force: true }), new Promise((r) => setTimeout(r, 3000))]); } catch { /* la compra sigue */ }
+  }
   return cart;
 }
 

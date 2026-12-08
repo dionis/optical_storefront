@@ -186,7 +186,8 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 - **Reglas del negocio:**
   - F10 · Ticket atrasado: puede abrirse con la fecha puesta desde «Agregar ticket atrasado» (otras pantallas). Una franja fija («Ticket con fecha: … hora de Texas · Cambiar · Quitar») se ve en todos los pasos; al registrar dice a qué mes entró y ofrece «Ver el estado de ese mes». El cuerpo de la venta no cambia (`sold_on` ya existía).
   - El servidor es la única verdad de importes (POST /admin/pos/quote); un descuento por encima del límite del rol devuelve `needs_approval`. La venta se crea con `idempotency_key`.
-- **Módulos relacionados:** `AdminFrameCard.jsx`, `PosFrameCard.jsx`, `SaleDateCard.jsx`, `SaleDetailPanel.jsx`, `adminOrders.js`, `icons.jsx`, `pos/LensPicker.jsx`, `pos/PosHead.jsx`
+  - F17 · Uso de la receta: con receta multifocal (adición > 0) y el ajuste activo, el paso Receta ofrece «Los lentes se hacen para…» (receta completa / solo para lejos / solo para cerca). La receta se guarda completa; el uso va en `rx_use` de `POST /admin/pos/quote` y `/sales`. Con «lejos» o «cerca» el paso Lentes ofrece solo visión sencilla y el resumen enseña la «Graduación a fabricar»; cambiar el uso con lentes ya elegidos obliga a elegirlos de nuevo.
+- **Módulos relacionados:** `AdminFrameCard.jsx`, `PosFrameCard.jsx`, `SaleDateCard.jsx`, `SaleDetailPanel.jsx`, `adminOrders.js`, `icons.jsx`, `pos/LensPicker.jsx`, `pos/PosHead.jsx`, `pos/RxUseNote.jsx`, `pos/rxUse.js`
 
 ![Nueva venta a 1440 px](capturas/pos-1440.jpg)
 
@@ -346,7 +347,9 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 - **Ficha:** grupo Tiendas · dueño y superadmin; encargado o privilegio payments.manage
 - **Lee:** `/admin/pos/context`, `/admin/pos/insurance-claims`, `/admin/pos/payment-methods`, `/admin/pos/settings`
 - **Escribe:** `POST /admin/pos/insurance-claims/:id`, `POST /admin/pos/payment-methods`, `POST /admin/pos/payment-methods/:id`, `POST /admin/pos/settings`, `POST /admin/pos/terminals`, `POST /admin/pos/terminals/:id`
-- **Módulos relacionados:** `HelpTip.jsx`, `LabSurcharges.jsx`, `adminOrders.js`, `icons.jsx`, `posApi.js`
+- **Reglas del negocio:**
+  - F17 · pestaña «Límites y recargos»: tarjeta «Uso de la receta» (solo administrador). Interruptor de cambio inmediato (con «Reintentar» si falla) y uso por defecto del selector «Los lentes se hacen para…». Escribe `POST /admin/pos/settings` con `rx_use: {enabled, default}`. Ajuste global del POS, no por tienda física.
+- **Módulos relacionados:** `HelpTip.jsx`, `pos/RxUseNote.jsx`, `LabSurcharges.jsx`, `adminOrders.js`, `icons.jsx`, `posApi.js`
 
 ![Punto de venta a 1440 px](capturas/posconfig-1440.jpg)
 
@@ -469,6 +472,8 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 
 <a id="referrals"></a>
 ## Referidos / Promotores (`referrals`)
+
+**F18:** pestañas Promotores · Solicitudes · Por afiliado · Por canal; tarjeta «Enlace público de afiliados» con ajustes; «Nuevo promotor» en 4 campos con enlace por canal, WhatsApp, correo y QR. Ver `AFILIADOS.md`.
 
 - **Archivo:** `src/admin/Referrals.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
 - **Ficha:** grupo Comercial · dueño y superadmin; privilegio referrals.manage

@@ -8,8 +8,30 @@ import { MEDUSA_URL, MEDUSA_PUBLISHABLE_KEY } from "./medusa.js";
 
 const KEY = "rl_ref";
 const SESSION_KEY = "rl_ref_sid";
+const DISC_KEY = "rl_ref_disc";
 const DEFAULT_TTL_MS = 30 * 864e5;
 export const REFERRAL_EVENT = "rl:referral-updated";
+
+// F18 · Canales canónicos del enlace único (`/r/CODIGO/<canal>`). Sin canal = «link». Espejo de `normalizeChannel` del servidor.
+export const CHANNELS = ["facebook", "instagram", "tiktok", "youtube", "whatsapp", "x", "telegram", "email", "other"];
+const CHANNEL_ALIASES = { fb: "facebook", ig: "instagram", tt: "tiktok", yt: "youtube", wa: "whatsapp", tw: "x", twitter: "x", tg: "telegram", mail: "email" };
+const HOST_CHANNEL = {
+  "facebook.com": "facebook", "www.facebook.com": "facebook", "m.facebook.com": "facebook", "l.facebook.com": "facebook",
+  "instagram.com": "instagram", "www.instagram.com": "instagram", "l.instagram.com": "instagram",
+  "tiktok.com": "tiktok", "www.tiktok.com": "tiktok", "youtube.com": "youtube", "www.youtube.com": "youtube", "m.youtube.com": "youtube", "youtu.be": "youtube",
+  "t.co": "x", "x.com": "x", "twitter.com": "x", "wa.me": "whatsapp", "web.whatsapp.com": "whatsapp", "t.me": "telegram",
+};
+
+/** Canal canónico de un texto de enlace (`tiktok`, `TT`, `yt`…) o de la página de origen. Sin canal → «link»; un canal desconocido → «other». */
+export function normalizeChannel(raw, referrerHost = null) {
+  const v = String(raw ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
+  if (v && v !== "link") {
+    const c = CHANNEL_ALIASES[v] || v;
+    return CHANNELS.includes(c) ? c : "other";
+  }
+  const h = String(referrerHost || "").trim().toLowerCase();
+  return HOST_CHANNEL[h] || "link";
+}
 
 function randomSessionKey() {
   try {
@@ -68,8 +90,11 @@ export function captureReferral(search, opts = {}) {
     const rawCode = opts.codeOverride || q.get("ref") || "";
     const code = String(rawCode).trim().toUpperCase();
     if (!/^[A-Z0-9]{3,12}$/.test(code)) return null;
-    const rawSrc = q.get("src") || q.get("utm_source") || "";
-    const src = String(rawSrc).trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) || "link";
+    const rawSrc = opts.channel || q.get("src") || q.get("utm_source") || "";
+    const refHost = (() => {
+      try { return document.referrer ? new URL(document.referrer).hostname : null; } catch { return null; }
+    })();
+    const src = normalizeChannel(rawSrc, refHost);
     const prev = readRaw();
     const same = prev && prev.code === code && prev.src === src;
     const sessionKey = (same && prev.session_key) || getReferralSessionKey();
@@ -81,6 +106,7 @@ export function captureReferral(search, opts = {}) {
       expires_at: same ? prev.expires_at : Date.now() + DEFAULT_TTL_MS,
       name: same ? prev.name || null : null,
       photo_url: same ? prev.photo_url || null : null,
+      discount_pct: same ? prev.discount_pct ?? null : null,
       dismissed: same ? Boolean(prev.dismissed) : false,
     };
     localStorage.setItem(KEY, JSON.stringify(entry));
@@ -88,12 +114,9 @@ export function captureReferral(search, opts = {}) {
     const dedup = `${code}:${src}:${sessionKey}`;
     if (!trackedInTab.has(dedup)) {
       trackedInTab.add(dedup);
-      const refHost = (() => {
-        try { return document.referrer ? new URL(document.referrer).hostname : null; } catch { return null; }
-      })();
       trackReferralVisit({
         code,
-        src,
+        src: src === "link" ? "" : src,
         path: opts.pathname || (typeof window !== "undefined" ? window.location.pathname : "/"),
         session_key: sessionKey,
         referrer_host: refHost,
@@ -108,6 +131,8 @@ export function captureReferral(search, opts = {}) {
           ...cur,
           name: s.name || cur.name || null,
           photo_url: s.photo_url || cur.photo_url || null,
+          // F18: el porcentaje lo decide el servidor; aquí solo se guarda para anunciarlo (el carrito lo recibe del servidor).
+          discount_pct: pctOf(res?.discount_pct ?? s.discount_pct ?? s.customer_discount_pct),
           attribution_days: days,
           expires_at,
         }));
@@ -118,6 +143,11 @@ export function captureReferral(search, opts = {}) {
   } catch {
     return null;
   }
+}
+
+function pctOf(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : null;
 }
 
 export function getReferral() {
@@ -142,7 +172,42 @@ export function getReferralSource() {
   return readRaw()?.src || null;
 }
 
-async function call(path, init = {}) {
+/**
+ * Metadata del carrito para atribuir la compra: código, canal y sesión. `seller_source` se conserva por compatibilidad con
+ * el servidor anterior; `referral_source` es el canal canónico de F18. Sin referido activo, nada.
+ */
+export function referralMetadata() {
+  const code = getReferral();
+  if (!code) return {};
+  const src = getReferralSource() || "link";
+  return { seller_code: code, seller_source: src, referral_source: src, referral_session_key: getReferralSessionKey() };
+}
+
+/**
+ * Descuento del enlace: pide al servidor que lo aplique al carrito (`POST /store/affiliates/discount { cart_id }`). El cliente
+ * NUNCA manda el porcentaje. Mejor esfuerzo: si falla o el servidor aún no tiene la ruta, la compra sigue igual. Una vez por
+ * carrito, código y canal (se recuerda en sessionStorage).
+ * @returns {Promise<object|null>} la respuesta del servidor o null.
+ */
+export async function applyReferralDiscount(cartId, { force = false } = {}) {
+  const m = readRaw();
+  if (!m?.code || !cartId || m.discount_pct === 0) return null;
+  const sig = `${cartId}:${m.code}:${m.src || "link"}`;
+  try { if (!force && sessionStorage.getItem(DISC_KEY) === sig) return null; } catch { /* sin almacenamiento */ }
+  try {
+    const res = await call("/store/affiliates/discount", { method: "POST", body: { cart_id: cartId } });
+    try { sessionStorage.setItem(DISC_KEY, sig); } catch { /* sin almacenamiento */ }
+    const pct = pctOf(res?.discount_pct ?? res?.applied_pct);
+    if (pct !== null && pct !== m.discount_pct) {
+      try { localStorage.setItem(KEY, JSON.stringify({ ...readRaw(), discount_pct: pct })); notifyUpdated(); } catch { /* noop */ }
+    }
+    return res;
+  } catch {
+    return null;
+  }
+}
+
+export async function call(path, init = {}) {
   const headers = { ...(init.headers || {}) };
   if (MEDUSA_PUBLISHABLE_KEY) headers["x-publishable-api-key"] = MEDUSA_PUBLISHABLE_KEY;
   if (init.body && !(init.body instanceof FormData) && !headers["Content-Type"]) {
