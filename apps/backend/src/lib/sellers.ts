@@ -304,8 +304,18 @@ export function resolveReferralOrigin(preferred?: string | null): string {
   return (
     allowedStorefrontOrigin(preferred) ??
     allowedStorefrontOrigin(process.env.REFERRAL_STOREFRONT_URL) ??
-    defaultStorefrontOrigin()
+    shortestOrigin(defaultStorefrontOrigin())
   );
+}
+
+/**
+ * Affiliate links must stay short: when the default storefront origin is `https://www.x` and the bare `https://x` is also an
+ * allowed storefront origin, the bare one is used. An explicit preference (per seller or `REFERRAL_STOREFRONT_URL`) always wins.
+ */
+export function shortestOrigin(origin: string): string {
+  const bare = origin.replace(/^(https?:\/\/)www\./i, "$1");
+  if (bare === origin) return origin;
+  return allowedStorefrontOrigin(bare) ?? origin;
 }
 
 export function sellerLinks(
