@@ -162,7 +162,8 @@ export default function PosSale({ me, params = null, go = null }) {
   // «se debe poder registrar la venta aunque falten datos»). Se avisa al pasar de paso y al registrar.
   const pendingRx = rxPending || (!noRx && !rxFilled(rxNew));
   // F17: el selector solo sale con receta multifocal escrita y el ajuste de la tienda activo; el uso vigente es «full» en todo lo demás.
-  const rxUseSet = rxUseSetting(ctx?.rx_use);
+  // Un servidor anterior a F17 no manda `rx_use` en el contexto: ignoraría la opción en silencio, así que no se ofrece.
+  const rxUseSet = ctx?.rx_use ? rxUseSetting(ctx.rx_use) : { enabled: false, default: "full" };
   const rxUseOn = rxUseSet.enabled && !noRx && !pendingRx && isMulti(rxNew);
   const rxUseEff = effectiveRxUse(rxUseChoice, rxUseSet, { multi: isMulti(rxNew), noRx, pending: pendingRx });
   // Lo que se ofrece en Lentes: bifocal o progresivo solo con receta multifocal Y uso «completa»; si no, visión sencilla.
