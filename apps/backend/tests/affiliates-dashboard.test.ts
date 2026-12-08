@@ -58,9 +58,10 @@ describe("promoter dashboard (F18)", () => {
     expect(status).toBe(200);
     expect(body.link).toBe("https://rubilens.com/r/FLOR");
     expect(body.links_by_channel.tiktok).toBe("https://rubilens.com/r/FLOR/tiktok");
-    expect(body.customer_discount_pct).toBe(10);
+    // The link discount is switched off by default: the dashboard reports what the shopper gets (0), not the stored 10.
+    expect(body.customer_discount_pct).toBe(0);
     expect(body.has_password).toBe(true);
-    expect(body.seller).toMatchObject({ link: "https://rubilens.com/r/FLOR", has_password: true, customer_discount_pct: 10, status: "approved" });
+    expect(body.seller).toMatchObject({ link: "https://rubilens.com/r/FLOR", has_password: true, customer_discount_pct: 0, status: "approved" });
     const by = Object.fromEntries(body.by_channel.map((c: any) => [c.channel, c]));
     expect(by.tiktok).toMatchObject({ orders: 1, revenue: 77, visits: 6, unique_visitors: 5 });
     expect(by.facebook).toMatchObject({ orders: 1, revenue: 69.17, commission: 5.34 });

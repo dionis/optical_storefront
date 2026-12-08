@@ -7,6 +7,7 @@ import { computePayoutBalance, listSellerPayouts } from "../../../lib/referral-p
 import { conversionRatePct, visitStatsBySeller } from "../../../lib/referral-visits";
 import { referralSourcesByOrder, sellerFactOrders } from "../../../lib/sales-analytics";
 import { channelFromOrderMeta } from "../../../lib/affiliate-core";
+import { effectiveDiscountPct, getAffiliateSettings } from "../../../lib/affiliates";
 import {
   attributeSale,
   channelBreakdown,
@@ -98,6 +99,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     const board = new Map((await fetchBoardOrdersByIds(req.scope, page.map((o) => o.id))).map((b) => [b.id, b]));
     const currency = String(board.values().next().value?.currency_code ?? "usd");
     const links = sellerLinks(seller);
+    // What the shopper really gets: 0 while the link discount is switched off (F18 S5), never the stored figure.
+    let shownDiscountPct = 0;
+    try {
+      shownDiscountPct = effectiveDiscountPct(seller, await getAffiliateSettings(req.scope));
+    } catch {
+      shownDiscountPct = 0;
+    }
 
     const periodVisits = periodVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
     const allVisits = allVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
@@ -120,7 +128,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         link: links.link,
         links_by_channel: links.links_by_channel,
         status: seller.status,
-        customer_discount_pct: seller.customer_discount_pct,
+        customer_discount_pct: shownDiscountPct,
         has_password: seller.has_password,
         promoter_dashboard_url: links.promoter_dashboard_url,
         social_links: links.social_links,
@@ -128,7 +136,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         payout_account_masked: seller.payout_account_masked,
       },
       ...(isPromoter
-        ? { by_channel, link: links.link, links_by_channel: links.links_by_channel, customer_discount_pct: seller.customer_discount_pct, has_password: seller.has_password }
+        ? { by_channel, link: links.link, links_by_channel: links.links_by_channel, customer_discount_pct: shownDiscountPct, has_password: seller.has_password }
         : {}),
       period: { from, to },
       totals: {
