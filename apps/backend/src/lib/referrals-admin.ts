@@ -9,8 +9,9 @@ import {
   type PayoutValidationReason,
   type StoredPayoutAccount,
 } from "./payout-account";
+import { deriveAffiliateCode, parseCustomerDiscountPct } from "./affiliate-core";
 import {
-  derivePromoterCode,
+  SELLER_STATUSES,
   normalizeSellerCode,
   normalizeSocial,
   parseAttributionDays,
@@ -44,6 +45,10 @@ export interface PromoterBody {
   notes?: string | null;
   social?: Record<string, unknown> | null;
   active?: boolean;
+  /** F18: % off for the customer who arrives through this promoter's link (0–50). */
+  customer_discount_pct?: number | string | null;
+  /** F18: `pending` | `approved` | `rejected` (the owner's decision; also via /approve and /reject). */
+  status?: string;
 }
 
 export type PromoterErrorReason =
@@ -55,6 +60,8 @@ export type PromoterErrorReason =
   | "code_invalid"
   | "code_taken"
   | "commission_invalid"
+  | "discount_invalid"
+  | "status_invalid"
   | "attribution_days_invalid"
   | "origin_invalid"
   | "not_found"
@@ -131,7 +138,7 @@ export async function validatePromoterBody(
       if (taken.has(normalized)) throw new PromoterInputError("code_taken", "Referral code is already in use.", 409);
       out["code"] = normalized;
     } else {
-      out["code"] = derivePromoterCode(out["name"], taken);
+      out["code"] = deriveAffiliateCode(out["name"], taken);
     }
   }
 
@@ -178,6 +185,22 @@ export async function validatePromoterBody(
       if (pct === null) throw new PromoterInputError("commission_invalid", "Commission must be between 0 and 100.");
       out["commission_pct"] = pct;
     }
+    if (body.customer_discount_pct !== undefined) {
+      const pct = parseCustomerDiscountPct(body.customer_discount_pct);
+      if (pct === null) throw new PromoterInputError("discount_invalid", "Customer discount must be between 0 and 50.");
+      out["customer_discount_pct"] = pct;
+    }
+    if (body.status !== undefined) {
+      if (!(SELLER_STATUSES as readonly string[]).includes(String(body.status))) throw new PromoterInputError("status_invalid", "Status must be pending, approved or rejected.");
+      out["status"] = body.status;
+      // The owner's decision and `active` move together: only an approved promoter can be active.
+      if (body.status === "approved") {
+        out["active"] = body.active !== false;
+        if (!currentRaw?.["approved_at"]) out["approved_at"] = new Date();
+      } else {
+        out["active"] = false;
+      }
+    }
     if (body.attribution_days !== undefined) {
       const days = parseAttributionDays(body.attribution_days);
       if (days === "invalid") {
@@ -200,7 +223,7 @@ export async function validatePromoterBody(
     if (body.notes !== undefined) {
       out["notes"] = str(body.notes, 2000);
     }
-    if (body.active !== undefined) {
+    if (body.active !== undefined && out["status"] === undefined) {
       out["active"] = body.active !== false;
     }
   }

@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import { effectiveDiscountPct, getAffiliateSettings } from "../../../../lib/affiliates";
 import { findSellerByCode } from "../../../../lib/sellers";
 
 /**
@@ -21,5 +22,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     name: seller.name,
     photo_url: seller.photo_url,
     attribution_days: seller.attribution_days,
+    // F18: the % the cart will take off (0 when the discount is off or this promoter has none); decided by the server.
+    discount_pct: effectiveDiscountPct(seller, await getAffiliateSettings(req.scope)),
   });
 }

@@ -39,8 +39,7 @@ import { withStorefrontOrigin } from "../lib/storefront-origin";
 import { orderOriginById } from "../lib/storefront-origin-http";
 import { PRESCRIPTION_MODULE } from "../modules/prescription/index";
 import type PrescriptionModuleService from "../modules/prescription/service";
-import { findSellerByCode } from "../lib/sellers";
-import { markVisitConverted } from "../lib/referral-visits";
+import { recordReferralAttribution } from "../lib/referral-attribution";
 
 const ORDER_FIELDS = [
   "id",
@@ -108,31 +107,9 @@ async function sendOrderPlaced({
     return;
   }
 
-  // Best-effort referral attribution snapshot & visit conversion tracking for online orders.
+  // Best-effort referral attribution snapshot (commission %, channel of the purchase) & visit conversion for online orders.
   try {
-    const orderMeta = (order.metadata ?? {}) as Record<string, unknown>;
-    const refCode = typeof orderMeta["seller_code"] === "string" ? orderMeta["seller_code"].trim() : "";
-    if (refCode && !orderMeta["pos_sale_id"]) {
-      const seller = await findSellerByCode(container, refCode);
-      if (seller && seller.active && orderMeta["seller_commission_pct_snapshot"] === undefined) {
-        const orderSvc = container.resolve<{ updateOrders: (rows: Array<{ id: string; metadata: Record<string, unknown> }>) => Promise<unknown> }>(
-          Modules.ORDER
-        );
-        await orderSvc.updateOrders([
-          {
-            id: order.id,
-            metadata: {
-              ...orderMeta,
-              seller_commission_pct_snapshot: seller.commission_pct,
-            },
-          },
-        ]);
-      }
-      const sessKey = typeof orderMeta["referral_session_key"] === "string" ? orderMeta["referral_session_key"] : "";
-      if (sessKey && seller) {
-        await markVisitConverted(container, sessKey, seller.code, order.id);
-      }
-    }
+    await recordReferralAttribution(container, order);
   } catch (error) {
     logger.warn(`[order-placed] referral snapshot failed for ${order.id}: ${(error as Error).message}`);
   }

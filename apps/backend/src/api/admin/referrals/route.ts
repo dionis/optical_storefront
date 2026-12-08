@@ -9,6 +9,7 @@ import {
   validatePromoterBody,
   type PromoterBody,
 } from "../../../lib/referrals-admin";
+import { syncAffiliatePromotion } from "../../../lib/affiliates";
 import { projectSeller, sellerService } from "../../../lib/sellers";
 import { loadDefaultCommissionPct } from "../../../lib/store-cost-toggle";
 import { storefrontOrigins } from "../../../lib/storefront-origin";
@@ -17,7 +18,8 @@ import { storefrontOrigins } from "../../../lib/storefront-origin";
  * Online-store referral promoters (`kind === "promoter"`).
  *
  *   GET  /admin/referrals — lists all live promoters + capabilities + storefront origins.
- *   POST /admin/referrals — creates one promoter (never bound to a physical store/till).
+ *   POST /admin/referrals — creates one promoter (never bound to a physical store/till). F18: `{ name, email, phone, commission_pct }`
+ *     is enough; the code is generated from the name; the promoter is approved and active, with `link` and `links_by_channel`.
  */
 
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse): Promise<void> {
@@ -37,6 +39,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
       capabilities: caps,
       storefront_origins: storefrontOrigins(),
       default_commission_pct: defaultPct ?? 0,
+      pending_count: live.filter((p) => p.status === "pending").length,
     });
   } catch (error) {
     logger.error(`[referrals] list failed: ${(error as Error).message}`);
@@ -70,6 +73,10 @@ export async function POST(req: AuthenticatedMedusaRequest<PromoterBody>, res: M
       payout_account: (data["payout_account"] as Record<string, unknown> | null) ?? null,
       storefront_origin: (data["storefront_origin"] as string | null) ?? null,
       allow_self_edit: data["allow_self_edit"] !== undefined ? Boolean(data["allow_self_edit"]) : true,
+      // F18: created by the owner = approved from the start.
+      status: "approved",
+      approved_at: new Date(),
+      customer_discount_pct: (data["customer_discount_pct"] as number | undefined) ?? 0,
       notes: (data["notes"] as string | null) ?? null,
       social: (data["social"] as Record<string, unknown> | null) ?? null,
       active: data["active"] !== undefined ? Boolean(data["active"]) : true,
@@ -84,8 +91,9 @@ export async function POST(req: AuthenticatedMedusaRequest<PromoterBody>, res: M
       action: "promoter.create",
       entity: "seller",
       entityId: String(created["id"]),
-      after: { code: created["code"], name: created["name"], commission_pct, attribution_days: created["attribution_days"] ?? null },
+      after: { code: created["code"], name: created["name"], commission_pct, attribution_days: created["attribution_days"] ?? null, customer_discount_pct: created["customer_discount_pct"] ?? 0 },
     });
+    await syncAffiliatePromotion(req.scope, created).catch((e) => logger.warn(`[referrals] discount promotion sync failed: ${(e as Error).message}`));
 
     res.status(201).json({
       promoter: sanitizeProjectedForResponse(created, caps.can_view_payout_secret) ?? projectSeller(created),

@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { Knex } from "@mikro-orm/knex";
 import { saleRefsOf } from "./sale-refs";
+import { channelFromOrderMeta } from "./affiliate-core";
 
 /**
  * Dashboards over sale_fact (functional document E8, E9; HU-50 to HU-53,
@@ -299,8 +300,12 @@ export async function referralSourcesByOrder(container: MedusaContainer, orderId
   for (let i = 0; i < ids.length; i += 500) {
     const rows = (await pg("order")
       .whereIn("id", ids.slice(i, i + 500))
-      .select("id", pg.raw("metadata->>'seller_source' AS seller_source"))) as Array<{ id: string; seller_source: string | null }>;
-    for (const r of rows) if (r.seller_source) out.set(String(r.id), String(r.seller_source));
+      .select("id", pg.raw("metadata->>'seller_source' AS seller_source"), pg.raw("metadata->>'referral_source' AS referral_source"))) as Array<{ id: string; seller_source: string | null; referral_source?: string | null }>;
+    // F18: the cart's `referral_source` first, then the older `seller_source`; both through the canonical channel list.
+    for (const r of rows) {
+      const channel = channelFromOrderMeta(r.referral_source, r.seller_source);
+      if (channel) out.set(String(r.id), channel);
+    }
   }
   return out;
 }

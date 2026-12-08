@@ -66,6 +66,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
       timezone: tenant().timezone,
       // How many days back this person may date a sale (lib/sale-date.ts); the server checks it again.
       backdate_max_days: maxBackdateDays(scope.role, settings.backdate_limits),
+      // F17 (lib/rx-use.ts): can lenses be made only for distance / near with a multifocal prescription, and what a multifocal sale starts with.
+      rx_use: settings.rx_use,
     });
   });
 }

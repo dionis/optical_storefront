@@ -162,6 +162,18 @@ export async function markVisitConverted(
     .update({ converted_order_id: orderId, updated_at: new Date() });
 }
 
+/** Channel stored on the visit of this session (what the click arrived through), or null when there is none. */
+export async function visitSourceOfSession(container: MedusaContainer, sessionKey: string, sellerCode: string): Promise<string | null> {
+  const cleanKey = sanitizeSessionKey(sessionKey);
+  if (!cleanKey || !sellerCode) return null;
+  const pg = container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
+  const row = (await pg("referral_visit")
+    .whereNull("deleted_at")
+    .where({ seller_code: sellerCode.trim().toUpperCase(), session_key: cleanKey })
+    .first("source")) as { source?: string | null } | undefined;
+  return row?.source ? String(row.source) : null;
+}
+
 function applyLocalVisitDateRange(q: Knex.QueryBuilder, pg: Knex, from?: string | null, to?: string | null): void {
   const tz = tenant().timezone || "UTC";
   if (from) {

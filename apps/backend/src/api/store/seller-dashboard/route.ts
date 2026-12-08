@@ -6,8 +6,10 @@ import { fetchBoardOrdersByIds } from "../../../lib/order-board";
 import { computePayoutBalance, listSellerPayouts } from "../../../lib/referral-payouts";
 import { conversionRatePct, visitStatsBySeller } from "../../../lib/referral-visits";
 import { referralSourcesByOrder, sellerFactOrders } from "../../../lib/sales-analytics";
+import { channelFromOrderMeta } from "../../../lib/affiliate-core";
 import {
   attributeSale,
+  channelBreakdown,
   currentMonthRange,
   customerInitials,
   dashboardFigures,
@@ -28,6 +30,10 @@ import {
  * For `kind === "promoter"`, strictly filters to `channel === "web"` orders and
  * enriches with visit/click counts, conversion rate, masked payout account,
  * payout history, and pending balance.
+ *
+ * F18, promoters only: `by_channel`, `link`, `links_by_channel`, `customer_discount_pct`, `has_password`
+ * (top level, and the same link fields inside `seller`), and `orders` rows `{ date, display_id, total, commission, channel }`
+ * (plus the legacy keys) with NO customer data: not even the initials the counter-seller rows carry.
  */
 const MAX_ROWS = 200;
 
@@ -96,6 +102,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     const periodVisits = periodVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
     const allVisits = allVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
     const balance = computePayoutBalance(figures.all_time.commission, payouts);
+    const by_channel = isPromoter ? channelBreakdown(figures.in_period, pct, periodVisits.visits_by_source) : undefined;
 
     res.json({
       seller: {
@@ -110,11 +117,19 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         allow_self_edit: seller.allow_self_edit,
         referral_url: links.referral_url,
         short_url: links.short_url,
+        link: links.link,
+        links_by_channel: links.links_by_channel,
+        status: seller.status,
+        customer_discount_pct: seller.customer_discount_pct,
+        has_password: seller.has_password,
         promoter_dashboard_url: links.promoter_dashboard_url,
         social_links: links.social_links,
         social: seller.social,
         payout_account_masked: seller.payout_account_masked,
       },
+      ...(isPromoter
+        ? { by_channel, link: links.link, links_by_channel: links.links_by_channel, customer_discount_pct: seller.customer_discount_pct, has_password: seller.has_password }
+        : {}),
       period: { from, to },
       totals: {
         ...figures.period,
@@ -148,18 +163,22 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
       truncated: facts.truncated,
       orders: page.map((o) => {
         const b = board.get(o.id);
+        const channel = isPromoter ? (channelFromOrderMeta(o.seller_source, null) ?? "link") : sellerSourceOf(o);
         return {
           display_id: b?.display_id ?? null,
           number: b?.pos_sale_number ?? null,
+          date: o.created_at,
           created_at: o.created_at,
           total: Number(o.total ?? 0) || 0,
           currency_code: b?.currency_code ?? currency,
           stage: b?.stage ?? null,
           terminal: b?.terminal ?? null,
           commission: saleCommission(o, pct),
-          customer: customerInitials(b?.customer.name),
+          // A promoter never gets anything about the buyer; the counter-seller rows keep their initials as before.
+          ...(isPromoter ? {} : { customer: customerInitials(b?.customer.name) }),
           items: o.units ?? 0,
-          source: sellerSourceOf(o),
+          source: channel,
+          channel,
         };
       }),
     });

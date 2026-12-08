@@ -50,7 +50,9 @@ import {
   toSale,
   type SaleRow,
 } from "./pos-data";
-import { storedVerifiedByUser, type LensRxDesign } from "./pos-lens-rules";
+import { lensRxProblems, storedVerifiedByUser, type LensRxDesign } from "./pos-lens-rules";
+import { getPosSettings } from "./pos-settings";
+import { isMultifocalRx, isRxUse, resolveRxUse, type RxUse } from "./rx-use";
 import { prescriptionColumns } from "./prescription-write";
 import { projectOrder } from "./sale-facts";
 import { attachLatePrescription, lineHasLenses } from "./rx-pending";
@@ -96,6 +98,8 @@ export interface SaleDetailsPatch {
   internal_note?: unknown;
   /** New values of the sale's new prescription (same shape as at the till). */
   prescription?: { rx?: Prescription & Record<string, unknown>; rx_date?: unknown; clinical?: unknown } | null;
+  /** F17 (lib/rx-use.ts): what the lenses are made for — "full" | "distance" | "near". Unknown → `invalid_rx_use` (400). */
+  rx_use?: unknown;
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -140,6 +144,10 @@ export function cleanDetailsPatch(body: SaleDetailsPatch): { reason: string } | 
     }
     patch.prescription = { rx, rx_date: typeof d === "string" && d ? d : null, ...(clinical !== undefined ? { clinical } : {}) };
   }
+  if (body.rx_use !== undefined) {
+    if (!isRxUse(body.rx_use)) return { reason: "invalid_rx_use" };
+    patch.rx_use = body.rx_use;
+  }
   if (!Object.keys(patch).length) return { reason: "nothing_to_change" };
   return { patch };
 }
@@ -150,6 +158,7 @@ interface CleanPatch {
   promised_on?: string | null;
   internal_note?: string | null;
   prescription?: { rx: Prescription & Record<string, unknown>; rx_date: string | null; clinical?: Clinical | null };
+  rx_use?: RxUse;
 }
 
 interface OrderForEdit {
@@ -196,7 +205,7 @@ async function rxChecksOf(container: MedusaContainer, items: NonNullable<OrderFo
 
 export async function updateSaleDetails(container: MedusaContainer, sale: SaleRow, body: SaleDetailsPatch, actorId: string): Promise<{ sale: SaleRow; changed: string[] }> {
   const cleaned = cleanDetailsPatch(body);
-  if ("reason" in cleaned) throw new PosError(cleaned.reason);
+  if ("reason" in cleaned) throw new PosError(cleaned.reason, cleaned.reason === "invalid_rx_use" ? 400 : 422);
   const p = cleaned.patch;
   const order = sale.order_id ? await orderForEdit(container, sale.order_id) : null;
 
@@ -204,13 +213,39 @@ export async function updateSaleDetails(container: MedusaContainer, sale: SaleRo
   // A sale to ship without an address is allowed (it shows as missing until the address is added).
 
   // The prescription is checked before anything is written: an Rx the lab cannot cut never replaces a good one.
-  let rxId: string | null = null;
+  const rxId: string | null = (order?.items ?? []).map((i) => i.metadata?.prescription_id).find((v): v is string => typeof v === "string" && v.length > 0) ?? null;
+  // F17 (lib/rx-use.ts): the use the sale ends up with. An explicit one is checked against the prescription it will
+  // have and the lenses sold; when only the prescription changes, the sale's use follows it (a prescription that
+  // lost its ADD is single vision again: "full"). The prescription itself is always written whole.
+  let nextUse: RxUse = sale.rx_use;
+  if (p.prescription || p.rx_use !== undefined) {
+    const settings = await getPosSettings(container);
+    const stored = rxId && !p.prescription ? await pgOf(container)("prescription").where({ id: rxId }).whereNull("deleted_at").first("od_add", "os_add") : null;
+    const rxForUse = p.prescription
+      ? p.prescription.rx
+      : stored
+      ? { od: { add: stored.od_add }, os: { add: stored.os_add } }
+      : null;
+    if (p.rx_use !== undefined) {
+      if (!rxForUse) throw new PosError("no_prescription_on_sale", 409);
+      const r = resolveRxUse(p.rx_use, rxForUse, settings.rx_use);
+      if ("reason" in r) throw new PosError(r.reason, 422);
+      nextUse = r.use;
+    } else if (!isMultifocalRx(rxForUse)) {
+      nextUse = "full";
+    }
+  }
   if (p.prescription) {
-    rxId = (order?.items ?? []).map((i) => i.metadata?.prescription_id).find((v): v is string => typeof v === "string" && v.length > 0) ?? null;
     // No prescription yet: only a sale with lenses can take one (its prescription was left pending, lib/rx-pending.ts).
     if (!rxId && !(order?.items ?? []).some((i) => lineHasLenses(i.metadata))) throw new PosError("no_prescription_on_sale", 409);
     const { contexts, designs } = await rxChecksOf(container, order?.items ?? []);
-    checkPrescriptions(container, { new: { rx: p.prescription.rx } as never, worn: null }, true, contexts, designs);
+    checkPrescriptions(container, { new: { rx: p.prescription.rx } as never, worn: null }, true, contexts, designs, nextUse);
+  } else if (nextUse !== sale.rx_use) {
+    // Only the use changes: the lenses already sold must still fit (single vision for distance / near, multifocal for full).
+    const { designs } = await rxChecksOf(container, order?.items ?? []);
+    const stored = rxId ? await pgOf(container)("prescription").where({ id: rxId }).whereNull("deleted_at").first("od_add", "os_add") : null;
+    const problem = stored ? lensRxProblems(designs, { od: { add: stored.od_add }, os: { add: stored.os_add } }, nextUse) : null;
+    if (problem) throw new PosError(problem.reason, 422, problem.details);
   }
 
   const changed: string[] = [];
@@ -266,6 +301,7 @@ export async function updateSaleDetails(container: MedusaContainer, sale: SaleRo
   if (p.delivery !== undefined && p.delivery !== sale.delivery) { salePatch.delivery = p.delivery; changed.push("delivery"); }
   if (p.promised_on !== undefined && p.promised_on !== sale.promised_on) { salePatch.promised_on = p.promised_on; changed.push("promised_on"); }
   if (p.internal_note !== undefined && p.internal_note !== sale.internal_note) { salePatch.internal_note = p.internal_note; changed.push("internal_note"); }
+  if (nextUse !== sale.rx_use) { salePatch.rx_use = nextUse; changed.push("rx_use"); }
   if (!changed.length) throw new PosError("nothing_to_change");
   // What is still missing after this correction (lib/pos.ts missingCustomerData).
   if (p.customer || "delivery" in salePatch) {
@@ -276,13 +312,13 @@ export async function updateSaleDetails(container: MedusaContainer, sale: SaleRo
   }
 
   await pos(container).updatePosSales({ id: sale.id, ...salePatch, edited_at: new Date(), edited_by: actorId } as never);
-  if (order && ("delivery" in salePatch || "promised_on" in salePatch)) {
-    await stampOrder(container, order.id, { ...("delivery" in salePatch ? { delivery: salePatch.delivery } : {}), ...("promised_on" in salePatch ? { promised_on: salePatch.promised_on } : {}) }).catch((e) =>
+  if (order && ("delivery" in salePatch || "promised_on" in salePatch || "rx_use" in salePatch)) {
+    await stampOrder(container, order.id, { ...("delivery" in salePatch ? { delivery: salePatch.delivery } : {}), ...("promised_on" in salePatch ? { promised_on: salePatch.promised_on } : {}), ...("rx_use" in salePatch ? { rx_use: salePatch.rx_use === "full" ? null : salePatch.rx_use } : {}) }).catch((e) =>
       logOf(container).warn(`[pos] edit ${sale.number}: order ${order.id} not stamped: ${(e as Error).message}`)
     );
   }
   // Field names only: never the prescription values or the customer's data (lib/audit.ts).
-  await recordAudit(container, { actorId, action: "sale.edit", entity: "pos_sale", entityId: sale.id, establishmentId: sale.establishment_id, before: { number: sale.number }, after: { changed } });
+  await recordAudit(container, { actorId, action: "sale.edit", entity: "pos_sale", entityId: sale.id, establishmentId: sale.establishment_id, before: { number: sale.number, ...(changed.includes("rx_use") ? { rx_use: sale.rx_use } : {}) }, after: { changed, ...(changed.includes("rx_use") ? { rx_use: nextUse } : {}) } });
   if (order && (changed.includes("customer") || changed.includes("delivery") || changed.includes("promised_on"))) {
     void syncOrderToSheet(container, order.id, "venta editada", undefined, { history: true });
   }

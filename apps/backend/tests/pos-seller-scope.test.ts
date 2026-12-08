@@ -41,6 +41,7 @@ const ADMIN = { ...SELLER, user_id: "u_adm", is_admin: true, role: "superadmin",
 
 const sale = (over: Partial<SaleRow> = {}): SaleRow => ({
   id: "poss_1",
+  rx_use: "full",
   number: "A-000001",
   establishment_id: "est_1",
   terminal_id: "t1",

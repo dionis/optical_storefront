@@ -15,6 +15,7 @@ import { parseLensFinish, resolveLensFinish, withFinishSuffix, type LensFinish }
 import { storefrontOrigin } from "./order-access";
 import { getSale, listPaymentMethods, listTerminals, PosError, type SaleRow } from "./pos-data";
 import { loadPrescriptionRecords } from "./prescription-read";
+import { isRxUse, workingRx, type RxUse, type WorkingRx } from "./rx-use";
 import { promoLinePct } from "./price-matrix";
 import { presignPrescriptionUrl } from "./s3";
 import { tenant } from "./tenant";
@@ -155,6 +156,13 @@ export interface SaleDocument {
     delivery: string;
     /** The prescription is not in yet (lib/rx-pending.ts): the lab ticket cannot be printed. */
     rx_pending: boolean;
+    /**
+     * F17 (lib/rx-use.ts): what the lenses are made for — "full" | "distance" | "near" — and whether the
+     * prescription they were made from is multifocal (so a receipt can say «receta completa (multifocal)»).
+     * No prescription values: a receipt never carries them.
+     */
+    rx_use: RxUse;
+    rx_multifocal: boolean;
     /** The promotion the sale used, printed by name (lib/promotions.ts); null = none. */
     promotion: AppliedPromotion | null;
   };
@@ -166,7 +174,7 @@ export interface SaleDocument {
   totals?: { list: number; discount: number; discount_pct: number; tax: number; total: number; paid: number; insurance: number; balance: number };
   payments?: Array<{ method_code: string; method: Bilingual; amount: number; kind: string; reference: string | null; created_at: string }>;
   /** Job only: one ticket per line with lenses. */
-  tickets?: Array<{ line: DocLine; rx: Record<string, unknown> | null; job_type: string }>;
+  tickets?: Array<{ line: DocLine; rx: Record<string, unknown> | null; job_type: string; rx_use: RxUse; working_rx: WorkingRx | null }>;
 }
 
 const pgOf = (c: MedusaContainer) => c.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION);
@@ -357,6 +365,13 @@ export async function buildSaleDocument(
     });
   }
 
+  // The prescriptions of the lens lines: the lab ticket prints them; every kind only needs to know if one is multifocal (F17).
+  const rxIds = [...new Set(lines.filter((l) => l.lens).map((l) => l.prescription_id).filter((v): v is string => Boolean(v)))];
+  const rxRows = rxIds.length ? ((await pg("prescription").whereIn("id", rxIds).whereNull("deleted_at")) as Array<Record<string, unknown>>) : [];
+  const rxById = new Map(rxRows.map((r) => [String(r.id), r]));
+  const rx_multifocal = rxRows.some((r) => Number(r.od_add) > 0 || Number(r.os_add) > 0);
+  const rxUse: RxUse = isRxUse(sale.rx_use) ? sale.rx_use : "full";
+
   const name = [order?.shipping_address?.first_name, order?.shipping_address?.last_name].filter(Boolean).join(" ");
   const t = tenant();
   const base: SaleDocument = {
@@ -376,6 +391,8 @@ export async function buildSaleDocument(
       voided_at: sale.voided_at,
       delivery: sale.delivery,
       rx_pending: sale.rx_pending,
+      rx_use: isRxUse(sale.rx_use) ? sale.rx_use : "full",
+      rx_multifocal,
       promotion: sale.promotion ?? null,
     },
     customer: { name, phone: order?.shipping_address?.phone ?? null },
@@ -415,18 +432,29 @@ export async function buildSaleDocument(
   }
 
   // Lab ticket: only lines with lenses, each with the prescription it is cut to.
-  const rxIds = [...new Set(lines.map((l) => l.prescription_id).filter((v): v is string => Boolean(v)))];
-  const rxRows = rxIds.length ? ((await pg("prescription").whereIn("id", rxIds).whereNull("deleted_at")) as Array<Record<string, unknown>>) : [];
-  const rxById = new Map(rxRows.map((r) => [String(r.id), r]));
   const nn = (v: unknown) => (v === null || v === undefined ? null : Number(v));
   const tickets = lines
     .filter((l) => l.lens)
     .map((line) => {
       const r = line.prescription_id ? rxById.get(line.prescription_id) : undefined;
       const pd = nn(r?.pd);
+      // The whole prescription, as it was written (never altered by F17), and, right next to it, what to make.
+      const whole = r
+        ? {
+            od: { sph: nn(r.od_sph), cyl: nn(r.od_cyl), axis: nn(r.od_axis), add: nn(r.od_add), prism: nn(r.od_prism), base: (r.od_base as string | null) ?? null },
+            os: { sph: nn(r.os_sph), cyl: nn(r.os_cyl), axis: nn(r.os_axis), add: nn(r.os_add), prism: nn(r.os_prism), base: (r.os_base as string | null) ?? null },
+            pd,
+            pd_od: nn(r.pd_od) ?? (pd === null ? null : pd / 2),
+            pd_os: nn(r.pd_os) ?? (pd === null ? null : pd / 2),
+            seg_height: nn(r.seg_height),
+          }
+        : null;
+      const working = whole ? workingRx(whole, rxUse) : null;
       return {
         line,
         job_type: "uncuts",
+        rx_use: rxUse,
+        working_rx: working,
         rx: r
           ? {
               rx_number: (r.rx_number as string | null) ?? null,
@@ -435,6 +463,9 @@ export async function buildSaleDocument(
               pd_od: nn(r.pd_od) ?? (pd === null ? null : pd / 2),
               pd_os: nn(r.pd_os) ?? (pd === null ? null : pd / 2),
               seg_height: nn(r.seg_height),
+              // F17 (lib/rx-use.ts): what the lenses are made for and the prescription to make; the values above stay whole.
+              rx_use: rxUse,
+              working_rx: working,
               // Visual acuity sc/cc and dominant eye (lib/visual-acuity.ts): the panel shows them with
               // the prescription; the printed ticket carries only the dominant eye (the lab needs it for
               // progressives and monovision, not the acuity).

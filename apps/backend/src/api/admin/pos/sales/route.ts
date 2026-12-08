@@ -46,6 +46,7 @@ import {
 import { discountLimitFor, getPosSettings } from "../../../../lib/pos-settings";
 import { listDeletedSales } from "../../../../lib/pos-sale-admin";
 import { saleAdminDenied } from "../../../../lib/sale-permissions";
+import { resolveRxUse } from "../../../../lib/rx-use";
 
 /**
  * VENTAS DEL PUNTO DE VENTA.
@@ -162,6 +163,11 @@ interface SaleBody {
    */
   rx_pending?: boolean;
   /**
+   * F17 (lib/rx-use.ts): what the lenses are made for with a multifocal prescription — "full" (default: the whole
+   * prescription), "distance" or "near". The prescription travels whole either way. Unknown value → 400 `invalid_rx_use`.
+   */
+  rx_use?: unknown;
+  /**
    * The sale happened on an earlier day of the store's calendar
    * (lib/sale-date.ts): { date: "YYYY-MM-DD", time?: "HH:MM", note? }. Absent
    * or today = now. How far back depends on the role.
@@ -216,7 +222,10 @@ export async function POST(req: AuthenticatedMedusaRequest<SaleBody>, res: Medus
     const needsRx = needsPrescription(lines.lines);
     // «Graduación pendiente»: sold now, the prescription is added from the sale (lib/rx-pending.ts).
     const rxPending = body.rx_pending === true && needsRx && !prescriptions.new;
-    checkPrescriptions(req.scope, prescriptions, needsRx && !rxPending, rxContexts(quote), rxDesigns(quote));
+    // F17: an unknown value is refused (400); the store's switch, a single-vision prescription or none normalise to "full".
+    const rxUse = resolveRxUse(body.rx_use, needsRx ? prescriptions.new?.rx : null, settings.rx_use);
+    if ("reason" in rxUse) throw new PosError(rxUse.reason, rxUse.reason === "invalid_rx_use" ? 400 : 422);
+    checkPrescriptions(req.scope, prescriptions, needsRx && !rxPending, rxContexts(quote), rxDesigns(quote), rxUse.use);
 
     const limitPct = discountLimitFor(scope, settings.discount_limits);
     // A promotion's percentage was set up by the owner: no approval for it.
@@ -250,12 +259,17 @@ export async function POST(req: AuthenticatedMedusaRequest<SaleBody>, res: Medus
       notifyEmail: body.notify_email === true,
       notifySms: body.notify_sms === true,
       rxPending,
+      rxUse: rxUse.use,
       promotion: promoted.promotion,
       missing,
       backdate,
       idempotencyKey: key,
     });
     res.json({ sale });
+    // F17: a sale made for distance / near only leaves a trace (the prescription itself is stored whole).
+    if (sale.rx_use && sale.rx_use !== "full" && !sale.replayed) {
+      void recordAudit(req.scope, { actorId: scope.user_id, action: "sale.rx_use", entity: "pos_sale", entityId: sale.id, establishmentId: store.id, before: { rx_use: "full" }, after: { number: sale.number, rx_use: sale.rx_use } }).catch(() => {});
+    }
     if (backdate && !sale.replayed) {
       void recordAudit(req.scope, { actorId: scope.user_id, action: "sale.backdate", entity: "pos_sale", entityId: sale.id, establishmentId: store.id, before: { recorded_on: localParts(new Date(), tenant().timezone).date }, after: { number: sale.number, sold_on: backdate.date, time: backdate.time, days: backdate.days, note: backdate.note, money_on: backdate.moneyOn, delivered: Boolean(sale.delivered_at) } }).catch(() => {});
     }

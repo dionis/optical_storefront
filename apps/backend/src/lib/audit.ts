@@ -74,6 +74,7 @@ export const AUDIT_ACTIONS = [
   "store.hours",
   // A sale recorded with an earlier date (lib/sale-date.ts): the day chosen, the real day, the note.
   "sale.backdate",
+  "sale.rx_use",
   // Online-store referral promoters & payouts.
   "promoter.create",
   "promoter.update",
@@ -82,6 +83,12 @@ export const AUDIT_ACTIONS = [
   "promoter.payout_change",
   "referral.payout_create",
   "referral.payout_void",
+  // F18 · Affiliates: a public application, the owner's decision on it, password set/reset, program settings. No payment data, no passwords.
+  "affiliate.apply",
+  "promoter.approve",
+  "promoter.reject",
+  "affiliate.password",
+  "affiliate.settings",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

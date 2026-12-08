@@ -63,4 +63,24 @@ export const Seller = model.define("seller", {
   storefront_origin: model.text().nullable(),
   /** Whether the promoter may self-edit profile, social, photo, and payout account from /promotor. */
   allow_self_edit: model.boolean().default(true),
+  /**
+   * Affiliate lifecycle (F18): `pending` (applied from /afiliados, waiting for the owner),
+   * `approved`, `rejected`. Rows that predate F18 are `approved`.
+   */
+  status: model.text().default("approved"),
+  /** scrypt hash (`scrypt$N$r$p$salt$hash`). NEVER leaves the server: responses only say `has_password`. */
+  password_hash: model.text().nullable(),
+  password_set_at: model.dateTime().nullable(),
+  /** SHA-256 of the password-recovery token (never the token itself) and its expiry. */
+  reset_token_hash: model.text().nullable(),
+  reset_expires_at: model.dateTime().nullable(),
+  /** Consecutive wrong passwords; 5 locks the login for 15 minutes (`locked_until`). */
+  login_failures: model.number().default(0),
+  locked_until: model.dateTime().nullable(),
+  /** % off for a customer who arrives through this promoter's link (0–50; 0 = none). */
+  customer_discount_pct: model.float().default(0),
+  applied_at: model.dateTime().nullable(),
+  approved_at: model.dateTime().nullable(),
+  /** What the applicant wrote about how she will promote. */
+  signup_note: model.text().nullable(),
 });

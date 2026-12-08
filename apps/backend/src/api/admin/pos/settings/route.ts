@@ -7,6 +7,7 @@ import { DEFAULT_THRESHOLDS } from "../../../../lib/optical-change";
 import { DEFAULT_LAB_SURCHARGES } from "../../../../lib/lab-surcharge";
 import { reconcileLabSurcharges } from "../../../../lib/sale-facts";
 import { BACKDATE_CEILING, DEFAULT_BACKDATE_LIMITS } from "../../../../lib/sale-date";
+import { DEFAULT_RX_USE_SETTING } from "../../../../lib/rx-use";
 
 /**
  * AJUSTES DEL PUNTO DE VENTA.
@@ -21,7 +22,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     await posScope(req);
     res.json({
       settings: await getPosSettings(req.scope),
-      defaults: { discount_limits: DEFAULT_DISCOUNT_LIMITS, optical_thresholds: DEFAULT_THRESHOLDS, max_discount_limit: MAX_DISCOUNT_LIMIT, lab_surcharges: DEFAULT_LAB_SURCHARGES, backdate_limits: DEFAULT_BACKDATE_LIMITS, backdate_ceiling: BACKDATE_CEILING },
+      defaults: { discount_limits: DEFAULT_DISCOUNT_LIMITS, optical_thresholds: DEFAULT_THRESHOLDS, max_discount_limit: MAX_DISCOUNT_LIMIT, lab_surcharges: DEFAULT_LAB_SURCHARGES, backdate_limits: DEFAULT_BACKDATE_LIMITS, backdate_ceiling: BACKDATE_CEILING, rx_use: DEFAULT_RX_USE_SETTING },
     });
   });
 }
@@ -33,6 +34,8 @@ interface Body {
   lab_surcharges?: unknown;
   /** Days back each role may date a sale: { seller?, manager?, supervisor? } (0–366). */
   backdate_limits?: unknown;
+  /** F17 (lib/rx-use.ts): { enabled?, default? } — lenses only for distance / near with a multifocal prescription. */
+  rx_use?: unknown;
 }
 
 export async function POST(req: AuthenticatedMedusaRequest<Body>, res: MedusaResponse): Promise<void> {
@@ -48,8 +51,8 @@ export async function POST(req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
       action: "settings.change",
       entity: "pos_setting",
       entityId: "default",
-      before: { discount_limits: before.discount_limits, optical_thresholds: before.optical_thresholds, lab_surcharges: before.lab_surcharges, backdate_limits: before.backdate_limits },
-      after: { discount_limits: after.discount_limits, optical_thresholds: after.optical_thresholds, lab_surcharges: after.lab_surcharges, backdate_limits: after.backdate_limits },
+      before: { discount_limits: before.discount_limits, optical_thresholds: before.optical_thresholds, lab_surcharges: before.lab_surcharges, backdate_limits: before.backdate_limits, rx_use: before.rx_use },
+      after: { discount_limits: after.discount_limits, optical_thresholds: after.optical_thresholds, lab_surcharges: after.lab_surcharges, backdate_limits: after.backdate_limits, rx_use: after.rx_use },
     });
     res.json({ settings: after });
     // The books follow the new surcharge rules, past sales included (after the answer: it can take a while).

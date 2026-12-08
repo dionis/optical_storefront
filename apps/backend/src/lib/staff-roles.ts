@@ -281,7 +281,7 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   // Online-store referral promoters: authorized team members with `referrals.manage`
   // can manage promoters, photos, links and view stats/activity; payouts stay admin / payments.manage.
   { method: "GET", path: /^\/admin\/referrals(\/stats|\/[^/]+(\/activity)?)?$/, privilege: "referrals.manage" },
-  { method: "POST", path: /^\/admin\/referrals(\/photo|\/[^/]+\/rotate-link)?$/, privilege: "referrals.manage" },
+  { method: "POST", path: /^\/admin\/referrals(\/photo|\/[^/]+\/(rotate-link|approve|reject))?$/, privilege: "referrals.manage" },
   { method: "PATCH", path: /^\/admin\/referrals\/[^/]+$/, privilege: "referrals.manage" },
   { method: "DELETE", path: /^\/admin\/referrals\/[^/]+$/, privilege: "referrals.manage" },
   { method: "GET", path: /^\/admin\/referrals\/[^/]+\/payouts$/, privilege: "payments.manage" },

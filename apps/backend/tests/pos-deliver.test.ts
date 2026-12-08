@@ -45,6 +45,7 @@ function container(pg: unknown, services: Record<string, unknown> = {}) {
 
 const saleRow = (over: Partial<SaleRow> = {}): SaleRow => ({
   id: "poss_1",
+  rx_use: "full",
   number: "Op2-000001",
   establishment_id: "est_1",
   terminal_id: "t1",

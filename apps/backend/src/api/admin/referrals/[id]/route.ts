@@ -9,6 +9,7 @@ import {
   validatePromoterBody,
   type PromoterBody,
 } from "../../../../lib/referrals-admin";
+import { syncAffiliatePromotion } from "../../../../lib/affiliates";
 import { findRawSellerById, sellerService } from "../../../../lib/sellers";
 
 /**
@@ -62,6 +63,18 @@ export async function PATCH(req: AuthenticatedMedusaRequest<PromoterBody>, res: 
     const nextRow = updated ?? { ...raw, ...data };
 
     const changedKeys = Object.keys(data);
+    if (changedKeys.some((k) => ["customer_discount_pct", "status", "active"].includes(k))) {
+      await syncAffiliatePromotion(req.scope, nextRow).catch((e) => logger.warn(`[referrals] discount promotion sync failed: ${(e as Error).message}`));
+    }
+    if (data["status"] === "approved" || data["status"] === "rejected") {
+      await recordAudit(req.scope, {
+        actorId: req.auth_context?.actor_id ?? null,
+        action: data["status"] === "approved" ? "promoter.approve" : "promoter.reject",
+        entity: "seller",
+        entityId: id,
+        after: { via: "patch" },
+      });
+    }
     await recordAudit(req.scope, {
       actorId: req.auth_context?.actor_id ?? null,
       action: "promoter.update",
