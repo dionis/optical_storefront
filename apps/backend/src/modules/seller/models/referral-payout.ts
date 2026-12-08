@@ -23,4 +23,13 @@ export const ReferralPayout = model.define("referral_payout", {
   notes: model.text().nullable(),
   paid_at: model.dateTime().nullable(),
   created_by_user_id: model.text().nullable(),
+  /** F19 · automatic payouts: tries so far, the cycle it pays (`2026-12`, `2026-W50`, `thr:2026-12-07`, `man:…`), who started it, and when it failed. */
+  attempts: model.number().default(0),
+  cycle: model.text().nullable(),
+  trigger: model.text().nullable(),
+  failed_at: model.dateTime().nullable(),
+  /** The bank refused the deposit AFTER the transfer reached her Stripe account (webhook `payout.failed`). The transfer stays `paid`. */
+  bank_failed_at: model.dateTime().nullable(),
+  /** The purchases this payout covers: [{ order_id, date, commission_cents, covered_cents }]; Σ covered_cents = amount_cents. */
+  orders_snapshot: model.json().nullable(),
 });

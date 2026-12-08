@@ -172,7 +172,23 @@ export async function validatePromoterBody(
 
   if (body.payout_account !== undefined && opts.allowPayoutEdit) {
     const existingAccount = (currentRaw?.["payout_account"] as StoredPayoutAccount | null) ?? null;
-    const res = normalizePayoutAccount(body.payout_account, existingAccount);
+    let incoming: unknown = body.payout_account;
+    if (opts.allowSelfFieldsOnly && incoming && typeof incoming === "object" && !Array.isArray(incoming)) {
+      // F19: the Stripe link (account id, onboarding state, «payouts enabled») is written ONLY by the server (Connect flow and webhook),
+      // never by the affiliate: otherwise she could point automatic payouts at any account. She keeps what is stored.
+      const r = incoming as Record<string, unknown>;
+      if (String(r["method"] ?? "").toLowerCase() === "stripe_connect" && !existingAccount?.stripe_account_id) {
+        throw new PromoterInputError("payout_method_invalid", "Connect your Stripe account from the payments card.");
+      }
+      incoming = {
+        ...r,
+        stripe_account_id: existingAccount?.stripe_account_id ?? null,
+        stripe_account_type: existingAccount?.stripe_account_type ?? null,
+        stripe_onboarding_status: existingAccount?.stripe_onboarding_status ?? null,
+        payouts_enabled: existingAccount?.payouts_enabled === true,
+      };
+    }
+    const res = normalizePayoutAccount(incoming, existingAccount);
     if (!res.ok) {
       throw new PromoterInputError(res.reason, `Invalid payout account: ${res.reason}.`);
     }

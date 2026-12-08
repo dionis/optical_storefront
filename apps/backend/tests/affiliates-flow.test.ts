@@ -394,7 +394,7 @@ describe("approve / reject", () => {
 
 describe("settings", () => {
   it("defaults, patch validation and persistence", async () => {
-    expect(await getAffiliateSettings(env.container)).toEqual({ signup_enabled: true, auto_approve: false, default_commission_pct: 10, default_discount_pct: 0, discount_enabled: false, updated_by: null });
+    expect(await getAffiliateSettings(env.container)).toEqual({ signup_enabled: true, auto_approve: false, default_commission_pct: 10, default_discount_pct: 0, discount_enabled: false, updated_by: null, auto_payouts_enabled: false, payout_hold_days: 30, payout_min_cents: 2500, max_per_payout_cents: 50000, max_per_day_cents: 200000, payout_notify_emails: [] });
     expect(parseSettingsPatch({ auto_approve: "yes" })).toEqual({ reason: "auto_approve_invalid" });
     expect(parseSettingsPatch({ default_commission_pct: 101 })).toEqual({ reason: "commission_invalid" });
     expect(parseSettingsPatch({ default_discount_pct: 51 })).toEqual({ reason: "discount_invalid" });
@@ -402,7 +402,7 @@ describe("settings", () => {
     expect(parseSettingsPatch({ nonsense: 1, signup_enabled: false })).toEqual({ patch: { signup_enabled: false } });
     await saveAffiliateSettings(env.container, { default_commission_pct: 12.5, auto_approve: true }, "u1");
     await saveAffiliateSettings(env.container, { default_discount_pct: 5 }, "u2");
-    expect(await getAffiliateSettings(env.container)).toEqual({ signup_enabled: true, auto_approve: true, default_commission_pct: 12.5, default_discount_pct: 5, discount_enabled: false, updated_by: "u2" });
+    expect(await getAffiliateSettings(env.container)).toMatchObject({ signup_enabled: true, auto_approve: true, default_commission_pct: 12.5, default_discount_pct: 5, discount_enabled: false, updated_by: "u2" });
     expect(svc.settings).toHaveLength(1);
   });
 });

@@ -273,6 +273,8 @@ export interface SellerRow {
   applied_at: string | Date | null;
   approved_at: string | Date | null;
   signup_note: string | null;
+  /** F19: how she chose to be paid (null = the default: monthly, day 1). */
+  payout_pref: Record<string, unknown> | null;
   created_at?: string | Date | null;
   updated_at?: string | Date | null;
   deleted_at?: string | Date | null;
@@ -432,6 +434,7 @@ export function projectSeller(row: Record<string, unknown>): Seller {
     applied_at: (row["applied_at"] as string | Date | null) ?? null,
     approved_at: (row["approved_at"] as string | Date | null) ?? null,
     signup_note: (row["signup_note"] as string | null) ?? null,
+    payout_pref: row["payout_pref"] && typeof row["payout_pref"] === "object" && !Array.isArray(row["payout_pref"]) ? (row["payout_pref"] as Record<string, unknown>) : null,
     created_at: (row["created_at"] as string | null) ?? null,
     updated_at: (row["updated_at"] as string | null) ?? null,
   };

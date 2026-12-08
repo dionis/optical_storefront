@@ -89,6 +89,14 @@ export const AUDIT_ACTIONS = [
   "promoter.reject",
   "affiliate.password",
   "affiliate.settings",
+  // F19 · Automatic payouts (Stripe Connect). Ids, cents and short codes only: never an account link, a key or a Stripe body.
+  "affiliate.stripe_connect",
+  "affiliate.payout_pref",
+  "affiliate.payout_run",
+  "affiliate.payout_failed",
+  "affiliate.payout_retry",
+  "affiliate.payout_resolve",
+  "affiliate.stripe_event",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

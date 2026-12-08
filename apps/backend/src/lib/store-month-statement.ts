@@ -62,6 +62,7 @@ import { isEnabled, type CostToggleRow } from "./store-cost-toggle";
 import { loadPeriod, sumEntities, type PeriodData } from "./store-period";
 import { allocateShared, breakEvenCents, COST_CATEGORIES, inValidity, MONTHLY_FACTOR, monthlyCharge, spreadCents, type CostFrequency } from "./store-costs";
 import { tenant } from "./tenant";
+import { loadAffiliateStatement, type AffiliateStatement } from "./affiliate-statement";
 
 const d = (cents: number) => Math.round(cents) / 100;
 const pct1 = (part: number, whole: number): number | null => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
@@ -247,6 +248,8 @@ export interface StoreMonthStatement {
    * a subset of sales already counted above, it changes no figure. Added by `storeStatement`; null = it could not be read.
    */
   late_entries?: LateEntries | null;
+  /** F19: the "Afiliados" block (accrued, paid, failed, pending at close, per promoter). Only when the online store is in view; null = it could not be read. */
+  affiliates?: AffiliateStatement | null;
 }
 
 // ── Pure helpers: cost of goods by type ──────────────────────────────────────
@@ -805,7 +808,13 @@ export async function storeStatement(container: MedusaContainer, args: { store: 
   const doc = statementOfPeriod(P);
   // F10: the trail of entries after the month ended, over the SAME stores the statement covers (consolidated = all of them).
   const late = await loadLateEntries(container, { from: P.months[0], to: P.months[P.months.length - 1], storeIds: P.stores.map((x) => x.id) }).catch(() => null);
-  return { ...doc, late_entries: late };
+  const online = P.loaded.onlineStoreId;
+  let affiliates: AffiliateStatement | null | undefined;
+  if (online && P.stores.some((x) => x.id === online)) {
+    const ledger = P.loaded.ledger.filter((l) => P.months.includes(l.month)).flatMap((l) => l.sellers);
+    affiliates = await loadAffiliateStatement(container, { from: P.months[0], to: P.months[P.months.length - 1], ledger });
+  }
+  return { ...doc, late_entries: late, ...(affiliates !== undefined ? { affiliates } : {}) };
 }
 
 /** The statement of an already loaded span (the accounts view builds on the same load). Pure. */

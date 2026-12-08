@@ -7,6 +7,7 @@ import { resolveEmailLocale } from "./email/copy";
 import { esc, shell } from "./email/order-confirmation";
 import { isValidEmail, isValidName, isValidPhone } from "./field-rules";
 import { normalizePayoutAccount, type PayoutValidationReason } from "./payout-account";
+import { parsePayoutPref, type PayoutPref, type PrefReason } from "./affiliate-payout-run";
 import { normalizeSellerCodeLoose } from "./order-board";
 import {
   findRawSellerById,
@@ -41,6 +42,18 @@ export interface AffiliateSettings {
   default_discount_pct: number;
   /** Whether the customer discount is applied to carts (S5). Off by default. */
   discount_enabled: boolean;
+  /** F19: nothing is paid on its own until the owner turns this on. */
+  auto_payouts_enabled: boolean;
+  /** Days a purchase must be older than before its commission can be paid (the return-guarantee window). */
+  payout_hold_days: number;
+  /** Smallest payout, in cents. */
+  payout_min_cents: number;
+  /** Largest single payout, in cents: a bigger one is not made and is reported. */
+  max_per_payout_cents: number;
+  /** Most the engine sends in one local day, in cents. */
+  max_per_day_cents: number;
+  /** Addresses that get the «a payout failed» email; empty = the store's administrator notification emails. */
+  payout_notify_emails: string[];
   updated_by: string | null;
 }
 
@@ -50,8 +63,16 @@ export const AFFILIATE_SETTINGS_DEFAULTS: AffiliateSettings = {
   default_commission_pct: 10,
   default_discount_pct: 0,
   discount_enabled: false,
+  auto_payouts_enabled: false,
+  payout_hold_days: 30,
+  payout_min_cents: 2500,
+  max_per_payout_cents: 50000,
+  max_per_day_cents: 200000,
+  payout_notify_emails: [],
   updated_by: null,
 };
+/** Hard ceilings the owner cannot raise past (a typo of an extra zero must not become a payout). */
+export const PAYOUT_LIMITS = { hold_days_max: 180, min_cents_min: 100, per_payout_max: 5_000_000, per_day_max: 20_000_000 } as const;
 const SETTING_ID = "default";
 
 export function normalizeAffiliateSettings(row: Record<string, unknown> | null | undefined): AffiliateSettings {
@@ -67,8 +88,31 @@ export function normalizeAffiliateSettings(row: Record<string, unknown> | null |
     default_commission_pct: pct(row["default_commission_pct"], d.default_commission_pct, parseCommissionPct),
     default_discount_pct: pct(row["default_discount_pct"], d.default_discount_pct, parseCustomerDiscountPct),
     discount_enabled: row["discount_enabled"] === true,
+    auto_payouts_enabled: row["auto_payouts_enabled"] === true,
+    payout_hold_days: intOr(row["payout_hold_days"], d.payout_hold_days, 0, PAYOUT_LIMITS.hold_days_max),
+    payout_min_cents: intOr(row["payout_min_cents"], d.payout_min_cents, PAYOUT_LIMITS.min_cents_min, PAYOUT_LIMITS.per_payout_max),
+    max_per_payout_cents: intOr(row["max_per_payout_cents"], d.max_per_payout_cents, PAYOUT_LIMITS.min_cents_min, PAYOUT_LIMITS.per_payout_max),
+    max_per_day_cents: intOr(row["max_per_day_cents"], d.max_per_day_cents, PAYOUT_LIMITS.min_cents_min, PAYOUT_LIMITS.per_day_max),
+    payout_notify_emails: splitEmails(row["payout_notify_emails"]),
     updated_by: (row["updated_by"] as string | null) ?? null,
   };
+}
+
+/** An integer inside [min, max], else the fallback. */
+function intOr(v: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+}
+
+/** `a@x.com, b@y.com` (or an array) → the valid addresses, lowercase, no repeats, at most 5. */
+export function splitEmails(v: unknown): string[] {
+  const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,;\s]+/) : [];
+  const out: string[] = [];
+  for (const x of list) {
+    const e = String(x ?? "").trim().toLowerCase();
+    if (e && isValidEmail(e) && !out.includes(e)) out.push(e);
+  }
+  return out.slice(0, 5);
 }
 
 export async function getAffiliateSettings(container: MedusaContainer): Promise<AffiliateSettings> {
@@ -81,7 +125,22 @@ export async function getAffiliateSettings(container: MedusaContainer): Promise<
   }
 }
 
-export type SettingsPatch = Partial<Pick<AffiliateSettings, "signup_enabled" | "auto_approve" | "default_commission_pct" | "default_discount_pct" | "discount_enabled">>;
+export type SettingsPatch = Partial<
+  Pick<
+    AffiliateSettings,
+    | "signup_enabled"
+    | "auto_approve"
+    | "default_commission_pct"
+    | "default_discount_pct"
+    | "discount_enabled"
+    | "auto_payouts_enabled"
+    | "payout_hold_days"
+    | "payout_min_cents"
+    | "max_per_payout_cents"
+    | "max_per_day_cents"
+    | "payout_notify_emails"
+  >
+>;
 
 /** Validates the owner's edit: unknown keys ignored, wrong types refused with a reason. Pure. */
 export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { reason: string } {
@@ -93,7 +152,7 @@ export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { 
   }
   if (b["affiliate_discount_enabled"] !== undefined) b["discount_enabled"] = b["affiliate_discount_enabled"];
   const patch: SettingsPatch = {};
-  for (const key of ["signup_enabled", "auto_approve", "discount_enabled"] as const) {
+  for (const key of ["signup_enabled", "auto_approve", "discount_enabled", "auto_payouts_enabled"] as const) {
     if (b[key] === undefined) continue;
     if (typeof b[key] !== "boolean") return { reason: `${key}_invalid` };
     patch[key] = b[key] as boolean;
@@ -108,7 +167,33 @@ export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { 
     if (n === null) return { reason: "discount_invalid" };
     patch.default_discount_pct = n;
   }
+  // F19 · payouts: whole cents / days inside hard ceilings.
+  const whole = (key: "payout_hold_days" | "payout_min_cents" | "max_per_payout_cents" | "max_per_day_cents", min: number, max: number, reason: string): string | null => {
+    if (b[key] === undefined) return null;
+    const v = b[key];
+    const n = typeof v === "number" ? v : typeof v === "string" && /^\d{1,9}$/.test(v.trim()) ? Number(v) : NaN;
+    if (!Number.isInteger(n) || n < min || n > max) return reason;
+    patch[key] = n;
+    return null;
+  };
+  const bad =
+    whole("payout_hold_days", 0, PAYOUT_LIMITS.hold_days_max, "hold_days_invalid") ??
+    whole("payout_min_cents", PAYOUT_LIMITS.min_cents_min, PAYOUT_LIMITS.per_payout_max, "min_invalid") ??
+    whole("max_per_payout_cents", PAYOUT_LIMITS.min_cents_min, PAYOUT_LIMITS.per_payout_max, "max_per_payout_invalid") ??
+    whole("max_per_day_cents", PAYOUT_LIMITS.min_cents_min, PAYOUT_LIMITS.per_day_max, "max_per_day_invalid");
+  if (bad) return { reason: bad };
+  if (b["payout_notify_emails"] !== undefined) {
+    const raw = b["payout_notify_emails"];
+    const items = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,;\s]+/).filter(Boolean) : null;
+    if (!items || items.length > 5 || items.some((x) => typeof x !== "string" || !isValidEmail(x.trim().toLowerCase()))) return { reason: "notify_emails_invalid" };
+    patch.payout_notify_emails = splitEmails(items);
+  }
   return { patch };
+}
+
+/** The limits must nest: minimum ≤ per payout ≤ per day. Checked on the MERGED values (a patch of one field is judged against the others). Pure. */
+export function payoutLimitsProblem(s: Pick<AffiliateSettings, "payout_min_cents" | "max_per_payout_cents" | "max_per_day_cents">): "limits_inconsistent" | null {
+  return s.payout_min_cents <= s.max_per_payout_cents && s.max_per_payout_cents <= s.max_per_day_cents ? null : "limits_inconsistent";
 }
 
 /** The settings as the admin API returns them: the short names and the spec's `affiliate_*` names, same values. */
@@ -120,6 +205,7 @@ export function settingsView(s: AffiliateSettings) {
     affiliate_default_commission_pct: s.default_commission_pct,
     affiliate_default_discount_pct: s.default_discount_pct,
     affiliate_discount_enabled: s.discount_enabled,
+    payout_notify_emails: s.payout_notify_emails,
   };
 }
 
@@ -134,6 +220,12 @@ export async function saveAffiliateSettings(container: MedusaContainer, patch: S
     default_commission_pct: after.default_commission_pct,
     default_discount_pct: after.default_discount_pct,
     discount_enabled: after.discount_enabled,
+    auto_payouts_enabled: after.auto_payouts_enabled,
+    payout_hold_days: after.payout_hold_days,
+    payout_min_cents: after.payout_min_cents,
+    max_per_payout_cents: after.max_per_payout_cents,
+    max_per_day_cents: after.max_per_day_cents,
+    payout_notify_emails: after.payout_notify_emails.length ? after.payout_notify_emails.join(",") : null,
     updated_by: actorId,
   };
   if (row) await svc.updateAffiliateSettings({ id: SETTING_ID, ...data });
@@ -162,10 +254,12 @@ export type ApplyBody = {
   signup_note?: unknown;
   social?: unknown;
   payout_account?: unknown;
+  /** F19: how she wants to be paid ({ schedule, day?, weekday?, threshold_cents? }); optional. */
+  payout_pref?: unknown;
   website?: unknown;
 };
 
-export type ApplyReason = "name_invalid" | "email_invalid" | "phone_invalid" | "signup_note_invalid" | "signup_closed" | PasswordProblem | PayoutValidationReason;
+export type ApplyReason = "name_invalid" | "email_invalid" | "phone_invalid" | "signup_note_invalid" | "signup_closed" | PasswordProblem | PayoutValidationReason | PrefReason;
 
 export type ApplyResult =
   | { ok: true; status: "received" }
@@ -217,6 +311,14 @@ export async function applyAffiliate(container: MedusaContainer, body: ApplyBody
     payout = (res.account as unknown as Record<string, unknown> | null) ?? null;
   }
 
+  // F19: how she wants to be paid, judged against the owner's current minimum and ceiling. Optional (none = monthly, day 1).
+  let payoutPref: PayoutPref | null = null;
+  if (body.payout_pref !== undefined && body.payout_pref !== null) {
+    const parsed = parsePayoutPref(body.payout_pref, { min_cents: settings.payout_min_cents, max_per_payout_cents: settings.max_per_payout_cents });
+    if (!parsed.ok) return { ok: false, reason: parsed.reason, status: 400 };
+    payoutPref = parsed.pref;
+  }
+
   const password_hash = hashPassword(password);
   const existing = await promoterRowsByEmail(container, email);
   if (existing.length) return received;
@@ -244,6 +346,7 @@ export async function applyAffiliate(container: MedusaContainer, body: ApplyBody
       signup_note: note,
       social: normalizeSocial(body.social) as unknown as Record<string, unknown> | null,
       payout_account: payout,
+      payout_pref: payoutPref as unknown as Record<string, unknown> | null,
       attribution_days: 30,
       allow_self_edit: true,
       address: null,

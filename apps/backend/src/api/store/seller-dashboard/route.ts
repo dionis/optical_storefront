@@ -8,6 +8,7 @@ import { conversionRatePct, visitStatsBySeller } from "../../../lib/referral-vis
 import { referralSourcesByOrder, sellerFactOrders } from "../../../lib/sales-analytics";
 import { channelFromOrderMeta } from "../../../lib/affiliate-core";
 import { effectiveDiscountPct, getAffiliateSettings } from "../../../lib/affiliates";
+import { payoutRowView, promoterPayoutsBlock } from "../../../lib/affiliate-dashboard";
 import {
   attributeSale,
   channelBreakdown,
@@ -35,6 +36,13 @@ import {
  * F18, promoters only: `by_channel`, `link`, `links_by_channel`, `customer_discount_pct`, `has_password`
  * (top level, and the same link fields inside `seller`), and `orders` rows `{ date, display_id, total, commission, channel }`
  * (plus the legacy keys) with NO customer data: not even the initials the counter-seller rows carry.
+ */
+/**
+ * F19, promoters only, at the top level: `payout_pref` ({ schedule, day? | weekday? | threshold_cents? }), `payout_pref_default`, `stripe` ({ status:
+ * "not_started"|"pending"|"complete", payouts_enabled, bank_payout_failed }), `available_cents` / `available` (payable today; null when it could not be worked
+ * out), `on_hold_cents` / `on_hold`, `hold_days`, `min_cents`, `next_payout` ({ date: "YYYY-MM-DD"|null, reason: "scheduled"|"not_connected"|"payouts_disabled"|
+ * "auto_off"|"below_min"|"below_threshold"|"on_hold"|"no_balance"|"inactive"|"unavailable", release? }). Each `payouts[]` row adds `amount_cents`, `failure_reason`
+ * (a code, only when failed), `failure_message` (plain words in `?lang=es|en`, default es) and `trigger` (`auto`|`manual`|`retry`|null).
  */
 const MAX_ROWS = 200;
 
@@ -111,6 +119,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     const allVisits = allVisitsMap.get(seller.id) ?? { visits: 0, unique_visitors: 0, visits_by_source: [] };
     const balance = computePayoutBalance(figures.all_time.commission, payouts);
     const by_channel = isPromoter ? channelBreakdown(figures.in_period, pct, periodVisits.visits_by_source) : undefined;
+    // F19: how she chose to be paid, her Stripe state, what is payable today and when the next payout comes (promoters only).
+    const locale = query.lang === "en" ? "en" : "es";
+    const payoutsBlock = isPromoter ? await promoterPayoutsBlock(req.scope, { seller, orders: mine, payouts }) : null;
 
     res.json({
       seller: {
@@ -136,7 +147,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         payout_account_masked: seller.payout_account_masked,
       },
       ...(isPromoter
-        ? { by_channel, link: links.link, links_by_channel: links.links_by_channel, customer_discount_pct: shownDiscountPct, has_password: seller.has_password }
+        ? { by_channel, link: links.link, links_by_channel: links.links_by_channel, customer_discount_pct: shownDiscountPct, has_password: seller.has_password, ...payoutsBlock }
         : {}),
       period: { from, to },
       totals: {
@@ -155,19 +166,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         conversion_rate: conversionRatePct(figures.all_time.orders, allVisits.unique_visitors),
       },
       balance,
-      payouts: payouts.map((p) => ({
-        id: p.id,
-        amount: p.amount,
-        currency_code: p.currency_code,
-        method: p.method,
-        provider: p.provider,
-        status: p.status,
-        reference: p.reference,
-        period_from: p.period_from,
-        period_to: p.period_to,
-        paid_at: p.paid_at,
-        created_at: p.created_at,
-      })),
+      payouts: payouts.map((p) => payoutRowView(p, locale)),
       truncated: facts.truncated,
       orders: page.map((o) => {
         const b = board.get(o.id);

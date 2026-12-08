@@ -69,3 +69,16 @@ export const promoterPasswordRateLimit = createRateLimit({ name: "promoter-passw
 
 /** Public bodies are tiny JSON: 8 kB leaves room for a payout account and a note. */
 export const AFFILIATE_BODY_LIMIT = "8kb";
+
+// ── F19 · Stripe Connect (/store/promoter/stripe/*, /store/promoter/payout-pref, the webhook) ──
+
+/** Starting the onboarding or opening her Stripe dashboard creates links at Stripe: a few per IP per quarter hour. */
+export const promoterStripeLinkRateLimit = createRateLimit({ name: "promoter-stripe-link", windowMs: 15 * 60 * 1000, max: 10, maxEnv: "PROMOTER_STRIPE_LINK_RATE_LIMIT" });
+
+/** Reading her status asks Stripe once per call (the panel polls it when she returns from Stripe): more room, still bounded. */
+export const promoterStripeStatusRateLimit = createRateLimit({ name: "promoter-stripe-status", windowMs: 15 * 60 * 1000, max: 60, maxEnv: "PROMOTER_STRIPE_STATUS_RATE_LIMIT" });
+
+export const promoterPayoutPrefRateLimit = createRateLimit({ name: "promoter-payout-pref", windowMs: 15 * 60 * 1000, max: 30, maxEnv: "PROMOTER_PAYOUT_PREF_RATE_LIMIT" });
+
+/** The webhook is called by Stripe from many addresses and in bursts: a generous ceiling that only stops a flood of forged requests. */
+export const affiliateWebhookRateLimit = createRateLimit({ name: "affiliate-webhook", windowMs: 5 * 60 * 1000, max: 1200, maxEnv: "AFFILIATE_WEBHOOK_RATE_LIMIT" });

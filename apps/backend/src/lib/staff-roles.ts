@@ -280,12 +280,15 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   { method: "POST", path: /^\/admin\/pos\/sales\/[^/]+\/store-frame-cost$/, privilege: "costs.manage" },
   // Online-store referral promoters: authorized team members with `referrals.manage`
   // can manage promoters, photos, links and view stats/activity; payouts stay admin / payments.manage.
-  { method: "GET", path: /^\/admin\/referrals(\/stats|\/[^/]+(\/activity)?)?$/, privilege: "referrals.manage" },
+  { method: "GET", path: /^\/admin\/referrals(\/stats|\/(?!payouts$)[^/]+(\/activity)?)?$/, privilege: "referrals.manage" },
   { method: "POST", path: /^\/admin\/referrals(\/photo|\/[^/]+\/(rotate-link|approve|reject))?$/, privilege: "referrals.manage" },
   { method: "PATCH", path: /^\/admin\/referrals\/[^/]+$/, privilege: "referrals.manage" },
   { method: "DELETE", path: /^\/admin\/referrals\/[^/]+$/, privilege: "referrals.manage" },
   { method: "GET", path: /^\/admin\/referrals\/[^/]+\/payouts$/, privilege: "payments.manage" },
   { method: "POST", path: /^\/admin\/referrals\/[^/]+\/payouts(\/[^/]+\/void)?$/, privilege: "payments.manage" },
+  // F19 · automatic payouts: the plan, the history, running now, retrying and closing a failed one. Money: payments.manage (each route checks it again).
+  { method: "GET", path: /^\/admin\/referrals\/payouts(\/preview)?$/, privilege: "payments.manage" },
+  { method: "POST", path: /^\/admin\/referrals\/payouts\/(run|[^/]+\/(retry|resolve))$/, privilege: "payments.manage" },
 ];
 
 /**

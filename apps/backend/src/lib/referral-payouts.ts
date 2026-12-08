@@ -35,6 +35,14 @@ export interface ReferralPayoutRow {
   notes: string | null;
   paid_at: string | null;
   created_at: string;
+  /** F19 (automatic payouts; null on manual ones). */
+  cycle: string | null;
+  trigger: string | null;
+  attempts: number;
+  failed_at: string | null;
+  bank_failed_at: string | null;
+  idempotency_key: string | null;
+  orders_snapshot: Array<{ order_id: string; date?: string; commission_cents: number; covered_cents: number }> | null;
 }
 
 export interface PayoutBalance {
@@ -63,7 +71,9 @@ export function computePayoutBalance(
   return { earned, paid, pending };
 }
 
-function projectPayout(r: Record<string, unknown>): ReferralPayoutRow {
+const isoOrNull = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : typeof v === "string" && v ? v : null);
+
+export function projectPayout(r: Record<string, unknown>): ReferralPayoutRow {
   const cents = Number(r["amount_cents"] ?? 0) || 0;
   return {
     id: String(r["id"]),
@@ -88,6 +98,13 @@ function projectPayout(r: Record<string, unknown>): ReferralPayoutRow {
     notes: (r["notes"] as string | null) ?? null,
     paid_at: r["paid_at"] instanceof Date ? r["paid_at"].toISOString() : ((r["paid_at"] as string | null) ?? null),
     created_at: r["created_at"] instanceof Date ? r["created_at"].toISOString() : String(r["created_at"] ?? ""),
+    cycle: (r["cycle"] as string | null) ?? null,
+    trigger: (r["trigger"] as string | null) ?? null,
+    attempts: Number(r["attempts"] ?? 0) || 0,
+    failed_at: isoOrNull(r["failed_at"]),
+    bank_failed_at: isoOrNull(r["bank_failed_at"]),
+    idempotency_key: (r["idempotency_key"] as string | null) ?? null,
+    orders_snapshot: Array.isArray(r["orders_snapshot"]) ? (r["orders_snapshot"] as ReferralPayoutRow["orders_snapshot"]) : null,
   };
 }
 

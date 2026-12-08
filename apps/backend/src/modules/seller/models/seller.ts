@@ -83,4 +83,6 @@ export const Seller = model.define("seller", {
   approved_at: model.dateTime().nullable(),
   /** What the applicant wrote about how she will promote. */
   signup_note: model.text().nullable(),
+  /** F19 · how she chose to be paid: { schedule: "monthly"|"weekly"|"threshold", day?, weekday?, threshold_cents? } (null = monthly, day 1). */
+  payout_pref: model.json().nullable(),
 });
