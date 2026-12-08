@@ -31,6 +31,8 @@ import { money as fmtMoney, shortDate, stageErrorText } from "../admin/adminOrde
 import { addMonthsYmd, monthEndYmd, monthStartYmd, todayYmd, addDaysYmd, isYmd } from "../admin/ui/dates.js";
 import Icon from "../admin/icons.jsx";
 import SelfEditForm from "./SelfEditForm.jsx";
+import MyPayouts from "./PromoterPayouts.jsx";
+import { hasPayoutsApi, payoutState } from "../data/affiliatePayouts.js";
 import "../admin/admin.css";
 import "../admin/referrals.css";
 import "../styles/affiliates.css";
@@ -272,6 +274,9 @@ export default function PromoterPortal() {
         <button type="button" className="btn-sm" onClick={logout} data-testid="pd-logout"><Icon name="close" size={14} />{t("aff.pd.logout")}</button>
       </div>
 
+      {/* F19 · «Mis pagos»: arriba, antes de las cifras del período (no depende del filtro de fechas). Solo si el servidor ya trae lo de F19. */}
+      {seller && hasPayoutsApi(data) && <MyPayouts token={token} tokenFromUrl={Boolean(urlToken)} data={data} onReload={() => setReloadSeq((n) => n + 1)} />}
+
       {/* Filtro de fechas */}
       <div className="pd-range" role="group" aria-label={t("aff.pd.range")}>
         {PRESETS.map((k) => <button key={k} type="button" className={preset === k ? "on" : ""} aria-pressed={preset === k} onClick={() => setPreset(k)}>{t(`aff.pd.range.${k}`)}</button>)}
@@ -378,7 +383,7 @@ export default function PromoterPortal() {
       </div>
 
       {/* Pagos recibidos */}
-      {data && (
+      {data && !hasPayoutsApi(data) && (
         <div className="adm-card" data-testid="pd-payouts">
           <h3><Icon name="wallet" size={16} />{t("vd.payoutsTitle")}</h3>
           {(data.payouts || []).length === 0 ? <p className="muted" style={{ margin: 0 }}>{t("aff.pd.noPayouts")}</p> : (
@@ -392,7 +397,7 @@ export default function PromoterPortal() {
                       <td data-label={t("adm.ref.payoutMethod")}>{t(`adm.ref.method.${p.method}`) === `adm.ref.method.${p.method}` ? p.method : t(`adm.ref.method.${p.method}`)}</td>
                       <td data-label={t("adm.ref.payoutReference")}>{p.reference || "—"}</td>
                       <td data-label={t("adm.ref.payoutAmount")} className="r num"><b>{fmtMoney(p.amount, p.currency_code || cur, lang)}</b></td>
-                      <td data-label={t("adm.sel.status")}><span className={`adm-chip ${p.status === "voided" || p.status === "failed" ? "bad" : "ok"}`}>{t(`adm.ref.pstatus.${p.status}`)}</span></td>
+                      <td data-label={t("adm.sel.status")}><span className={`adm-chip ${payoutState(p.status) === "paid" ? "ok" : payoutState(p.status) === "processing" ? "" : "bad"}`}>{t(`adm.ref.pstatus.${p.status}`) === `adm.ref.pstatus.${p.status}` ? p.status : t(`adm.ref.pstatus.${p.status}`)}</span></td>
                     </tr>
                   ))}
                 </tbody>

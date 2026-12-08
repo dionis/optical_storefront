@@ -21,6 +21,8 @@ import { ChannelLinks, chLabel } from "./ReferralsParts.jsx";
 import { Drawer, Money, detailContext, exactly } from "./ui/index.js";
 import { useDetail } from "./detail/DetailHost.jsx";
 import { StatKpi, formulaCard, listCard, plainCard } from "./detail/StatKpi.jsx";
+import { PayBadges, PayStatus, failText } from "./payoutParts.jsx";
+import { stateOf } from "./adminPayouts.js";
 
 /**
  * Componente React `ReferralDetailPanel`. Props: promoter, stat, from, to, canPayout, go, onClose,
@@ -247,6 +249,7 @@ export default function ReferralDetailPanel({ promoter, stat, origins = [], from
             <div className="ref-payout-summary">
               <b>{t("adm.ref.payoutDest")}:</b>{" "}
               <span>{promoter.payout_account_masked?.summary || t("adm.ref.payoutEmpty")}</span>
+              <div className="f19-badges" data-testid="detail-paybadges"><PayBadges t={t} lang={lang} p={promoter} /></div>
             </div>
             {canPayout && (
               <form className="adm-card" style={{ marginBottom: 14 }} onSubmit={submitPayout}>
@@ -291,7 +294,10 @@ export default function ReferralDetailPanel({ promoter, stat, origins = [], from
                         <td data-label={t("adm.ref.payoutMethod")}>{t(`adm.ref.method.${p.method}`) === `adm.ref.method.${p.method}` ? p.method : t(`adm.ref.method.${p.method}`)}</td>
                         <td data-label={t("adm.ref.payoutReference")}>{p.reference || "—"}</td>
                         <td data-label={t("adm.ref.payoutAmount")} className="r num"><b>{fmtMoney(p.amount, p.currency_code, lang)}</b></td>
-                        <td data-label={t("adm.sel.status")}><span className={`adm-chip ${p.status === "voided" || p.status === "failed" ? "bad" : "ok"}`}>{t(`adm.ref.pstatus.${p.status}`)}</span></td>
+                        <td data-label={t("adm.sel.status")}>
+                          <PayStatus t={t} state={stateOf(p.status)} />
+                          {p.status === "failed" && <small className="f19-err f19-block">{failText(t, p.failure_reason) || t("adm.f19.fail.unknown")}</small>}
+                        </td>
                         {canPayout && (
                           <td>
                             {p.status !== "voided" && (

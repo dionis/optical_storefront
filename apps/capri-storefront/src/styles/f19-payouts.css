@@ -1,0 +1,55 @@
+/* F19 · Pagos automáticos a afiliadas (tienda): selector de cobro y tarjeta «Mis pagos». Se diseña a 390 px. */
+.pp { border: 1px solid var(--line, #e7eaf0); border-radius: 12px; padding: 12px 14px 12px; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.pp legend { padding: 0 6px; font-weight: 700; color: #182a4e; font-size: 15px; }
+.pp-opt { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border: 1px solid #cfd5df; border-radius: 10px; background: #fff; cursor: pointer; flex-wrap: wrap; }
+.pp-opt.on { border-color: #182a4e; background: #f6f8fc; box-shadow: 0 0 0 1px #182a4e inset; }
+.pp-opt input[type="radio"] { flex: none; width: 22px; height: 22px; accent-color: #182a4e; margin: 0; }
+.pp-opt input[type="radio"]:focus-visible { outline: 2px solid #b8923a; outline-offset: 2px; }
+.pp-line { flex: 1 1 auto; display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; font-size: 15px; color: var(--ink, #17191f); min-width: 0; }
+.pp-line select, .pp-money input { min-height: 44px; font: inherit; font-size: 16px; padding: 6px 10px; border: 1px solid #cfd5df; border-radius: 10px; background: #fff; color: var(--ink, #17191f); }
+.pp-line select { min-width: 84px; }
+.pp-line select:disabled, .pp-money input:disabled { opacity: .55; }
+.pp-line select:focus-visible, .pp-money input:focus-visible { outline: 2px solid #b8923a; outline-offset: 2px; }
+.pp-money { display: inline-flex; align-items: center; gap: 4px; }
+.pp-money i { font-style: normal; color: var(--muted, #5b6472); font-weight: 600; }
+.pp-money input { width: 112px; }
+.pp-money input[aria-invalid="true"] { border-color: var(--red-dark, #8c1d2f); }
+.pp-hint { color: var(--muted, #5b6472); font-size: 13px; }
+.pp-note { margin: 0; font-size: 13.5px; color: var(--muted, #5b6472); line-height: 1.5; }
+.aff-pay-intro { display: grid; gap: 8px; }
+
+/* «Mis pagos» (panel de la promotora) */
+.mp { display: grid; gap: 14px; }
+.mp h3 { margin: 0; }
+.mp-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; counter-reset: mp; }
+.mp-step { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 10px 4px; border-radius: 10px; border: 1px solid var(--adm-line, #e7eaf0); background: var(--adm-surface, #fff); font-size: 13px; line-height: 1.25; color: var(--adm-muted, #5b6472); min-width: 0; }
+.mp-step b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--adm-surface-2, #f1f2f5); color: var(--adm-muted, #5b6472); font-size: 14px; }
+.mp-step.cur { border-color: var(--adm-navy-fill, #182a4e); color: var(--adm-ink, #17191f); font-weight: 700; }
+.mp-step.cur b { background: var(--adm-navy-fill, #182a4e); color: #fff; }
+.mp-step.done b { background: var(--adm-green, #1f6b3a); color: #fff; }
+.mp-step.done { color: var(--adm-ink, #17191f); }
+.mp-msg { margin: 0; font-size: 14px; line-height: 1.5; color: var(--adm-ink, #17191f); }
+.mp-msg.bad { padding: 10px 12px; border-radius: 10px; background: #fff0f3; border: 1px solid #f0c4cc; color: #8c1d2f; }
+.mp-msg.ok { padding: 10px 12px; border-radius: 10px; background: #eef7f0; border: 1px solid #b9dcc3; color: #1f5a31; }
+.mp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-actions .btn-sm { min-height: 44px; }
+.mp-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mp-kpi { background: var(--adm-surface, #fff); border: 1px solid var(--adm-line, #e7eaf0); border-radius: var(--adm-r-md, 10px); padding: 12px 14px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.mp-kpi small { font-size: 13px; color: var(--adm-muted, #5b6472); font-weight: 600; }
+.mp-kpi b { font-family: var(--adm-display); font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.mp-kpi em { font-style: normal; font-size: 13px; color: var(--adm-muted, #5b6472); line-height: 1.35; }
+.mp-kpi.good b { color: var(--adm-green-dark, #1f6b3a); }
+.mp-kpi .mp-when { font-family: var(--adm-font); font-size: 17px; }
+.mp-fold > summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.mp-hist { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mp-hist li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border: 1px solid var(--adm-line, #e7eaf0); border-radius: 10px; background: var(--adm-surface, #fff); align-items: center; }
+.mp-hist li small { grid-column: 1 / -1; color: var(--adm-muted, #5b6472); font-size: 13px; line-height: 1.4; }
+.mp-hist li.failed { border-color: #f0c4cc; background: #fff8f9; }
+.mp-hist li.failed small { color: #8c1d2f; }
+.mp-hist .amt { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+.mp-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.mp-chip.paid { background: #eef7f0; color: #1f5a31; border-color: #b9dcc3; }
+.mp-chip.processing { background: #eef3fb; color: #1d4a8f; border-color: #c4d4ee; }
+.mp-chip.failed { background: #fff0f3; color: #8c1d2f; border-color: #f0c4cc; }
+.mp-chip.voided, .mp-chip.unknown { background: #f1f2f5; color: #4a515e; border-color: #d9dce3; }
+@media (min-width: 600px) { .mp-kpis { grid-template-columns: repeat(2, 1fr); } .mp-hist li { grid-template-columns: 1fr auto auto; } .mp-hist li small { grid-column: 1 / -1; } }

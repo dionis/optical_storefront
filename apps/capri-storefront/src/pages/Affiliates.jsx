@@ -6,6 +6,9 @@
 //     y esta pantalla muestra «recibida» igual (no bloquea nada);
 //   · sin tarjeta de débito/crédito: la forma de pago es Zelle, PayPal, Venmo, Cash App, transferencia u otro, y es opcional;
 //   · si el servidor dice `signup_enabled: false`, solo se muestra «No estamos aceptando solicitudes ahora».
+// F19 (7-dic-2026): «¿Cómo quieres cobrar?» (mensual · semanal · por monto) se envía como `payout_pref`. Solo se ofrece si el servidor ya lo
+//   entiende (su `config` trae `payout_min_cents`); con un servidor anterior no se muestra algo que se ignoraría. Con F19 tampoco se piden
+//   datos bancarios aquí (la conexión con Stripe va después de la aprobación).
 // Lee: GET /store/affiliates/config · Escribe: POST /store/affiliates/apply
 // Usa: data/affiliates.js, data/fieldRules.js, components/PasswordInput.jsx, data/policies/slugs.js
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +18,8 @@ import { TENANT, pageTitle } from "../config/tenant.js";
 import PasswordInput from "../components/PasswordInput.jsx";
 import FieldError from "../components/FieldError.jsx";
 import { applyAffiliate, fetchAffiliateConfig, passwordProblem, passwordStrength } from "../data/affiliates.js";
+import { prefBody, prefProblem, prefToForm } from "../data/affiliatePayouts.js";
+import PayoutPrefPicker from "../components/PayoutPrefPicker.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
 import "../styles/affiliates.css";
 
@@ -44,11 +49,16 @@ const EMPTY = { name: "", email: "", phone: "", password: "", note: "", accept: 
 export default function Affiliates() {
   const { t } = useLang();
   const [cfg, setCfg] = useState(null);
+  const minRaw = cfg?.payout?.min_cents ?? cfg?.payout_min_cents, maxRaw = cfg?.payout?.max_per_payout_cents ?? cfg?.max_per_payout_cents;
+  const minCents = Number.isFinite(Number(minRaw)) && minRaw !== null && minRaw !== undefined ? Number(minRaw) : null;
+  const maxCents = Number.isFinite(Number(maxRaw)) && maxRaw !== null && maxRaw !== undefined ? Number(maxRaw) : null;
+  const f19 = minCents != null; // el servidor entiende `payout_pref`
   const [f, setF] = useState(EMPTY);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);
+  const [pref, setPref] = useState(() => prefToForm(null));
 
   useEffect(() => {
     const prev = document.title;
@@ -63,8 +73,8 @@ export default function Affiliates() {
 
   const methods = useMemo(() => {
     const list = Array.isArray(cfg?.payout_methods) && cfg.payout_methods.length ? cfg.payout_methods.map(methodKey).filter(Boolean) : DEFAULT_METHODS;
-    return list.filter((m) => m !== "stripe_connect");
-  }, [cfg]);
+    return list.filter((m) => m !== "stripe_connect" && !(f19 && m === "bank_transfer"));
+  }, [cfg, f19]);
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const setP = (k, v) => setF((x) => ({ ...x, payout: { ...x.payout, [k]: v } }));
@@ -75,6 +85,7 @@ export default function Affiliates() {
     phone: phoneProblem(f.phone, true),
     password: f.password ? pwKey : "aff.err.pwShort",
     accept: f.accept ? null : "aff.err.accept",
+    pref: f19 ? prefProblem(pref, { minCents, maxCents }) : null,
   };
   const [showErrors, setShowErrors] = useState(false);
   const shown = (k) => (showErrors || (k !== "accept" && f[k]) ? problems[k] : null);
@@ -94,9 +105,11 @@ export default function Affiliates() {
         website: f.website,
         ...(f.note.trim() ? { signup_note: f.note.trim() } : {}),
         ...(f.payout.method ? { payout_account: buildApplyPayout(f.payout) } : {}),
+        ...(f19 ? { payout_pref: prefBody(pref) } : {}),
       };
       await applyAffiliate(body);
       setF(EMPTY); // la contraseña no queda en memoria de la pantalla
+      setPref(prefToForm(null));
       setDone(true);
     } catch (ex) {
       setErr(ex?.status === 429 ? t("aff.err.tooMany") : ex?.status === 400 || ex?.status === 422 ? t("aff.err.invalid") : t("aff.err.generic"));
@@ -167,6 +180,14 @@ export default function Affiliates() {
             <span>{t("aff.f.note")}</span>
             <textarea rows={3} maxLength={500} value={f.note} onChange={(e) => set("note", e.target.value)} placeholder={t("aff.f.notePh")} />
           </label>
+
+          {f19 && (
+            <section className="aff-pay-intro" data-testid="aff-how-paid">
+              <h3 style={{ margin: 0, fontSize: 17, color: "#182a4e" }}>{t("aff.pay.how.title")}</h3>
+              <PayoutPrefPicker value={pref} onChange={setPref} minCents={minCents} maxCents={maxCents} showErrors={showErrors} name="aff-pref" />
+              <p className="pp-note">{t("aff.pay.how.note")}</p>
+            </section>
+          )}
 
           <details className="aff-more">
             <summary>{t("aff.pay.title")}</summary>

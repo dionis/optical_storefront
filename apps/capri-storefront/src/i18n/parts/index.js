@@ -26,5 +26,6 @@ import notFound from "./not-found.js";
 import policies from "./policies.js";
 import offline from "./offline.js";
 import f18AffiliatesStore from "./f18-affiliates-store.js";
+import f19PayoutsStore from "./f19-payouts-store.js";
 
-export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, arChooser, notFound, policies, offline, f18AffiliatesStore];
+export const PARTS = [posRx, password, materialChooser, referrals, photoChooser, arChooser, notFound, policies, offline, f18AffiliatesStore, f19PayoutsStore];

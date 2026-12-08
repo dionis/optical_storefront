@@ -26,6 +26,7 @@ import WelcomeBriefing, { briefingShown, markBriefingShown } from "./WelcomeBrie
 import { TENANT } from "../config/tenant.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { PageHeader } from "./ui/index.js";
+import { useFailedPayouts } from "./useFailedPayouts.js";
 import "./admin-f8.css";
 
 // RENDIMIENTO (tabletas de gama baja, 9-nov-2026): cada pestaña es su propio
@@ -216,7 +217,9 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       .catch(() => {});
     return () => { alive = false; };
   }, [canSeeSetup]); // eslint-disable-line react-hooks/exhaustive-deps
-  const badges = { ...(aiAttention ? { aiusage: aiAttention } : {}), ...(setupPending ? { setup: setupPending } : {}) };
+  // F19: pagos a afiliadas sin realizar (los mismos que el aviso rojo de Estado de tienda); solo para quien tiene Referidos.
+  const { failed: failedAff } = useFailedPayouts(!demo && tabs.includes("referrals"));
+  const badges = { ...(aiAttention ? { aiusage: aiAttention } : {}), ...(setupPending ? { setup: setupPending } : {}), ...(failedAff?.n ? { referrals: failedAff.n } : {}) };
 
   /** Salto a cualquier pantalla con parámetros: la base de "todo es clicable". */
   // Ficha de una venta delante de cualquier pantalla (Mi panel, Cobros pendientes…).

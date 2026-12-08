@@ -58,6 +58,7 @@ import { defaultColorForStore } from "./useStoreTheme.js";
 import StoreAccounts from "./StoreAccounts.jsx";
 import { ReconcileBand } from "./Reconcile.jsx";
 import { StatementTable } from "./ui/index.js";
+import AffiliatesStatement from "./AffiliatesStatement.jsx";
 import "./store-month-statement.css";
 
 const PATH = "/admin/store-costs/statement";
@@ -439,6 +440,8 @@ export default function StoreMonthStatement({ me, go }) {
 
           {/* ───────── avisos y cuadre ───────── */}
           {tab === "state" && (<>
+          {/* F19: bloque «Afiliados», solo de la tienda en línea (las tiendas físicas no lo muestran). */}
+          {scope !== "all" && stores.find((s) => s.id === scope)?.kind === "online" && <AffiliatesStatement raw={data.affiliates} dt={dt} t={t} ctx={detailContext(t, lang, { store: scopeName(data, t), label: periodText(data, lang), from: `${span.from}-01`, to: monthEnd(span.to) })} />}
           <LateEntriesSection data={data.late_entries ?? null} onOpenSale={(id) => salePanel.open(id)} scopeName={scopeName(data, t)} span={span} />
           {/* F11b: avisos plegados (la frase «Cuadra / No cuadra» queda a la vista en la cabecera; abiertos de serie si no cuadra) */}
           <details className="sms-block notes sms-fold" key={data.ok_reconciles ? "ok" : "bad"} open={!data.ok_reconciles}>

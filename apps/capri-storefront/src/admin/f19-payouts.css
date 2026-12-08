@@ -1,0 +1,53 @@
+/* Pagos automáticos a afiliadas (F19, 7-dic-2026): tarjeta de ajustes, pestaña «Pagos», aviso rojo y bloque «Afiliados» del estado de cuenta.
+   Solo tokens --adm-*: sin px sueltos en tamaños de letra, radios ni capas. Lo importan AutoPayoutsCard, PayoutsTab, AffiliateFailedAlert, AffiliatesStatement. */
+.f19-card { margin-bottom: var(--adm-sp-4); }
+.f19-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--adm-sp-2); margin-bottom: var(--adm-sp-3); }
+.f19-badges { display: inline-flex; flex-wrap: wrap; gap: var(--adm-sp-2); align-items: center; }
+.f19-auto { display: flex; align-items: flex-start; gap: var(--adm-sp-3); margin-bottom: var(--adm-sp-3); }
+.f19-block { display: block; margin-top: var(--adm-sp-1); }
+.f19-err { color: var(--adm-red); font-size: var(--adm-fs-xs); }
+.f19-note { margin: 0 0 var(--adm-sp-3); font-size: var(--adm-fs-sm); }
+.f19-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--adm-sp-3); margin-top: var(--adm-sp-3); }
+.f19-field small { display: block; margin-top: var(--adm-sp-1); }
+.f19-wide { grid-column: 1 / -1; }
+.f19-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-3); margin-top: var(--adm-sp-3); }
+.f19-save .btn-sm { min-height: var(--adm-ctl-h); }
+.f19-filters { display: flex; flex-wrap: wrap; gap: var(--adm-sp-3); margin-bottom: var(--adm-sp-3); }
+.f19-table .r { text-align: right; }
+.f19-table tfoot td { border-top: 1px solid var(--adm-line); font-weight: var(--adm-fw-semibold, 600); }
+.f19-acts { display: flex; flex-wrap: wrap; gap: var(--adm-sp-2); justify-content: flex-end; }
+.f19-acts .btn-sm { min-height: var(--adm-ctl-h); }
+.f19-link { background: none; border: 0; padding: 0; min-height: var(--adm-ctl-h); color: var(--adm-accent-ink, var(--adm-ink)); font: inherit; text-decoration: underline; cursor: pointer; }
+.f19-skipped { margin-top: var(--adm-sp-3); font-size: var(--adm-fs-sm); }
+.f19-skipped ul { margin: var(--adm-sp-2) 0 0; padding-left: var(--adm-sp-4); }
+.f19-confirm-total { font-size: var(--adm-fs-md); margin: 0 0 var(--adm-sp-3); }
+.f19-confirm-total b { font-size: var(--adm-fs-lg); }
+.f19-confirm-list { list-style: none; margin: 0 0 var(--adm-sp-3); padding: 0; max-height: 40vh; overflow: auto; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md); }
+.f19-confirm-list li { display: flex; justify-content: space-between; gap: var(--adm-sp-3); padding: var(--adm-sp-2) var(--adm-sp-3); border-bottom: 1px solid var(--adm-line); font-size: var(--adm-fs-sm); }
+.f19-confirm-list li:last-child { border-bottom: 0; }
+
+/* El aviso rojo (Estado de tienda) y su píldora (encabezado del Ejecutivo). */
+.f19-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--adm-sp-3); margin-bottom: var(--adm-sp-4); padding: var(--adm-sp-3) var(--adm-sp-4); border: 1px solid var(--adm-red-line); border-radius: var(--adm-r-lg); background: var(--adm-red-soft); color: var(--adm-red-dark, var(--adm-red)); }
+.f19-alert-text { flex: 1 1 220px; font-size: var(--adm-fs-sm); }
+.f19-alert-actions { display: inline-flex; flex-wrap: wrap; gap: var(--adm-sp-2); }
+.f19-alert-actions .btn-sm { min-height: var(--adm-ctl-h); }
+.f19-alert-chip { display: inline-flex; align-items: center; gap: var(--adm-sp-2); min-height: var(--adm-ctl-h); padding: 0 var(--adm-sp-3); border: 1px solid var(--adm-red-line); border-radius: var(--adm-r-pill); background: var(--adm-red-soft); color: var(--adm-red-dark, var(--adm-red)); font: var(--adm-fw-medium, 600) var(--adm-fs-xs)/1 var(--adm-font); cursor: pointer; }
+.f19-alert-chip:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+
+/* Bloque «Afiliados» del estado de cuenta. */
+.f19-stmt-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--adm-sp-3); margin-bottom: var(--adm-sp-3); }
+.f19-kpi { display: flex; flex-direction: column; align-items: flex-start; gap: var(--adm-sp-1); min-height: var(--adm-ctl-h); padding: var(--adm-sp-3); border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg); background: var(--adm-surface); color: var(--adm-ink); text-align: left; cursor: pointer; }
+.f19-kpi:hover { border-color: var(--adm-accent-line); }
+.f19-kpi:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.f19-kpi small { font-size: var(--adm-fs-xs); color: var(--adm-muted); }
+.f19-kpi b { font-size: var(--adm-fs-lg); }
+.f19-kpi.bad { border-color: var(--adm-red-line); background: var(--adm-red-soft); }
+
+@media (max-width: 640px) {
+  .f19-acts { justify-content: flex-start; }
+  .f19-acts .btn-sm, .f19-alert-actions .btn-sm { min-height: 44px; }
+  .f19-link { min-height: 44px; }
+}
+
+/* El interruptor de «Pagar automáticamente»: área táctil de 40 px como los de F18. */
+.f19-auto .ux-tog { min-height: 40px; min-width: 46px; align-items: center; justify-content: center; }

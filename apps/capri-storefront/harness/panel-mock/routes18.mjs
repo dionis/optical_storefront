@@ -11,7 +11,7 @@ import { TODAY } from "./world.mjs";
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 const body = () => { try { return JSON.parse(globalThis.__body || "{}"); } catch { return {}; } };
 const r2 = (v) => Math.round(v * 100) / 100;
-const ORIGIN = "https://opticaelrancho.com";
+const ORIGIN = process.env.MOCK_ORIGIN || "https://opticaelrancho.com";
 const CHANNELS = ["facebook", "instagram", "tiktok", "youtube", "whatsapp", "x", "telegram", "email", "other"];
 const iso = (d, h = 15) => `${d}T${String(h).padStart(2, "0")}:00:00Z`;
 const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -48,7 +48,7 @@ function events() {
 
 export const s9 = {
   mode: { legacy: false, nodiscount: false, skewChannels: false },
-  settings: { signup_enabled: true, auto_approve: false, default_commission_pct: 5, default_discount_pct: 10, discount_enabled: true },
+  settings: process.env.MOCK_F18_DISCOUNT === "0" ? { signup_enabled: true, auto_approve: false, default_commission_pct: 10, default_discount_pct: 0, discount_enabled: false } : { signup_enabled: true, auto_approve: false, default_commission_pct: 5, default_discount_pct: 10, discount_enabled: true },
   promoters: P0(),
   ev: events(),
   passwords: { sl_1: "ClaveSegura2026" },
@@ -59,7 +59,7 @@ export const s9 = {
   seq: 10,
   resets: {},
 };
-export const resetS9 = () => { s9.promoters = P0(); s9.ev = events(); s9.passwords = { sl_1: "ClaveSegura2026" }; s9.fails = {}; s9.applications = []; s9.carts = {}; s9.seq = 10; s9.settings = { signup_enabled: true, auto_approve: false, default_commission_pct: 5, default_discount_pct: 10, discount_enabled: true }; s9.mode = { legacy: false, nodiscount: false, skewChannels: false }; };
+export const resetS9 = () => { s9.promoters = P0(); s9.ev = events(); s9.passwords = { sl_1: "ClaveSegura2026" }; s9.fails = {}; s9.applications = []; s9.carts = {}; s9.seq = 10; s9.settings = { signup_enabled: true, auto_approve: false, default_commission_pct: 5, default_discount_pct: 10, discount_enabled: true }; s9.mode = { legacy: false, nodiscount: false, skewChannels: false };  if (process.env.MOCK_F18_DISCOUNT === "0") { s9.settings = { signup_enabled: true, auto_approve: false, default_commission_pct: 10, default_discount_pct: 0, discount_enabled: false }; s9.promoters.forEach((p) => { p.customer_discount_pct = 0; }); } };
 
 const pOf = (id) => s9.promoters.find((p) => p.id === id);
 const byCode = (c) => s9.promoters.find((p) => p.code.toUpperCase() === String(c || "").toUpperCase());

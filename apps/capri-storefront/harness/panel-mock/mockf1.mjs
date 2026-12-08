@@ -11,6 +11,7 @@ import { hooks as HOOKS7 } from "./routes7.mjs";
 import { hooks as HOOKS8 } from "./routes8.mjs";
 import { hooks as HOOKS17, f17 } from "./routes17.mjs";
 import { hooks as HOOKS18 } from "./routes18.mjs";
+import { hooks as HOOKS19, decorate as DECORATE19 } from "./routes19.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 // F15: interruptor del contrato de F16 (servidor con las listas de desglose). MOCK_F16=1 (por omisión) → los campos nuevos viajan; MOCK_F16=0 → servidor sin
@@ -177,7 +178,9 @@ function withContribution(d) {
   return { ...d, orders, totals: { ...d.totals, contribution_margin: d.waterfall.contribution, ...(partial ? { contribution_partial: true } : {}) } };
 }
 
-export function respond(method, p, u) {
+// F19: el filtro de pagos automáticos va DESPUÉS del simulador de siempre (apagado de serie: ver routes19.mjs).
+export function respond(method, p, u) { return DECORATE19(method, p, u, respond0(method, p, u), respond0); }
+function respond0(method, p, u) {
   const q = Object.fromEntries(u.searchParams);
   if (method === "POST" && p === "/admin/pos/sales") {
     try {
@@ -236,7 +239,7 @@ function respondBase(method, p, u) {
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];
   if (ex) return j(ex);
   f4.role = mode.role;
-  const hooks = [...HOOKS18, ...HOOKS17, ...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
+  const hooks = [...HOOKS19, ...HOOKS18, ...HOOKS17, ...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
   for (const h of hooks) { const r = h(method, p, q, u); if (r) return r; }
   return base21(method, p, u);
 }

@@ -47,6 +47,11 @@ import Icon from "./icons.jsx";
 import { ApproveModal, ByAffiliateTable, ByChannelPanel, ChannelLinks, CreatedLinkCard, PublicLinkCard, RequestsPanel } from "./ReferralsParts.jsx";
 import PayoutAccountFields, { cleanPayoutPayload, hydratePayoutAccount } from "./PayoutAccountFields.jsx";
 import ReferralDetailPanel from "./ReferralDetailPanel.jsx";
+import AutoPayoutsCard from "./AutoPayoutsCard.jsx";
+import PayoutsTab from "./PayoutsTab.jsx";
+import { PayBadges } from "./payoutParts.jsx";
+import { useFailedPayouts } from "./useFailedPayouts.js";
+import { readPayoutSettings } from "./adminPayouts.js";
 import { ActionMenu, Badge, ErrorState, TabPanel, Tabs, detailContext, useTabState, useToastRetry, useToggleQueue } from "./ui/index.js";
 import FieldError from "../components/FieldError.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
@@ -430,6 +435,7 @@ function PromoterCard({ p, stat, lang, origins, onEdit, onToggle, onDelete, onRo
         ) : (
           <Badge tone="neutral">{t("adm.ref.payoutEmpty")}</Badge>
         )}
+        <PayBadges t={t} lang={lang} p={p} />
         {p.status === "rejected" ? <Badge tone="bad" icon="alert">{t("adm.aff.badge.rejected")}</Badge> : !p.active && <Badge tone="bad" icon="alert">{t("adm.sel.inactive")}</Badge>}
       </div>
 
@@ -475,7 +481,7 @@ function PromoterCard({ p, stat, lang, origins, onEdit, onToggle, onDelete, onRo
  * F18: enlace público de afiliados con sus ajustes, «Nuevo promotor» en 4 campos, pestañas Promotores · Solicitudes (n) ·
  * Por afiliado · Por canal.
  */
-export default function Referrals({ onChanged, go }) {
+export default function Referrals({ onChanged, go, me }) {
   const { t, lang } = useLang();
   const { toast, confirm } = useFeedback();
   const demo = isDemoLogin();
@@ -487,6 +493,8 @@ export default function Referrals({ onChanged, go }) {
   const [origins, setOrigins] = useState([]);
   const [defaultPct, setDefaultPct] = useState(0);
   const [settings, setSettings] = useState(null);
+  // F19: ajustes de pagos automáticos. undefined = aún no se sabe; { supported:false } = el servidor es anterior a F19 (no se ofrece nada).
+  const [pay, setPay] = useState(undefined);
   const [discountOff, setDiscountOff] = useState(false);
   const [state, setState] = useState("loading");
   const [creating, setCreating] = useState(false);
@@ -504,7 +512,7 @@ export default function Referrals({ onChanged, go }) {
   const loadSeq = useRef(0);
   const load = (silent = false) => {
     const seq = ++loadSeq.current;
-    if (demo) { setState("demo"); return; }
+    if (demo) { setPay(null); setState("demo"); return; }
     if (silent !== true) setState("loading"); // F11: tras un interruptor la relectura va en segundo plano
     // Los ajustes son de F18: si el servidor aún no tiene la ruta, la pantalla sigue sin esa tarjeta (degradación limpia).
     Promise.all([fetchReferrals(), fetchReferralStats({ from, to }), fetchAffiliateSettings().catch(() => null)])
@@ -517,6 +525,7 @@ export default function Referrals({ onChanged, go }) {
         setStats(b);
         const st = readAffiliateSettings(c);
         setSettings(st);
+        setPay(readPayoutSettings(c));
         setDiscountOff((a.affiliate_discount_enabled ?? st?.discount_enabled) === false);
         setState("ok");
       })
@@ -529,13 +538,17 @@ export default function Referrals({ onChanged, go }) {
   const approved = useMemo(() => promoters.filter((p) => p.status !== "pending"), [promoters]);
   const list = approved.filter((p) => !q || `${p.name} ${p.code} ${p.email || ""}`.toLowerCase().includes(q.toLowerCase()));
 
+  const { failed: failedPay } = useFailedPayouts(!demo && pay?.supported === true);
   const tabItems = [
     { key: "list", label: t("adm.aff.tab.list"), count: approved.length },
     { key: "requests", label: t("adm.aff.tab.requests"), count: pendingRows.length },
     { key: "byAff", label: t("adm.aff.tab.byAff") },
     { key: "byChan", label: t("adm.aff.tab.byChan") },
+    ...(pay === undefined || pay?.supported ? [{ key: "payouts", label: t("adm.f19.tab"), count: failedPay?.n || undefined }] : []),
   ];
   const tab = useTabState(tabItems, { defaultValue: "list" });
+  // Un servidor anterior a F19 no tiene la pestaña: si la dirección pedía `sub=payouts`, se vuelve a la lista.
+  useEffect(() => { if (tab.value === "payouts" && (demo || (pay !== undefined && !pay?.supported))) tab.set("list"); }, [pay, demo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openEdit = async (p) => {
     setCreating(false);
@@ -703,6 +716,10 @@ export default function Referrals({ onChanged, go }) {
           saveSettings={async (body) => { await saveAffiliateSettings(body); }} />
       )}
 
+      {!demo && state !== "error" && pay?.supported && (
+        <AutoPayoutsCard pay={pay} setPay={setPay} toggles={toggles} failToast={failToast} errText={errText} />
+      )}
+
       {stats && (
         <div className="cost-kpi-row">
           <StatKpi icon="megaphone" label={t("adm.ref.kpiActive")} {...dCard("active", "megaphone", t("adm.ref.kpiActive"), String(stats.totals.active), activeRows, () => 1, stats.totals.active, { count: "adm.d.unit.promoters" })}><b>{stats.totals.active}</b><em>{t("adm.ref.onlineOnly")}</em></StatKpi>
@@ -761,6 +778,9 @@ export default function Referrals({ onChanged, go }) {
         </TabPanel>
         <TabPanel idBase="refs" value="byChan" current={tab.value}>
           {stats ? <ByChannelPanel rows={channelRows} totals={stats.totals} lang={lang} hasData={Array.isArray(stats.channels)} /> : <div className="adm-skel-rows"><div className="adm-skel" style={{ height: 120 }} /></div>}
+        </TabPanel>
+        <TabPanel idBase="refs" value="payouts" current={tab.value}>
+          {!demo && pay?.supported ? <PayoutsTab me={me} go={go} pay={pay} /> : null}
         </TabPanel>
       </div>
 

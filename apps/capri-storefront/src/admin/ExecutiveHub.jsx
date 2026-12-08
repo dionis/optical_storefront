@@ -45,6 +45,7 @@ import { DetailModal, ErrorState, KpiRow, PageHeader, SectionCard, SectionCards 
 import EmptyPeriod from "./EmptyPeriod.jsx";
 import BacklogStrip from "./BacklogStrip.jsx";
 import { ReconcileBadge } from "./Reconcile.jsx";
+import AffiliateFailedAlert from "./AffiliateFailedAlert.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { applyPeriodParams, autoSwitchPeriod, canAutoSwitchPeriod } from "./periodStore.js";
@@ -162,7 +163,12 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
         className="ex-h1"
         title={title}
         help={{ topic: showProfit ? "exec.overview" : "exec.overviewPlain" }}
-        actions={canRec ? <ReconcileBadge me={me} onOpen={() => setD("cuadre")} /> : null}
+        actions={(canRec || tabs.includes("referrals")) ? (
+          <>
+            <AffiliateFailedAlert me={me} go={go} variant="chip" enabled={tabs.includes("referrals") && (sf.isAll || sf.isWeb)} />
+            {canRec ? <ReconcileBadge me={me} onOpen={() => setD("cuadre")} /> : null}
+          </>
+        ) : null}
       />
 
       {/* Primero qué hay que hacer HOY, después cómo fue el período: lo pendiente AHORA no depende del período. Va FUERA de

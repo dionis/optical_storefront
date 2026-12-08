@@ -43,6 +43,7 @@ import { useSortable } from "./useSortable.js";
 import SortTh from "./SortTh.jsx";
 import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, addDaysYmd, detailContext, todayYmd, useAdminQuery } from "./ui/index.js";
 import { useDetail } from "./detail/DetailHost.jsx";
+import AffiliateFailedAlert from "./AffiliateFailedAlert.jsx";
 import { BODY } from "./detail/registry.jsx";
 import { listSpec } from "./detail/StatKpi.jsx";
 import { fmtMoney } from "./ui/format.js";
@@ -70,11 +71,14 @@ export default function StoreStatus({ go, tabs = [], me }) {
   // Con varias tiendas a la vista no hay UN reporte que exportar: barra apagada (un solo useRegisterExport activo por pantalla).
   useRegisterExport(null);
   // F13b: si la lista de tiendas FALLÓ no es «sin tienda asignada»: error con «Reintentar» (vuelve a pedir la lista).
+  // F19: «Pagos a afiliados sin realizar» es de la tienda en línea y de «todas»; solo lo ve quien tiene Referidos.
+  const alert = <AffiliateFailedAlert me={me} go={go} enabled={tabs.includes("referrals") && (sf.isAll || sf.isWeb)} />;
   if (!ids.length && sf.storesFailed) return <div className="adm-section"><ErrorState onRetry={retryStores} title={t("adm.ss.loadFailed")} /></div>;
-  if (!ids.length) return <div className="adm-section"><EmptyState icon="store" title={t("adm.pos.noStores")} /></div>;
-  if (!many) return <div className="adm-section ss"><StoreStatusOne id={ids[0]} go={go} tabs={tabs} me={me} solo /></div>;
+  if (!ids.length) return <div className="adm-section">{alert}<EmptyState icon="store" title={t("adm.pos.noStores")} /></div>;
+  if (!many) return <div className="adm-section ss">{alert}<StoreStatusOne id={ids[0]} go={go} tabs={tabs} me={me} solo /></div>;
   return (
     <div className="adm-section ss ss-many">
+      {alert}
       <PageHeader title={t("adm.tab.storestatus")} subtitle={t("adm.ss.sub")} help={{ topic: "storestatus.what" }}
         meta={<Chip label={<Icon name="store" size={12} />} value={sf.isWeb ? t("adm.ss.webNote") : t("adm.theme.allStores")} />} />
       <p className="ss-export-note adm-noprint"><Icon name="info" size={13} /> {t("adm.ss.manyNote")}</p>

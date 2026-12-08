@@ -473,12 +473,12 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 <a id="referrals"></a>
 ## Referidos / Promotores (`referrals`)
 
-**F18:** pestañas Promotores · Solicitudes · Por afiliado · Por canal; tarjeta «Enlace público de afiliados» con ajustes; «Nuevo promotor» en 4 campos con enlace por canal, WhatsApp, correo y QR. Ver `AFILIADOS.md`.
+**F19:** tarjeta «Pagos automáticos» (estado de Stripe, interruptor, reglas) y pestaña **Pagos** (Próxima corrida, «Pagar ahora» con confirmación, historial con ventana de detalle, Reintentar / Marcar pagado a mano / Descartar); cada afiliada muestra su estado de Stripe y su preferencia de cobro; la insignia del menú cuenta los pagos sin realizar. Solo con un servidor que ya tenga F19 (si no, nada de esto aparece). **F18:** pestañas Promotores · Solicitudes · Por afiliado · Por canal; tarjeta «Enlace público de afiliados» con ajustes; «Nuevo promotor» en 4 campos con enlace por canal, WhatsApp, correo y QR. Ver `AFILIADOS.md`.
 
 - **Archivo:** `src/admin/Referrals.jsx` · **Grupo del menú:** Comercial · **Ve:** dueño/superadmin
 - **Ficha:** grupo Comercial · dueño y superadmin; privilegio referrals.manage
-- **Lee:** `/admin/referrals`, `/admin/referrals/:id`, `/admin/referrals/stats`
-- **Escribe:** `DELETE /admin/referrals/:id`, `PATCH /admin/referrals/:id`, `POST /admin/referrals`, `POST /admin/referrals/:id/rotate-link`, `POST /admin/referrals/photo`
+- **Lee:** `/admin/referrals`, `/admin/referrals/:id`, `/admin/referrals/stats`, `/admin/referrals/settings`, `/admin/referrals/payouts` y `/admin/referrals/payouts/preview` (F19)
+- **Escribe:** `POST /admin/referrals/payouts/run`, `POST /admin/referrals/payouts/:id/retry`, `POST /admin/referrals/payouts/:id/resolve` (F19: `manual` o `discard`), `DELETE /admin/referrals/:id`, `PATCH /admin/referrals/:id`, `POST /admin/referrals`, `POST /admin/referrals/:id/rotate-link`, `POST /admin/referrals/photo`
 - **Módulos relacionados:** `GlobalFilterBar.jsx`, `PayoutAccountFields.jsx`, `ReferralDetailPanel.jsx`, `adminAuth.js`, `adminOrders.js`, `adminReferrals.js`, `adminSellers.js`, `icons.jsx`
 
 ![Referidos / Promotores a 1440 px](capturas/referrals-1440.jpg)
