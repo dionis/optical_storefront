@@ -31,7 +31,7 @@ export default function CaseCard({ item }) {
       const r = await offReq.buyOrRequest(
         { kind: "case", slug: item.slug, title: item.name, sku: item.sku, color: color?.name || "", qty: 1,
           shown_price: item.price, variant_id: color?.variantId || null, image: color?.image },
-        () => addVariant(color.variantId));
+        () => addVariant(color.variantId, 1, { handle: item.slug }));
       if (r === "full") { toast({ tone: "error", message: t("offline.fullToast") }); return; }
       setAdded(true);
       setTimeout(() => setAdded(false), 1400);

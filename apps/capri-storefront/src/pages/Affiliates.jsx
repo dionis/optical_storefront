@@ -21,6 +21,7 @@ import { applyAffiliate, fetchAffiliateConfig, passwordProblem, passwordStrength
 import { prefBody, prefProblem, prefToForm } from "../data/affiliatePayouts.js";
 import PayoutPrefPicker from "../components/PayoutPrefPicker.jsx";
 import { emailProblem, LIMITS, nameProblem, phoneProblem, typedEmail, typedPhone } from "../data/fieldRules.js";
+import { track } from "../data/telemetry.js";
 import "../styles/affiliates.css";
 
 const DEFAULT_METHODS = ["zelle", "paypal", "venmo", "cashapp", "bank_transfer", "other"];
@@ -49,6 +50,8 @@ const EMPTY = { name: "", email: "", phone: "", password: "", note: "", accept: 
 export default function Affiliates() {
   const { t } = useLang();
   const [cfg, setCfg] = useState(null);
+  // F20: la página de solicitud se vio (medición anónima; ningún dato del formulario).
+  useEffect(() => { track("affiliate_signup_view"); }, []);
   const minRaw = cfg?.payout?.min_cents ?? cfg?.payout_min_cents, maxRaw = cfg?.payout?.max_per_payout_cents ?? cfg?.max_per_payout_cents;
   const minCents = Number.isFinite(Number(minRaw)) && minRaw !== null && minRaw !== undefined ? Number(minRaw) : null;
   const maxCents = Number.isFinite(Number(maxRaw)) && maxRaw !== null && maxRaw !== undefined ? Number(maxRaw) : null;

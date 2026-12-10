@@ -5,6 +5,7 @@ import { setSeo, productJsonLd } from "../lib/seo.js";
 import { createPortal } from "react-dom";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { trackView } from "../admin/analytics.js";
+import { track } from "../data/telemetry.js";
 import { useCatalog, recommendedCases, matchProduct } from "../data/catalogStore.js";
 import ProductCard from "../components/ProductCard.jsx";
 import CaseCard from "../components/CaseCard.jsx";
@@ -198,6 +199,8 @@ export default function ProductDetail() {
   // or React sees a different hook count between renders and crashes.
   const review = useReviewSummary(slug);
   useEffect(() => { if (product) try { trackView(); } catch {} }, [slug]);
+  // F20: ficha vista (medición anónima; una vez por producto cargado).
+  useEffect(() => { if (product?.slug) track("product_view", { handle: product.slug }); }, [product?.slug]);
 
 
   // Add the frame at its base price via the server cart (no local total).
@@ -207,7 +210,7 @@ export default function ProductDetail() {
       const r = await offReq.buyOrRequest(
         { kind: "frame", slug: product.slug, title: product.name, sku: product.sku, color: color?.name || "", qty: 1,
           shown_price: product.price, variant_id: variantId || null, image: color?.image },
-        () => addVariant(variantId));
+        () => addVariant(variantId, 1, { handle: product.slug }));
       if (r === "full") toast({ tone: "error", message: t("offline.fullToast") });
       else toast({ tone: "success", message: t(r === "request" ? "offline.addedToast" : "common.addCart") });
     }

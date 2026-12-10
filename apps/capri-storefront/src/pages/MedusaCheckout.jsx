@@ -16,6 +16,7 @@ import { shipping as shippingConfig } from "../admin/priceStore.js";
 import { formatMoney } from "../lib/money.js";
 import { materialById, PHOTO, AR_OPTIONS, L as LBL } from "../data/lensPricing.js";
 import FieldError from "../components/FieldError.jsx";
+import { track } from "../data/telemetry.js";
 import { checkoutProblems, LIMITS, typedEmail, typedPhone, typedZip } from "../data/fieldRules.js";
 
 const PK = (import.meta.env && import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY) || "";
@@ -86,6 +87,8 @@ export default function MedusaCheckout() {
   const [notify, setNotify] = useState(() => loadCache("rl_checkout_notify", { email: true, sms: false }));
   useEffect(() => { saveCache("rl_checkout_form", f); }, [f]);
   // Punto de retorno global.
+  // F20: entró al pago (medición anónima; solo el hecho, ningún dato del formulario).
+  useEffect(() => { track("checkout_start"); }, []);
   useEffect(() => { saveCache("rl_resume", { type: "checkout", url: "/checkout", name: null, at: Date.now() }); }, []);
   // Único punto de "pedido completado": las tres rutas de éxito (pago manual,
   // tarjeta y regreso de 3D Secure) sólo llegan a step === "done" tras recibir

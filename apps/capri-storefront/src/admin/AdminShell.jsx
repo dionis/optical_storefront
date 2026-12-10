@@ -98,6 +98,8 @@ export const NAV_GROUPS = [
     { key: "security", icon: "security" },
     // Créditos y consumo de los proveedores de IA: solo dueño y superadmin.
     { key: "aiusage", icon: "sparkles" },
+    // F20: reporte semanal en PDF de las plataformas; solo dueño y administrador (navGroupsFor ya deja a los demás roles sin este grupo).
+    { key: "weeklyreport", icon: "clipboard" },
   ] },
 ];
 

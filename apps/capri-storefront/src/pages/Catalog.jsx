@@ -14,6 +14,7 @@ import { IconFilter, IconSort, IconGrid, IconList, IconCheck } from "../componen
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { setSeo } from "../lib/seo.js";
 import { fetchReviewSummaries } from "../data/reviews.js";
+import { track } from "../data/telemetry.js";
 
 export default function Catalog() {
   const { slug } = useParams();
@@ -141,6 +142,14 @@ export default function Catalog() {
     }
     return list;
   }, [PRODUCTS, showcased, brand, q, selected, sort, ratings, ofertaParam]);
+
+  // F20: búsqueda hecha (medición anónima). Solo si hubo resultados o no; el texto buscado NUNCA se envía. Una vez por texto.
+  const lastSearch = useRef("");
+  useEffect(() => {
+    if (loading || !q || lastSearch.current === q) return;
+    lastSearch.current = q;
+    track("search", { has_results: results.length > 0 });
+  }, [q, loading, results.length]);
 
   // Render INCREMENTAL de la rejilla: primero 48 tarjetas y, al acercarse al
   // final, 48 más (IntersectionObserver). Con 549 montadas de golpe el primer

@@ -43,6 +43,8 @@ const SellerDashboard = lazy(withChunkReload(() => import("./pages/SellerDashboa
 const Affiliates = lazy(withChunkReload(() => import("./pages/Affiliates.jsx")));
 const AffiliatePassword = lazy(withChunkReload(() => import("./pages/AffiliatePassword.jsx")));
 import { captureReferral } from "./data/referral.js";
+import { track, setTelemetryLang } from "./data/telemetry.js";
+import { useLang } from "./i18n/LanguageContext.jsx";
 import ReferralBanner from "./components/ReferralBanner.jsx";
 import { CartProvider } from "./components/CartContext.jsx";
 import { OfflineRequestProvider } from "./components/OfflineRequestContext.jsx";
@@ -56,6 +58,21 @@ import { ReviewSummaryProvider } from "./components/ReviewSummaryContext.jsx";
 const RouteFallback = () => (
   <div style={{ minHeight: "50vh" }} aria-busy="true" aria-live="polite" />
 );
+
+/**
+ * F20 · una `pageview` anónima por cambio de ruta (sin query; ver data/telemetry.js: sin cookies, respeta «No rastrear», nada en /admin).
+ * Vive DENTRO del proveedor de idioma para mandar el idioma elegido. /r/CODIGO es solo una redirección: la página a la que lleva sí se cuenta.
+ */
+function Telemetry() {
+  const { pathname } = useLocation();
+  const { lang } = useLang();
+  useEffect(() => { setTelemetryLang(lang); }, [lang]);
+  useEffect(() => {
+    if (/^\/r(\/|$)/.test(pathname)) return;
+    track("pageview");
+  }, [pathname]);
+  return null;
+}
 
 function ReferralRedirect() {
   // F18: `/r/FLOR/tiktok` — el canal del camino equivale a `?src=tiktok`.
@@ -124,6 +141,7 @@ export default function App() {
           <OfflineRequestProvider>
           <ReviewSummaryProvider>
           <ScrollToTop />
+          <Telemetry />
           <Header />
           <OfflineBanner />
           <main className="site-main">

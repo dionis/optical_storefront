@@ -1021,7 +1021,7 @@ export default function LensProcess() {
       await addConfiguredFrame(color.variantId, {
         design_code: frameOnly ? "frame-only" : designId,
         material_code: matId, photo_code: photoCode, ar_code: arId,
-      }, prescriptionId, prescriptionId ? null : tryOnImage);
+      }, prescriptionId, prescriptionId ? null : tryOnImage, { handle: product?.slug });
       // "Finalizar compra" goes straight to patient details / delivery / payment.
       navigate("/checkout");
     } catch (e) {

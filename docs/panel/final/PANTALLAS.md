@@ -41,6 +41,7 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 | [Bitácora](#logbook) (`logbook`) | Administración | dueño/superadmin |
 | [Seguridad](#security) (`security`) | Administración | dueño/superadmin |
 | [Consumo IA](#aiusage) (`aiusage`) | Administración | dueño/superadmin |
+| [Reporte semanal](#weeklyreport) (`weeklyreport`) | Administración | dueño/administrador |
 | [Pedidos de tienda](#storeorders) (`storeorders`) | (sin menú: se llega por enlace) | dueño/superadmin, supervisor, encargado (por enlace desde el Ejecutivo) |
 | [Mi perfil](#profile) (`profile`) | Mi trabajo | todos (el dueño y el superadmin la abren desde la cabecera, sin entrada de menú) |
 
@@ -595,6 +596,18 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 ![Consumo IA a 1440 px](capturas/aiusage-1440.jpg)
 
 ![Consumo IA a 390 px](capturas/aiusage-390.jpg)
+
+---
+
+<a id="weeklyreport"></a>
+## Reporte semanal (`weeklyreport`)
+
+- **Archivo:** `src/admin/WeeklyReport.jsx` (+ `adminWeeklyReport.js`, `f20-weekly-report.css`, textos en `src/i18n/parts/f20-weekly-report.js`) · **Grupo del menú:** Administración · **Ve:** dueño y administrador (los demás roles no tienen la entrada; con un servidor sin F20 la pantalla lo explica y no ofrece nada)
+- **Ficha:** envío semanal (interruptor, día y hora, destinatarios con «Copia interna») · semana en curso y semana anterior con cifras por plataforma y su cobertura · descargas de PDF, prueba y muestra · historial de 26 semanas
+- **Lee:** `GET /admin/reports/weekly?week=`, `/admin/reports/weekly/history`, `/admin/reports/weekly/settings`, `…/pdf`, `…/sample.pdf`
+- **Escribe:** `PATCH /admin/reports/weekly/settings`, `POST /admin/reports/weekly/test` (con confirmación)
+- **Módulos relacionados:** `ui/index.js` (Toggle, KpiRow, Section, Tabs, Modal, SaveButton), `DataTable.jsx`, `adminApi.js`
+- **Capturas:** a 1440 y 390 px en el informe `INFORME-F20-frente.md` (carpeta temporal de trabajo; no se guardan en el repositorio).
 
 ---
 

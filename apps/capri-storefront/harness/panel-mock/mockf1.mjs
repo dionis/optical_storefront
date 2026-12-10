@@ -12,6 +12,7 @@ import { hooks as HOOKS8 } from "./routes8.mjs";
 import { hooks as HOOKS17, f17 } from "./routes17.mjs";
 import { hooks as HOOKS18 } from "./routes18.mjs";
 import { hooks as HOOKS19, decorate as DECORATE19 } from "./routes19.mjs";
+import { hooks as HOOKS20 } from "./routes20.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 // F15: interruptor del contrato de F16 (servidor con las listas de desglose). MOCK_F16=1 (por omisión) → los campos nuevos viajan; MOCK_F16=0 → servidor sin
@@ -239,7 +240,7 @@ function respondBase(method, p, u) {
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];
   if (ex) return j(ex);
   f4.role = mode.role;
-  const hooks = [...HOOKS19, ...HOOKS18, ...HOOKS17, ...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
+  const hooks = [...HOOKS20, ...HOOKS19, ...HOOKS18, ...HOOKS17, ...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
   for (const h of hooks) { const r = h(method, p, q, u); if (r) return r; }
   return base21(method, p, u);
 }
