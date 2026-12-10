@@ -311,6 +311,10 @@ export function isAllowedForInactiveUser(method: string, url: string): boolean {
   return INACTIVE_ALLOWED.some((r) => r.method === m && r.path.test(path));
 }
 
+/**
+ * F20: the weekly report (/admin/reports/weekly/*) is deliberately NOT in any allowlist above: only owner and superadmin
+ * reach it (the routes re-check it too). tests/weekly-report-*.test.ts keeps it that way.
+ */
 export function isAllowedForRestrictedRole(method: string, url: string, privileges: readonly string[] = []): boolean {
   const path = url.split("?")[0].replace(/\/+$/, "") || "/";
   const m = method.toUpperCase();

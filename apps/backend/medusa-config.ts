@@ -366,5 +366,10 @@ export default defineConfig({
     {
       resolve: "./src/modules/cash-deposit",
     },
+    // F20 · medición anónima de los sitios, latidos, contadores y reporte semanal. Va después de seller y audit: su migración
+    // reemplaza la lista de tablas que el registro de operaciones no copia. Historial y configuración, nunca se purga.
+    {
+      resolve: "./src/modules/site-telemetry",
+    },
   ],
 });

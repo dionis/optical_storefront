@@ -39,6 +39,8 @@ import { opContextMiddleware } from "../lib/operation-log-context";
 import { warmTenantProfile } from "../lib/tenant-profile";
 import { captureCartOrigin, storefrontOriginScope } from "../lib/storefront-origin-http";
 import { webStorePrices } from "../lib/web-pricing-http";
+import { panelLoginAudit, serverCounters } from "../lib/access-log";
+import { telemetryCors } from "../lib/site-telemetry-http";
 
 /**
  * Medusa ships `GET /store/orders/:id` with NO authentication — its own source
@@ -339,7 +341,7 @@ export default defineMiddlewares({
       matcher: "/*",
       // Security headers first (tests/security.test.ts); then the operation log's context, so every write of the
       // request carries who and from where (lib/operation-log-context.ts).
-      middlewares: [securityHeaders, opContextMiddleware, tenantProfileWarm],
+      middlewares: [securityHeaders, opContextMiddleware, tenantProfileWarm, serverCounters],
     },
     {
       // Several storefronts on one backend (lib/storefront-origin.ts): links built
@@ -372,7 +374,8 @@ export default defineMiddlewares({
       // Admin login: Medusa has no throttle of its own. Per IP and per email.
       matcher: "/auth/user/emailpass",
       method: ["POST"],
-      middlewares: [adminLoginRateLimit],
+      // F20: the access log first, so it also sees the limiter's 429 (lib/access-log.ts; never in the way of the sign-in).
+      middlewares: [panelLoginAudit, adminLoginRateLimit],
     },
     {
       // Nobody self-registers an admin identity here (admins are created with
@@ -597,6 +600,13 @@ export default defineMiddlewares({
     { matcher: "/store/promoter/stripe/status", method: ["GET"], middlewares: [promoterStripeStatusRateLimit] },
     { matcher: "/store/promoter/payout-pref", method: ["PATCH"], bodyParser: { sizeLimit: AFFILIATE_BODY_LIMIT }, middlewares: [promoterPayoutPrefRateLimit] },
     { matcher: "/hooks/affiliates/stripe", method: ["POST"], bodyParser: { preserveRawBody: true, sizeLimit: "1mb" }, middlewares: [affiliateWebhookRateLimit] },
+    {
+      // F20 · the anonymous beacon of the tenant's public sites. CORS for those origins only; the route reads its own
+      // body (≤ 2 kB, JSON or text/plain) because sendBeacon sends text/plain, which Medusa's JSON parser skips.
+      matcher: "/telemetry*",
+      middlewares: [telemetryCors],
+    },
+    { matcher: "/telemetry/collect", method: ["POST"], bodyParser: false },
     ...ocrSettingsMiddlewares,
     ...frameMediaMiddlewares,
   ],
