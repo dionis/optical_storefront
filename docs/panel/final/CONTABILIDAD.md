@@ -190,3 +190,9 @@ Lo escribe el servidor (`SPEC-F19` §S7) y el panel solo lo pinta (`src/admin/Af
 - El estado de contabilidad (F21) y el Vector fiscal imprimen con el mismo membrete y el mismo botón «PDF / Imprimir»; con «Incluir anexo de cálculo» el PDF suma el anexo «Cómo se calcula cada cifra» (una nota por total, subtotal y grupo, con las cifras reales del período).
 - Ninguna cifra se calcula en el navegador: el resumen de cada acordeón y la explicación de un saldo negativo (las salidas que más pesan y lo que falta para el punto de equilibrio) usan sólo lo que entrega el servidor; el navegador ordena y calcula porcentajes de presentación.
 - La ayuda «Con tus cifras» termina en «Ver el desglose completo», que abre la ventana de esa cifra para la tienda y el período a la vista.
+
+## 15. F23b (15-dic-2026): por qué es negativo, en todas partes
+- La explicación de una cifra negativa tiene una sola forma (`whyShape`): las salidas de mayor a menor, cada una con su % de las **ventas netas sin impuesto**, y «Para llegar a cero faltan $X de ventas (punto de equilibrio $Y)» con `break_even.gap` / `value` del servidor. Con margen ≤ 0 se dice «no hay punto de equilibrio: cada venta deja menos de lo que cuesta».
+- Si el servidor no entrega el equilibrio de una tienda en el Vector fiscal no se calcula: queda el enlace a la ventana de contabilidad. En la tira de «Resultado por tienda» (sólo la cifra del equilibrio) el faltante es la diferencia de las dos cifras que la pantalla ya muestra.
+- Nunca se muestra `contribution_before_rules` ni `result_before_rules`.
+- Aviso de salarios: `salaries.registered:false` del agregado significa «alguna tienda sin sueldos»; el detalle (tiendas y meses) sale de `by_store`.

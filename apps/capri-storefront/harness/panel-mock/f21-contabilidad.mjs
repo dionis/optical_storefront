@@ -53,6 +53,8 @@ const pickStore = async (page, label) => {
   await page.locator('[data-testid="acc-store"]').selectOption({ label }); await settle(page, 900);
 };
 
+// F23b: a ≤ 640 px las fechas sólo se ven con período = intervalo y dentro de «Más opciones».
+const customDates = async (page) => { if ((page.viewportSize()?.width || 1440) > 640) return; await page.locator('[data-testid="acc-controls"] [data-testid="acc-preset"]').selectOption("custom"); const d = page.locator('[data-testid="acc-controls"] [data-testid="acc-more"]'); if ((await d.count()) && !(await d.evaluate((e) => e.open))) await d.locator("summary").click(); await settle(page, 200); };
 async function newServer(w, h) {
   const tag = `nuevo${w}`;
   reset21({ on: true, server: "new" });
@@ -145,6 +147,7 @@ async function newServer(w, h) {
   check(`${tag}: intervalo: el equilibrio del período es el del servidor (${$(B4.explain.break_even.value)}), no un promedio`, (await page.locator('[data-testid="acc-months-total"] td').last().innerText()) === $(B4.explain.break_even.value));
   await page.screenshot({ path: `${SHOTS}/${tag}-4-intervalo.png` });
   // período inválido
+  await customDates(page);
   await page.locator('[data-testid="acc-controls"] [data-testid="acc-from"]').fill("2026-12"); await page.locator('[data-testid="acc-controls"] [data-testid="acc-to"]').fill("2026-03"); await settle(page, 300);
   check(`${tag}: un intervalo al revés avisa y no consulta`, (await page.locator('[data-testid="acc-controls"] .acc-err').count()) === 1);
   await closeWin(page);
@@ -320,7 +323,7 @@ async function salaries(w, h) {
   await openCard(page, "result");
   check(`${tag}: la ventana (Resultado) repite el aviso con su enlace`, (await page.locator('tr[data-row="salaries:none"]').count()) === 1 && (await page.locator('[data-testid="acc-salaries-link"]').count()) === 1);
   const hx2 = await page.locator('[data-testid="acc-real"]').innerText();
-  check(`${tag}: la ayuda del resultado dice que no hay salarios registrados`, /no hay salarios registrados/.test(hx2), hx2);
+  check(`${tag}: la ayuda del resultado dice que no hay salarios registrados`, /no hay salarios registrados/i.test(hx2), hx2);
   await page.screenshot({ path: `${SHOTS}/${tag}-2-ventana-aviso.png` });
   await page.locator('[data-testid="acc-salaries-link"]').click(); await settle(page, 500);
   check(`${tag}: el enlace de la ventana la cierra y abre el acordeón`, (await page.locator('[role="dialog"]').count()) === 0);

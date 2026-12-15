@@ -41,7 +41,9 @@ async function open(w, h, { lang = "es", role = "owner", sim = {} } = {}) {
 const win = (page) => page.locator('[data-testid="fv-window"]');
 async function openFv(page) { await page.locator('[data-testid="fv-open"]').click(); await page.locator('[data-testid="fv-doc"], [data-testid="fv-noserver"], [data-testid="fv-body"]').first().waitFor({ timeout: 8000 }); await settle(page, 900); }
 const lastQ = () => [...s22.log].reverse()[0]?.q;
-const expandAll = async (page) => { await page.locator('[data-testid="fv-open-all"]').click(); await settle(page, 400); };
+// F23b: a ≤ 640 px los controles secundarios están dentro de «Más opciones» (cerrado): se abre antes de pulsar.
+const unfold = async (page) => { const d = page.locator('[data-testid="acc-more"]').first(); if ((await d.count()) && !(await d.evaluate((e) => e.open))) { await d.locator("summary").click(); await settle(page, 150); } };
+const expandAll = async (page) => { await unfold(page); await page.locator('[data-testid="fv-open-all"]').click(); await settle(page, 400); };
 const rowCents = (page, sel) => page.locator(sel).evaluateAll((els) => els.map((e) => ({ id: e.closest("tr")?.getAttribute("data-row"), tone: e.closest("tr")?.getAttribute("data-tone"), c: e.getAttribute("data-cents") === null ? null : Number(e.getAttribute("data-cents")) })));
 const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -121,7 +123,7 @@ async function main() {
     const e = FV.explain.rows[id];
     const sent = (await page.locator('[data-testid="fv-explain-sentence"]').count()) > 0;
     if (e) {
-      const ops = await page.locator('[data-testid="fv-explain-operands"]').innerText().catch(() => "");
+      const ops = await page.locator('[data-testid="fv-explain"]').innerText({ timeout: 3000 }).catch(() => "");
       const fig = await page.locator('[data-testid="fv-explain-fig"]').innerText().catch(() => "");
       const withAmounts = e.operands.filter((o) => o.amount_cents !== undefined && o.amount_cents !== null);
       const bad1 = withAmounts.filter((o) => !ops.includes($(Math.abs(o.amount_cents) / 100)));

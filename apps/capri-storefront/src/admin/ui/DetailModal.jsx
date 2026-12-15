@@ -31,7 +31,7 @@
 // Usa: Accordion.jsx (F23: DetailBlock = acordeón con resumen), print/domPrint.js (F23: PDF / Imprimir), icons.jsx, ui/EmptyState.jsx, ui/ExportMenu.jsx, ui/Modal.jsx, ui/Skeleton.jsx, ui/useUiLang.js
 // Estilos: ui/detail-modal.css
 // Lo usan: ExecutiveHub.jsx, ui/index.js
-import { Suspense, createContext, useContext, useRef, useState } from "react";
+import { Suspense, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Accordion from "../Accordion.jsx";
 import Icon from "../icons.jsx";
 import { printWindowContent } from "../print/domPrint.js";
@@ -40,6 +40,7 @@ import ExportMenu from "./ExportMenu.jsx";
 import Modal from "./Modal.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
+import { readBlock, summarizeBlock } from "./blockSummary.js";
 import { fmtDay } from "./format.js";
 import { getStoreTimeZone } from "./dates.js";
 import "./detail-modal.css";
@@ -84,6 +85,21 @@ export const DetailExpandCtx = createContext(false);
  */
 export function DetailBlock({ title, aside, summary, defaultOpen = true, children, className }) {
   const force = useContext(DetailExpandCtx);
+  const { t } = useUiLang();
+  // F23b: sin `summary` propio, el encabezado resume lo que el bloque YA muestra (filas, Total y la fila de mayor importe). Se lee de su tabla cuando está abierto y se
+  // recuerda al plegarlo, para que el resumen siga visible con el acordeón cerrado.
+  const [probe, setProbe] = useState(null);
+  const [read, setRead] = useState(null);
+  useEffect(() => {
+    if (summary || !probe) return undefined;
+    let raf = 0;
+    const run = () => { const r = readBlock(probe); setRead((p) => (JSON.stringify(p) === JSON.stringify(r) ? p : r)); };
+    run();
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(run); });
+    mo.observe(probe, { childList: true, subtree: true, characterData: true });
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
+  }, [probe, summary]);
+  const auto = useMemo(() => (summary ? null : summarizeBlock(read, t)), [summary, read, t]);
   if (!title) {
     return (
       <section className={cx("ux-dblock", className)}>
@@ -93,8 +109,8 @@ export function DetailBlock({ title, aside, summary, defaultOpen = true, childre
     );
   }
   return (
-    <Accordion title={title} summary={summary || []} right={aside || undefined} defaultOpen={defaultOpen} open={force ? true : undefined} className={cx("ux-dblock ux-dblock-acc", className)} bodyClassName="ux-dblock-body">
-      {children}
+    <Accordion title={title} summary={summary || auto || []} right={aside || undefined} defaultOpen={defaultOpen} open={force ? true : undefined} className={cx("ux-dblock ux-dblock-acc", className)} bodyClassName="ux-dblock-body">
+      <div ref={setProbe} className="ux-dblock-probe">{children}</div>
     </Accordion>
   );
 }
@@ -173,7 +189,7 @@ export function DetailPager({ offset, shown, total, onChange }) {
   if (total <= DETAIL_PAGE) return null;
   const last = offset + shown;
   return (
-    <div className="ux-dpager adm-noprint" data-testid="dm-pager">
+    <div className="ux-dpager adm-noprint" data-testid="dm-pager" data-total={total}>
       <button type="button" className="ux-btn" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - DETAIL_PAGE))}>{t("adm.d.pg.prev")}</button>
       <span aria-live="polite">{t("adm.d.pg.range", { from: offset + 1, to: last, n: total })}</span>
       <button type="button" className="ux-btn" disabled={last >= total} onClick={() => onChange(offset + DETAIL_PAGE)}>{t("adm.d.pg.next")}</button>

@@ -17,6 +17,7 @@
 // Usa: nada (puro; recibe `t` y los formateadores)
 // Lo usan: FiscalVector.jsx, fiscalVectorPrint.js
 // ─────────────────────────────────────────────────────────────────────────────
+import { whyShape, monthShort, salariesNotice } from "./accountingModel.js";
 
 /** Los grupos de SALIDAS en el orden en que se leen; un grupo que el servidor añada y aquí no se conozca va al final. */
 export const GROUP_ORDER = ["cogs", "commissions", "fees", "rules", "salaries", "fixed", "manual"];
@@ -163,6 +164,7 @@ export function buildView(fv, tx) {
     return {
       id: g.id, key: g.key, label: maybe(t, g.label_key) || String(g.key), tab: g.tab || "costs", provision: Boolean(g.provision), always: g.key === "salaries",
       registered: g.registered !== false, missingMonths: g.missing_months || [], warningKey: g.warning_key || null,
+      notice: g.key === "salaries" && g.registered === false ? salariesNotice(fv.salaries, g, tx) : null,
       rows, subtotal: row(g.id, maybe(t, g.label_key) || String(g.key), g.subtotal_cents, { sign: "−", tone: "out", kind: "group" }),
       isFixed,
     };
@@ -395,7 +397,8 @@ export function partsOf(view, id) {
   const pick = (rows) => rows.filter(Boolean).map((r) => ({ id: r.id, label: r.label, cents: r.cents, sign: r.sign, tone: r.tone, hasExplain: r.hasExplain }));
   if (id === "inflow.total") return pick(view.inflows.rows);
   if (id === "out.total") return pick(view.outflows.groups.map((g) => g.subtotal));
-  if (id === "balance") return pick([view.inflows.total, view.tax.total, view.outflows.total]);
+  // En el saldo cada parte lleva el signo con que ENTRA en la resta (entradas +, impuesto −, salidas −), no el «=» de su propio total.
+  if (id === "balance") return pick([view.inflows.total, view.tax.total, view.outflows.total]).map((p, i) => ({ ...p, sign: i === 0 ? "+" : "−" }));
   for (const g of view.outflows.groups) {
     if (g.id === id) return pick(g.rows);
     for (const r of g.rows) if (r.id === id && r.items) return pick(r.items);
@@ -491,14 +494,14 @@ export function flatRows(view, tx) {
  * @returns {{ base: number|null, reasons: Array<{key:string,label:string,cents:number,pct:string|null}>, gap: {cents:number, breakEven:number|null}|null }|null}
  */
 export function whyNegative(fv, view, id, tx) {
-  const pct = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10} %` : null);
   if (id === "balance" || id === "balance.margin" || id === "balance.break_even") {
     if (!(fv.balance.amount_cents < 0)) return null;
     const base = fv.balance.cascade?.net_cents ?? null;
-    const reasons = view.outflows.groups.filter((g) => (g.subtotal.cents || 0) > 0).map((g) => ({ key: g.id, label: g.label, cents: g.subtotal.cents, pct: base ? pct(g.subtotal.cents, base) : null })).sort((a, b) => b.cents - a.cents);
     const be = fv.balance.break_even;
-    const gap = be && be.gap_cents !== null && be.gap_cents !== undefined && be.gap_cents < 0 ? { cents: -be.gap_cents, breakEven: be.value_cents ?? null, perDay: be.per_day_left ?? null } : null;
-    return { base, reasons, gap };
+    return whyShape({
+      base, outs: view.outflows.groups.map((g) => ({ key: g.id, label: g.label, cents: g.subtotal.cents })),
+      breakEven: be ? { gapCents: be.gap_cents ?? null, valueCents: be.value_cents ?? null, perDay: be.per_day_left ?? null } : null,
+    });
   }
   if (/^(store|month)\./.test(id)) {
     const e = fv.explain?.rows?.[id];
@@ -506,8 +509,12 @@ export function whyNegative(fv, view, id, tx) {
     const op = (k) => e.operands.find((o) => o.key === k)?.amount_cents;
     const inflows = op("inflows"), tax = op("sales_tax");
     const base = inflows !== undefined && tax !== undefined ? inflows - tax : null;
-    const reasons = ["cogs", "variable", "fixed"].filter((k) => (op(k) || 0) > 0).map((k) => ({ key: k, label: tx.t(`adm.f23.why.op.${k}`), cents: op(k), pct: base ? pct(op(k), base) : null })).sort((a, b) => b.cents - a.cents);
-    return { base, reasons, gap: null };
+    // El punto de equilibrio de una tienda o mes sólo se muestra si el servidor lo entrega entre sus operandos (`break_even` y `gap`); si no, no se calcula:
+    // queda el enlace a la ventana de contabilidad, que sí lo trae.
+    const beV = op("break_even"), beGap = op("gap");
+    return whyShape({ base, outs: ["cogs", "variable", "fixed"].map((k) => ({ key: k, label: tx.t(`adm.f23.why.op.${k}`), cents: op(k) || 0 })), breakEven: beV !== undefined && beGap !== undefined ? { valueCents: beV, gapCents: beGap, perDay: null } : null });
   }
   return null;
 }
+
+export { monthShort, salariesNotice };

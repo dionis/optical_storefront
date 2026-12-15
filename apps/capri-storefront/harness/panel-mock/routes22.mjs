@@ -5,6 +5,7 @@
 //
 // Se APAGA por defecto. Se enciende con MOCK_F22=1 o con `s22.mode.on = true`.
 //   · s22.mode.server = "new" | "old"      "old" = servidor sin F22: la ruta contesta 404
+//   · s22.mode.salaries = "partial"        forma real: agregado registered:false con missing_months:[] y tiendas sin sueldos en by_store (est_01)
 //   · s22.mode.salaries = "none"           sin salarios registrados (los sueldos salen del libro: fijos −sueldos, resultado +sueldos)
 //   · s22.mode.optic = "b"                 OTRA óptica (nombre, tiendas, vendedores y moneda distintos): nada del cliente va como literal en el panel
 //   · s22.mode.recUnavailable = "report_too_large" | "read_failed"   por cobrar: bloque sin datos con su motivo
@@ -61,6 +62,8 @@ function build(q) {
   // Salarios: los del libro (items con group salaries); `none` los quita del libro (fijos − sueldos).
   const salItemsAll = B.items.filter((x) => x.group === "salaries");
   const noSal = m.salaries === "none";
+  // «partial»: forma del servidor real cuando sólo a algunas tiendas les faltan salarios: el agregado dice registered:false con missing_months:[] y el detalle va en by_store.
+  const partialSal = m.salaries === "partial";
   const salOfStore = (id, mon) => { const bb = breakdownOf({ ...(mon ? { month: mon } : { from: months[0], to: months[months.length - 1] }), store: id }); return sum(bb.items.filter((x) => x.group === "salaries").map((x) => c(x.charged))); };
   const dropSal = (w, cents) => (noSal && cents ? { ...w, fixed: d(c(w.fixed) - cents), result: d(c(w.result) + cents) } : w);
   const wf = dropSal(wf0, sum(salItemsAll.map((x) => c(x.charged))));
@@ -157,8 +160,8 @@ function build(q) {
     put(r.id, "fv.f.sum_items", [...list.map((it) => op(it.id, c(it.charged), it.description)), val("items", list.length, "count")], ref("costs", { ids: list.map((x) => x.id) }), r.amount_cents);
     for (const it of list) put(`out.salaries.item.${it.id}`, "fv.f.cost_item", itemOps(it), ref("costs", { ids: [it.id] }), c(it.charged));
   }
-  const registered = !noSal && salItems.length > 0;
-  const missing = registered ? [] : months.slice();
+  const registered = !noSal && !partialSal && salItems.length > 0;
+  const missing = registered || partialSal ? [] : months.slice();
   const gSal = mkGroup("out.salaries", "salaries", "fv.group.salaries", [wagesRow, taxesRow], { tab: "costs", registered, missing_months: missing, warning_key: registered ? null : "fv.salaries.not_registered" });
   put(gSal.id, "fv.f.sum_rows", [...rowOps([wagesRow, taxesRow]), val("registered", registered, "text"), val("missing_months", missing.join(","), "text")], ref("costs", { ids: salItems.map((x) => x.id) }), gSal.subtotal_cents);
 
@@ -195,7 +198,7 @@ function build(q) {
   put("balance.break_even", "fv.f.break_even", [op("fixed", K.fixed), op("contribution", K.contribution), op("revenue", K.net), val("fraction", fraction, "ratio"), ...(beValue === null ? [] : [op("break_even", beValue)]), ...(be.gap === null ? [] : [op("gap", be.gap_cents)])], ref("breakeven"), beValue);
 
   // Salarios
-  const salByStore = (B.stores.length ? B.stores : STORES).map((s) => { const id = s.id; const tot = noSal ? 0 : salOfStore(id); return { id, code: codeOf(id), total: d(tot), wages: d(tot), payroll_taxes: 0, registered: !noSal && tot > 0, missing_months: noSal || tot === 0 ? months.slice() : [] }; }).filter((s) => !store || s.id === store);
+  const salByStore = (B.stores.length ? B.stores : STORES).map((s) => { const id = s.id; const tot = noSal ? 0 : salOfStore(id); const lack = (partialSal && /^est_01$/.test(id)) || noSal || tot === 0; return { id, code: codeOf(id), total: d(tot), wages: d(tot), payroll_taxes: 0, registered: !lack, missing_months: lack ? months.slice() : [] }; }).filter((s) => !store || s.id === store);
   const salaries = { key: "salaries", total: d(wagesCents + taxesCents), total_cents: wagesCents + taxesCents, wages: d(wagesCents), wages_cents: wagesCents, payroll_taxes: d(taxesCents), payroll_taxes_cents: taxesCents, wages_in_variable: 0, registered, missing_months: missing, warning_key: registered ? null : "fv.salaries.not_registered", by_store: salByStore.map((s) => ({ ...s, total_cents: c(s.total) })) };
   put("salaries.total", "fv.f.sum_rows", rowOps([wagesRow, taxesRow]), ref("costs", { ids: salItems.map((x) => x.id) }), wagesCents + taxesCents);
 

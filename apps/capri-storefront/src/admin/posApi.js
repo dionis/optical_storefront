@@ -265,8 +265,14 @@ export async function photoDataUrl(file) {
 }
 
 /** Nombre de una forma de pago: las de serie desde el diccionario, las del dueño con su texto. */
-export const methodName = (m, t, lang) =>
-  !m ? "" : m.builtin ? t(`adm.pos.method.${m.code}`) : (lang === "en" && m.label_en) || m.label || m.code;
+export const methodName = (m, t, lang) => {
+  if (!m) return "";
+  if (!m.builtin) return (lang === "en" && m.label_en) || m.label || m.code;
+  // Una forma «de serie» que el diccionario no conoce nunca enseña la clave del texto: se muestra su etiqueta o su código.
+  const key = `adm.pos.method.${m.code}`;
+  const s = t(key);
+  return s && s !== key ? s : (lang === "en" && m.label_en) || m.label || m.code;
+};
 
 /** Clave nueva por venta: un reintento con la misma clave nunca la registra dos veces. */
 export const newIdempotencyKey = () =>

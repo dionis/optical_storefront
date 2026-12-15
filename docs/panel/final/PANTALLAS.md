@@ -675,3 +675,9 @@ Botón «Vector fiscal» en la cabecera del Ejecutivo (sólo si el rol ve costos
 
 ## F23 · Vector fiscal y ventanas contables, pulidas (15-dic-2026)
 La ventana del Vector fiscal ahora es una franja de 5 tarjetas pulsables más acordeones con resumen (todo cerrado salvo el Saldo; «Abrir todo / Cerrar todo»). Cada cifra de «Por tienda» y «Mes a mes» es un botón que explica su origen con cifras reales y, si es negativa, por qué. Toda ventana de detalle (Vector fiscal, contabilidad F21, Ejecutivo) trae el botón «PDF / Imprimir» y el fondo desenfocado cubre toda la pantalla. El PDF lleva el membrete del negocio y, si se deja marcada «Incluir anexo de cálculo», el anexo «Cómo se calcula cada cifra».
+
+## F23b · Cierre del pulido contable (15-dic-2026)
+- **Resultado por tienda:** la tabla (abierta) tiene cada cifra de ventas netas, contribución, fijos, resultado y equilibrio como botón; el globo dice qué es, la fórmula con las cifras de esa tienda y, si es negativa, por qué (con «Ver desglose completo» a la ventana de esa tienda y mes). La ventana de contabilidad abre con «Por qué es negativo» arriba en Margen, Resultado y Estado completo cuando corresponde.
+- **Vector fiscal:** explicación con una sola lista; aviso de salarios con tiendas y meses; a ≤ 640 px los controles se pliegan en «Más opciones».
+- **Ventanas de detalle:** cada acordeón muestra, cerrado o abierto, su resumen (filas, Total, la mayor).
+- **Membrete de los PDF:** nombre comercial, razón social, teléfono, correo y sitio del perfil del negocio, tiendas (una línea cada una) y logo.

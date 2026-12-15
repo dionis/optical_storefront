@@ -20,6 +20,7 @@
 import { TENANT } from "../../config/tenant.js";
 import { getSession } from "../adminApi.js";
 import { posContext } from "../posApi.js";
+import { fetchTenantProfile } from "../adminTenant.js";
 
 export const esc = (s) => String(s ?? "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
 
@@ -68,15 +69,50 @@ export function issuedText(lang, tz, date = new Date()) {
 }
 
 /**
- * Los datos del negocio que existan: nombre de marca, razón social, número fiscal, sitio, teléfono, correo y dirección. Fuentes (en este orden):
- * lo que trae el documento del servidor (`fv.business`), el contexto del POS (`ctx.business`) y la marca del inquilino. Lo que falte se omite.
+ * El perfil del negocio (el mismo que lee «Configuración», GET /admin/tenant) como los campos del membrete. Sólo usa lo que el perfil devuelve:
+ * nombre comercial, razón social, teléfono de atención, correo y sitio. Vacío si no hay perfil.
+ * @param {object|null} raw Respuesta de `GET /admin/tenant`: { profile, effective }.
  */
-export function businessOf({ ctx = null, fv = null } = {}) {
-  const b = { ...(ctx?.business || {}), ...(fv?.business || {}) };
+export function businessFromProfile(raw) {
+  const p = raw?.profile || {}, e = raw?.effective || {};
+  const site = String(e.storefrontUrl || "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const out = {
+    name: p.display_name || e.name || "", legal_name: e.legalName || p.legal_name || "",
+    phone: p.support_phone || "", email: e.supportEmail || p.support_email || "", website: site,
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
+}
+
+let profileCache = null; // { at, value }
+/** Quitar la caché del perfil (pruebas, o tras guardar la configuración). */
+export function resetBusinessProfile() { profileCache = null; }
+/**
+ * El perfil del negocio, con caché en memoria (los éxitos duran la sesión; un fallo —401/403 para quien no es dueño, o la red— se recuerda 60 s). Nunca lanza ni
+ * muestra error: sin perfil, el membrete sigue con lo que haya.
+ */
+export async function loadBusinessProfile(fetcher = fetchTenantProfile) {
+  const now = Date.now();
+  if (profileCache && (profileCache.ok || now - profileCache.at < 60000)) return profileCache.value;
+  try {
+    const value = businessFromProfile(await fetcher());
+    profileCache = { at: now, ok: true, value };
+    return value;
+  } catch {
+    profileCache = { at: now, ok: false, value: {} };
+    return {};
+  }
+}
+
+/**
+ * Los datos del negocio que existan: nombre de marca, razón social, número fiscal, sitio, teléfono, correo y dirección. Fuentes (de menor a mayor prioridad):
+ * el contexto del POS (`ctx.business`), el perfil del negocio (`profile`, de `businessFromProfile`) y lo que trae el documento del servidor (`fv.business`); sin nada, la marca del inquilino. Lo que falte se omite.
+ */
+export function businessOf({ ctx = null, fv = null, profile = null } = {}) {
+  const b = { ...(ctx?.business || {}), ...(profile || {}), ...(fv?.business || {}) };
   const brand = b.name || TENANT.name || "";
   const legal = b.legal_name && b.legal_name !== brand ? b.legal_name : null;
   return {
-    name: legal || brand, brand, legal: legal ? brand : null,
+    name: brand, brand, legal: legal || null,
     taxId: b.tax_id || b.ein || b.fiscal_id || null,
     site: b.website || b.site || b.url || TENANT.site || null,
     phone: b.phone || null, email: b.email || null, address: b.address || null,
@@ -103,15 +139,18 @@ export function storesOf({ ctx = null, fv = null, storeId = null } = {}) {
  */
 export function letterheadHtml({ logo, business, title, subtitle = "", items = [], stores = [], t }) {
   const contact = [business.taxId ? `${t("adm.f23.lh.taxId")} ${business.taxId}` : "", business.site, business.phone, business.email].filter(Boolean);
-  const one = stores.length === 1 ? stores[0] : null;
-  const storeLine = one
-    ? [[one.code, one.name].filter(Boolean).join(" · "), [one.address, one.phone].filter(Boolean).join(" · ")].filter(Boolean).join(" — ")
-    : stores.length ? `${stores.map((s) => [s.code, s.name].filter(Boolean).join(" · ")).join(", ")} (${stores.length})` : "";
-  const all = [...(storeLine ? [[stores.length === 1 ? t("adm.f23.lh.store") : t("adm.f23.lh.stores"), storeLine]] : []), ...items].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
+  const storeName = (x) => [x.code, x.name].filter(Boolean).join(" · ");
+  const storeFull = (x) => [storeName(x), [x.address, x.phone].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
+  const storesLabel = stores.length === 1 ? t("adm.f23.lh.store") : t("adm.f23.lh.stores");
+  // Hasta 6 tiendas: una línea compacta por tienda («código · nombre — dirección · teléfono»); con más, sólo los nombres.
+  const storesHtml = !stores.length ? "" : stores.length <= 6
+    ? `<div class="lh2-stores"><b>${esc(storesLabel)}:</b><ul>${stores.map((x) => `<li>${esc(storeFull(x))}</li>`).join("")}</ul></div>`
+    : `<div class="lh2-stores"><b>${esc(storesLabel)}:</b> ${esc(stores.map(storeName).join(", "))} (${stores.length})</div>`;
+  const all = items.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
   return `<header class="lh2">
 <div class="lh2-top"><div class="lh2-brand">${logo ? `<img class="lh2-logo" src="${esc(logo)}" alt="">` : ""}<div class="lh2-name"><h1>${esc(business.name)}</h1>${business.legal ? `<p class="lh2-legal">${esc(business.legal)}</p>` : ""}${business.address ? `<p class="lh2-c">${esc(business.address)}</p>` : ""}${contact.length ? `<p class="lh2-c">${contact.map(esc).join(" · ")}</p>` : ""}</div></div>
 <div class="lh2-doc"><h2>${esc(title)}</h2>${subtitle ? `<p>${esc(subtitle)}</p>` : ""}</div></div>
-${all.length ? `<dl class="lh2-meta">${all.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
+${storesHtml}${all.length ? `<dl class="lh2-meta">${all.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
 </header>`;
 }
 
@@ -122,6 +161,7 @@ export const LETTERHEAD_CSS = `.lh2{border-bottom:2.5pt solid #1F2A44;padding-bo
 .lh2-name h1{margin:0;font-size:15pt;line-height:1.15;color:#1F2A44;letter-spacing:.005em}
 .lh2-legal{margin:1pt 0 0;font-size:8.6pt;color:#374151}.lh2-c{margin:1pt 0 0;font-size:8pt;color:#4B5563}
 .lh2-doc{text-align:right;flex:0 1 46%}.lh2-doc h2{margin:0;font-size:12.5pt;line-height:1.2;color:#111827;font-weight:700}.lh2-doc p{margin:2pt 0 0;font-size:8.6pt;color:#374151}
+.lh2-stores{margin:5pt 0 0;font-size:8.3pt;line-height:1.3;color:#111827}.lh2-stores b{color:#1F2A44}.lh2-stores ul{margin:1pt 0 0;padding:0;list-style:none}.lh2-stores li{margin:0;overflow-wrap:anywhere}
 .lh2-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2pt 16pt;margin:6pt 0 0;padding:0}
 .lh2-meta div{display:flex;gap:5pt;font-size:8.3pt;line-height:1.3;min-width:0}.lh2-meta dt{flex:0 0 auto;margin:0;font-weight:700;color:#1F2A44}.lh2-meta dt::after{content:":"}.lh2-meta dd{margin:0;color:#111827;min-width:0;overflow-wrap:anywhere}`;
 
@@ -165,7 +205,8 @@ export async function buildLetterhead({ t, lang, title, subtitle = "", items = [
   let ctx = null;
   try { ctx = await posContext(); } catch { ctx = null; }
   const logo = await logoDataUrl();
-  const business = businessOf({ ctx, fv });
+  const profile = await loadBusinessProfile();
+  const business = businessOf({ ctx, fv, profile });
   const stores = storeId === false ? [] : storesOf({ ctx, fv, storeId });
   const zone = tz || fv?.timezone || ctx?.timezone || "";
   const issue = withIssue ? [

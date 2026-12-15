@@ -283,10 +283,10 @@ test("salarios siempre explícitos: sueldos + impuestos de nómina aparte, subto
   reset21({ on: true, server: "new", salaries: "none" });
   const n = breakdownOf({ month: "2026-12", store: "est_02" });
   const warn = M.fixedRows(n, { ...tx, period: "2026-12" }).find((x) => x.id === "salaries:none");
-  assert.match(warn.label, /No hay salarios registrados en 2026-12: el resultado no descuenta sueldos/);
+  assert.match(warn.label, /No hay salarios registrados en dic 2026: el resultado no descuenta sueldos/);
   assert.equal(M.salariesRegistered(n.salaries), false);
   const ex = M.helpExample("fin.kpi.result", M.operandsOf(n), tx, "Op2, 2026-12");
-  assert.match(ex.example, /no hay salarios registrados/);
+  assert.match(ex.example, /no hay salarios registrados en dic 2026/i);
   const withSal = M.helpExample("fin.kpi.result", M.operandsOf(b), tx, "Op2, 2026-12");
   assert.match(withSal.example, /\$860\.00 de salarios/);
   // un servidor que no dice nada de salarios no inventa el aviso

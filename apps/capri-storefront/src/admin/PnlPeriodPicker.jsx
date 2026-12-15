@@ -17,7 +17,7 @@ import "./pnl-account.css";
  * @param {boolean|null} [props.supported] null = aún no se sabe.
  * @param {string} props.cur Mes en curso «YYYY-MM» (de los datos).
  */
-export default function PnlPeriodPicker({ value, onChange, supported = null, cur, label }) {
+export default function PnlPeriodPicker({ value, onChange, supported = null, cur, label, part = "all", custom = false, onCustom = null }) {
   const { t } = useLang();
   const id = useId();
   const [draft, setDraft] = useState(value);
@@ -26,7 +26,8 @@ export default function PnlPeriodPicker({ value, onChange, supported = null, cur
   const kind = presetOf(value, cur);
   const err = validateRange(draft);
   const pick = (v) => {
-    if (v === "custom") return;
+    if (v === "custom") { onCustom?.(true); return; }
+    onCustom?.(false);
     onChange(presetRange(v, cur));
   };
   const edit = (k, v) => {
@@ -36,23 +37,23 @@ export default function PnlPeriodPicker({ value, onChange, supported = null, cur
   };
   return (
     <div className="acc-period" data-testid="acc-period" role="group" aria-label={label || t("adm.f21.period")}>
-      <label htmlFor={`${id}-p`}>
+      {part !== "dates" && <label htmlFor={`${id}-p`}>
         {label || t("adm.f21.period")}
-        <select id={`${id}-p`} value={PERIOD_PRESETS.includes(kind) ? kind : "custom"} onChange={(e) => pick(e.target.value)} disabled={off} data-testid="acc-preset">
+        <select id={`${id}-p`} value={PERIOD_PRESETS.includes(kind) && !custom ? kind : "custom"} onChange={(e) => pick(e.target.value)} disabled={off} data-testid="acc-preset">
           {PERIOD_PRESETS.map((p) => <option key={p} value={p}>{t(`adm.f21.preset.${p}`)}</option>)}
           <option value="custom">{t("adm.f21.preset.custom")}</option>
         </select>
-      </label>
-      <label htmlFor={`${id}-f`}>
+      </label>}
+      {part !== "preset" && <label htmlFor={`${id}-f`}>
         {t("adm.f21.from")}
         <input id={`${id}-f`} type="month" value={draft.from} max={draft.to || undefined} onChange={(e) => edit("from", e.target.value)} disabled={off} data-testid="acc-from" />
-      </label>
-      <label htmlFor={`${id}-t`}>
+      </label>}
+      {part !== "preset" && <label htmlFor={`${id}-t`}>
         {t("adm.f21.to")}
         <input id={`${id}-t`} type="month" value={draft.to} min={draft.from || undefined} onChange={(e) => edit("to", e.target.value)} disabled={off} data-testid="acc-to" />
-      </label>
+      </label>}
       {err && !off && <p className="acc-err" role="alert">{t(`adm.f21.rsn.${err}`, { n: MAX_MONTHS })}</p>}
-      {off && <p className="acc-hint" data-testid="acc-single">{t("adm.f21.period.single")}</p>}
+      {off && part !== "preset" && <p className="acc-hint" data-testid="acc-single">{t("adm.f21.period.single")}</p>}
     </div>
   );
 }

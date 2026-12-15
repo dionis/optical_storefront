@@ -27,12 +27,13 @@ import { buildLetterhead } from "./print/letterhead.js";
 import { printHtml } from "./exportUtils.js";
 import { money } from "./adminOrders.js";
 import { fetchBreakdown } from "./breakdownApi.js";
-import { WINDOW_TABS, buildTab, figureOf, helpExample, operandsOf, supportsPeriod, validateRange, isPartial } from "./accountingModel.js";
+import { WINDOW_TABS, buildTab, whyBlockOf, whyNegativeFromWaterfall, figureOf, helpExample, operandsOf, supportsPeriod, validateRange, isPartial } from "./accountingModel.js";
 import { methodName, posContext } from "./posApi.js";
 import Icon from "./icons.jsx";
-import PnlPeriodPicker from "./PnlPeriodPicker.jsx";
+import WindowControls from "./WindowControls.jsx";
 import { AccordionRelation, MonthTableView, OrdersList, RowsTable } from "./PnlStatement.jsx";
 import { DetailModal, ErrorState, Money, Skeleton } from "./ui/index.js";
+import { ExplainBody } from "./ui/ExplainFigure.jsx";
 import { getStoreTimeZone } from "./ui/dates.js";
 import { fmtDay } from "./ui/format.js";
 import { BREAKDOWN_TABS } from "./pnlBreakdownModel.js";
@@ -107,7 +108,7 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
   const periodName = shown.from === shown.to ? shown.from : `${shown.from} → ${shown.to}`;
   const label = `${scope}, ${periodName}`;
   const methodLabel = (code) => methodName(methods.find((x) => x.code === code) || { code, builtin: true }, t, lang);
-  const tx = useMemo(() => ({ t, m, pct, methodLabel, period: periodName, months: b?.period?.months?.length || 1 }), [t, lang, methods.length, periodName, b]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tx = useMemo(() => ({ t, lang, m, pct, methodLabel, period: periodName, months: b?.period?.months?.length || 1 }), [t, lang, methods.length, periodName, b]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const body = useMemo(() => (b?.waterfall ? buildTab(tab, b, tx) : null), [b, tab, tx]);
   const full = useMemo(() => (b?.waterfall ? buildTab("full", b, tx) : null), [b, tx]);
@@ -156,8 +157,24 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
       return last ? last.id : null;
     })();
     const bad = body.checks.filter((c) => !c.ok);
+    // F23b: si el resultado o el margen de contribución del alcance a la vista es negativo, la pestaña que lo muestra empieza con «Por qué es negativo».
+    const wf = b.waterfall;
+    // El equilibrio tal como lo entrega el servidor (`break_even` del desglose, `explain.break_even` o `totals.break_even`); si no viene en ninguna parte no se dice nada.
+    const be = (() => {
+      const o = operandsOf(b);
+      const known = typeof b.break_even === "object" && b.break_even !== null ? true : Boolean(b.explain?.break_even) || Boolean(b.totals && "break_even" in b.totals);
+      if (!o || !known) return undefined;
+      return { value: o.breakEven, gap: o.missing === null ? undefined : -o.missing, per_day_left: o.perDay };
+    })();
+    const why = (() => {
+      if (tab === "margin") return whyNegativeFromWaterfall(wf, be, tx, { level: "contribution" });
+      if (tab === "result") return whyNegativeFromWaterfall(wf, be, tx, { level: "result" });
+      if (tab === "full") return whyNegativeFromWaterfall(wf, be, tx, { level: "result" }) || whyNegativeFromWaterfall(wf, be, tx, { level: "contribution" });
+      return null;
+    })();
     return (
       <>
+        {why && <div className="acc-why" data-testid="acc-why"><ExplainBody x={{ why: whyBlockOf(why, t, m) }} /></div>}
         {b.periodIgnored && <p className="acc-note" data-testid="acc-ignored">{t("adm.f21.period.single")}</p>}
         <RowsTable rows={body.rows} m={m} totalId={totalId} focusLine={tab === "costs" ? focus : null} onTab={tab === "full" ? goTab : null} onAction={onFixedAccordion ? (a) => { if (a === "fixed-accordion") onFixedAccordion(); } : null} actionLabel={t("adm.f21.salaries.register")} tabLabel={(k) => t(`adm.f21.tab.${k}`)} caption={t(`adm.f21.tab.${tab}`)} />
         {!totalId && body.total && (
@@ -182,17 +199,19 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
       full={tab === "sales" && onGoSales ? { label: t("adm.brk.sales.see"), onOpen: onGoSales } : undefined}
     >
       <div className="acc-screen" data-testid="acc-controls">
-        <div className="acc-pickers">
-          <label>
-            {t("adm.pos.store")}
-            <select value={store || ""} onChange={(e) => setStore(e.target.value || null)} data-testid="acc-store">
-              <option value="">{t("adm.f21.allStores")}</option>
-              {stores.map((s) => <option key={s.id} value={s.id}>{storeLabel(s)}</option>)}
-            </select>
-          </label>
-          <PnlPeriodPicker value={shown} onChange={setRange} supported={supported} cur={cur || month || shown.to} />
-          <label className="fv-annex-opt"><input type="checkbox" checked={annex} onChange={(e) => setAnnex(e.target.checked)} data-testid="acc-annex-opt" /> {t("adm.f23.annexOpt")}</label>
-        </div>
+        <WindowControls
+          testid="acc-pickers" value={shown} onChange={setRange} supported={supported} cur={cur || month || shown.to}
+          storeSelect={(
+            <label>
+              {t("adm.pos.store")}
+              <select value={store || ""} onChange={(e) => setStore(e.target.value || null)} data-testid="acc-store">
+                <option value="">{t("adm.f21.allStores")}</option>
+                {stores.map((s) => <option key={s.id} value={s.id}>{storeLabel(s)}</option>)}
+              </select>
+            </label>
+          )}
+          extras={<label className="fv-annex-opt"><input type="checkbox" checked={annex} onChange={(e) => setAnnex(e.target.checked)} data-testid="acc-annex-opt" /> {t("adm.f23.annexOpt")}</label>}
+        />
         <nav className="brk-tabs" role="tablist" aria-label={t("adm.brk.title")}>
           {WINDOW_TABS.map((k) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => goTab(k)} data-tab={k}>{t(`adm.f21.tab.${k}`)}</button>

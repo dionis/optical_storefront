@@ -238,6 +238,11 @@ html.adm-touch .adm-store-swatch-custom { min-width: 40px; min-height: 40px; }
    sombras cortas. Superficies sólidas: el aspecto sigue limpio. */
 html.adm-lite *, html.adm-lite *::before, html.adm-lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.adm-lite *, html.adm-lite *::before, html.adm-lite *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .06s !important; scroll-behavior: auto !important; }
+/* F23b: «reducir movimiento» (Windows) también enciende el modo ligero, pero el dueño pidió el fondo DESENFOCADO de las ventanas: ahí el velo conserva su
+   desenfoque (es una sola capa, no repinta cada fotograma). En tableta táctil de gama baja y con «reducir transparencia» sigue sin desenfoque, con el velo más opaco. */
+@media screen { html.adm-lite:not(.adm-touch) .ux-scrim.modal { -webkit-backdrop-filter: blur(6px) saturate(.9) !important; backdrop-filter: blur(6px) saturate(.9) !important; } }
+html.adm-lite.adm-touch .ux-scrim.modal { background: color-mix(in srgb, var(--adm-overlay) 100%, #000 18%); }
+@media (prefers-reduced-transparency: reduce) { html.adm-lite .ux-scrim.modal, html.adm-lite:not(.adm-touch) .ux-scrim.modal { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--adm-overlay) 100%, #000 18%); } }
 html.adm-lite .adm-top { background: var(--adm-surface); }
 html.adm-lite .pos-sticky, html.adm-lite .pos-run { background: var(--adm-bg); }
 html.adm-lite .adm-shell { --adm-shadow: 0 1px 3px rgba(27, 31, 58, .08); --adm-shadow-lg: 0 6px 18px -6px rgba(27, 31, 58, .25); --adm-shadow-hover: 0 1px 4px rgba(27, 31, 58, .1); }

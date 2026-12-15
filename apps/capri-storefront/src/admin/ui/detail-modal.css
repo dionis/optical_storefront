@@ -154,3 +154,4 @@ td .ux-xfig, th .ux-xfig { min-height: 24px; }
 .ux-xf-reasons small { color: var(--adm-muted); }
 .ux-xf-note { color: var(--adm-muted); font-size: var(--adm-fs-xs); }
 .ux-xf-gap { font-weight: var(--adm-fw-bold); color: var(--adm-ink); margin-top: var(--adm-sp-2) !important; }
+.ux-dblock-probe { display: contents; }

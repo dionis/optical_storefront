@@ -62,6 +62,8 @@ import CostBreakdown from "./CostBreakdown.jsx";
 import { ReconcileBand, canSeeReconcile } from "./Reconcile.jsx";
 import { ActionBar, Chip, KpiRow, Money, PageHeader, Pct, Section, Skeleton, ErrorState, Waterfall, fmtAcc, fmtPct, cascadeRows } from "./ui/index.js";
 import PnlBreakdown from "./PnlBreakdown.jsx";
+import ExplainFigure from "./ui/ExplainFigure.jsx";
+import { STORE_CELL_ROWS, storeCellExplain, whyBlockOf } from "./accountingModel.js";
 import { BREAKDOWN_TABS, tabOfRow } from "./pnlBreakdownModel.js";
 import CostNameInput from "./CostNameInput.jsx";
 import "./screens.css";
@@ -233,6 +235,27 @@ export default function StoreCosts({ me, go = null }) {
   const linkCell = useCallback((rowKey, colKey, text) => (tabOfRow(rowKey) && text !== "—" ? (
     <button type="button" className="brk-link" onClick={() => openBrk(rowKey, colKey)} aria-haspopup="dialog" title={t("adm.brk.open")}>{text}</button>
   ) : text), [openBrk, t]);
+  // F23b: las cifras de cada tienda (ventas netas, contribución, fijos, resultado, equilibrio) son «cifras explicables»: frase, fórmula con las cifras de esa
+  // tienda y, si son negativas, por qué; «Ver desglose completo» abre la ventana de contabilidad de ESA tienda.
+  const cellFig = useCallback((rowKey, col, text) => {
+    const rowName = t(rowKey === "break_even" ? "adm.wf.breakEven" : `adm.wf.${rowKey}`);
+    const fm = (v) => fmtAcc(v, { lang });
+    return (
+      <ExplainFigure
+        testid="sc-xf" data-cell={`${rowKey}:${col.key}`} label={`${col.title || col.label}, ${rowName}: ${text}`}
+        className={`brk-link ${String(text).startsWith("(") ? "neg" : ""}`}
+        explain={() => {
+          const who = col.key === "total" ? `${t("adm.costs2.total")} (${scopeLabel})` : [col.label, col.title].filter(Boolean).join(" · ");
+          const x = storeCellExplain(rowKey, { w: col.w, p: col.p, who }, { t, m: fm, pct: (v) => fmtPct(v, { lang }) });
+          return {
+            title: `${who} — ${rowName}`, figure: text, tone: x?.tone || "none", sentence: x?.sentence, formula: x?.formula,
+            why: x?.why ? whyBlockOf(x.why, t, fm) : null,
+            full: { label: t("adm.f23.xf.full"), onOpen: () => openBrk(rowKey, col.key) },
+          };
+        }}
+      >{text}</ExplainFigure>
+    );
+  }, [t, lang, scopeLabel, openBrk]);
   const decorate = useCallback((rows) => {
     const cellsOf = (get, rowKey) => Object.fromEntries(cascadeCols.map((c) => [c.key, c.p ? linkCell(rowKey, c.key, fmtAcc(get(c.p), { lang })) : "—"]));
     const out = [];
@@ -243,14 +266,14 @@ export default function StoreCosts({ me, go = null }) {
         out.push({ key: "fixed_shared", kind: "item", label: t("adm.wf.fixedShared"), cells: cellsOf((p) => p.shared, "fixed_shared") });
       }
     }
-    out.push({ key: "break_even", kind: "line", label: t("adm.wf.breakEven"), cells: Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.break_even == null ? "—" : linkCell("break_even", c.key, fmtAcc(c.p.break_even, { lang }))])) });
+    out.push({ key: "break_even", kind: "line", label: t("adm.wf.breakEven"), cells: Object.fromEntries(cascadeCols.map((c) => [c.key, c.p?.break_even == null ? "—" : c.w ? cellFig("break_even", c, fmtAcc(c.p.break_even, { lang })) : linkCell("break_even", c.key, fmtAcc(c.p.break_even, { lang }))])) });
     return out;
-  }, [cascadeCols, lang, t, linkCell]);
+  }, [cascadeCols, lang, t, linkCell, cellFig]);
   // El costo de lo vendido de cada columna abre SU desglose (la tienda, o todas en el total): importe = el de la tabla.
   // Las demás filas (neto, ganancia bruta, comisiones, reserva, margen, fijos, resultado) abren el desglose de la cascada.
   const renderCell = useCallback((row, col, text) => (row.key === "cogs" ? (
     <CostBreakdown from={`${month}-01`} to={monthEnd(month)} store={col.key === "total" ? storeOnly || "" : col.key} expected={col.w ? col.w.cogs : null} title={`${t("adm.cb.title")} · ${col.key === "total" ? t("adm.costs2.total") : col.label} · ${month}`}>{text}</CostBreakdown>
-  ) : linkCell(row.key, col.key, text)), [month, storeOnly, t, linkCell]);
+  ) : STORE_CELL_ROWS.includes(row.key) && col.w ? cellFig(row.key, col, text)  : linkCell(row.key, col.key, text)), [month, storeOnly, t, linkCell, cellFig]);
 
   // ── PDF · Excel · CSV desde la barra global (un solo reporte, tres formatos) ──
   const report = useCallback(() => {

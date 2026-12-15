@@ -19,7 +19,7 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { TENANT } from "../config/tenant.js";
 import { getSession } from "./adminApi.js";
 import { money } from "./adminOrders.js";
-import { validateRange, presetRange, isMonth } from "./accountingModel.js";
+import { validateRange, presetRange, isMonth, whyBlockOf } from "./accountingModel.js";
 import { fetchFiscalVector } from "./fiscalVectorApi.js";
 import { amountText, buildView, buildSummaries, checkLabel, explainOf, accountingTarget, flatRows, partsOf, whyNegative, BUCKETS } from "./fiscalVectorModel.js";
 import Accordion from "./Accordion.jsx";
@@ -29,7 +29,7 @@ import { printHtml } from "./exportUtils.js";
 import { methodName, posContext } from "./posApi.js";
 import Icon from "./icons.jsx";
 import PnlBreakdown from "./PnlBreakdown.jsx";
-import PnlPeriodPicker from "./PnlPeriodPicker.jsx";
+import WindowControls from "./WindowControls.jsx";
 import { DetailModal, ErrorState, ExplainBody, ExplainFigure, Modal, Skeleton } from "./ui/index.js";
 import { getStoreTimeZone } from "./ui/dates.js";
 import { fmtDay } from "./ui/format.js";
@@ -147,18 +147,25 @@ export default function FiscalVector({ range: rangeIn, storeId = null, stores: s
         onPrint={view ? print : false}
       >
         <div className="fv-wrap" data-testid="fv-window">
-          <div className="acc-pickers fv-pickers" data-testid="fv-controls">
-            <label>
-              {t("adm.f22.store")}
-              <select value={store || ""} onChange={(e) => setStore(e.target.value || null)} data-testid="fv-store">
-                <option value="">{t("adm.f22.allStores")}</option>
-                {stores.map((s) => <option key={s.id} value={s.id}>{storeLabel(s)}</option>)}
-              </select>
-            </label>
-            <PnlPeriodPicker value={bad ? range : shown} onChange={setRange} supported cur={cur || (isMonth(range.to) ? range.to : presetRange("month", "2026-01").to)} />
-            <span className="fv-allbtns"><button type="button" className="ux-btn" onClick={() => setAll(true)} data-testid="fv-open-all" disabled={!view}>{t("adm.f23.openAll")}</button><button type="button" className="ux-btn" onClick={() => setAll(false)} data-testid="fv-close-all" disabled={!view}>{t("adm.f23.closeAll")}</button></span>
-            <label className="fv-annex-opt" data-testid="fv-annex-opt"><input type="checkbox" checked={annex} onChange={(e) => setAnnex(e.target.checked)} /><span>{t("adm.f23.annexOpt")}</span></label>
-          </div>
+          <WindowControls
+            className="fv-pickers" testid="fv-controls"
+            value={bad ? range : shown} onChange={setRange} supported cur={cur || (isMonth(range.to) ? range.to : presetRange("month", "2026-01").to)}
+            storeSelect={(
+              <label>
+                {t("adm.f22.store")}
+                <select value={store || ""} onChange={(e) => setStore(e.target.value || null)} data-testid="fv-store">
+                  <option value="">{t("adm.f22.allStores")}</option>
+                  {stores.map((s) => <option key={s.id} value={s.id}>{storeLabel(s)}</option>)}
+                </select>
+              </label>
+            )}
+            extras={(
+              <>
+                <span className="fv-allbtns"><button type="button" className="ux-btn" onClick={() => setAll(true)} data-testid="fv-open-all" disabled={!view}>{t("adm.f23.openAll")}</button><button type="button" className="ux-btn" onClick={() => setAll(false)} data-testid="fv-close-all" disabled={!view}>{t("adm.f23.closeAll")}</button></span>
+                <label className="fv-annex-opt" data-testid="fv-annex-opt"><input type="checkbox" checked={annex} onChange={(e) => setAnnex(e.target.checked)} /><span>{t("adm.f23.annexOpt")}</span></label>
+              </>
+            )}
+          />
           {canPeople && (
             <label className="fv-people-opt" data-testid="fv-people-opt">
               <input type="checkbox" checked={withPeople} onChange={(e) => setWithPeople(e.target.checked)} />
@@ -256,15 +263,8 @@ function CellFig({ fv, view, rowId, who, col, cents, sign, children, openAcct, r
   return <ExplainFigure explain={build} label={`${who}, ${t(`adm.f22.col.${col}`)}: ${children}`} className={`fv-cell ${cents < 0 ? "neg" : ""}`} data-cell={`${rowId}:${col}`}>{children}</ExplainFigure>;
 }
 
-/** El bloque «Por qué es negativo» a partir de `whyNegative` (las salidas que más pesan, de mayor a menor, y lo que falta para el equilibrio). */
-export function whyBlock(w, t, m) {
-  return {
-    title: t("adm.f23.why.title"),
-    base: w.base ? t("adm.f23.why.base", { v: m(w.base / 100) }) : null,
-    reasons: w.reasons.map((r) => ({ label: r.label, value: m(r.cents / 100), pct: r.pct })),
-    gap: w.gap ? t("adm.f23.why.gap", { v: m(w.gap.cents / 100), be: w.gap.breakEven !== null && w.gap.breakEven !== undefined ? m(w.gap.breakEven / 100) : "—" }) : null,
-  };
-}
+/** El bloque «Por qué es negativo» (la misma función de la contabilidad F21: `accountingModel.whyBlockOf`). */
+export const whyBlock = whyBlockOf;
 
 /** El documento en pantalla: tira de resumen y acordeones (cerrados por omisión; el saldo siempre a la vista). */
 function Doc({ fv, view, m, t, explain, isOpen, setOne, onFixed, withPeople, summaries: S, openAcct, range, store, tx }) {
@@ -280,7 +280,7 @@ function Doc({ fv, view, m, t, explain, isOpen, setOne, onFixed, withPeople, sum
     <div className="fv-doc" data-testid="fv-doc">
       <Strip view={view} m={m} t={t} explain={explain} />
       {sal && !sal.registered && (
-        <div className="fv-warn" data-testid="fv-salaries-warn"><Icon name="alert" size={15} /> <span>{t("adm.f22.salaries.not_registered", { months: sal.missingMonths.join(", ") })}</span>{onFixed ? <button type="button" className="fv-link" onClick={onFixed}>{t("adm.f22.salaries.register")}</button> : null}</div>
+        <div className="fv-warn" data-testid="fv-salaries-warn"><Icon name="alert" size={15} /> <span>{sal.notice || t("adm.f23b.sal.all")}</span>{onFixed ? <button type="button" className="fv-link" onClick={onFixed}>{t("adm.f22.salaries.register")}</button> : null}</div>
       )}
 
       <Sec id="inflows" icon="trendUp" title={`+ ${T("inflows")}`} sum={S.inflows} tone="in" testid="fv-sec-in" {...sp}>
@@ -379,7 +379,7 @@ function Doc({ fv, view, m, t, explain, isOpen, setOne, onFixed, withPeople, sum
                     <td className="num out" data-cents={s.tax_cents}>{C("tax", s.tax_cents, m(s.tax_cents / 100))}</td>
                     <td className="num out" data-cents={s.outflows_cents}>{C("outflows", s.outflows_cents, m(s.outflows_cents / 100))}</td>
                     <td className="num" data-cents={s.salaries_cents}>{C("salaries", s.salaries_cents, m(s.salaries_cents / 100))}</td>
-                    <td className={`num ${s.negative ? "neg" : "pos"}`} data-cents={s.balance_cents}>{C("balance", s.balance_cents, <>{s.negative ? <span aria-hidden="true">− </span> : null}{m(Math.abs(s.balance_cents) / 100)}{s.negative ? <span className="sr-only">{t("adm.f22.balance.neg")}</span> : null}</>, "=")}</td>
+                    <td className={`num ${s.negative ? "neg" : "pos"}`} data-cents={s.balance_cents}>{C("balance", s.balance_cents, <>{s.negative ? <span aria-hidden="true">− </span> : null}{m(Math.abs(s.balance_cents) / 100)}{s.negative ? <span className="ux-sr">{t("adm.f22.balance.neg")}</span> : null}</>, "=")}</td>
                     <td className="num rec" data-cents={s.receivable_cents ?? undefined}>{s.receivable_cents === null ? "—" : C("receivable", s.receivable_cents, m(s.receivable_cents / 100))}</td>
                   </tr>
                 );
@@ -404,7 +404,7 @@ function Doc({ fv, view, m, t, explain, isOpen, setOne, onFixed, withPeople, sum
                   <td className="num in" data-cents={x.inflows_cents}>{C("inflows", x.inflows_cents, m(x.inflows_cents / 100))}</td>
                   <td className="num out" data-cents={x.tax_cents}>{C("tax", x.tax_cents, m(x.tax_cents / 100))}</td>
                   <td className="num out" data-cents={x.outflows_cents}>{C("outflows", x.outflows_cents, m(x.outflows_cents / 100))}</td>
-                  <td className={`num ${x.negative ? "neg" : "pos"}`} data-cents={x.balance_cents}>{C("balance", x.balance_cents, <>{x.negative ? <span aria-hidden="true">− </span> : null}{m(Math.abs(x.balance_cents) / 100)}{x.negative ? <span className="sr-only">{t("adm.f22.balance.neg")}</span> : null}</>, "=")}</td>
+                  <td className={`num ${x.negative ? "neg" : "pos"}`} data-cents={x.balance_cents}>{C("balance", x.balance_cents, <>{x.negative ? <span aria-hidden="true">− </span> : null}{m(Math.abs(x.balance_cents) / 100)}{x.negative ? <span className="ux-sr">{t("adm.f22.balance.neg")}</span> : null}</>, "=")}</td>
                 </tr>
               );
             })}
@@ -490,7 +490,7 @@ function ExplainModal({ fv, view, id, tx, m, t, onClose, onNavigate, onAccountin
         {e.missing
           ? <p data-testid="fv-explain-missing">{t("adm.f22.ex.missing")}</p>
           : <p className="fv-ex-sentence" data-testid="fv-explain-sentence">{e.sentence || t("adm.f22.ex.noSentence")}</p>}
-        {!e.missing && e.operands.length > 0 && (
+        {!e.missing && e.operands.length > 0 && parts.length === 0 && (
           <>
             <h4>{t("adm.f22.ex.operands")}</h4>
             <table className="fv-tbl cols" data-testid="fv-explain-operands"><tbody>
@@ -504,7 +504,8 @@ function ExplainModal({ fv, view, id, tx, m, t, onClose, onNavigate, onAccountin
             <ul className="fv-parts" data-testid="fv-explain-parts">
               {parts.map((p) => (
                 <li key={p.id}>
-                  <button type="button" className="fv-btn" data-explain={p.id} onClick={() => onNavigate(p.id)}>{p.label}</button>
+                  <span className="fv-sign" aria-hidden="true">{p.sign}</span>
+                  {p.hasExplain === false ? <span>{p.label}</span> : <button type="button" className="fv-btn" data-explain={p.id} onClick={() => onNavigate(p.id)}>{p.label}</button>}
                   <span className="num">{amountText(p, m)}</span>
                 </li>
               ))}

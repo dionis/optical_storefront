@@ -134,3 +134,28 @@
 
 .acc-warn { margin: var(--adm-sp-2) 0 0; padding: var(--adm-sp-2) var(--adm-sp-3); border-left: 3px solid var(--adm-warn, var(--adm-line)); background: var(--adm-warn-soft, var(--adm-surface-2)); border-radius: var(--adm-r-sm, 6px); font-size: var(--adm-fs-sm); }
 .acc-warn .acc-go { border: 0; background: transparent; padding: 0 0 0 6px; font: inherit; color: var(--adm-accent-ink); cursor: pointer; text-decoration: underline; }
+
+/* F23b: «Por qué es negativo» al inicio de la pestaña de la ventana de contabilidad. */
+.acc-why { margin-bottom: var(--adm-sp-3); }
+.acc-why .ux-xf { padding: 0; }
+
+/* F23b: controles plegados en teléfono (≤ 640 px): tienda y período en una fila; fechas, abrir/cerrar y anexo dentro de «Más opciones». */
+.acc-fold { display: grid; gap: var(--adm-sp-2); align-items: stretch; }
+.acc-fold-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--adm-sp-2); align-items: end; min-width: 0; }
+.acc-fold-row label, .acc-fold-row .acc-period { min-width: 0; }
+.acc-fold-row .acc-period { display: block; }
+.acc-fold-row select { width: 100%; min-width: 0; max-width: 100%; }
+.acc-fold .acc-pickers label, .acc-fold label { flex-direction: column !important; align-items: stretch !important; }
+.acc-more > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-size: var(--adm-fs-sm); font-weight: var(--adm-fw-medium); color: var(--adm-accent-ink, var(--adm-ink)); }
+.acc-more > summary:focus-visible { outline: none; box-shadow: var(--adm-ring); border-radius: var(--adm-r-sm); }
+.acc-more-body { display: grid; gap: var(--adm-sp-2); padding: var(--adm-sp-2) 0; }
+.acc-more-body .acc-period { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--adm-sp-2); }
+.acc-more-body input[type="month"] { max-width: 100% !important; width: 100% !important; }
+.acc-more > summary { list-style: none; }
+.acc-more > summary::-webkit-details-marker { display: none; }
+.acc-more > summary::after { content: "▾"; margin-left: var(--adm-sp-2); font-size: var(--adm-fs-xs); }
+.acc-more[open] > summary::after { content: "▴"; }
+.acc-fold .acc-hint { margin: 0; font-size: var(--adm-fs-xs); color: var(--adm-muted); }
+
+/* F23b: la casilla «Incluir anexo de cálculo» va en línea con su texto (no encima), en escritorio y dentro de «Más opciones». */
+.acc-pickers label.fv-annex-opt, .acc-fold label.fv-annex-opt { flex-direction: row !important; align-items: center !important; gap: 6px; min-height: 36px; font-size: var(--adm-fs-sm); color: var(--adm-ink); font-weight: var(--adm-fw-medium, 500); }

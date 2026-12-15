@@ -105,6 +105,8 @@
 .fv-ex .fv-btn { text-decoration: underline; }
 .fv-parts { margin: 0; padding: 0; list-style: none; display: grid; }
 .fv-parts li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--adm-line-2, var(--adm-line)); }
+.fv-parts li .fv-sign { flex: 0 0 1.2em; color: var(--adm-muted); font-weight: 700; }
+.fv-parts li > :nth-child(2) { flex: 1 1 auto; text-align: left; min-width: 0; }
 .fv-ex .fv-note.ok { color: var(--adm-pos); font-weight: 700; } .fv-ex .fv-note.bad { color: var(--adm-neg); font-weight: 700; }
 .fv-ex-where { color: var(--adm-muted); }
 

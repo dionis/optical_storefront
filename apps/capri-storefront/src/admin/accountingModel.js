@@ -162,7 +162,7 @@ export function operandsOf(source) {
     marginExact: num(be.margin), explained: Boolean(source.explain),
     missing: bd.gap === undefined || bd.gap === null ? null : Math.max(0, -num(bd.gap)), perDay: num(bd.per_day_left),
     // Los salarios del período (S): solo lo que el servidor registró; sin la lista, no se sabe (null), nunca se estima.
-    salaries: source.salaries ? num(source.salaries.total) : null, salariesRegistered: salariesRegistered(source.salaries),
+    salaries: source.salaries ? num(source.salaries.total) : null, salariesRegistered: salariesRegistered(source.salaries), salariesRaw: source.salaries || null,
   };
 }
 
@@ -211,7 +211,10 @@ export function helpExample(topic, o, tx, label) {
     }
     case "fin.kpi.result":
       if (o.contribution === null || o.fixed === null || o.result === null) return none;
-      return wrap(`${t(NEG(o.result) ? "adm.f21.ex.resultLoss" : "adm.f21.ex.result", { contribution: m(o.contribution), fixed: m(o.fixed), value: m(Math.abs(o.result)) })} ${o.salariesRegistered === false ? t("adm.f21.ex.resultNoSalaries") : o.salaries !== null ? t("adm.f21.ex.resultSalaries", { salaries: m(o.salaries) }) : ""}`.trim());
+      return wrap(`${t(NEG(o.result) ? "adm.f21.ex.resultLoss" : "adm.f21.ex.result", { contribution: m(o.contribution), fixed: m(o.fixed), value: m(Math.abs(o.result)) })} ${o.salariesRegistered === false
+        // Sin sueldos en TODAS o sólo en ALGUNAS tiendas: se dice cuáles (y, si otras sí los tienen, cuánto se descontó), nunca «no hay salarios» a secas cuando sí se descontaron.
+        ? [o.salaries ? t("adm.f21.ex.resultSalaries", { salaries: m(o.salaries) }) : "", salariesNotice(o.salariesRaw, null, tx) || t("adm.f21.ex.resultNoSalaries")].filter(Boolean).join(" ")
+        : o.salaries !== null ? t("adm.f21.ex.resultSalaries", { salaries: m(o.salaries) }) : ""}`.trim());
     default:
       return none;
   }
@@ -440,9 +443,8 @@ export function fixedRows(b, tx) {
   const hidden = salariesHidden(b);
   const others = own.filter((i) => !g.wages.includes(i) && !g.taxes.includes(i));
   const reg = salariesRegistered(b.salaries);
-  const missing = Array.isArray(b.salaries?.missing_months) ? b.salaries.missing_months : [];
   if (reg === false) {
-    rows.push(row("salaries:none", "warn", t("adm.f21.salaries.none", { period: tx.period || "" }), null, { src: missing.length > 1 || (tx.months && missing.length && missing.length < tx.months) ? t("adm.f21.salaries.noneMonths", { months: missing.join(", ") }) : null, lvl: 1, line: "fixed", action: "fixed-accordion" }));
+    rows.push(row("salaries:none", "warn", salariesNotice(b.salaries, null, tx) || t("adm.f21.salaries.none", { period: tx.period || "" }), null, { src: null, lvl: 1, line: "fixed", action: "fixed-accordion" }));
   } else if (g.wages.length || g.taxes.length || hidden) {
     const wagesC = sumCents(g.wages.map((i) => i.charged)) + (hidden ? cents(b.salaries.total) : 0);
     const taxC = sumCents(g.taxes.map((i) => i.charged));
@@ -467,6 +469,140 @@ export function fixedRows(b, tx) {
   const sh1 = T.shared ?? dollars(sumCents(shared.map((i) => i.charged)));
   rows.push(...adjustRows("fixed:residual", w.fixed, [own1, sh1], tx));
   return rows;
+}
+
+// ───────────────────────────── «Por qué es negativo» (F23b) ─────────────────────────────
+/** «62.5 %» de a sobre b (presentación: ni suma ni resta cifras del libro). null si no hay base. */
+export const pctOf = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10} %` : null);
+
+/**
+ * LA forma del «por qué es negativo» que usan el Vector fiscal (`fiscalVectorModel.whyNegative`) y la contabilidad F21: las salidas de MAYOR a
+ * MENOR con su importe y su % de la base (las ventas netas sin impuesto), y lo que falta para el punto de equilibrio. Todo en centavos; sólo ordena
+ * lo que el servidor ya entregó (nada contable nuevo).
+ * @param {{ base: number|null, outs: Array<{key:string,label:string,cents:number}>, breakEven?: {gapCents:number|null, valueCents:number|null, perDay?:number|null}|null }} p
+ * @returns {{ base: number|null, reasons: Array<{key:string,label:string,cents:number,pct:string|null}>, gap: {cents:number, breakEven:number|null, perDay:number|null}|null, noBreakEven: boolean }}
+ */
+export function whyShape({ base, outs, breakEven = null }) {
+  const reasons = outs.filter((o) => (o.cents || 0) > 0).map((o) => ({ key: o.key, label: o.label, cents: o.cents, pct: base ? pctOf(o.cents, base) : null })).sort((a, b) => b.cents - a.cents);
+  const be = breakEven;
+  const hasValue = be && be.valueCents !== null && be.valueCents !== undefined;
+  const gap = be && hasValue && be.gapCents !== null && be.gapCents !== undefined && be.gapCents < 0 ? { cents: -be.gapCents, breakEven: be.valueCents, perDay: be.perDay ?? null } : null;
+  // Con una contribución ≤ 0 el servidor no da punto de equilibrio (value = null): se dice con palabras.
+  const noBreakEven = Boolean(be) && !hasValue;
+  return { base, reasons, gap, noBreakEven };
+}
+
+/**
+ * «Por qué es negativo» de la cascada del servidor (`waterfall`, en dólares) de una tienda o del total: las salidas que más pesan y el punto de equilibrio.
+ * @param {object|null} w `waterfall` del servidor.
+ * @param {number|{value:number|null,gap?:number|null,per_day_left?:number|null}|null} breakEven El equilibrio: el objeto del desglose (`break_even`: value, gap, per_day_left)
+ *   o, en la tira de «Resultado por tienda», sólo la cifra (el faltante sale entonces de la diferencia de las dos cifras que la pantalla ya muestra). `null` = el servidor dice que
+ *   no hay equilibrio; `undefined` = no se sabe (no se dice nada).
+ * @param {{ t: Function }} tx
+ * @param {{ level?: "result"|"contribution" }} [o] `contribution`: sólo las salidas variables (lo que resta hasta el margen); `result`: también los fijos.
+ * @returns {ReturnType<typeof whyShape>|null} null si la cifra no es negativa o no hay cascada.
+ */
+export function whyNegativeFromWaterfall(w, breakEven, tx, { level = "result" } = {}) {
+  if (!w) return null;
+  const target = level === "contribution" ? num(w.contribution) : num(w.result);
+  if (target === null || !(cents(target) < 0)) return null;
+  const v = w.variable || {};
+  const t = tx.t;
+  const outs = [
+    { key: "cogs", label: t("adm.wf.cogs"), cents: cents(w.cogs) },
+    { key: "seller_commission", label: t("adm.wf.sellerCommission"), cents: cents(v.seller_commission) },
+    { key: "payment_fee", label: t("adm.wf.paymentFee"), cents: cents(v.payment_fee) },
+    ...(v.percent_rules || []).map((r) => ({ key: `rule.${r.key}`, label: r.label || r.key, cents: cents(r.amount) })),
+    { key: "manual", label: t("adm.wf.manual"), cents: cents(v.manual) },
+  ];
+  if (level !== "contribution") outs.push({ key: "fixed", label: t("adm.wf.fixed"), cents: cents(w.fixed) });
+  let be = null;
+  if (level !== "contribution") {
+    if (breakEven && typeof breakEven === "object") {
+      const value = num(breakEven.value);
+      const gap = num(breakEven.gap);
+      be = { valueCents: value === null ? null : cents(value), gapCents: gap === null ? (value === null ? null : cents(w.net) - cents(value)) : cents(gap), perDay: num(breakEven.per_day_left) === null ? null : cents(breakEven.per_day_left) };
+    } else if (breakEven !== undefined) {
+      const value = num(breakEven);
+      be = { valueCents: value === null ? null : cents(value), gapCents: value === null ? null : cents(w.net) - cents(value), perDay: null };
+    }
+  } else {
+    be = { valueCents: null, gapCents: null, perDay: null }; // contribución ≤ 0: no hay punto de equilibrio (se dice con palabras)
+  }
+  return { ...whyShape({ base: cents(w.net) > 0 ? cents(w.net) : null, outs, breakEven: be }), level };
+}
+
+/** El bloque «Por qué es negativo» listo para <ExplainBody>: título, base, razones (con %) y lo que falta (o por qué no hay equilibrio). `m` formatea dólares. */
+export function whyBlockOf(w, t, m) {
+  return {
+    title: t("adm.f23.why.title"),
+    base: w.base ? t("adm.f23.why.base", { v: m(w.base / 100) }) : null,
+    reasons: w.reasons.map((r) => ({ label: r.label, value: m(r.cents / 100), pct: r.pct })),
+    gap: w.gap ? t("adm.f23.why.gap", { v: m(w.gap.cents / 100), be: w.gap.breakEven !== null && w.gap.breakEven !== undefined ? m(w.gap.breakEven / 100) : "—" }) : w.noBreakEven ? t("adm.f23b.why.noBe") : null,
+  };
+}
+
+// ───────────────────────────── Aviso de salarios (F23b) ─────────────────────────────
+/** «nov 2026» de «2026-11». */
+export function monthShort(ym, lang) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ""));
+  if (!m) return String(ym || "");
+  try { return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1))).replace(/\./g, ""); } catch { return String(ym); }
+}
+const listOf = (items, lang) => { try { return new Intl.ListFormat(lang === "en" ? "en" : "es", { style: "long", type: "conjunction" }).format(items); } catch { return items.join(", "); } };
+
+/**
+ * El aviso «sin salarios» SIN listas vacías. El servidor real manda el agregado así: `registered:false` = «alguna tienda sin sueldos» y `missing_months:[]`
+ * cuando sólo faltan en algunas tiendas; el detalle va en `by_store` (code, registered, missing_months). Por eso se nombran las tiendas y sus meses.
+ * Devuelve el texto, o null si no hay nada que avisar. Nunca «en :» ni una lista vacía.
+ * @param {{registered?:boolean, missing_months?:string[], by_store?:Array<{code?:string,id?:string,registered?:boolean,missing_months?:string[]}>}|null|undefined} sal `fv.salaries` (o el de un desglose).
+ * @param {{registered?:boolean, missing_months?:string[], missingMonths?:string[]}|null} [group] La partida «Salarios» (respaldo si no hay `by_store`).
+ * @param {{t:Function, lang?:string}} tx
+ */
+export function salariesNotice(sal, group, tx) {
+  const t = tx.t, lang = tx.lang || "es";
+  const lack = (Array.isArray(sal?.by_store) ? sal.by_store : []).filter((s) => s && s.registered === false);
+  const all = Array.isArray(sal?.by_store) ? sal.by_store : [];
+  const monthsOf = (list) => [...new Set(list.flat().filter(Boolean))].sort().map((x) => monthShort(x, lang));
+  const own = group?.missingMonths || group?.missing_months || sal?.missing_months || [];
+  if (lack.length && lack.length < all.length) {
+    const months = monthsOf(lack.map((s) => s.missing_months || []));
+    const stores = listOf(lack.map((s) => s.code || s.id).filter(Boolean), lang);
+    if (!stores) return null;
+    return months.length ? t("adm.f23b.sal.some", { stores, months: listOf(months, lang) }) : t("adm.f23b.sal.someNoMonths", { stores });
+  }
+  const months = monthsOf([lack.length ? lack.flatMap((s) => s.missing_months || []) : [], own]);
+  if (months.length) return t("adm.f21.salaries.none", { period: listOf(months, lang) });
+  return tx.period ? t("adm.f21.salaries.none", { period: tx.period }) : t("adm.f23b.sal.all");
+}
+
+// ───────────────────────────── Cifras explicables de «Resultado por tienda» (F23b) ─────────────────────────────
+/** Las filas de la cascada por tienda que son explicables, y su clave de texto. */
+export const STORE_CELL_ROWS = ["net", "contribution", "fixed", "result", "break_even"];
+
+/**
+ * La explicación de una celda de «Resultado por tienda» (una tienda o el total): frase, fórmula con las cifras reales de ESA columna (su `waterfall`
+ * y su fila del resultado `p`) y, si es negativa, «Por qué es negativo». Nada se calcula: las cifras son las del servidor; la fórmula sólo se escribe
+ * cuando las partes que el servidor dio suman la cifra al centavo (si no, queda la frase).
+ * @param {string} rowKey net · contribution · fixed · result · break_even
+ * @param {{ w: object|null, p: object|null, who: string }} col `w` = waterfall, `p` = pnl.stores[i] / pnl.total (`fixed`, `shared`, `break_even`).
+ * @param {{ t: Function, m: (v:number)=>string }} tx
+ * @returns {{ figure: number|null, tone: "neg"|"none", sentence: string, formula: string|null, why: object|null }|null}
+ */
+export function storeCellExplain(rowKey, { w, p, who }, tx) {
+  if (!w || !STORE_CELL_ROWS.includes(rowKey)) return null;
+  const { t, m } = tx;
+  const v = w.variable || {};
+  const figure = rowKey === "net" ? num(w.net) : rowKey === "contribution" ? num(w.contribution) : rowKey === "fixed" ? num(w.fixed) : rowKey === "result" ? num(w.result) : num(p?.break_even);
+  let formula = null;
+  if (rowKey === "net" && num(w.gross) !== null && num(w.tax) !== null && cents(w.gross) - cents(w.tax) === cents(w.net)) formula = t("adm.f23b.sc.f.net", { gross: m(w.gross), tax: m(w.tax), v: m(w.net) });
+  if (rowKey === "contribution" && num(v.total) !== null && cents(w.net) - cents(w.cogs) - cents(v.total) === cents(w.contribution)) formula = t("adm.f23b.sc.f.contribution", { net: m(w.net), cogs: m(w.cogs), variable: m(v.total), v: m(w.contribution) });
+  if (rowKey === "fixed" && num(p?.fixed) !== null && num(p?.shared) !== null && cents(p.fixed) + cents(p.shared) === cents(w.fixed)) formula = t("adm.f23b.sc.f.fixed", { own: m(p.fixed), shared: m(p.shared), v: m(w.fixed) });
+  if (rowKey === "result" && num(w.contribution) !== null && num(w.fixed) !== null && cents(w.contribution) - cents(w.fixed) === cents(w.result)) formula = t("adm.f23b.sc.f.result", { c: m(w.contribution), fixed: m(w.fixed), v: m(w.result) });
+  if (rowKey === "break_even") formula = figure === null ? t("adm.f23b.sc.f.noBe") : num(w.contribution_pct) !== null ? t("adm.f23b.sc.f.break_even", { fixed: m(w.fixed), pct: tx.pct ? tx.pct(w.contribution_pct) : `${w.contribution_pct} %`, v: m(figure) }) : null;
+  const level = rowKey === "contribution" ? "contribution" : rowKey === "result" ? "result" : null;
+  const why = level ? whyNegativeFromWaterfall(w, p?.break_even === undefined ? undefined : p.break_even, tx, { level }) : null;
+  return { figure, tone: figure !== null && cents(figure) < 0 ? "neg" : "none", sentence: t(`adm.f23b.sc.${rowKey}`, { who, v: figure === null ? "—" : m(figure) }), formula, why };
 }
 
 // ── Sumas de las cabeceras ──
@@ -553,7 +689,7 @@ export function buildTab(tab, b, tx) {
         row("fixed_others", "head", t("adm.f21.fixed.others"), dollars(fs.others), { sign: "− " }),
         row("fixed_shared", "head", t("adm.wf.fixedShared"), dollars(fs.shared), { sign: "− " })]
       : [row("fixed_own", "head", t("adm.wf.fixedOwn"), T.fixed ?? null, { sign: "− " }), row("fixed_shared", "head", t("adm.wf.fixedShared"), T.shared ?? null, { sign: "− " })];
-    if (fs && fs.registered === false) fixedParts.unshift(row("salaries:none", "warn", t("adm.f21.salaries.none", { period: tx.period || "" }), null, { lvl: 1, action: "fixed-accordion", line: "fixed" }));
+    if (fs && fs.registered === false) fixedParts.unshift(row("salaries:none", "warn", salariesNotice(b.salaries, null, tx) || t("adm.f21.salaries.none", { period: tx.period || "" }), null, { lvl: 1, action: "fixed-accordion", line: "fixed" }));
     if (fs && !fs.ok) fixedParts.push(...adjustRows("fixed:residual", w.fixed, [dollars(fs.total)], tx));
     rows = [row("contribution", "head", t("adm.wf.contribution"), w.contribution), ...fixedParts, row("result", "total", t("adm.wf.result"), w.result, { sign: "= ", neg: w.result < 0 })];
     total = { label: t("adm.wf.result"), value: w.result };

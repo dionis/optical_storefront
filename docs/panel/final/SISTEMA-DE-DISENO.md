@@ -197,3 +197,9 @@ Mismas reglas de F13/F13b (Total = cifra al centavo, o «sin desglose» con su p
 2. La ventana trae la cifra grande, «Cómo se calcula» con cifras reales y el desglose en acordeones (`DetailBlock` = `Accordion` del panel) con su resumen (total, filas, frase), cuya suma es la cifra (`data-testid="dm-total"`). Sin desglose del servidor: «sin desglose» con el motivo.
 3. «PDF / Imprimir» es el botón estándar del encabezado; el documento sale con el membrete único (`print/letterhead.js`) y «Página n de N».
 4. Una cifra suelta (celda de tabla, saldo negativo) usa `ExplainFigure`: globo con qué significa, de dónde sale y, si es negativa, por qué.
+
+## F23b. Complementos al patrón F23
+- Texto sólo para lector de pantalla: `.ux-sr` (`ui/ui.css`). No usar `sr-only` (no existe en las hojas comunes).
+- `DetailBlock` sin `summary` propio lo arma de su tabla (`ui/blockSummary.js`): «N filas · Total · la mayor: X %». Con `summary` propio manda el propio.
+- Velo de ventanas: con `html.adm-lite` (reducir movimiento) conserva `backdrop-filter` si NO es táctil; en táctil ligera o con `prefers-reduced-transparency` no hay desenfoque y el velo es más opaco (`responsive.css`).
+- Controles de ventanas contables: `WindowControls.jsx`; a ≤ 640 px, tienda y período en una fila y el resto en `<details>` «Más opciones».

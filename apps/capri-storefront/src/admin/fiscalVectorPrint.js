@@ -12,6 +12,7 @@
 // Usa: fiscalVectorModel.js
 // Lo usan: FiscalVector.jsx (botón «Imprimir / guardar PDF»)
 // ─────────────────────────────────────────────────────────────────────────────
+import { whyBlockOf } from "./accountingModel.js";
 import { amountText, annexPlan, buildSummaries, checkLabel, whyNegative, BUCKETS } from "./fiscalVectorModel.js";
 import { BASE_CSS, LETTERHEAD_CSS, pageRule } from "./print/letterhead.js";
 
@@ -84,7 +85,7 @@ export function fiscalVectorHtml({ fv, view, tx, header, lh, withPeople = false,
 
   // ── Salidas ──
   const outflows = `${head("out", `− ${S("outflows")}`, t("adm.f22.sec.outflows.note"), SUM.outflows)}<table>${view.outflows.groups.map((g) => {
-    const warn = g.key === "salaries" && !g.registered ? `<tr><td colspan="4"><div class="warn">${esc(t("adm.f22.salaries.not_registered", { months: g.missingMonths.join(", ") }))}</div></td></tr>` : "";
+    const warn = g.key === "salaries" && !g.registered ? `<tr><td colspan="4"><div class="warn">${esc(g.notice || t("adm.f23b.sal.all"))}</div></td></tr>` : "";
     const prov = g.provision ? `<tr><td></td><td colspan="3" class="note">${esc(t("adm.f22.rules.provision"))}</td></tr>` : "";
     const rows = g.rows.length ? g.rows.map((r) => tr(r) + (r.items || []).map((i) => tr(i)).join("")).join("") : `<tr><td></td><td colspan="3" class="note">${esc(t("adm.f22.noMovement"))}</td></tr>`;
     return `<tr class="group out"${anchor(g.subtotal.id)}><td class="sg">−</td><td>${esc(g.label)}</td><td class="n">${note(g.subtotal.id)}</td><td class="a">${A(g.subtotal)}</td></tr><tr class="gsum"><td></td><td colspan="3">${esc(SUM.groups[g.id].text)}</td></tr>${warn}${prov}${rows}`;
@@ -134,7 +135,8 @@ export function fiscalVectorHtml({ fv, view, tx, header, lh, withPeople = false,
     const w = whyNegative(fv, view, id, tx);
     if (!w) return "";
     const list = w.reasons.map((r) => `${r.label} ${m(r.cents / 100)}${r.pct ? ` (${r.pct})` : ""}`).join(" · ");
-    return `${t("adm.f23.why.title")} ${list}.${w.base ? ` ${t("adm.f23.why.base", { v: m(w.base / 100) })}` : ""}${w.gap ? ` ${t("adm.f23.why.gap", { v: m(w.gap.cents / 100), be: w.gap.breakEven !== null && w.gap.breakEven !== undefined ? m(w.gap.breakEven / 100) : "—" })}` : ""}`;
+    const wb = whyBlockOf(w, t, m);
+    return `${wb.title} ${list}.${wb.base ? ` ${wb.base}` : ""}${wb.gap ? ` ${wb.gap}` : ""}`;
   };
   const annexHtml = withAnnex ? `<section class="annex">${head("neutral", S("annex"), t("adm.f23.annex.lead"))}<div class="an-cols">${plan.sections.map((sec) => {
     const e = sec.e;
