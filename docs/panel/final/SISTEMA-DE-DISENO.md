@@ -191,3 +191,9 @@ Mismas reglas de F13/F13b (Total = cifra al centavo, o «sin desglose» con su p
 - **Ventana sobre un cajón:** `dt.card({ …, over: true })` sube la ventana por encima de un `Drawer` (el panel de cada promotor). Esc cierra primero la ventana y el foco vuelve a la tarjeta.
 - **CSS:** `ui/detail-modal.css` añade `.ux-dtotline`, `.ux-dformula` y `.ux-dnote2`. Los ajustes de ventana baja que van en `tokens.css` necesitan el prefijo `html` (`tokens.css` se carga antes que `ui.css` y `statement.css`).
 - **Ventana baja, ajustes nuevos:** «Cómo funciona» de Vendedores va plegado (`Section collapsible`, `rememberAs="sellers.how"`); «Entradas tardías» vacío de Estado mensual es una sola línea; «Distribución del costo» de Rentabilidad va plegada. No se bajó ninguna fuente ni objetivo táctil.
+
+## F23. Patrón estándar: tarjeta, ventana, acordeones con resumen, PDF con membrete
+1. Toda tarjeta con una cifra es un botón (`aria-haspopup="dialog"`) que abre `DetailModal` al frente con el fondo desenfocado en toda la pantalla.
+2. La ventana trae la cifra grande, «Cómo se calcula» con cifras reales y el desglose en acordeones (`DetailBlock` = `Accordion` del panel) con su resumen (total, filas, frase), cuya suma es la cifra (`data-testid="dm-total"`). Sin desglose del servidor: «sin desglose» con el motivo.
+3. «PDF / Imprimir» es el botón estándar del encabezado; el documento sale con el membrete único (`print/letterhead.js`) y «Página n de N».
+4. Una cifra suelta (celda de tabla, saldo negativo) usa `ExplainFigure`: globo con qué significa, de dónde sale y, si es negativa, por qué.

@@ -23,13 +23,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { TENANT } from "../config/tenant.js";
 import { getSession } from "./adminApi.js";
+import { buildLetterhead } from "./print/letterhead.js";
+import { printHtml } from "./exportUtils.js";
 import { money } from "./adminOrders.js";
 import { fetchBreakdown } from "./breakdownApi.js";
 import { WINDOW_TABS, buildTab, figureOf, helpExample, operandsOf, supportsPeriod, validateRange, isPartial } from "./accountingModel.js";
 import { methodName, posContext } from "./posApi.js";
 import Icon from "./icons.jsx";
 import PnlPeriodPicker from "./PnlPeriodPicker.jsx";
-import { AccordionRelation, MonthTableView, OrdersList, PrintDoc, RowsTable } from "./PnlStatement.jsx";
+import { AccordionRelation, MonthTableView, OrdersList, RowsTable } from "./PnlStatement.jsx";
 import { DetailModal, ErrorState, Money, Skeleton } from "./ui/index.js";
 import { getStoreTimeZone } from "./ui/dates.js";
 import { fmtDay } from "./ui/format.js";
@@ -120,8 +122,6 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
   const partial = b ? isPartial(b) : false;
   const days = b?.period?.label_days;
   const context = `${scope} · ${dates}${partial && days ? ` · ${t("adm.f21.partial", { n: days })}` : ""} (${t("adm.f21.tzLabel", { city: cityOf(tz) })})`;
-  const issued = (() => { try { return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-US", { dateStyle: "long", timeStyle: "short", timeZone: tz }).format(new Date()); } catch { return new Date().toLocaleString(); } })();
-  const header = { title: t("adm.f21.print.title"), items: [[t("adm.f21.print.business"), TENANT.name], [t("adm.f21.print.store"), scope], [t("adm.f21.print.period"), `${periodName} (${dates})${partial && days ? ` · ${t("adm.f21.partial", { n: days })}` : ""}`], [t("adm.f21.print.tz"), t("adm.f21.tzLabel", { city: cityOf(tz) })], [t("adm.f21.print.issued"), issued], [t("adm.f21.print.issuer"), issuerOf(me) || "—"]] };
 
   const exportReport = b?.waterfall && body ? (kind) => {
     const rows = (kind === "csv" || tab === "full" ? full : body).rows;
@@ -133,7 +133,16 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
     };
   } : undefined;
 
-  const print = () => { try { window.print(); } catch { /* sin impresora: nada que hacer */ } };
+  const [annex, setAnnex] = useState(true);
+  const print = async () => {
+    if (!b?.waterfall || !full) return;
+    try {
+      const lh = await buildLetterhead({ t, lang, title: t("adm.f21.print.title"), subtitle: `${scope} · ${periodName}`, storeId: store || null, me, tz, items: [[t("adm.f21.print.period"), `${periodName} (${dates})${partial && days ? ` · ${t("adm.f21.partial", { n: days })}` : ""}`]] });
+      const { pnlHtml } = await import("./pnlPrint.js");
+      const doc = await pnlHtml({ rows: full.rows, b, m, t, lh, annex, title: `${t("adm.f21.print.title")} · ${periodName}`, lang, foot: `${lh.business?.name || TENANT.name} · ${scope} · ${periodName}\n${t("adm.f21.print.confidential")}` });
+      printHtml({ ...doc, lang });
+    } catch { /* sin impresora: nada que hacer */ }
+  };
   const goTab = (k) => { setTab(k); setFocus(null); };
   const goLine = () => setTab("costs");
 
@@ -169,7 +178,7 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
       open onClose={onClose} icon="costs" title={t(`adm.f21.tab.${tab}`)} context={context} how={how} dim={state.s === "stale"}
       figure={figure === undefined ? undefined : figure === null ? "—" : <Money v={figure} />}
       tone={figure != null && Number(figure) < 0 && tab !== "breakeven" ? "neg" : "none"}
-      exportReport={exportReport}
+      exportReport={exportReport} onPrint={b?.waterfall ? print : false}
       full={tab === "sales" && onGoSales ? { label: t("adm.brk.sales.see"), onOpen: onGoSales } : undefined}
     >
       <div className="acc-screen" data-testid="acc-controls">
@@ -182,7 +191,7 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
             </select>
           </label>
           <PnlPeriodPicker value={shown} onChange={setRange} supported={supported} cur={cur || month || shown.to} />
-          <button type="button" className="ux-btn acc-print-btn" onClick={print} disabled={!b?.waterfall} data-testid="acc-print-btn"><Icon name="printer" size={14} />{t("adm.f21.print.btn")}</button>
+          <label className="fv-annex-opt"><input type="checkbox" checked={annex} onChange={(e) => setAnnex(e.target.checked)} data-testid="acc-annex-opt" /> {t("adm.f23.annexOpt")}</label>
         </div>
         <nav className="brk-tabs" role="tablist" aria-label={t("adm.brk.title")}>
           {WINDOW_TABS.map((k) => (
@@ -191,7 +200,6 @@ export default function PnlBreakdown({ month, range: rangeIn, storeId, scopeLabe
         </nav>
       </div>
       <div className="brk-body brk-body-in" data-testid="acc-body">{content()}</div>
-      {b?.waterfall && <PrintDoc header={header} rows={full.rows} b={b} m={m} t={t} footer={`${TENANT.name} · ${scope} · ${periodName} · ${t("adm.f21.print.confidential")}`} />}
     </DetailModal>
   );
 }

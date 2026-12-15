@@ -672,3 +672,6 @@ Pedidos: un solo paginador (el del servidor), filtros tras «Filtros (n)» en te
 
 ## F22 · Vector fiscal (Ejecutivo · 14-dic-2026)
 Botón «Vector fiscal» en la cabecera del Ejecutivo (sólo si el rol ve costos). Ventana: controles (tienda, período, «Imprimir / guardar PDF», casilla «incluir detalle por persona» sólo si el servidor mandó personas), leyenda, y las secciones Entradas / Impuesto / Salidas / Saldo / Por cobrar / Por tienda / Mes a mes / Puente / Comprobaciones. Los grupos de salidas se pliegan (Salarios siempre abierto). Cada renglón abre «Cómo se calcula» con sus operandos reales y enlaces a lo que lo compone. En el teléfono (390 px) las tablas de varias columnas se desplazan dentro de su caja, sin desbordar la ventana.
+
+## F23 · Vector fiscal y ventanas contables, pulidas (15-dic-2026)
+La ventana del Vector fiscal ahora es una franja de 5 tarjetas pulsables más acordeones con resumen (todo cerrado salvo el Saldo; «Abrir todo / Cerrar todo»). Cada cifra de «Por tienda» y «Mes a mes» es un botón que explica su origen con cifras reales y, si es negativa, por qué. Toda ventana de detalle (Vector fiscal, contabilidad F21, Ejecutivo) trae el botón «PDF / Imprimir» y el fondo desenfocado cubre toda la pantalla. El PDF lleva el membrete del negocio y, si se deja marcada «Incluir anexo de cálculo», el anexo «Cómo se calcula cada cifra».

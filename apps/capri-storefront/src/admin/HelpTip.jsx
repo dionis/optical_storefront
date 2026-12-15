@@ -88,6 +88,8 @@ const customOf = (src) => {
   if (!src) return null;
   const out = {};
   for (const k of CUSTOM_KEYS) if (src[k] != null && src[k] !== "") out[k] = src[k];
+  // F23: «Ver el desglose completo» al final de «Con tus cifras»: abre la ventana de esa cifra para la tienda y el período a la vista.
+  if (typeof src.full === "function" && out.example) out.full = src.full;
   return Object.keys(out).length ? out : null;
 };
 
@@ -182,12 +184,12 @@ function useHelpText() {
  * aria-label (por defecto «Ayuda: <título>»); `variant="info"` pinta el icono
  * «i» de los antiguos globos de tarjeta (InfoTip) con la misma ventana.
  */
-export default function HelpTip({ topic, size = 14, inline = true, className = "", label, title, body, formula, example, usedIn, variant = "help" }) {
+export default function HelpTip({ topic, size = 14, inline = true, className = "", label, title, body, formula, example, usedIn, full, variant = "help" }) {
   const { t, text } = useHelpText();
   const btnRef = useRef(null);
   const isHost = useHost();
   const node = usePortalNode();
-  const custom = customOf({ title, body, formula, example, usedIn });
+  const custom = customOf({ title, body, formula, example, usedIn, full });
   // Abierta ESTA ayuda: el botón lo anuncia (aria-expanded) y se marca.
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -347,7 +349,12 @@ export function HelpModal({ topic, custom = null, onNavigate, onClose }) {
                 <pre className="adm-help-formula"><code>{formula}</code></pre>
               </Section>
             )}
-            {example && <Section icon="eye" label={t("adm.help.ui.example")}><p className="adm-help-example">{example}</p></Section>}
+            {example && (
+              <Section icon="eye" label={t("adm.help.ui.example")}>
+                <p className="adm-help-example">{example}</p>
+                {custom?.full ? <button type="button" className="btn-sm adm-help-full" data-testid="help-full" onClick={() => { onClose(); setTimeout(() => custom.full(), 0); }}>{t("adm.f23.help.full")}</button> : null}
+              </Section>
+            )}
             {usedIn.length > 0 && (
               <Section icon="layers" label={t("adm.help.ui.usedIn")}>
                 <ul className="adm-help-used">{usedIn.map((l, i) => <li key={i}>{l}</li>)}</ul>

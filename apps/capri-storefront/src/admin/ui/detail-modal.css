@@ -7,6 +7,13 @@
    Lo importan: ui/DetailModal.jsx, ui/SectionCard.jsx
 */
 
+/* ── F23: el telón de TODAS las ventanas de detalle desdibuja la pantalla entera (barra lateral y superior incluidas), no solo las de contabilidad. ──
+   El telón es `position: fixed; inset: 0` y cuelga del armazón del panel; su capa (70) queda sobre la barra superior (40) y la lateral (60). El desenfoque va
+   aquí (y no en pnl-account.css, que se carga perezosamente) para que ninguna tarjeta abra una ventana sin él. Sin animar; en teléfono, menos radio. */
+.ux-scrim.modal.ux-detail-scrim { -webkit-backdrop-filter: blur(6px) saturate(.9); backdrop-filter: blur(6px) saturate(.9); }
+@media (max-width: 640px) { .ux-scrim.modal.ux-detail-scrim { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); } }
+@media (prefers-reduced-transparency: reduce) { .ux-scrim.modal.ux-detail-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
 /* ── La ventana ──────────────────────────────────────────────────────────── */
 /* Por debajo de las fichas (drawer = 80): una venta abierta desde una lista queda ENCIMA de la ventana. Por encima del menú, la barra y los globos (≤ 60). */
 .ux-scrim.modal.ux-detail-scrim { z-index: calc(var(--adm-z-drawer) - 10); }
@@ -114,3 +121,36 @@
 .ux-dnote2 { margin: 0 0 var(--adm-s-2, 8px); font-size: var(--adm-fs-sm, 13px); }
 
 .ux-dtotline { margin: 0 0 var(--adm-s-2, 8px); font-size: var(--adm-fs-sm, 13px); }
+
+/* ── F23: el botón estándar «PDF / Imprimir» (cabecera de toda ventana) y los bloques-acordeón ── */
+.ux-print-btn { gap: var(--adm-sp-1); white-space: nowrap; }
+.ux-print-btn span { font-weight: var(--adm-fw-bold); }
+@media (max-width: 640px) { .ux-panel.ux-detail .ux-panel-hact { flex-wrap: wrap; justify-content: flex-end; } .ux-print-btn { min-height: 40px; } }
+.ux-dblock-acc { box-shadow: none; }
+.ux-dblock-acc > summary { min-height: 40px; }
+.ux-dblock-acc .ux-dblock-body, .acc-body.ux-dblock-body { padding: var(--adm-sp-2) var(--adm-sp-3) var(--adm-sp-3); }
+.ux-dblock-acc .acc-pill.tone-pos b, .ux-dblock-acc .acc-pill.good b { color: var(--adm-pos); }
+.ux-dblock-acc .acc-pill.bad b { color: var(--adm-neg); }
+@media (prefers-reduced-motion: reduce) { .adm-acc .acc-arrow, .adm-acc > summary { transition: none; } }
+
+/* ── F23: la «cifra explicable» (ExplainFigure): botón con aspecto de cifra y su ventana corta ── */
+.ux-xfig { display: inline; padding: 0; margin: 0; border: 0; border-bottom: 1px dotted currentColor; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: inherit; cursor: pointer; border-radius: 2px; }
+.ux-xfig:hover { border-bottom-style: solid; }
+.ux-xfig:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+td .ux-xfig, th .ux-xfig { min-height: 24px; }
+.ux-xf { display: grid; gap: var(--adm-sp-3); font-size: var(--adm-fs-sm); line-height: var(--adm-lh-base); }
+.ux-xf p { margin: 0; }
+.ux-xf-fig { font: var(--adm-fw-bold) var(--adm-fs-xl)/var(--adm-lh-tight) var(--adm-font); font-variant-numeric: tabular-nums; }
+.ux-xf-fig.tone-neg { color: var(--adm-neg); } .ux-xf-fig.tone-pos { color: var(--adm-pos); } .ux-xf-fig.tone-warn { color: var(--adm-warn); }
+.ux-xf-sentence { color: var(--adm-ink); }
+.ux-xf-formula { padding: var(--adm-sp-2) var(--adm-sp-3); border-radius: var(--adm-r-md); background: var(--adm-surface-2); color: var(--adm-muted); overflow-wrap: anywhere; }
+.ux-xf-ops { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ux-xf-ops th, .ux-xf-ops td { padding: var(--adm-sp-1) var(--adm-sp-2); border-bottom: 1px solid var(--adm-line-2); text-align: left; font-weight: inherit; }
+.ux-xf-ops td { text-align: right; white-space: nowrap; }
+.ux-xf-why { padding: var(--adm-sp-3); border: 1px solid var(--adm-neg-line); border-radius: var(--adm-r-md); background: var(--adm-neg-soft); }
+.ux-xf-why h4 { margin: 0 0 var(--adm-sp-2); color: var(--adm-neg); font-size: var(--adm-fs-sm); }
+.ux-xf-reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.ux-xf-reasons li { display: flex; justify-content: space-between; gap: var(--adm-sp-3); padding: 2px 0; border-bottom: 1px dashed var(--adm-neg-line); }
+.ux-xf-reasons small { color: var(--adm-muted); }
+.ux-xf-note { color: var(--adm-muted); font-size: var(--adm-fs-xs); }
+.ux-xf-gap { font-weight: var(--adm-fw-bold); color: var(--adm-ink); margin-top: var(--adm-sp-2) !important; }

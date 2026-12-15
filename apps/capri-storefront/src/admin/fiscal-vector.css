@@ -114,3 +114,64 @@
   .fv-pickers .acc-print-btn { margin-left: 0; width: 100%; justify-content: center; }
   .fv-tbl { font-size: var(--adm-fs-xs); }
 }
+
+/* ── F23: tira de resumen, acordeones con resumen y cifras explicables ── */
+.fv-doc { gap: var(--adm-sp-2); }
+.fv-wrap { gap: var(--adm-sp-2); }
+.fv-allbtns { display: inline-flex; gap: var(--adm-sp-2); }
+.fv-annex-opt { display: inline-flex; gap: 6px; align-items: center; font-size: var(--adm-fs-sm); min-height: 36px; }
+.fv-annex-opt input { width: 18px; height: 18px; }
+.fv-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--adm-sp-2); list-style: none; margin: 0; padding: 0; }
+.fv-card { display: flex; flex-direction: column; gap: 1px; width: 100%; min-height: 54px; padding: 6px 10px; border: 1px solid var(--adm-line); border-left-width: 4px; border-radius: var(--adm-r-md); background: var(--adm-surface); color: var(--adm-ink); font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+div.fv-card { cursor: default; }
+.fv-card small { color: var(--adm-muted); font-size: var(--adm-fs-xs); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-card b { font-size: 17px; line-height: 1.2; white-space: nowrap; }
+.fv-card:hover { box-shadow: var(--adm-shadow-hover); }
+.fv-card:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.fv-card.tone-in { border-left-color: var(--adm-pos); } .fv-card.tone-in b { color: var(--adm-pos); }
+.fv-card.tone-out { border-left-color: var(--adm-neg); } .fv-card.tone-out b { color: var(--adm-neg); }
+.fv-card.tone-neg { border-left-color: var(--adm-neg); background: var(--adm-neg-soft); } .fv-card.tone-neg b { color: var(--adm-neg); }
+.fv-card.tone-pos { border-left-color: var(--adm-pos); background: var(--adm-pos-soft); } .fv-card.tone-pos b { color: var(--adm-pos); }
+.fv-card.tone-rec { border-left-color: var(--adm-warn); } .fv-card.tone-rec b { color: var(--adm-warn); }
+.fv-acc { box-shadow: none; }
+.fv-acc > summary { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+.fv-acc .acc-pills { flex-wrap: nowrap; }
+.fv-acc .acc-pill:nth-child(3) { white-space: normal; }
+.fv-acc.tone-in > summary { border-left: 4px solid var(--adm-pos); } .fv-acc.tone-out > summary { border-left: 4px solid var(--adm-neg); } .fv-acc.tone-rec > summary { border-left: 4px solid var(--adm-warn); }
+.fv-acc .acc-pill.good b { color: var(--adm-pos); } .fv-acc .acc-pill.bad b { color: var(--adm-neg); } .fv-acc .acc-pill.warn b { color: var(--adm-warn); }
+.fv-acc .acc-pill.muted b { font-weight: 600; }
+.fv-acc-body { padding: var(--adm-sp-2) var(--adm-sp-3) var(--adm-sp-3); }
+.fv-groups { display: grid; gap: var(--adm-sp-2); margin: var(--adm-sp-2) 0; }
+.fv-sub { margin-left: 0; }
+.fv-balsec .fv-bal { margin-top: 0; padding: var(--adm-sp-2) var(--adm-sp-4); }
+.fv-bal-v { font-size: 26px; }
+.fv-verdict { flex-wrap: wrap; gap: 4px 14px; }
+.fv-link.neg { color: var(--adm-neg); font-weight: 700; }
+.fv-checks-list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--adm-fs-xs); }
+.fv-checks-list li { padding: 4px 8px; border-left: 3px solid var(--adm-pos); background: var(--adm-surface-2); }
+.fv-checks-list li.bad { border-left-color: var(--adm-neg); } .fv-checks-list li.warn { border-left-color: var(--adm-warn); }
+.fv-checks-list li b { margin-right: 6px; } .fv-checks-list li.ok b { color: var(--adm-pos); } .fv-checks-list li.bad b { color: var(--adm-neg); } .fv-checks-list li.warn b { color: var(--adm-warn); }
+.fv-checks-list small { display: block; color: var(--adm-muted); }
+.fv-cell.neg { color: var(--adm-neg); font-weight: 700; }
+@media (max-width: 1100px) { .fv-acc .acc-pills { flex-wrap: wrap; } }
+@media (max-width: 760px) { .fv-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fv-card b { font-size: 15px; } }
+
+/* F23: con todo cerrado la ventana cabe en 1440×900: un poco más alta que la estándar, controles en una línea y cabeceras compactas. */
+.ux-panel.ux-detail:has(.fv-wrap) { height: min(95vh, 980px); max-height: min(95vh, 980px); }
+.fv-pickers { gap: var(--adm-sp-2) var(--adm-sp-3); align-items: center; }
+.fv-pickers label { flex-direction: row !important; align-items: center; gap: 6px; font-size: var(--adm-fs-sm); }
+.fv-pickers .acc-period { gap: var(--adm-sp-2); }
+.fv-acc > summary { min-height: 36px; padding-top: 2px; padding-bottom: 2px; }
+.fv-acc .acc-ico { width: 24px; height: 24px; }
+.fv-doc { gap: 6px; }
+.fv-balsec .fv-bal { padding: 6px var(--adm-sp-4); }
+.fv-bal-btn { padding: 0; }
+.fv-card { min-height: 48px; padding: 4px 10px; }
+.fv-disclaimer { margin-top: 2px; }
+.fv-pickers { gap: 6px 10px; }
+.fv-pickers select, .fv-pickers input[type="month"] { min-width: 0; width: auto; }
+.fv-pickers input[type="month"] { max-width: 138px; }
+.fv-annex-opt { margin: 0; white-space: nowrap; }
+.fv-annex-opt span { font-weight: 600; }
+.fv-pickers .acc-period { flex-wrap: nowrap; }
+@media (max-width: 1100px) { .fv-pickers .acc-period { flex-wrap: wrap; } }

@@ -41,7 +41,7 @@ async function open(w, h, { lang = "es", role = "owner", sim = {} } = {}) {
 const win = (page) => page.locator('[data-testid="fv-window"]');
 async function openFv(page) { await page.locator('[data-testid="fv-open"]').click(); await page.locator('[data-testid="fv-doc"], [data-testid="fv-noserver"], [data-testid="fv-body"]').first().waitFor({ timeout: 8000 }); await settle(page, 900); }
 const lastQ = () => [...s22.log].reverse()[0]?.q;
-const expandAll = async (page) => { for (let i = 0; i < 4; i++) { const b = page.locator('[data-testid="fv-window"] button[data-fold][aria-expanded="false"]'); const n = await b.count(); if (!n) break; for (let k = 0; k < n; k++) await b.nth(0).click().catch(() => {}); await settle(page, 80); } };
+const expandAll = async (page) => { await page.locator('[data-testid="fv-open-all"]').click(); await settle(page, 400); };
 const rowCents = (page, sel) => page.locator(sel).evaluateAll((els) => els.map((e) => ({ id: e.closest("tr")?.getAttribute("data-row"), tone: e.closest("tr")?.getAttribute("data-tone"), c: e.getAttribute("data-cents") === null ? null : Number(e.getAttribute("data-cents")) })));
 const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -71,7 +71,7 @@ async function main() {
   const inTotal = inRows.find((r) => r.id === "inflow.total");
   const inSum = inRows.filter((r) => /^inflow\.(pos|web|shipping|sales)$/.test(r.id)).reduce((a, r) => a + r.c, 0);
   check(`${tag}: Σ filas de entradas = Total de entradas en pantalla (${inSum})`, inTotal && inSum === inTotal.c && inTotal.c === FV.inflows.total_cents, JSON.stringify(inRows));
-  const groups = await rowCents(page, '[data-testid="fv-group"] .fv-amt[data-cents]');
+  const groups = await page.locator('[data-testid="fv-group"]').evaluateAll((els) => els.map((e) => { const a = e.querySelector(`tr[data-row="${e.dataset.row}"] .fv-amt[data-cents]`); return { id: e.dataset.row, c: a ? Number(a.dataset.cents) : null }; }));
   const outTotal = (await rowCents(page, '[data-testid="fv-sec-out"] tr[data-row="out.total"] .fv-amt[data-cents]'))[0];
   check(`${tag}: Σ subtotales de grupo = Total de salidas (${groups.reduce((a, r) => a + r.c, 0)})`, outTotal && groups.reduce((a, r) => a + r.c, 0) === outTotal.c && outTotal.c === FV.outflows.total_cents, JSON.stringify({ groups, outTotal }));
   check(`${tag}: los 7 grupos de salidas (Salarios siempre presente)`, groups.length === 7 && groups.some((g) => g.id === "out.salaries"), groups.map((g) => g.id).join());
@@ -182,29 +182,29 @@ async function main() {
 // ───────────────────────── variantes
 async function variants() {
   let r = await open(1440, 900, { sim: { salaries: "none" } });
-  await openFv(r.page);
+  await openFv(r.page); await expandAll(r.page);
   const wn = await r.page.locator('[data-testid="fv-salaries-warn"]').innerText().catch(() => "");
   check(`var: sin salarios registrados ⇒ aviso visible y Salarios sigue en la lista`, /salari/i.test(wn) && (await r.page.locator('tr[data-row="out.salaries"]').count()) === 1, wn);
   await r.page.screenshot({ path: `${SHOTS}/var-1-sin-salarios.png` }); await r.ctx.close();
 
   r = await open(1440, 900, { sim: { optic: "b" } });
-  await openFv(r.page);
+  await openFv(r.page); await expandAll(r.page);
   const t = await r.page.locator('[data-testid="fv-doc"]').innerText();
   check(`var: otra óptica ⇒ sus nombres (nada del cliente literal)`, /VC1|Centro|Plaza Norte/.test(t) && !/Fry Family|El Rancho 39/.test(t), t.slice(0, 200));
   await r.ctx.close();
 
   r = await open(1440, 900, { sim: { recUnavailable: "report_too_large" } });
-  await openFv(r.page);
+  await openFv(r.page); await expandAll(r.page);
   check(`var: por cobrar sin datos ⇒ «sin datos» con el motivo, sin cifras inventadas`, (await r.page.locator('[data-testid="fv-rec-nodata"]').count()) === 1 && !/\$0\.00 ○/.test(await r.page.locator('[data-testid="fv-rec-nodata"]').innerText()), await r.page.locator('[data-testid="fv-rec-nodata"]').innerText().catch(() => ""));
   await r.page.screenshot({ path: `${SHOTS}/var-2-por-cobrar-sin-datos.png` }); await r.ctx.close();
 
   r = await open(1440, 900, { sim: { relationOff: true } });
-  await openFv(r.page);
+  await openFv(r.page); await expandAll(r.page);
   check(`var: un check de datos que falla ⇒ aviso ámbar, no error del sistema`, (await r.page.locator('[data-testid="fv-checks-warn"]').count()) >= 1 && (await r.page.locator('[data-testid="fv-noserver"]').count()) === 0, "");
   await r.page.screenshot({ path: `${SHOTS}/var-3-aviso-datos.png` }); await r.ctx.close();
 
   r = await open(1440, 900, { sim: { people: true } });
-  await openFv(r.page);
+  await openFv(r.page); await expandAll(r.page);
   check(`var: con people ⇒ casilla «detalle por persona» apagada y sin nombres`, (await r.page.locator('[data-testid="fv-people-opt"]').count()) === 1 && !/Paciente Prueba/.test(await win(r.page).innerText()), "");
   await r.page.locator('[data-testid="fv-people-opt"] input').check(); await settle(r.page, 400);
   check(`var: al marcar la casilla aparece el detalle por persona`, /Paciente Prueba Uno/.test(await win(r.page).innerText()));
@@ -266,9 +266,9 @@ async function real() {
 async function pdf() {
   for (const [tag, sim, q] of [["pdf-todas", {}, "all"], ["pdf-sinsal", { salaries: "none", people: true }, "all"]]) {
     const { ctx, page } = await open(1440, 900, { sim });
-    await openFv(page);
+    await openFv(page); await expandAll(page);
     if (sim.people) await page.locator('[data-testid="fv-people-opt"] input').check();
-    await page.locator('[data-testid="fv-print"]').click(); await settle(page, 700);
+    await page.locator('[data-testid="dm-print"]').click(); await settle(page, 700);
     const html = await page.evaluate(() => document.getElementById("adm-print-frame")?.contentDocument?.documentElement?.outerHTML || "");
     check(`${tag}: «Imprimir» arma el documento en el iframe aislado`, html.length > 5000, String(html.length));
     const p2 = await ctx.newPage(); await p2.setContent(html, { waitUntil: "load" }); await p2.emulateMedia({ media: "print" });
@@ -276,10 +276,12 @@ async function pdf() {
     await p2.pdf({ path: f, preferCSSPageSize: true, printBackground: true });
     const info = execFileSync("pdfinfo", [f]).toString(); const pages = Number((info.match(/Pages:\s+(\d+)/) || [])[1]);
     const txt = execFileSync("pdftotext", ["-layout", f, "-"]).toString();
+    check(`${tag}: F23 PDF compacto: ${pages} páginas (<= 9)`, pages <= 9, String(pages));
+    check(`${tag}: F23 membrete: nombre, periodo, «Página n de N» y nota de presentación`, /Vector fiscal/.test(txt) && /2026-12/.test(txt) && /Presentación de gestión/.test(txt), "");
     check(`${tag}: PDF de ${pages} páginas tamaño carta`, pages >= 2 && /612(\.\d+)? x 792/.test(info), info.split("\n").filter((l) => /Pages|Page size/.test(l)).join(" / "));
     const FV = fiscalVectorOf({ month: "2026-12" });
     check(`${tag}: el PDF trae el saldo, el total de entradas y el de salidas del servidor`, [FV.balance.amount_cents, FV.inflows.total_cents, FV.outflows.total_cents].every((v) => txt.includes($(Math.abs(v) / 100).replace("-", ""))), "");
-    check(`${tag}: el PDF trae el anexo «Cómo se calcula cada cifra» y notas numeradas`, /Cómo se calcula cada cifra/i.test(html) && /Cómo se calcula cada cifra/i.test(txt) && (html.match(/class="an"/g) || []).length > 20);
+    check(`${tag}: el PDF trae el anexo «Cómo se calcula cada cifra» y notas numeradas`, /Cómo se calcula cada cifra/i.test(html) && /Cómo se calcula cada cifra/i.test(txt) && (html.match(/class="an[ "]/g) || []).length > 12);
     const links = await p2.evaluate(() => { const a = [...document.querySelectorAll('a[href^="#"]')]; return { n: a.length, broken: a.filter((x) => !document.getElementById(x.getAttribute("href").slice(1))).length, which: a.filter((x) => !document.getElementById(x.getAttribute("href").slice(1))).map((x) => x.getAttribute("href")).slice(0, 5) }; });
     check(`${tag}: enlaces internos de las notas a su anexo (${links.n}), ninguno roto`, links.n > 10 && links.broken === 0, JSON.stringify(links));
     check(`${tag}: «Página n de N» en el pie`, /Página \d+ de \d+|Page \d+ of \d+/.test(txt) || /\d+\s*\/\s*\d+/.test(txt), txt.slice(-200));

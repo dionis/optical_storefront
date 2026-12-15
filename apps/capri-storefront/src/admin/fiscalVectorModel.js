@@ -220,28 +220,143 @@ export function buildView(fv, tx) {
 }
 
 // ───────────────────────────── Notas numeradas (PDF) ─────────────────────────────
-/** Las filas con explicación, en el orden del papel: el número de la nota de cada una (id → n). */
-export function noteNumbers(view) {
+/** Todas las filas con cifra del documento (planas), para buscar por id. */
+function allRows(view) {
+  const out = [view.inflows.total, ...view.inflows.rows, view.tax.total, view.tax.taxable, view.tax.exempt];
+  for (const g of view.outflows.groups) out.push(g.subtotal, ...g.rows, ...g.rows.flatMap((r) => r.items || []));
+  out.push(view.outflows.total, view.balance, view.balance.margin, view.bridge.start, ...view.bridge.steps, view.bridge.end);
+  if (view.receivables.available) {
+    const r = view.receivables;
+    out.push(r.period, r.street, r.collected, r.relationRow, ...r.buckets, ...r.stores, ...(r.insurers.available ? [r.insurers.total, ...r.insurers.rows] : []));
+  }
+  return out.filter(Boolean);
+}
+
+/**
+ * (F23) El plan del anexo «Cómo se calcula cada cifra», COMPACTO: una nota por total, subtotal y grupo; las filas hoja (las que componen un total) van
+ * agrupadas en una tabla bajo la nota de su grupo, cada una con su explicación de una línea. Solo cifras REALES del servidor (`explain.rows`).
+ * Devuelve { sections, noteOf, owner }:
+ *   · sections: [{ n, id, title, value, tone, sign, e (explainOf de la cabecera o null), intro, hideOperands, leaves: [{ id, label, value, lvl, e }] }]
+ *   · noteOf: id de fila → n de la nota que la explica (una hoja apunta a la nota de su grupo)
+ *   · owner: id de fila → true si ESA fila es la cabecera de su nota (lleva el ancla del enlace de vuelta)
+ */
+export function annexPlan(fv, view, tx) {
+  const t = tx.t, m = tx.m;
+  const sections = [], noteOf = {}, owner = {};
+  const rows = new Map(allRows(view).map((r) => [r.id, r]));
+  const has = (id) => Boolean(fv.explain?.rows?.[id]);
+  const val = (r) => (r && r.cents !== null && r.cents !== undefined ? amountText(r, m) : "—");
+  const add = ({ id, title, headRow = null, intro = null, leafRows = [], tone = "none", sign = "", value = null }) => {
+    const e = has(id) ? explainOf(fv, id, tx) : null;
+    const leaves = leafRows.filter((r) => r && has(r.id)).map((r) => ({ id: r.id, label: r.label, value: val(r), lvl: r.lvl || 0, e: explainOf(fv, r.id, tx) }));
+    if (!e && !leaves.length) return;
+    const n = sections.length + 1;
+    const sec = { n, id, title, value: value ?? val(headRow), tone: headRow?.tone || tone, sign: headRow?.sign || sign, e, intro, leaves, hideOperands: Boolean(e && e.formulaKey === "fv.f.sum_rows" && leaves.length >= e.operands.length) };
+    sections.push(sec);
+    if (e) { noteOf[id] = n; owner[id] = true; }
+    leaves.forEach((l) => { noteOf[l.id] = n; });
+  };
+  const R = (id) => rows.get(id);
+  add({ id: "inflow.total", title: t("adm.f22.sec.inflows"), headRow: view.inflows.total, leafRows: view.inflows.rows });
+  add({ id: "tax.total", title: t("adm.f22.sec.tax"), headRow: view.tax.total, leafRows: [view.tax.taxable, view.tax.exempt] });
+  for (const g of view.outflows.groups) {
+    const leaf = [];
+    g.rows.forEach((r) => { leaf.push(r); (r.items || []).forEach((i) => leaf.push(i)); });
+    add({ id: g.id, title: g.label, headRow: g.subtotal, leafRows: leaf });
+  }
+  add({ id: "out.total", title: t("adm.f22.sec.outflows"), headRow: view.outflows.total });
+  add({ id: "balance", title: view.balance.label, headRow: view.balance, leafRows: [view.balance.margin, R("balance.break_even") || { id: "balance.break_even", label: t("adm.f22.balance.breakEven"), cents: view.balance.breakEven?.value_cents ?? null, sign: "·", lvl: 1 }] });
+  if (view.receivables.available) {
+    const r = view.receivables;
+    add({ id: "rec.period", title: t("adm.f22.rec.period"), headRow: r.period, leafRows: [...r.buckets, ...r.stores] });
+    add({ id: "rec.collected", title: t("adm.f22.rec.collected"), headRow: r.collected });
+    add({ id: "rec.street", title: t("adm.f22.rec.street"), headRow: r.street });
+    add({ id: "rec.relation", title: t("adm.f22.rec.relation"), headRow: r.relationRow });
+    if (r.insurers.available) add({ id: "rec.insurers", title: t("adm.f22.rec.insurers"), headRow: r.insurers.total, leafRows: r.insurers.rows });
+  }
+  const mk = (id, label, cents, negative) => ({ id, label, cents, sign: "=", lvl: 1, tone: negative ? "neg" : "pos" });
+  if (view.stores) add({ id: "section.stores", title: t("adm.f22.sec.stores"), intro: t("adm.f23.annex.stores"), value: "", leafRows: view.stores.filter((s) => s.ex).map((s) => mk(`store.${s.id}`, s.name, s.balance_cents, s.negative)) });
+  add({ id: "section.months", title: t("adm.f22.sec.months"), intro: t("adm.f23.annex.months"), value: "", leafRows: view.months.filter((x) => x.ex).map((x) => mk(`month.${x.month}`, x.month, x.balance_cents, x.negative)) });
+  add({ id: "bridge.end", title: t("adm.f22.sec.bridge"), headRow: view.bridge.end, leafRows: [view.bridge.start, ...view.bridge.steps] });
+  return { sections, noteOf, owner };
+}
+
+/** El número de nota de cada fila (hojas → la nota de su grupo). Se conserva para la columna de nota del Excel y las pruebas. */
+export function noteNumbers(view, fv = null, tx = null) {
+  if (fv && tx) return annexPlan(fv, view, tx).noteOf;
   const order = [];
   const add = (r) => { if (r && r.hasExplain && !order.includes(r.id)) order.push(r.id); };
   view.inflows.rows.forEach(add); add(view.inflows.total);
   add(view.tax.total); add(view.tax.taxable); add(view.tax.exempt);
-  for (const g of view.outflows.groups) {
-    // los fijos y los salarios llevan sus partidas debajo de cada renglón
-    g.rows.forEach((r) => { add(r); (r.items || []).forEach(add); });
-    add(g.subtotal);
-  }
-  add(view.outflows.total);
-  add(view.balance); add(view.balance.margin);
-  if (view.receivables.available) {
-    add(view.receivables.period); view.receivables.buckets.forEach(add); view.receivables.stores.forEach(add);
-    add(view.receivables.collected); add(view.receivables.street); add(view.receivables.relationRow); add(view.receivables.insurers.available ? view.receivables.insurers.total : null);
-  }
-  (view.stores || []).forEach((s) => { if (s.ex) order.push(`store.${s.id}`); });
-  view.months.forEach((m) => { if (m.ex) order.push(`month.${m.month}`); });
-  add(view.bridge.start); view.bridge.steps.forEach(add); add(view.bridge.end);
+  for (const g of view.outflows.groups) { g.rows.forEach((r) => { add(r); (r.items || []).forEach(add); }); add(g.subtotal); }
+  add(view.outflows.total); add(view.balance); add(view.balance.margin);
   const out = {};
   order.forEach((id, i) => { out[id] = i + 1; });
+  return out;
+}
+
+// ───────────────────────────── Resúmenes de las secciones (F23) ─────────────────────────────
+/** «12.4 %» de a sobre b (presentación; null si no hay base). */
+const pctOf = (a, b) => (b ? `${Math.round((Number(a) / Number(b)) * 1000) / 10} %` : null);
+/** Pastilla de resumen (la del acordeón): { label?, value, tone?, strong? }. */
+const pill = (value, tone, strong = false, label = "") => ({ label, value, tone, strong });
+const plural = (t, base, n) => t(`${base}.${n === 1 ? "one" : "other"}`, { n });
+
+/**
+ * El RESUMEN de cada sección del documento (cabecera del acordeón y línea bajo la banda del PDF): total con signo y color, cuántas filas y una frase
+ * corta. Todo sale de las cifras que el servidor ya entregó; los porcentajes son de presentación (nunca un total nuevo).
+ * Devuelve { inflows, tax, outflows, groups: {id}, receivables, stores, months, bridge, checks }, cada uno { pills: [...], text }.
+ */
+export function buildSummaries(fv, view, tx) {
+  const { t, m } = tx;
+  const signed = (r) => `${r.sign} ${amountText(r, m)}`;
+  const net = fv.balance?.cascade?.net_cents ?? null;
+  const out = {};
+  const mkS = (pills) => ({ pills, text: pills.map((p) => `${p.label ? `${p.label} ` : ""}${p.value}`).join(" · ") });
+  // ENTRADAS
+  const inRows = view.inflows.rows;
+  const salesN = inRows.reduce((a, r) => a + (Number(fv.inflows.rows.find((x) => x.id === r.id)?.sales_count) || 0), 0);
+  const parts = inRows.filter((r) => r.cents).map((r) => `${r.label} ${pctOf(r.cents, view.inflows.total.cents)}`);
+  out.inflows = mkS([pill(signed(view.inflows.total), "good", true), pill(plural(t, "adm.f23.sum.rows", inRows.length)), pill([salesN ? plural(t, "adm.f23.sum.sales", salesN) : null, parts.length ? parts.join(" · ") : null].filter(Boolean).join(" · ") || t("adm.f23.sum.none"), "muted")]);
+  // IMPUESTO
+  out.tax = mkS([pill(signed(view.tax.total), "bad", true), pill(plural(t, "adm.f23.sum.rows", 2)), pill(t("adm.f23.sum.tax", { a: amountText(view.tax.taxable, m), b: amountText(view.tax.exempt, m) }), "muted")]);
+  // SALIDAS
+  const groups = view.outflows.groups;
+  const big = groups.slice().sort((a, b) => (b.subtotal.cents || 0) - (a.subtotal.cents || 0))[0];
+  out.outflows = mkS([pill(signed(view.outflows.total), "bad", true), pill(plural(t, "adm.f23.sum.groups", groups.length)), ...(big && big.subtotal.cents ? [pill(t("adm.f23.sum.biggest", { label: big.label, pct: pctOf(big.subtotal.cents, view.outflows.total.cents) }), "muted")] : [])]);
+  out.groups = {};
+  for (const g of groups) {
+    const n = g.rows.length;
+    const itemsN = g.rows.reduce((a, r) => a + (r.items ? r.items.length : 0), 0);
+    const ofNet = net ? pctOf(g.subtotal.cents, net) : null;
+    const ofOut = pctOf(g.subtotal.cents, view.outflows.total.cents);
+    let phrase;
+    if (g.key === "commissions") phrase = t("adm.f23.sum.g.commissions", { n, pct: ofNet || "—" });
+    else if (g.key === "cogs") phrase = t("adm.f23.sum.g.cogs", { n, pct: ofNet || "—" });
+    else if (g.key === "fees") phrase = t("adm.f23.sum.g.fees", { n, pct: ofNet || "—" });
+    else if (g.key === "rules") phrase = t("adm.f23.sum.g.rules", { n, pct: ofNet || "—" });
+    else if (g.key === "salaries") phrase = g.registered ? t("adm.f23.sum.g.salaries", { n: itemsN || n, pct: ofOut || "—" }) : t("adm.f23.sum.g.salariesNone");
+    else if (g.key === "fixed") phrase = t("adm.f23.sum.g.fixed", { n, pct: ofOut || "—" });
+    else if (g.key === "manual") phrase = t("adm.f23.sum.g.manual", { n, pct: ofOut || "—" });
+    else phrase = t("adm.f23.sum.g.other", { n, pct: ofOut || "—" });
+    out.groups[g.id] = mkS([pill(signed(g.subtotal), "bad", true), pill(plural(t, "adm.f23.sum.rows", n)), pill(phrase, "muted")]);
+  }
+  // POR COBRAR
+  const rec = view.receivables;
+  const relPct = rec.available && rec.relation && rec.relation.receivable_pct !== undefined && rec.relation.receivable_pct !== null ? `${rec.relation.receivable_pct} %` : null;
+  out.receivables = rec.available
+    ? mkS([pill(signed(rec.period), "warn", true), pill(plural(t, "adm.f23.sum.sales", Number(fv.receivables?.period?.count) || 0)), pill(relPct ? t("adm.f23.sum.rec", { pct: relPct }) : t("adm.f23.sum.recNoPct"), "muted")])
+    : mkS([pill(t("adm.f22.noData"), "warn", true), pill((() => { const k = `adm.f22.reason.${rec.reason}`; const x = t(k); return x === k ? String(rec.reason) : x; })(), "muted")]);
+  // POR TIENDA / MES A MES
+  const negN = (list) => list.filter((x) => x.negative).length;
+  const balPill = pill(`= ${amountText({ sign: "=", cents: view.balance.cents }, m)}`, view.balance.negative ? "bad" : "good", true);
+  if (view.stores) out.stores = mkS([balPill, pill(plural(t, "adm.f23.sum.stores", view.stores.length)), pill(negN(view.stores) ? t("adm.f23.sum.negN", { n: negN(view.stores) }) : t("adm.f23.sum.allPos"), "muted")]);
+  out.months = mkS([balPill, pill(plural(t, "adm.f23.sum.months", view.months.length)), pill(negN(view.months) ? t("adm.f23.sum.negN", { n: negN(view.months) }) : t("adm.f23.sum.allPos"), "muted")]);
+  // PUENTE
+  out.bridge = mkS([pill(signed(view.bridge.end), view.bridge.end.cents < 0 ? "bad" : "good", true), pill(plural(t, "adm.f23.sum.steps", view.bridge.steps.length)), pill(view.bridge.diff === 0 ? t("adm.f23.sum.bridgeOk", { v: m(view.bridge.fiscal.net_income_cents / 100) }) : t("adm.f22.bridge.diffBad", { v: m(view.bridge.diff / 100) }), view.bridge.diff === 0 ? "muted" : "bad")]);
+  // COMPROBACIONES
+  const ck = view.checks;
+  out.checks = mkS([pill(ck.ok ? t("adm.f23.sum.checksOk") : t("adm.f22.check.bad", { n: ck.failed.length, total: ck.count }), ck.ok ? "good" : "bad", true), pill(plural(t, "adm.f23.sum.checks", ck.count)), ...(ck.warnings.length ? [pill(t("adm.f22.check.warn", { n: ck.warnings.length }), "warn")] : [])]);
   return out;
 }
 
@@ -364,4 +479,35 @@ export function flatRows(view, tx) {
     view.receivables.stores.forEach((r) => push(r, S("receivables"))); push(view.receivables.street, S("receivables")); push(view.receivables.collected, S("receivables"));
   }
   return out;
+}
+
+// ───────────────────────────── «Por qué es negativo» (F23) ─────────────────────────────
+/**
+ * Por qué una cifra es negativa, con cifras que el servidor YA entrega (nada contable nuevo: se ordenan y se les pone un porcentaje de presentación).
+ *  - id «balance» / «balance.margin» / «balance.break_even»: los grupos de salidas de mayor a menor, cada uno con su % de las entradas netas
+ *    (`balance.cascade.net_cents`), y lo que falta para el punto de equilibrio (`break_even.gap_cents`, `value_cents`).
+ *  - id «store.<id>» / «month.<mes>»: el costo de lo vendido, los variables y los fijos de su `explain` (operandos), de mayor a menor.
+ * Devuelve null si la cifra no es negativa o el servidor no trae con qué explicarlo.
+ * @returns {{ base: number|null, reasons: Array<{key:string,label:string,cents:number,pct:string|null}>, gap: {cents:number, breakEven:number|null}|null }|null}
+ */
+export function whyNegative(fv, view, id, tx) {
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10} %` : null);
+  if (id === "balance" || id === "balance.margin" || id === "balance.break_even") {
+    if (!(fv.balance.amount_cents < 0)) return null;
+    const base = fv.balance.cascade?.net_cents ?? null;
+    const reasons = view.outflows.groups.filter((g) => (g.subtotal.cents || 0) > 0).map((g) => ({ key: g.id, label: g.label, cents: g.subtotal.cents, pct: base ? pct(g.subtotal.cents, base) : null })).sort((a, b) => b.cents - a.cents);
+    const be = fv.balance.break_even;
+    const gap = be && be.gap_cents !== null && be.gap_cents !== undefined && be.gap_cents < 0 ? { cents: -be.gap_cents, breakEven: be.value_cents ?? null, perDay: be.per_day_left ?? null } : null;
+    return { base, reasons, gap };
+  }
+  if (/^(store|month)\./.test(id)) {
+    const e = fv.explain?.rows?.[id];
+    if (!e || !(Number(e.result_cents) < 0)) return null;
+    const op = (k) => e.operands.find((o) => o.key === k)?.amount_cents;
+    const inflows = op("inflows"), tax = op("sales_tax");
+    const base = inflows !== undefined && tax !== undefined ? inflows - tax : null;
+    const reasons = ["cogs", "variable", "fixed"].filter((k) => (op(k) || 0) > 0).map((k) => ({ key: k, label: tx.t(`adm.f23.why.op.${k}`), cents: op(k), pct: base ? pct(op(k), base) : null })).sort((a, b) => b.cents - a.cents);
+    return { base, reasons, gap: null };
+  }
+  return null;
 }

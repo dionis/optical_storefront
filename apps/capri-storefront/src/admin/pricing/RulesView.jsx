@@ -366,7 +366,7 @@ export default function RulesView({ me, sellers, go, params = null }) {
                     {c.pct != null ? <em>{`${Math.round(c.pct * 10) / 10} %`}</em> : null}
                     <span className="acc-open">{t("adm.brk.open")}</span>
                   </button>
-                  <span className="acc-help"><HelpTip topic={c.help} {...helpOf(c.help)} /></span>
+                  <span className="acc-help"><HelpTip topic={c.help} {...helpOf(c.help)} full={helpOf(c.help).example && /Con tus cifras|With your figures/.test(helpOf(c.help).example) ? () => openBrk(c.tab, c.line || null) : undefined} /></span>
                 </li>
               ))}
             </ul>

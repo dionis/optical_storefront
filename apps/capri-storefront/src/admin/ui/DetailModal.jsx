@@ -28,17 +28,20 @@
 //   </DetailModal>
 // ─────────────────────────────────────────────────────────────────────────────
 // ── Mapa del módulo (F13 · 6-dic-2026) ──
-// Usa: icons.jsx, ui/EmptyState.jsx, ui/ExportMenu.jsx, ui/Modal.jsx, ui/Skeleton.jsx, ui/useUiLang.js
+// Usa: Accordion.jsx (F23: DetailBlock = acordeón con resumen), print/domPrint.js (F23: PDF / Imprimir), icons.jsx, ui/EmptyState.jsx, ui/ExportMenu.jsx, ui/Modal.jsx, ui/Skeleton.jsx, ui/useUiLang.js
 // Estilos: ui/detail-modal.css
 // Lo usan: ExecutiveHub.jsx, ui/index.js
-import { Suspense } from "react";
+import { Suspense, createContext, useContext, useRef, useState } from "react";
+import Accordion from "../Accordion.jsx";
 import Icon from "../icons.jsx";
+import { printWindowContent } from "../print/domPrint.js";
 import EmptyState from "./EmptyState.jsx";
 import ExportMenu from "./ExportMenu.jsx";
 import Modal from "./Modal.jsx";
 import Skeleton from "./Skeleton.jsx";
 import { cx, useUiLang } from "./useUiLang.js";
 import { fmtDay } from "./format.js";
+import { getStoreTimeZone } from "./dates.js";
 import "./detail-modal.css";
 
 const cents = (v) => Math.round((Number(v) || 0) * 100);
@@ -71,18 +74,28 @@ export function exactly(parts, figure) {
   return { ok: figure != null && diff === 0, sum: sum / 100, diff: diff / 100 };
 }
 
-/** Un bloque estándar del cuerpo: título pequeño (y algo a la derecha) y su contenido. */
-export function DetailBlock({ title, aside, children, className }) {
+/** (F23) «Desplegar todo»: mientras vale true, los acordeones de la ventana se abren (lo usa el PDF de una ventana sin documento propio). */
+export const DetailExpandCtx = createContext(false);
+
+/**
+ * Un bloque estándar del cuerpo: un ACORDEÓN del sistema (Accordion.jsx) con título y RESUMEN en la cabecera (visible aunque esté cerrado).
+ * `summary`: [{ label, value, tone?: "good"|"bad"|"warn"|"muted", strong? }] (p. ej. «12 ventas», «Total $1,234.00»). Abierto por omisión: el desglose
+ * que suma la cifra (con su fila Total) queda a la vista; `defaultOpen={false}` lo pliega. Sin título es una sección simple.
+ */
+export function DetailBlock({ title, aside, summary, defaultOpen = true, children, className }) {
+  const force = useContext(DetailExpandCtx);
+  if (!title) {
+    return (
+      <section className={cx("ux-dblock", className)}>
+        {aside ? <header className="ux-dblock-head"><span /><div className="ux-dblock-aside">{aside}</div></header> : null}
+        {children}
+      </section>
+    );
+  }
   return (
-    <section className={cx("ux-dblock", className)}>
-      {title || aside ? (
-        <header className="ux-dblock-head">
-          {title ? <h3 className="ux-dblock-title">{title}</h3> : <span />}
-          {aside ? <div className="ux-dblock-aside">{aside}</div> : null}
-        </header>
-      ) : null}
+    <Accordion title={title} summary={summary || []} right={aside || undefined} defaultOpen={defaultOpen} open={force ? true : undefined} className={cx("ux-dblock ux-dblock-acc", className)} bodyClassName="ux-dblock-body">
       {children}
-    </section>
+    </Accordion>
   );
 }
 
@@ -184,25 +197,52 @@ export function DetailPager({ offset, shown, total, onChange }) {
  * @param {{ label?: string, onOpen: () => void }} [props.full] «Abrir en pantalla completa».
  * @param {boolean} [props.dim] Atenuar la cifra (dato anterior mientras llega el nuevo).
  * @param {boolean} [props.over] (F15) Se abre ENCIMA de una ficha (drawer): la del promotor. Por omisión la ventana queda debajo de las fichas.
+ * @param {(() => Promise<void>|void)|false} [props.onPrint] (F23) El documento imprimible de la ventana (con membrete). Sin él, el botón «PDF / Imprimir» imprime el contenido
+ *   desplegado de la ventana con el membrete estándar; `false` la deja sin botón.
  * @param {React.ReactNode} props.children Los bloques del cuerpo (pueden ser perezosos: llevan su esqueleto).
  * @returns {JSX.Element|null}
  */
-export default function DetailModal({ open, onClose, icon, title, figure, delta, hint, tone = "none", context, how, exportReport, full, dim = false, over = false, children }) {
-  const { t } = useUiLang();
+export default function DetailModal({ open, onClose, icon, title, figure, delta, hint, tone = "none", context, how, exportReport, full, dim = false, over = false, onPrint, children }) {
+  const { t, lang } = useUiLang();
+  const [force, setForce] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const bodyRef = useRef(null);
+  const figRef = useRef(null);
+  const ctxRef = useRef(null);
   const head = (
     <div className="ux-dhead">
       {figure != null || delta ? (
         <div className="ux-dfig">
-          <span className={cx("ux-dfig-v", tone !== "none" && `tone-${tone}`, dim && "ux-dim")} data-testid="dm-figure">{figure ?? "—"}</span>
+          <span ref={figRef} className={cx("ux-dfig-v", tone !== "none" && `tone-${tone}`, dim && "ux-dim")} data-testid="dm-figure">{figure ?? "—"}</span>
           {delta ? <span className="ux-dfig-d">{delta}{hint ? <span className="ux-dfig-h">{hint}</span> : null}</span> : hint ? <span className="ux-dfig-d"><span className="ux-dfig-h">{hint}</span></span> : null}
         </div>
       ) : null}
-      {context ? <p className="ux-dctx" data-testid="dm-context">{context}</p> : null}
+      {context ? <p ref={ctxRef} className="ux-dctx" data-testid="dm-context">{context}</p> : null}
     </div>
   );
   const fullBtn = full ? (
     <button type="button" className="ux-btn" onClick={full.onOpen}>{full.label || t("adm.dm.full")}<Icon name="arrowRight" size={14} /></button>
   ) : null;
+  // F23: el botón estándar «PDF / Imprimir». Cada ventana puede traer su documento (`onPrint`); sin él se imprime su contenido DESPLEGADO con el membrete.
+  const print = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (typeof onPrint === "function") { await onPrint(); return; }
+      setForce(true);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise((r) => setTimeout(r, 160));
+      await printWindowContent({
+        root: bodyRef.current, title: typeof title === "string" ? title : (bodyRef.current?.closest(".ux-panel")?.querySelector(".ux-panel-title")?.textContent || ""),
+        figure: figRef.current?.textContent?.trim() || "", tone, context: ctxRef.current?.textContent?.trim() || "", t, lang, tz: getStoreTimeZone(),
+      });
+    } catch { /* sin impresora: nada que hacer */ } finally { setForce(false); setBusy(false); }
+  };
+  const printBtn = onPrint === false ? null : (
+    <button type="button" className="ux-btn primary ux-print-btn" onClick={print} disabled={busy} data-testid="dm-print" aria-label={t("adm.f23.print")} title={t("adm.f23.printHint")}>
+      <Icon name="printer" size={14} /><span>{t("adm.f23.print")}</span>
+    </button>
+  );
   return (
     <Modal
       open={open}
@@ -211,15 +251,17 @@ export default function DetailModal({ open, onClose, icon, title, figure, delta,
       icon={icon ? <Icon name={icon} size={18} /> : null}
       title={title}
       headBody={head}
-      headActions={<ExportMenu report={exportReport} disabled={typeof exportReport !== "function"} />}
+      headActions={<>{printBtn}<ExportMenu report={exportReport} disabled={typeof exportReport !== "function"} /></>}
       scrimClass={over ? "ux-detail-scrim over" : "ux-detail-scrim"}
       className="ux-detail"
       footer={<>{fullBtn}<button type="button" className="ux-btn primary" onClick={onClose} data-autofocus>{t("adm.ux.close")}</button></>}
     >
-      <div className="ux-dbody" data-testid="detail-modal">
-        <DetailHow>{how}</DetailHow>
-        <Suspense fallback={<Skeleton kind="row" rows={5} />}>{children}</Suspense>
-      </div>
+      <DetailExpandCtx.Provider value={force}>
+        <div className="ux-dbody" data-testid="detail-modal" ref={bodyRef}>
+          <DetailHow>{how}</DetailHow>
+          <Suspense fallback={<Skeleton kind="row" rows={5} />}>{children}</Suspense>
+        </div>
+      </DetailExpandCtx.Provider>
     </Modal>
   );
 }

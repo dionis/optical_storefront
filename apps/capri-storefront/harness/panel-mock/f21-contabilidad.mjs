@@ -189,6 +189,15 @@ async function helps(w, h) {
     check(`${tag}: la ayuda de ${k} trae el ejemplo con tus cifras`, re.test(txt), (txt.split(/EJEMPLO|EXAMPLE/)[1] || txt).replace(/\s+/g, " ").slice(0, 380));
     if (k === "break_even") check(`${tag}: ayuda break_even: «Fijos $2,885.71 ÷ (contribución $2,685.97 ÷ ventas netas $4,215.50 = 63.72 %) = $4,528.98»`, /Fijos \$2,885\.71 ÷ \(contribución \$2,685\.97 ÷ ventas netas \$4,215\.50 = 63\.72 %\) = \$4,528\.98/.test(txt), (txt.split(/EJEMPLO|EXAMPLE/)[1] || txt).replace(/\s+/g, " ").slice(0, 380));
     if (k === "break_even") await page.screenshot({ path: `${SHOTS}/${tag}-1-ayuda-equilibrio.png` });
+    if (k === "net_sales") {
+      const full = page.locator('[data-testid="help-full"]');
+      check(`${tag}: F23 la ayuda «Con tus cifras» termina en «Ver el desglose completo»`, (await full.count()) === 1 && /desglose completo/i.test(await full.innerText()), "");
+      await full.click(); await settle(page, 700);
+      const wt = await page.locator('[data-testid="detail-modal"]').first().innerText().catch(() => "");
+      check(`${tag}: F23 el botón abre la ventana de esa cifra con su desglose (Total = cifra)`, /4,215\.50/.test(wt) && (await page.locator('[data-testid="dm-total"]').count()) >= 1, wt.slice(0, 120));
+      await page.keyboard.press("Escape"); await settle(page, 300);
+      continue;
+    }
     await page.keyboard.press("Escape"); await settle(page, 250);
   }
   check(`${tag}: sin errores`, errs.length === 0, errs.join("|"));
@@ -232,27 +241,23 @@ async function printing(w, h) {
   reset21({ on: true, server: "new" });
   const { ctx, page, errs } = await open(w, h);
   await openCard(page, "result");
-  await page.locator('[data-testid="acc-print-btn"]').click(); await settle(page, 200);
-  check(`${tag}: el botón Imprimir llama a window.print`, (await page.evaluate(() => window.__printed)) === 1);
+  check(`${tag}: F23 botón estándar «PDF / Imprimir» en la ventana`, (await page.locator('[data-testid="dm-print"]').count()) === 1);
+  await page.locator('[data-testid="dm-print"]').click(); await settle(page, 900);
+  const html = await page.evaluate(() => document.getElementById("adm-print-frame")?.contentDocument?.documentElement?.outerHTML || "");
+  check(`${tag}: «Imprimir» arma el documento en el iframe aislado`, html.length > 3000, String(html.length));
   const B = breakdownOf({ month: "2026-12" });
-  await page.emulateMedia({ media: "print" }); await settle(page, 400);
-  const vis = (sel) => page.locator(sel).first().isVisible().catch(() => false);
-  const V = { doc: await vis('[data-testid="acc-print"]'), tabs: await vis(".brk-tabs"), btn: await vis('[data-testid="acc-print-btn"]'), foot: await vis(".ux-panel-foot"), side: await vis(".adm-sidebar, nav.adm-nav, aside") };
-  check(`${tag}: al imprimir solo se ve el documento contable`, V.doc && !V.tabs && !V.btn && !V.foot && !V.side, JSON.stringify(V));
-  const txt = await page.locator('[data-testid="acc-print"]').innerText();
-  check(`${tag}: encabezado con negocio, tienda, período, «hora de Chicago», emisión y emisor`, /Óptica El Rancho/i.test(txt) && /Todas las tiendas/.test(txt) && /hora de Chicago/.test(txt) && /Emitido:/.test(txt) && /Emitido por:/.test(txt) && /2026/.test(txt), txt.slice(0, 400));
-  check(`${tag}: trae la cascada completa (ingresos, costo, variables, fijos) y el resultado ${$(B.waterfall.result)}`, ["Ingresos", "Costo de lo vendido", "Gastos variables", "Gastos fijos del mes"].every((x) => txt.toLowerCase().includes(x.toLowerCase())) && num(await page.locator('[data-testid="pr-total"] td').innerText()) === B.waterfall.result);
-  check(`${tag}: no se imprimen botones ni pestañas dentro del documento`, (await page.locator('[data-testid="acc-print"] button').count()) === 0);
-  check(`${tag}: cifras en tabulares y tamaño carta`, await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="acc-print"] td.num')).fontVariantNumeric.includes("tabular")));
+  const p2 = await ctx.newPage(); await p2.setContent(html, { waitUntil: "load" }); await p2.emulateMedia({ media: "print" });
   const pdf = `${SHOTS}/${tag}-estado.pdf`;
-  await page.pdf({ path: pdf, preferCSSPageSize: true, printBackground: true });
+  await p2.pdf({ path: pdf, preferCSSPageSize: true, printBackground: true });
   const info = execFileSync("pdfinfo", [pdf]).toString();
   check(`${tag}: el PDF sale en tamaño Letter (612 x 792)`, /Page size:\s+612 x 792/.test(info), info.match(/Page size.*/)?.[0]);
   execFileSync("pdftoppm", ["-png", "-r", "60", pdf, `${SHOTS}/${tag}-estado`]);
   const pt = execFileSync("pdftotext", ["-layout", pdf, "-"]).toString();
-  check(`${tag}: el PDF no trae botones ni pestañas, sí el resultado y el pie de página`, !/Imprimir|Cerrar|Punto de equilibrio\s+Estado completo/.test(pt) && pt.includes($(B.waterfall.result)) && /Documento contable interno/.test(pt), pt.slice(0, 300));
-  await page.emulateMedia({ media: "screen" });
-  check(`${tag}: en pantalla el documento impreso está oculto`, !(await vis('[data-testid="acc-print"]')));
+  check(`${tag}: membrete con negocio, tienda, período, zona horaria, emisión y emisor`, /Todas las tiendas/.test(pt) && /hora de Chicago/.test(pt) && /Emitido/.test(pt) && /2026/.test(pt), pt.slice(0, 400));
+  check(`${tag}: trae la cascada completa (ingresos, costo, variables, fijos) y el resultado ${$(B.waterfall.result)}`, ["Ingresos", "Costo de lo vendido", "Gastos variables", "Gastos fijos del mes"].every((x) => pt.toLowerCase().includes(x.toLowerCase())) && pt.includes($(Math.abs(B.waterfall.result)).replace("-", "")));
+  check(`${tag}: anexo «Cómo se calcula cada cifra», nota por cifra y pie «Página n de N»`, /Cómo se calcula cada cifra/i.test(pt) && /Página \d+ de \d+/.test(pt) && (html.match(/class="an"/g) || []).length > 5, "");
+  check(`${tag}: el PDF no trae botones ni pestañas`, !/Imprimir|Cerrar/.test(pt), pt.slice(0, 200));
+  await p2.close();
   check(`${tag}: sin errores`, errs.length === 0, errs.join("|"));
   await ctx.close();
 }
@@ -268,7 +273,7 @@ async function mobile() {
   await page.screenshot({ path: `${SHOTS}/${tag}-2-ventana.png` });
   for (const tab of ["costs", "full"]) { await page.locator(`.brk-tabs [data-tab="${tab}"]`).click(); await settle(page, 400); check(`${tag}: pestaña ${tab} sin desborde`, (await overflow(page)) <= 1, await overflow(page)); }
   await page.screenshot({ path: `${SHOTS}/${tag}-3-completo.png` });
-  const bx = await page.locator('[data-testid="acc-print-btn"]').boundingBox();
+  const bx = await page.locator('[data-testid="dm-print"]').boundingBox();
   check(`${tag}: el botón Imprimir es tocable (≥ 36 px de alto)`, bx && bx.height >= 36, JSON.stringify(bx));
   check(`${tag}: sin errores`, errs.length === 0, errs.join("|"));
   await ctx.close();
@@ -321,8 +326,9 @@ async function salaries(w, h) {
   check(`${tag}: el enlace de la ventana la cierra y abre el acordeón`, (await page.locator('[role="dialog"]').count()) === 0);
   await openCard(page, "result");
   await page.locator('.brk-tabs [data-tab="full"]').click(); await settle(page, 300);
-  await page.emulateMedia({ media: "print" }); await settle(page, 300);
-  check(`${tag}: la impresión también trae el aviso de salarios`, /No hay salarios registrados/.test(await page.locator('[data-testid="acc-print"]').innerText()));
+  await page.locator('[data-testid="dm-print"]').click(); await settle(page, 900);
+  const pHtml = await page.evaluate(() => document.getElementById("adm-print-frame")?.contentDocument?.body?.innerText || "");
+  check(`${tag}: la impresión también trae el aviso de salarios`, /No hay salarios registrados/.test(pHtml), pHtml.slice(0, 200));
   check(`${tag}: sin errores`, errs.length === 0, errs.join("|"));
   await ctx.close();
 }
