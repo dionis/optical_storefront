@@ -48,6 +48,7 @@ const TAB_IMPORTS = {
   posconfig: () => import("./PosConfig.jsx"),
   alerts: () => import("./AlertRules.jsx"),
   aiusage: () => import("./AiUsage.jsx"),
+  weeklyreport: () => import("./WeeklyReport.jsx"),
   offreq: () => import("./OfflineRequests.jsx"),
   promotions: () => import("./Promotions.jsx"),
   salesboard: () => import("./SalesBoard.jsx"),
@@ -91,6 +92,7 @@ const PosApprovals = lazy(TAB_IMPORTS.approvals);
 const PosConfig = lazy(TAB_IMPORTS.posconfig);
 const AlertRules = lazy(TAB_IMPORTS.alerts);
 const AiUsage = lazy(TAB_IMPORTS.aiusage);
+const WeeklyReport = lazy(TAB_IMPORTS.weeklyreport);
 const OfflineRequests = lazy(TAB_IMPORTS.offreq);
 const Promotions = lazy(TAB_IMPORTS.promotions);
 const SalesBoard = lazy(TAB_IMPORTS.salesboard);
@@ -272,6 +274,7 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       {tab === "posconfig" && <PosConfig />}
       {tab === "alerts" && <AlertRules me={me} />}
       {tab === "aiusage" && <AiUsage />}
+      {tab === "weeklyreport" && <WeeklyReport me={me} />}
       {tab === "offreq" && <OfflineRequests />}
       {tab === "promotions" && <Promotions />}
       {tab === "salesboard" && <SalesBoard go={go} tabs={tabs} me={me} />}

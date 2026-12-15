@@ -23,6 +23,7 @@ import { useLang } from "../i18n/LanguageContext.jsx";
 import { useFeedback } from "../components/Feedback.jsx";
 import { money } from "./adminOrders.js";
 import { printHtml } from "./exportUtils.js";
+import { LETTERHEAD_CSS, buildLetterhead } from "./print/letterhead.js";
 import Icon from "./icons.jsx";
 import { fetchStatement } from "./finance/financeApi.js";
 import { store as ls } from "./finance/model.js";
@@ -38,7 +39,7 @@ const esc = (s) => String(s ?? "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">"
  * El HTML del informe. Puro: `doc` = GET /admin/finance/statement (group "month"),
  * `entity` = id de la entidad a informar ("total" = consolidado). Exportado para probarlo.
  */
-export function fiscalReportHtml(doc, { t, lang, entity = "total" }) {
+export function fiscalReportHtml(doc, { t, lang, entity = "total", lh = null }) {
   const m = (v) => money(Number(v) || 0, "usd", lang);
   const neg = (v) => (Number(v) ? `(${m(Math.abs(Number(v)))})` : m(0));
   const ent = doc.entities.find((e) => e.id === entity) || doc.entities.find((e) => e.id === "total");
@@ -91,7 +92,10 @@ export function fiscalReportHtml(doc, { t, lang, entity = "total" }) {
     ? `<h3>${esc(t("adm.fin.fx.byStore"))}</h3><table><thead><tr><th class="c">${esc(t("adm.fin.fx.store"))}</th><th>${esc(t("adm.fin.fx.sales"))}</th><th>${esc(t("adm.fin.fx.net"))}</th><th>${esc(t("adm.fin.fx.taxable"))}</th><th>${esc(t("adm.fin.fx.salesTaxShort"))}</th><th>${esc(t("adm.fin.fx.netIncome"))}</th></tr></thead><tbody>${stores.map((e) => { const s = doc.statements.all[e.id]; return `<tr><td class="c">${esc(name(e))}</td><td>${s.sales_count}</td><td>${esc(m(goods(s)))}</td><td>${esc(m(s.taxable_sales))}</td><td>${esc(m(s.sales_tax))}</td><td>${esc(s.net_income < 0 ? neg(s.net_income) : m(s.net_income))}</td></tr>`; }).join("")}</tbody></table>`
     : "";
 
-  const html = `<header class="lh"><div><h1>${esc(doc.business.legal_name || doc.business.name)}</h1><h2>${esc(t("adm.fin.fx.title"))}</h2><p>${esc(name(ent))} · ${esc(period)}</p><p class="basis">${esc(t("adm.fin.st.basis", { currency: doc.business.currency }))}</p></div><div class="prep">${esc(t("adm.fin.st.preparer"))}</div></header>
+  const head = lh
+    ? `${lh.html}<div class="lhx"><p class="basis">${esc(t("adm.fin.st.basis", { currency: doc.business.currency }))}</p><div class="prep">${esc(t("adm.fin.st.preparer"))}</div></div>`
+    : `<header class="lh"><div><h1>${esc(doc.business.legal_name || doc.business.name)}</h1><h2>${esc(t("adm.fin.fx.title"))}</h2><p>${esc(name(ent))} · ${esc(period)}</p><p class="basis">${esc(t("adm.fin.st.basis", { currency: doc.business.currency }))}</p></div><div class="prep">${esc(t("adm.fin.st.preparer"))}</div></header>`;
+  const html = `${head}
 <h3>${esc(t("adm.fin.fx.summary"))}</h3><table class="narrow"><tbody>${summary}</tbody></table>
 <h3>${esc(t("adm.fin.fx.salesTaxTitle"))}</h3><table><thead><tr><th class="c">${esc(t("adm.fin.fx.month"))}</th><th>${esc(t("adm.fin.fx.sales"))}</th><th>${esc(t("adm.fin.fx.net"))}</th><th>${esc(t("adm.fin.fx.taxable"))}</th><th>${esc(t("adm.fin.fx.exempt"))}</th><th>${esc(t("adm.fin.fx.salesTaxShort"))}</th></tr></thead><tbody>${months}${doc.periods.length > 1 ? monthsTotal : ""}</tbody></table>
 <p class="note">${esc(t("adm.fin.fx.salesTaxNote"))}</p>
@@ -105,7 +109,8 @@ h3{margin:14px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.05e
 table{width:100%;border-collapse:collapse;page-break-inside:auto}table.narrow{width:62%}tr{page-break-inside:avoid}th{background:#1F2A44;color:#fff;padding:5px 6px;text-align:right;font-size:9.5px}th.c{text-align:left}td{padding:3px 6px;text-align:right;border-bottom:1px solid #E5E7EB;font-variant-numeric:tabular-nums;white-space:nowrap}td.c{text-align:left;white-space:normal}
 tr.sec td{background:#E8ECF4;color:#1F2A44;font-weight:800;text-transform:uppercase;letter-spacing:.04em;text-align:left}tr.b td{font-weight:700;background:#F3F4F6}tr.fin td{font-weight:800;background:#FFF7DB;border-top:2px solid #1F2A44;border-bottom:3px double #1F2A44}tr.lv2 td.c{padding-left:18px}td.tl{color:#6B7280;font-size:9px;width:92px}
 .note{margin:4px 0 0;color:#6B7280;font-size:9px}footer{margin-top:14px;color:#6B7280;font-size:9px}footer p{margin:2px 0}.sign{display:flex;gap:40px;margin-top:30px}.sign span{flex:1;border-top:1px solid #9CA3AF;padding-top:4px}`;
-  return { html, css, title: `${t("adm.fin.fx.title")} · ${period}` };
+  const lcss = lh ? `${LETTERHEAD_CSS}.lhx{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:2px 0 4px}.lhx .basis{margin:0;color:#6B7280;font-style:italic}` : "";
+  return { html, css: css + lcss, title: `${t("adm.fin.fx.title")} · ${period}` };
 }
 
 /**
@@ -140,10 +145,11 @@ export default function FiscalReport({ scope = "all", stores = [], onClose }) {
   const s = doc && ent ? doc.statements.all[ent.id] : null;
   const entName = (e) => (e.kind === "total" ? t("adm.fin.st.consolidated") : e.kind === "web" ? t("adm.fin.st.web") : `${e.code} · ${e.name}`);
   const pick = (p) => { setPreset(p); if (p !== "custom") setRange(presetRange(p)); };
-  const print = () => {
+  const print = async () => {
     if (!doc || !ent) return;
     try {
-      printHtml({ ...fiscalReportHtml(doc, { t, lang, entity: ent.id }), lang });
+      const lh = await buildLetterhead({ t, lang, title: t("adm.fin.fx.title"), subtitle: entName(ent), storeId: ent.kind === "store" ? ent.id : null, fv: { business: doc.business }, withIssue: true });
+      printHtml({ ...fiscalReportHtml(doc, { t, lang, entity: ent.id, lh }), lang });
     } catch {
       toast({ tone: "error", title: t("adm.err.fin.export_failed") });
     }

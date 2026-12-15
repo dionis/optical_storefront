@@ -172,3 +172,28 @@ Lo escribe el servidor (`SPEC-F19` §S7) y el panel solo lo pinta (`src/admin/Af
 - **No cambia** la cascada, el resultado ni el juez de cuadre. «Fallidos» es una lectura: la comisión de esos pagos sigue contando como pendiente hasta que se reintente, se marque pagada a mano o se descarte.
 - Si el servidor aún no manda el bloque, la pantalla lo dice («el servidor todavía no manda el bloque de Afiliados…»).
 
+
+## 12. F21 (14-dic-2026): una sola cuenta a la vista, rubro a rubro
+
+**La cuenta única que muestra el panel** (tira de «Reglas» y ventana de contabilidad): ventas netas − costo de lo vendido = ganancia bruta; − variables (comisión de vendedores + comisión del cobro + reglas por % + variables manuales) = **contribución**; − fijos del mes (salarios + demás fijos propios + su parte de los compartidos) = **resultado**. El punto de equilibrio es fijos ÷ (contribución ÷ ventas netas). Las reglas por % (p. ej. «Reserva para devoluciones» 3 %) RESTAN en la contribución y el resultado. «Contribución antes de reglas» y «resultado antes de reglas» existen en el servidor con nombre propio y el panel NO los muestra como contribución ni resultado.
+
+**Cada fórmula con las cifras de Op2, diciembre 2026:** ventas netas 4,215.50 · costo de lo vendido 843.10 · ganancia bruta 3,372.40 · variables 686.43 (comisión 203.93 + cobros 129.96 + regla 3 % 126.47 + manuales 226.07) · contribución 2,685.97 (63.72 %) · fijos 2,885.71 (propios 2,456.23 + compartidos 429.48) · resultado −199.74 · equilibrio 2,885.71 ÷ 0.6372 = 4,528.98.
+
+**Cómo leer la ventana:** abre en la pestaña de la tarjeta; arriba la cifra, debajo «Cómo se calcula» con las cifras reales; el selector de tienda y de período cambia todas las pestañas; la última fila de cada pestaña es «Total = cifra» y es la cifra grande. Una fila «Ajuste» solo aparece si un detalle no suma su línea (o si el servidor trae su propio ajuste: material anotado a mano, cobros de otro mes). «Estado completo» es lo que se imprime. Los salarios van siempre abiertos como grupo; si no hay ninguno registrado, el aviso lo dice y el resultado no descuenta sueldos (no se estima nada).
+
+**Acordeones:** «Configurado» = lo escrito (promedio de un mes); «Cargado en <período>» = lo que la cuenta cobra de verdad. Lo que no está en ningún acordeón (costo del catálogo, cargos de cobro, reglas por %) se ve en Costos → «Cómo se relaciona con los acordeones»; la suma de ambos = costos totales (el servidor lo comprueba: `accordions_check.diff_cents = 0`).
+
+## 13. F22 (14-dic-2026): el vector fiscal, de entradas a saldo
+`GET /admin/finance/fiscal-vector?month=YYYY-MM | from&to [&store]` (servidor: `fiscal-vector.ts`). **Saldo = entradas (ventas con impuesto) − impuesto de venta cobrado − salidas** y es el «Resultado» de la cascada de F21. Reglas de lectura: entradas verdes con `+`; salidas rojas con `−`; el saldo es lo único con signo (rojo si es negativo); lo **por cobrar** es ámbar con `○` y NO se resta (la venta ya entró). La relación cobrado / por cobrar se calcula sobre ventas BRUTAS del período (con impuesto). Las reglas por porcentaje son reserva/provisión, no un pago a un tercero. **Puente:** saldo de gestión + reglas % + costo manual + diferencia de fecha de cargos ± comisiones/ingresos = utilidad neta del Informe fiscal. **Comprobaciones:** 43 identidades en `explain.checks`; las de tipo `data` (p. ej. cobrado + por cobrar = ventas brutas) pueden fallar con datos reales y se muestran como aviso. Detalle por persona (`receivables.people`) nunca va al PDF salvo la casilla explícita.
+
+## 14. F23 (15-dic-2026): imprimir y explicar
+- El estado de contabilidad (F21) y el Vector fiscal imprimen con el mismo membrete y el mismo botón «PDF / Imprimir»; con «Incluir anexo de cálculo» el PDF suma el anexo «Cómo se calcula cada cifra» (una nota por total, subtotal y grupo, con las cifras reales del período).
+- Ninguna cifra se calcula en el navegador: el resumen de cada acordeón y la explicación de un saldo negativo (las salidas que más pesan y lo que falta para el punto de equilibrio) usan sólo lo que entrega el servidor; el navegador ordena y calcula porcentajes de presentación.
+- La ayuda «Con tus cifras» termina en «Ver el desglose completo», que abre la ventana de esa cifra para la tienda y el período a la vista.
+
+## 15. F23b (15-dic-2026): por qué es negativo, en todas partes
+- La explicación de una cifra negativa tiene una sola forma (`whyShape`): las salidas de mayor a menor, cada una con su % de las **ventas netas sin impuesto**, y «Para llegar a cero faltan $X de ventas (punto de equilibrio $Y)» con `break_even.gap` / `value` del servidor. Con margen ≤ 0 se dice «no hay punto de equilibrio: cada venta deja menos de lo que cuesta».
+- Si el servidor no entrega el equilibrio de una tienda en el Vector fiscal no se calcula: queda el enlace a la ventana de contabilidad. En la tira de «Resultado por tienda» (sólo la cifra del equilibrio) el faltante es la diferencia de las dos cifras que la pantalla ya muestra.
+- Nunca se muestra `contribution_before_rules` ni `result_before_rules`.
+- Aviso de salarios: `salaries.registered:false` del agregado significa «alguna tienda sin sueldos»; el detalle (tiendas y meses) sale de `by_store`.
+- Regla de pantalla: `registered:false` NO significa «cero sueldos». Si el total de salarios es mayor que cero, los sueldos registrados se listan y se restan como siempre, y el aviso nombra sólo las tiendas donde faltan; «no hay salarios / no se descuenta ningún sueldo» sólo se escribe cuando el importe de salarios es cero.

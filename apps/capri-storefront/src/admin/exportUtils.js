@@ -151,7 +151,10 @@ export function printHtml({ html, css = "", title = "", lang = "es" }) {
   const go = () => {
     // Fuentes web del reporte: se espera a que carguen (si el navegador lo permite) antes de abrir el diálogo.
     const ready = doc.fonts?.ready ? Promise.race([doc.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
-    ready.then(() => { win.focus(); win.print(); setTimeout(done, 60_000); }).catch(() => { win.print(); setTimeout(done, 60_000); });
+    // F23: el logo del membrete (y cualquier imagen) debe estar cargado antes del diálogo; tope de 3 s para no colgar la impresión.
+    const imgs = [...doc.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.addEventListener("load", r, { once: true }); i.addEventListener("error", r, { once: true }); }));
+    const pics = imgs.length ? Promise.race([Promise.all(imgs), new Promise((r) => setTimeout(r, 3000))]) : Promise.resolve();
+    Promise.all([ready, pics]).then(() => { win.focus(); win.print(); setTimeout(done, 60_000); }).catch(() => { win.print(); setTimeout(done, 60_000); });
   };
   if (doc.readyState === "complete") setTimeout(go, 80); else win.addEventListener("load", () => setTimeout(go, 80));
 }

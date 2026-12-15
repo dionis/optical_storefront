@@ -128,3 +128,4 @@
   .adm-help-modal, .adm-help-backdrop { animation: none !important; }
 }
 @media print { .adm-help-backdrop { display: none !important; } }
+.adm-help-full { margin-top: 8px; }

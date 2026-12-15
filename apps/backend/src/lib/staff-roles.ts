@@ -267,6 +267,9 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   // Costs (E13): edited with costs.manage, read with costs.view or costs.manage.
   { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/journal|\/accounts(\/\d{4})?)?$/, privilege: "costs.view" },
   { method: "GET", path: /^\/admin\/store-costs(\/pnl|\/breakdown|\/statement|\/journal|\/accounts(\/\d{4})?)?$/, privilege: "costs.manage" },
+  // F22 · Vector fiscal: the same reading rule as the store result (costScope); receivables inside follow lib/receivables-aging-data.ts.
+  { method: "GET", path: /^\/admin\/finance\/fiscal-vector$/, privilege: "costs.view" },
+  { method: "GET", path: /^\/admin\/finance\/fiscal-vector$/, privilege: "costs.manage" },
   { method: "POST", path: /^\/admin\/store-costs(\/[^/]+)?$/, privilege: "costs.manage" },
   { method: "DELETE", path: /^\/admin\/store-costs\/[^/]+$/, privilege: "costs.manage" },
   // Frame costs and the price band: the guard lets the privilege in, and
@@ -311,6 +314,10 @@ export function isAllowedForInactiveUser(method: string, url: string): boolean {
   return INACTIVE_ALLOWED.some((r) => r.method === m && r.path.test(path));
 }
 
+/**
+ * F20: the weekly report (/admin/reports/weekly/*) is deliberately NOT in any allowlist above: only owner and superadmin
+ * reach it (the routes re-check it too). tests/weekly-report-*.test.ts keeps it that way.
+ */
 export function isAllowedForRestrictedRole(method: string, url: string, privileges: readonly string[] = []): boolean {
   const path = url.split("?")[0].replace(/\/+$/, "") || "/";
   const m = method.toUpperCase();

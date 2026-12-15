@@ -7,8 +7,7 @@
  */
 import type { MedusaContainer } from "@medusajs/framework/types";
 import type { EstablishmentRow } from "./establishments";
-import { addParts, emptyParts } from "./finance-waterfall";
-import { loadLedger, monthsBetween, type EntityMonth, type LoadedLedger } from "./financial-statement";
+import { loadLedger, monthsBetween, sumEntities, type EntityMonth, type LoadedLedger } from "./financial-statement";
 import { PosError } from "./pos-data";
 import { monthPnlOf } from "./store-pnl";
 
@@ -18,47 +17,7 @@ const monthIndex = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice
 const ymOf = (i: number) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
 export const shiftMonth = (ym: string, n: number) => ymOf(monthIndex(ym) + n);
 
-const emptyEntity = (entity: string): EntityMonth => ({
-  entity, channel: "pos", net_sales: 0, sales_tax: 0, gross_sales: 0, sales_count: 0,
-  cogs: { frames: 0, lenses: 0, treatments: 0, per_order: 0, per_sale: 0, total: 0 }, payment_fees: 0, commissions: 0, costs: [],
-});
-
-/** Several entity-months (stores and/or months) as one. Pure; cents. A shared item's shares are added up under its id. */
-export function sumEntities(list: readonly (EntityMonth | undefined | null)[], entity = "sum"): EntityMonth {
-  const out = emptyEntity(entity);
-  let wf = emptyParts();
-  let hasWf = false;
-  for (const e of list) {
-    if (!e) continue;
-    out.net_sales += e.net_sales;
-    out.web_net_sales = (out.web_net_sales ?? 0) + (e.web_net_sales ?? (e.channel === "web" ? e.net_sales : 0));
-    out.taxable_net_sales = (out.taxable_net_sales ?? 0) + (e.taxable_net_sales ?? 0);
-    out.shipping_income = (out.shipping_income ?? 0) + (e.shipping_income ?? 0);
-    out.sales_tax += e.sales_tax;
-    out.gross_sales += e.gross_sales;
-    out.sales_count += e.sales_count;
-    for (const k of ["frames", "lenses", "treatments", "per_order", "per_sale", "total"] as const) out.cogs[k] += e.cogs[k] ?? 0;
-    out.payment_fees += e.payment_fees;
-    out.commissions += e.commissions;
-    out.costs.push(...e.costs);
-    out.undefined_lines = (out.undefined_lines ?? 0) + (e.undefined_lines ?? 0);
-    for (const [k, row] of Object.entries(e.cogs_lines ?? {})) {
-      const lines = (out.cogs_lines ??= {});
-      const cur = (lines[k] ??= { label: row.label, line: row.line, cents: 0, qty: 0, orders: 0 });
-      cur.cents += row.cents;
-      cur.qty = (cur.qty ?? 0) + (row.qty ?? 0);
-      cur.orders = (cur.orders ?? 0) + (row.orders ?? 0);
-    }
-    for (const [k, v] of Object.entries(e.per_sale_items ?? {})) {
-      const items = (out.per_sale_items ??= {});
-      items[k] = (items[k] ?? 0) + v;
-    }
-    if (e.wf) { wf = addParts(wf, e.wf); hasWf = true; }
-    if (e.orders) Object.assign((out.orders ??= {}), e.orders);
-  }
-  if (hasWf) out.wf = wf;
-  return out;
-}
+export { sumEntities };
 
 export interface PeriodData {
   from: string;

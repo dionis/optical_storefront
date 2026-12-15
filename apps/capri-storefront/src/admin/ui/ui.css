@@ -193,6 +193,10 @@ button.ux-chip:focus-visible { outline: none; box-shadow: var(--adm-ring); }
 /* ── Drawer / Modal ─────────────────────────────────────────────────────── */
 .ux-scrim { position: fixed; inset: 0; z-index: var(--adm-z-drawer); display: flex; background: var(--adm-overlay); }
 .ux-scrim.modal { z-index: var(--adm-z-modal); align-items: center; justify-content: center; padding: var(--adm-sp-4); }
+/* F23b: toda ventana al frente desenfoca el fondo en la pantalla entera (también el globo que explica una cifra), no sólo las ventanas de detalle. */
+.ux-scrim.modal { -webkit-backdrop-filter: blur(6px) saturate(.9); backdrop-filter: blur(6px) saturate(.9); }
+@media (max-width: 640px) { .ux-scrim.modal { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); } }
+@media (prefers-reduced-transparency: reduce) { .ux-scrim.modal { -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .ux-scrim.ux-drawer.right { justify-content: flex-end; }
 .ux-scrim.ux-drawer.left { justify-content: flex-start; }
 .ux-panel { position: relative; display: flex; flex-direction: column; max-width: 100%; background: var(--adm-surface); color: var(--adm-ink); box-shadow: var(--adm-shadow-lg); outline: none; }

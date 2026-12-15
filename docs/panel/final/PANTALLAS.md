@@ -41,6 +41,7 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 | [Bitácora](#logbook) (`logbook`) | Administración | dueño/superadmin |
 | [Seguridad](#security) (`security`) | Administración | dueño/superadmin |
 | [Consumo IA](#aiusage) (`aiusage`) | Administración | dueño/superadmin |
+| [Reporte semanal](#weeklyreport) (`weeklyreport`) | Administración | dueño/administrador |
 | [Pedidos de tienda](#storeorders) (`storeorders`) | (sin menú: se llega por enlace) | dueño/superadmin, supervisor, encargado (por enlace desde el Ejecutivo) |
 | [Mi perfil](#profile) (`profile`) | Mi trabajo | todos (el dueño y el superadmin la abren desde la cabecera, sin entrada de menú) |
 
@@ -298,6 +299,7 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 - **Escribe:** `DELETE /admin/store-costs/:id`, `POST /admin/store-costs`, `POST /admin/store-costs/:id`
 - **Reglas del negocio:**
   - Resultado por tienda con la cascada única; reserva para devoluciones 3 % como regla de porcentaje del dueño (no es una partida manual).
+- **Ventana de contabilidad (F21):** las tarjetas, las celdas de la cascada y «Ver el desglose» abren la misma ventana que «Reglas»: selector de tienda y de período, siete pestañas, salarios a la vista, Imprimir y Exportar.
 - **Módulos relacionados:** `CostBreakdown.jsx`, `CostNameInput.jsx`, `DataTable.jsx`, `GlobalFilterBar.jsx`, `PnlBreakdown.jsx`, `Reconcile.jsx`, `SortTh.jsx`, `StoreFilter.jsx`
 
 ![Resultado por tienda a 1440 px](capturas/storecosts-1440.jpg)
@@ -411,7 +413,8 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 - **Ficha:** grupo Comercial · dueño y superadmin
 - **Lee:** ninguna
 - **Escribe:** ninguna (solo lectura)
-- **Módulos relacionados:** `StoreFilter.jsx`, `pricing/PriceMatrix.jsx`, `pricing/RulesView.jsx`, `pricing/useSub.js`
+- **Reglas y comisiones (F21):** la tira de indicadores (`acc-strip`: seis tarjetas-botón que leen la cascada, línea de cuenta, fijos abiertos en salarios + demás + compartidos, aviso de salarios, selector de período) y los acordeones con «Configurado» y «Cargado en <período>». Cada tarjeta abre la ventana de contabilidad (`PnlBreakdown.jsx`, la misma de Resultado por tienda). Lee además `GET /admin/store-costs/breakdown` y `GET /admin/finance/rules` con `month` o `from`/`to`.
+- **Módulos relacionados:** `StoreFilter.jsx`, `pricing/PriceMatrix.jsx`, `pricing/RulesView.jsx`, `pricing/useSub.js`, `PnlBreakdown.jsx`, `PnlStatement.jsx`, `PnlPeriodPicker.jsx`, `accountingModel.js`
 - **Interruptores inmediatos** (F11 · parte 0): los interruptores de Monturas, Estuches, Lentes y Tratamientos (ojo por tienda, marca por tienda, «TODAS», casilla por tienda de lentes/tratamientos) y los de Reglas y comisiones («Activo», «Se cobra») se mueven en el mismo fotograma del clic; la escritura va por detrás, una a la vez por interruptor y en orden; si falla vuelven atrás con el aviso «Reintentar».
 - **Costo de la montura** (F11 · parte 0.B): interruptor compacto en la cabecera de cada tienda de **Monturas** («Costo de montura: se cuenta / no se cuenta», con «?») y tarjeta **«Qué cuenta como costo en cada tienda»** arriba de **Reglas y comisiones**. Solo quien edita reglas lo mueve; los demás ven texto. Si la tienda no vende ninguna montura y su costo se cuenta, un aviso de solo lectura con «No contar». Archivos: `pricing/FrameCostSwitch.jsx`, `pricing/frameCost.js`, `pricing/frame-cost.css`. Lee además `GET /admin/finance/rules?store=` por tienda (en paralelo, en segundo plano) y, en Reglas, la matriz de Monturas con caché para el aviso.
 
@@ -598,6 +601,18 @@ La columna «Quién la ve» sale de comparar, en la matriz, el título que cada 
 
 ---
 
+<a id="weeklyreport"></a>
+## Reporte semanal (`weeklyreport`)
+
+- **Archivo:** `src/admin/WeeklyReport.jsx` (+ `adminWeeklyReport.js`, `f20-weekly-report.css`, textos en `src/i18n/parts/f20-weekly-report.js`) · **Grupo del menú:** Administración · **Ve:** dueño y administrador (los demás roles no tienen la entrada; con un servidor sin F20 la pantalla lo explica y no ofrece nada)
+- **Ficha:** envío semanal (interruptor, día y hora, destinatarios con «Copia interna») · semana en curso y semana anterior con cifras por plataforma y su cobertura · descargas de PDF, prueba y muestra · historial de 26 semanas
+- **Lee:** `GET /admin/reports/weekly?week=`, `/admin/reports/weekly/history`, `/admin/reports/weekly/settings`, `…/pdf`, `…/sample.pdf`
+- **Escribe:** `PATCH /admin/reports/weekly/settings`, `POST /admin/reports/weekly/test` (con confirmación)
+- **Módulos relacionados:** `ui/index.js` (Toggle, KpiRow, Section, Tabs, Modal, SaveButton), `DataTable.jsx`, `adminApi.js`
+- **Capturas:** a 1440 y 390 px en el informe `INFORME-F20-frente.md` (carpeta temporal de trabajo; no se guardan en el repositorio).
+
+---
+
 <a id="storeorders"></a>
 ## Pedidos de tienda (`storeorders`)
 
@@ -654,3 +669,15 @@ Pedidos: un solo paginador (el del servidor), filtros tras «Filtros (n)» en te
 - **Panel de cada promotor:** Visitas (conteo), Conversión (pedidos ÷ visitantes únicos), Ganado histórico (sin desglose por diseño), Pagado (pagos no anulados ni fallidos), Pendiente (ganado − pagado). Las ventanas se abren sobre el cajón.
 - **Las once antes «sin desglose»:** Comisión, Saldo por cobrar, Gastos de operación, Utilidad neta (fórmula), Aprobaciones/Anulaciones/Aseguradoras de Estado de tienda, Descuentos dados, Impuesto cobrado, Deben las aseguradoras y Margen de contribución. Si el servidor no manda el campo F16 (no redesplegado) vuelven a «sin desglose» con su porqué.
 - **1440×900:** Pedidos y Rentabilidad ≤ 1,6 ventanas. **1280×720:** Vendedores, Estado mensual, Panel de ventas y Estado de tienda ≤ 1,8.
+
+## F22 · Vector fiscal (Ejecutivo · 14-dic-2026)
+Botón «Vector fiscal» en la cabecera del Ejecutivo (sólo si el rol ve costos). Ventana: controles (tienda, período, «Imprimir / guardar PDF», casilla «incluir detalle por persona» sólo si el servidor mandó personas), leyenda, y las secciones Entradas / Impuesto / Salidas / Saldo / Por cobrar / Por tienda / Mes a mes / Puente / Comprobaciones. Los grupos de salidas se pliegan (Salarios siempre abierto). Cada renglón abre «Cómo se calcula» con sus operandos reales y enlaces a lo que lo compone. En el teléfono (390 px) las tablas de varias columnas se desplazan dentro de su caja, sin desbordar la ventana.
+
+## F23 · Vector fiscal y ventanas contables, pulidas (15-dic-2026)
+La ventana del Vector fiscal ahora es una franja de 5 tarjetas pulsables más acordeones con resumen (todo cerrado salvo el Saldo; «Abrir todo / Cerrar todo»). Cada cifra de «Por tienda» y «Mes a mes» es un botón que explica su origen con cifras reales y, si es negativa, por qué. Toda ventana de detalle (Vector fiscal, contabilidad F21, Ejecutivo) trae el botón «PDF / Imprimir» y el fondo desenfocado cubre toda la pantalla. El PDF lleva el membrete del negocio y, si se deja marcada «Incluir anexo de cálculo», el anexo «Cómo se calcula cada cifra».
+
+## F23b · Cierre del pulido contable (15-dic-2026)
+- **Resultado por tienda:** la tabla (abierta) tiene cada cifra de ventas netas, contribución, fijos, resultado y equilibrio como botón; el globo dice qué es, la fórmula con las cifras de esa tienda y, si es negativa, por qué (con «Ver desglose completo» a la ventana de esa tienda y mes). La ventana de contabilidad abre con «Por qué es negativo» arriba en Margen, Resultado y Estado completo cuando corresponde.
+- **Vector fiscal:** explicación con una sola lista; aviso de salarios con tiendas y meses; a ≤ 640 px los controles se pliegan en «Más opciones».
+- **Ventanas de detalle:** cada acordeón muestra, cerrado o abierto, su resumen (filas, Total, la mayor).
+- **Membrete de los PDF:** nombre comercial, razón social, teléfono, correo y sitio del perfil del negocio, tiendas (una línea cada una) y logo.

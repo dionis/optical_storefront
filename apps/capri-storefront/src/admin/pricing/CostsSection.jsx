@@ -27,7 +27,8 @@ import { useFeedback } from "../../components/Feedback.jsx";
 import { money } from "../adminOrders.js";
 import HelpTip from "../HelpTip.jsx";
 import Icon from "../icons.jsx";
-import FinAcc from "../finance/Accordion.jsx";
+import FinAcc, { AccTotals } from "../finance/Accordion.jsx";
+import { accordionView } from "../accountingModel.js";
 import CostNameInput from "../CostNameInput.jsx";
 import "../pnl-breakdown.css";
 import Toggle from "../ui/Toggle.jsx";
@@ -534,7 +535,7 @@ function SalesTaxRow({ taxes, onSaved, onError }) {
  * Los cinco acordeones de costos. `data` = GET /admin/finance/rules;
  * `scopeStore` = la tienda elegida arriba (null = todas: el maestro).
  */
-export default function CostsAccordions({ data, scopeStore, open, onToggle, onSaved, onError }) {
+export default function CostsAccordions({ data, scopeStore, open, onToggle, onSaved, onError, accounts = null, periodLabel = "", onLine = null }) {
   const { t, lang } = useLang();
   const [drafts, setDrafts] = useState({});
   const stores = useMemo(() => data.stores.filter((s) => s.is_active || data.items.some((i) => i.establishment_id === s.id)), [data]);
@@ -570,7 +571,12 @@ export default function CostsAccordions({ data, scopeStore, open, onToggle, onSa
       // El reparto REAL de este mes (por ventas o por %), del resultado de la tienda.
       return (data.pnl?.stores || []).filter((s) => !scopeStore || s.establishment_id === scopeStore).filter((s) => s.shared).map((s) => ({ code: s.code, color: storeCode(s.establishment_id)?.color, amount: s.shared }));
     }
-    const m = sumBy(live.filter((i) => i.establishment_id), (i) => i.establishment_id, (i) => i.monthly);
+    // F21: la pastilla de cada tienda es lo CARGADO en el período (lo que suma la cabecera), no lo configurado; sin lo cargado (servidor viejo), lo configurado.
+    const m = new Map();
+    for (const i of live) {
+      if (Array.isArray(i.charged)) for (const c of i.charged) { if (c.establishment_id && i.establishment_id) m.set(c.establishment_id, (m.get(c.establishment_id) || 0) + (Number(c.amount) || 0)); }
+      else if (i.establishment_id) m.set(i.establishment_id, (m.get(i.establishment_id) || 0) + (Number(i.monthly) || 0));
+    }
     const rows = [...m.entries()].map(([id, amount]) => ({ code: storeCode(id)?.code || "…", color: storeCode(id)?.color, amount: round2(amount) }));
     const shared = live.filter((i) => !i.establishment_id).reduce((a, i) => a + (Number(i.monthly) || 0), 0);
     if (shared) rows.push({ code: t("adm.fin.sharedShort"), color: null, amount: round2(shared) });
@@ -604,7 +610,23 @@ export default function CostsAccordions({ data, scopeStore, open, onToggle, onSa
   // cobra («Se cobra»); antes multiplicaba por las ventas de toda la cadena (dueño, 17-nov-2026: «por qué
   // sale el 494»: $4 de Op3 + $10 × 49 ventas de todas las tiendas). Igual que el libro (lib/financial-statement.ts).
   const scopedSales = scopeStore ? Number(data.sales_count?.[scopeStore] ?? 0) : chainSales;
-  const perSaleRulesTotal = rules.filter((r) => r.active && r.kind === "order_fixed" && (!scopeStore || r.enabled !== false)).reduce((a, r) => a + r.amount * scopedSales, 0);
+  // F21 · P3: lo cargado en el período por acordeón: del servidor (`accordions`) o, sin él, de lo cargado de cada partida; la tienda en vista.
+  const w = (scopeStore ? pnlStore(scopeStore) : data.pnl?.total)?.waterfall || null;
+  const viewOf = (g) => {
+    const id = g === "perSale" ? "per_sale" : g;
+    const v = accordionView(id, { accordions: accounts?.accordions || null, items: data.items, scopeStore });
+    // Sin el servidor nuevo, lo cargado por venta y por comisión sale de la propia cascada (no se calcula aquí).
+    if (v.source === "none" && w) {
+      if (id === "per_sale" && w.per_sale_total != null) return { ...v, charged: Number(w.per_sale_total), line: "cogs", source: "cascade", reason: undefined };
+      if (id === "commissions" && w.variable?.seller_commission != null) return { ...v, charged: Number(w.variable.seller_commission), line: "seller_commission", source: "cascade", reason: undefined };
+    }
+    return v;
+  };
+  const headOf = (g, configured, unit = "month") => {
+    const v = viewOf(g);
+    return <AccTotals id={g} view={{ ...v, configured: v.configured ?? configured, unit: v.configured != null ? v.unit : unit }} periodLabel={periodLabel} onLine={onLine} />;
+  };
+  const unitSum = byGroup.perSale.filter((i) => i.active !== false).reduce((a, i) => a + (Number(i.amount) || 0), 0) + rules.filter((r) => r.active && r.kind === "order_fixed" && (!scopeStore || r.enabled !== false)).reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const pnlShown = (k) => (scopeStore ? Number(pnlStore(scopeStore)?.[k]) || 0 : Number(data.pnl?.total?.[k]) || 0);
 
   return (
@@ -612,19 +634,19 @@ export default function CostsAccordions({ data, scopeStore, open, onToggle, onSa
       <p className="fin-autonote" role="note"><Icon name="save" size={12} /> {t("adm.fin.autosaveNote")}</p>
       {["fixed", "variable", "shared"].map((g) => (
         <FinAcc key={g} id={g} icon={ICONS[g]} title={t(`adm.fin.acc.${g}`)} help={`fin.acc.${g}`} count={byGroup[g].length}
-          total={totalOf(byGroup[g])} totalHelp="fin.monthly" split={splitOf(byGroup[g], g)} open={open.has(g)} onToggle={onToggle} actions={addBtn(g)}>
+          head={headOf(g, totalOf(byGroup[g]))} split={splitOf(byGroup[g], g)} open={open.has(g)} onToggle={onToggle} actions={addBtn(g)}>
           {body(g)}
         </FinAcc>
       ))}
       <FinAcc id="perSale" icon={ICONS.perSale} title={t("adm.fin.acc.perSale")} help="fin.acc.perSale" count={byGroup.perSale.length + rules.filter((r) => r.kind !== "frame_cost").length}
-        total={round2(totalOf(byGroup.perSale) + perSaleRulesTotal)} totalHelp="fin.perSaleCost" split={splitOf(byGroup.perSale, "perSale")}
+        head={headOf("perSale", round2(unitSum), "sale")} split={splitOf(byGroup.perSale, "perSale")}
         open={open.has("perSale")} onToggle={onToggle} actions={addBtn("perSale")}>
         <p className="fin-note"><Icon name="info" size={12} /> {t("adm.fin.perSaleNote", { n: scopeStore ? data.sales_count?.[scopeStore] ?? 0 : chainSales, fees: money(pnlShown("payment_fees"), "usd", lang) })}</p>
         {body("perSale")}
         <RuleTable rules={rules} store={scopeStore || "all"} isStore={Boolean(scopeStore)} salesCount={scopeStore ? { [scopeStore]: data.sales_count?.[scopeStore] ?? 0 } : data.sales_count || {}} onSaved={onSaved} onError={onError} />
       </FinAcc>
       <FinAcc id="taxes" icon={ICONS.taxes} title={t("adm.fin.acc.taxes")} help="fin.acc.taxes" count={byGroup.taxes.length}
-        total={totalOf(byGroup.taxes)} totalHelp="fin.monthly" split={splitOf(byGroup.taxes, "taxes")} open={open.has("taxes")} onToggle={onToggle} actions={addBtn("taxes")}>
+        head={headOf("taxes", totalOf(byGroup.taxes))} split={splitOf(byGroup.taxes, "taxes")} open={open.has("taxes")} onToggle={onToggle} actions={addBtn("taxes")}>
         <SalesTaxRow taxes={data.taxes} onSaved={onSaved} onError={onError} />
         {body("taxes")}
       </FinAcc>

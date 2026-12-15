@@ -16,7 +16,7 @@ import Icon from "./icons.jsx";
 import "./accordion.css";
 
 const KEY = (id) => `adm.acc.${id}`;
-const readOpen = (id, fallback) => { try { const v = localStorage.getItem(KEY(id)); return v === null ? fallback : v === "1"; } catch { return fallback; } };
+const readOpen = (id, fallback) => { if (!id) return fallback; try { const v = localStorage.getItem(KEY(id)); return v === null ? fallback : v === "1"; } catch { return fallback; } };
 
 /** `summary`: [{ label, value, strong?, tone?: "good"|"bad"|"warn"|"muted", hint? }] — se pintan como pastillas en la cabecera. */
 export function SummaryPills({ items = [], className = "" }) {
@@ -45,12 +45,13 @@ export default function Accordion({ id, icon, title, subtitle, summary = [], bad
     e.preventDefault();
     const next = !open;
     setOpen(next);
-    try { if (id) localStorage.setItem(KEY(id), next ? "1" : "0"); } catch { /* noop */ }
+    // F23: en modo controlado (`open` viene de fuera: las ventanas de detalle recuerdan su estado en memoria) no se escribe en localStorage.
+    try { if (id && controlled === undefined) localStorage.setItem(KEY(id), next ? "1" : "0"); } catch { /* noop */ }
     onToggle?.(next);
   };
   return (
-    <details className={`adm-acc ${className}`} open={open} data-acc={id}>
-      <summary onClick={toggle}>
+    <details className={`adm-acc ${className}`} open={open} data-acc={id} data-open={open ? "1" : "0"}>
+      <summary onClick={toggle} aria-expanded={open}>
         <span className="acc-head-main">
           {icon && <span className="acc-ico"><Icon name={icon} size={16} /></span>}
           <span className="acc-titles">

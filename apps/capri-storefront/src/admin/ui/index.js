@@ -24,6 +24,7 @@ export { default as Pct } from "./Pct.jsx";
 export { default as Delta } from "./Delta.jsx";
 export { default as PageHeader } from "./PageHeader.jsx";
 export { default as Section } from "./Section.jsx";
+export { default as ExplainFigure, ExplainBody } from "./ExplainFigure.jsx";
 export { default as KpiCard } from "./KpiCard.jsx";
 export { default as KpiRow } from "./KpiRow.jsx";
 export { default as SectionCard, SectionCards } from "./SectionCard.jsx";

@@ -8,7 +8,7 @@ const STARTED_AT = new Date().toISOString();
  * store costs…) when "multistore" is listed: a backend built before that work has
  * none of their routes, and the tabs would only show errors.
  */
-const FEATURES = ["multistore"] as const;
+const FEATURES = ["multistore", "weekly-report"] as const;
 
 /**
  * Qué versión del backend está corriendo. `SOURCE_COMMIT` lo inyecta Coolify

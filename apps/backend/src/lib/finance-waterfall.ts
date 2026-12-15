@@ -19,6 +19,9 @@
  */
 import { isPaymentFeeRule, isProfitTargetRule, normalizeMatchKey, rulesInStore, type CostRule } from "./costing";
 import type { CostToggleRow } from "./store-cost-toggle";
+import { cascadeCents, type CascadeCents, type PercentRulePart, type WaterfallParts } from "./cascade-core";
+
+export { cascadeCents, type CascadeCents, type PercentRulePart, type WaterfallParts };
 
 /**
  * THE ONE ACCOUNT (T18). Every screen that shows sales, cost, commissions,
@@ -41,33 +44,6 @@ import type { CostToggleRow } from "./store-cost-toggle";
  *
  * The formulas below are the ONLY ones: every route calls them.
  */
-
-export interface PercentRulePart {
-  key: string;
-  label: string;
-  cents: number;
-}
-
-/** The components of one order (or any sum of orders), in cents. */
-export interface WaterfallParts {
-  gross: number;
-  tax: number;
-  cogs: number;
-  seller_commission: number;
-  payment_fee: number;
-  percent_rules: PercentRulePart[];
-  /** Month's manual variable items; 0 where the route cannot know them (`manual_included` false). */
-  manual: number;
-  fixed: number | null;
-  /** T19: the part of `cogs` that is the store's «por venta» items (estuche, limpiador…); already INSIDE `cogs`. */
-  per_sale: number;
-  /** T19: sales (orders) that would have carried a per-sale item but did not: the patient's own frame / no frame sold. */
-  exempt_own_frame: number;
-  exempt_no_frame: number;
-  /** T19: frame cost LEFT OUT (cents) and sales it was left out of: the store does not count the frame as a cost. Not inside `cogs`. */
-  frame_skipped: number;
-  frame_skipped_sales: number;
-}
 
 export const emptyParts = (): WaterfallParts => ({ gross: 0, tax: 0, cogs: 0, seller_commission: 0, payment_fee: 0, percent_rules: [], manual: 0, fixed: null, per_sale: 0, exempt_own_frame: 0, exempt_no_frame: 0, frame_skipped: 0, frame_skipped_sales: 0 });
 
@@ -223,28 +199,25 @@ const pct1 = (part: number, whole: number) => (whole > 0 ? Math.round((part / wh
 
 /** The cascade in dollars from the parts (cents). */
 export function waterfallDollars(p: WaterfallParts, opts: { manualIncluded?: boolean; source?: Waterfall["source"] } = {}): Waterfall {
-  const net = p.gross - p.tax;
-  const grossProfit = net - p.cogs;
-  const rules = p.percent_rules.map((r) => ({ key: r.key, label: r.label, amount: d(r.cents) }));
-  const variableTotal = p.seller_commission + p.payment_fee + p.percent_rules.reduce((s, r) => s + r.cents, 0) + p.manual;
-  const contribution = grossProfit - variableTotal;
+  const k = cascadeCents(p);
+  const rules = k.rules.map((r) => ({ key: r.key, label: r.label, amount: d(r.cents) }));
   return {
-    gross: d(p.gross),
-    tax: d(p.tax),
-    net: d(net),
-    cogs: d(p.cogs),
+    gross: d(k.gross),
+    tax: d(k.tax),
+    net: d(k.net),
+    cogs: d(k.cogs),
     per_sale_total: d(p.per_sale ?? 0),
     per_sale_exempt_own_frame: p.exempt_own_frame ?? 0,
     per_sale_exempt_no_frame: p.exempt_no_frame ?? 0,
     frame_cost_skipped: d(p.frame_skipped ?? 0),
     frame_cost_skipped_sales: p.frame_skipped_sales ?? 0,
-    gross_profit: d(grossProfit),
-    gross_profit_pct: pct1(grossProfit, net),
-    variable: { seller_commission: d(p.seller_commission), payment_fee: d(p.payment_fee), percent_rules: rules, manual: d(p.manual), total: d(variableTotal) },
-    contribution: d(contribution),
-    contribution_pct: pct1(contribution, net),
-    fixed: p.fixed === null ? null : d(p.fixed),
-    result: p.fixed === null ? null : d(contribution - p.fixed),
+    gross_profit: d(k.gross_profit),
+    gross_profit_pct: pct1(k.gross_profit, k.net),
+    variable: { seller_commission: d(k.seller_commission), payment_fee: d(k.payment_fee), percent_rules: rules, manual: d(k.manual), total: d(k.variable) },
+    contribution: d(k.contribution),
+    contribution_pct: pct1(k.contribution, k.net),
+    fixed: k.fixed === null ? null : d(k.fixed),
+    result: k.result === null ? null : d(k.result),
     manual_included: opts.manualIncluded ?? false,
     ...(opts.source ? { source: opts.source } : {}),
   };

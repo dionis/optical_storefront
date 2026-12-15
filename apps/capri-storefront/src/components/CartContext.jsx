@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, useMemo } from "react";
 import { trackAddToCart, trackFav } from "../admin/analytics.js";
+import { track } from "../data/telemetry.js";
 import * as mcart from "../data/medusaCart.js";
 
 // Cart state IS the Medusa cart (server-side truth). localStorage keeps only the
@@ -58,7 +59,8 @@ export function CartProvider({ children }) {
   // Add a plain variant (frame at base price, or a case). Throws if no variantId —
   // the caller must disable the buy button and show a notice instead of falling
   // back to a local cart.
-  const addVariant = useCallback(async (variantId, quantity = 1) => {
+  // `meta` ({ handle }) solo sirve a la medición anónima (F20): qué producto se agregó; nunca cambia el carrito.
+  const addVariant = useCallback(async (variantId, quantity = 1, meta) => {
     if (!variantId) throw new Error("no-variant");
     setBusy(true);
     try {
@@ -75,6 +77,7 @@ export function CartProvider({ children }) {
         try { const r = await mcart.revalidateCart(); if (r && r.cart) { c = r.cart; setCart(c); } } catch { /* keep c */ }
       }
       try { trackAddToCart(); } catch {}
+      track("add_to_cart", meta);
       return c;
     }
     finally { setBusy(false); }
@@ -82,10 +85,10 @@ export function CartProvider({ children }) {
 
   // Add a frame configured with lenses — priced entirely server-side. `selection`
   // carries the lens codes; `prescriptionId` is the PHI reference (never the values).
-  const addConfiguredFrame = useCallback(async (variantId, selection, prescriptionId = null, tryonImage = null) => {
+  const addConfiguredFrame = useCallback(async (variantId, selection, prescriptionId = null, tryonImage = null, meta) => {
     if (!variantId) throw new Error("no-variant");
     setBusy(true);
-    try { const c = await mcart.addConfiguredFrame(variantId, selection, prescriptionId, tryonImage); setCart(c); try { trackAddToCart(); } catch {} return c; }
+    try { const c = await mcart.addConfiguredFrame(variantId, selection, prescriptionId, tryonImage); setCart(c); try { trackAddToCart(); } catch {} track("add_to_cart", meta); return c; }
     finally { setBusy(false); }
   }, []);
 

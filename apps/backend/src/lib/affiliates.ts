@@ -1,6 +1,7 @@
 import type { INotificationModuleService, Logger, MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules, PromotionActions } from "@medusajs/framework/utils";
 import { createPromotionsWorkflow, updateCartPromotionsWorkflow, updatePromotionsWorkflow } from "@medusajs/medusa/core-flows";
+import { countServer } from "./site-telemetry-data";
 import { AFFILIATE_CHANNELS, deriveAffiliateCode, hashPassword, hashResetToken, isLocked, nextFailureState, newResetToken, normalizeEmail, parseCustomerDiscountPct, passwordProblem, resetTokenValid, RESET_TTL_MS, burnPasswordTime, verifyPassword, type PasswordProblem } from "./affiliate-core";
 import { recordAudit } from "./audit";
 import { resolveEmailLocale } from "./email/copy";
@@ -292,7 +293,10 @@ export function validateApplication(body: ApplyBody): { ok: true; value: { name:
  */
 export async function applyAffiliate(container: MedusaContainer, body: ApplyBody): Promise<ApplyResult> {
   const received: ApplyResult = { ok: true, status: "received" };
-  if (typeof body.website === "string" && body.website.trim() !== "") return received;
+  if (typeof body.website === "string" && body.website.trim() !== "") {
+    countServer(container, "affiliate_honeypot");
+    return received;
+  }
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER);
 
   const settings = await getAffiliateSettings(container);
@@ -454,21 +458,27 @@ export async function loginAffiliate(container: MedusaContainer, emailRaw: unkno
     const state = unknownState(key, now);
     if (state.until) {
       burnPasswordTime(pass);
+      countServer(container, "affiliate_locked");
       return { kind: "locked" };
     }
     burnPasswordTime(pass);
+    countServer(container, "affiliate_login_fail");
     const next = nextFailureState(state.failures, now);
     if (unknownFailures.size >= UNKNOWN_CAP) unknownFailures.delete(unknownFailures.keys().next().value as string);
     unknownFailures.set(key, { failures: next.login_failures, until: next.locked_until });
     return next.locked_until ? { kind: "locked" } : { kind: "invalid" };
   }
 
-  if (isLocked(row["locked_until"], now)) return { kind: "locked" };
+  if (isLocked(row["locked_until"], now)) {
+    countServer(container, "affiliate_locked");
+    return { kind: "locked" };
+  }
 
   const svc = sellerService(container);
   if (!verifyPassword(pass, row["password_hash"])) {
     const next = nextFailureState(Number(row["login_failures"] ?? 0), now);
     await svc.updateSellers([{ id: String(row["id"]), login_failures: next.login_failures, locked_until: next.locked_until }]);
+    countServer(container, "affiliate_login_fail");
     return next.locked_until ? { kind: "locked" } : { kind: "invalid" };
   }
 

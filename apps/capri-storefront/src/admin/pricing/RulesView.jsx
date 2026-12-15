@@ -36,9 +36,15 @@ import FiscalReport from "../FiscalReport.jsx";
 import FinAcc, { useOpenSet } from "../finance/Accordion.jsx";
 import RulesIO from "../finance/RulesIO.jsx";
 import { fetchFinanceRules } from "../finance/financeApi.js";
+import { fetchBreakdown } from "../breakdownApi.js";
+import { AccTotals } from "../finance/Accordion.jsx";
 import FinancialStatement from "../FinancialStatement.jsx";
 import { TENANT } from "../../config/tenant.js";
+import PnlBreakdown from "../PnlBreakdown.jsx";
+import PnlPeriodPicker from "../PnlPeriodPicker.jsx";
+import { cents, accordionView, accountLine, fixedSplit, helpExample, operandsOf, salariesNotice, stripCards, supportsPeriod } from "../accountingModel.js";
 import "../finance/finance.css";
+import "../pnl-account.css";
 import PriceImport from "../PriceImport.jsx";
 
 const dollars = (cents) => (cents == null ? 0 : Math.round(Number(cents)) / 100);
@@ -72,6 +78,9 @@ export default function RulesView({ me, sellers, go, params = null }) {
   const [showFiscal, setShowFiscal] = useState(false);
   // «Guía contable»: cómo se cobra cada partida, con un ejemplo y su renglón fiscal (AccountingGuide.jsx).
   const [showGuide, setShowGuide] = useState(false);
+  // F21: el período de la tira, de los acordeones y de la ventana (null = el mes en curso del servidor) y la ventana de contabilidad.
+  const [range, setRange] = useState(null);
+  const [brk, setBrk] = useState(null);
   const [open, toggleAcc] = useOpenSet(["fixed", "commissions"]);
   const ref = useRef(null);
   const demo = isDemoLogin();
@@ -94,12 +103,25 @@ export default function RulesView({ me, sellers, go, params = null }) {
   const loadFin = useCallback(() => {
     const seq = ++finSeq.current;
     setRevalidating(true);
-    fetchFinanceRules(scope)
+    fetchFinanceRules(scope, range)
       .then((d) => { if (seq === finSeq.current) { setFin(d); setFinState("ok"); } })
       .catch((err) => { if (seq === finSeq.current) setFinState(err.message || "adm.err.fin.load_failed"); })
       .finally(() => { if (seq === finSeq.current) setRevalidating(false); });
-  }, [scope]);
+  }, [scope, range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadFin(); }, [loadFin]);
+  // F21 · P3: lo CONFIGURADO y lo CARGADO de cada acordeón en el período, de la tienda en vista, los da el desglose del servidor (`accordions`); si no
+  // los trae (servidor de hoy) los acordeones usan lo cargado de cada partida. Una lectura aparte que solo pinta si llega.
+  const [accounts, setAccounts] = useState(null);
+  const effFrom = range?.from || fin?.pnl?.month || null;
+  const effTo = range?.to || fin?.pnl?.month || null;
+  useEffect(() => {
+    if (!fin || !effFrom || !effTo) return undefined;
+    let on = true;
+    fetchBreakdown({ store: scope === "all" ? null : scope, range: { from: effFrom, to: effTo } })
+      .then((b) => on && setAccounts(b?.accordions ? b : null))
+      .catch(() => on && setAccounts(null));
+    return () => { on = false; };
+  }, [fin, scope, effFrom, effTo]);
   // Una escritura de costos o comisiones: se relee la vista (los totales
   // mensuales, el reparto y el resultado del mes los calcula el servidor).
   // `quiet`: un autoguardado (la fila ya dice «Guardado»): sin aviso flotante en cada tecla.
@@ -274,15 +296,39 @@ export default function RulesView({ me, sellers, go, params = null }) {
   const pnl = fin?.pnl;
   const focus = scope !== "all" ? pnl?.stores?.find((s) => s.establishment_id === scope) : pnl?.total;
   const mo = (v) => (v === null || v === undefined ? "—" : money(Number(v), "usd", lang));
-  const kpis = focus ? [
-    { k: "net_sales", v: mo(focus.net_sales), help: "fin.kpi.netSales" },
-    // La entrega cobrada al cliente (solo la tienda online la tiene): ingreso, junto a las ventas.
-    ...(Number(focus.shipping_income) ? [{ k: "shipping_income", v: mo(focus.shipping_income), help: "fin.kpi.shippingIncome" }] : []),
-    { k: "fixed_total", v: mo(focus.fixed_total), help: "fin.fixedTotal" },
-    { k: "contribution_pct", v: focus.contribution_pct == null ? "—" : `${focus.contribution_pct} %`, help: "fin.contributionMargin" },
-    { k: "break_even", v: mo(focus.break_even), help: "fin.breakEven" },
-    { k: "result", v: mo(focus.result), help: "fin.kpi.result", tone: Number(focus.result) < 0 ? "bad" : "good" },
-  ] : [];
+  // F21 · P1: la tira habla UNA sola cuenta, la cascada (`focus.waterfall`); sin ella cada tarjeta dice «—» (nunca la cuenta vieja).
+  const cur = pnl?.month || "";
+  const shownRange = range || (cur ? { from: cur, to: cur } : null);
+  const periodOk = fin ? supportsPeriod(fin) : null;
+  const w = focus?.waterfall || null;
+  const cards = stripCards(focus);
+  const line = accountLine(w);
+  const tx = { t, m: (v) => money(Number(v) || 0, "usd", lang), pct: (v) => `${Math.round(Number(v) * 10) / 10} %` };
+  const storeRow = scope === "all" ? null : (fin?.stores || []).find((x) => x.id === scope);
+  const storeText = storeRow ? [storeRow.code, storeRow.name].filter(Boolean).join(" · ") : t("adm.f21.allStores");
+  const periodLabel = `${storeText}, ${shownRange ? (shownRange.from === shownRange.to ? shownRange.from : `${shownRange.from} → ${shownRange.to}`) : ""}`;
+  /** La ayuda de una tarjeta: su fórmula y, debajo, «Con tus cifras — <tienda>, <período>»; sin cifras, el ejemplo genérico rotulado. */
+  const helpOf = (topic) => {
+    // El % exacto (2 decimales) y los operandos los da `explain` del desglose del MISMO período y tienda; sin él, la cascada de la tira.
+    const ex = helpExample(topic, operandsOf(accounts?.explain && focus ? { ...focus, explain: accounts.explain } : focus), tx, periodLabel);
+    if (ex.real) return { example: ex.example };
+    const generic = t(`adm.help.${topic}.example`);
+    return generic && generic !== `adm.help.${topic}.example` ? { example: `${t("adm.f21.help.illustrative")}\n${generic}` } : {};
+  };
+  const accountsView = (id) => {
+    const v = accordionView(id, { accordions: accounts?.accordions || null, items: fin?.items || [], scopeStore: scope === "all" ? null : scope });
+    // Sin el servidor nuevo, lo cargado en comisiones sale de la propia cascada (no se calcula aquí).
+    if (v.source === "none" && id === "commissions" && w?.variable?.seller_commission != null) return { ...v, charged: Number(w.variable.seller_commission), line: "seller_commission", source: "cascade", reason: undefined };
+    return v;
+  };
+  const periodName = shownRange ? (shownRange.from === shownRange.to ? shownRange.from : `${shownRange.from} → ${shownRange.to}`) : "";
+  const commView = accountsView("commissions");
+  // Cómo se abren los fijos (Salarios + demás + compartidos): solo con el desglose del MISMO período y tienda que la tira.
+  const fsplit = accounts?.waterfall && w && cents(accounts.waterfall.fixed) === cents(w.fixed) ? fixedSplit(accounts) : null;
+  const openFixed = () => { setBrk(null); if (!open.has("fixed")) toggleAcc("fixed"); setTimeout(() => document.getElementById("fin-acc-fixed")?.scrollIntoView?.({ block: "center" }), 80); };
+  const openBrk = (tab, lineKey = null) => setBrk({ tab, line: lineKey });
+  const cardValue = (c) => (c.value === null ? "—" : mo(c.value));
+  const cardLabelKey = { net_sales: "adm.fin.kpi.net_sales", shipping_income: "adm.fin.kpi.shipping_income", gross_profit: "adm.wf.grossProfit", fixed_total: "adm.fin.kpi.fixed_total", contribution: "adm.wf.contribution", break_even: "adm.fin.kpi.break_even", result: "adm.fin.kpi.result" };
 
   return (
     <div className={`pp-rules fin-view ${revalidating ? "is-revalidating" : ""}`} ref={ref} aria-busy={revalidating || undefined}>
@@ -299,17 +345,56 @@ export default function RulesView({ me, sellers, go, params = null }) {
         </span>
       </div>
       {showFiscal && <FiscalReport scope={scope} stores={fin?.stores || []} onClose={() => setShowFiscal(false)} />}
+      {brk && (
+        <PnlBreakdown month={shownRange?.to || cur} range={shownRange} cur={cur} storeId={scope === "all" ? null : scope} scopeLabel={scopeLabel} tab={brk.tab} focusLine={brk.line}
+          stores={fin?.stores || null} me={me} onFixedAccordion={openFixed} onClose={() => setBrk(null)} onGoSales={go ? () => { setBrk(null); go("possales"); } : null} />
+      )}
       {showGuide && <AccountingGuide pnl={focus || null} month={pnl?.month || ""} scopeLabel={scopeLabel} onClose={() => setShowGuide(false)} />}
-      {kpis.length > 0 && (
-        <div className="fin-kpis" aria-label={t("adm.fin.kpi.title", { month: pnl.month })}>
-          <span className="fin-kpi-m"><Icon name="calendar" size={12} /> {t("adm.fin.kpi.month", { month: pnl.month })}</span>
-          {kpis.map((x) => (
-            <span key={x.k} className={`fin-kpi ${x.tone || ""}`}>
-              <small>{t(`adm.fin.kpi.${x.k}`)}<HelpTip topic={x.help} /></small>
-              <b>{x.v}</b>
-            </span>
-          ))}
-        </div>
+      {pnl && (
+        <section className="fin-kpis-f21" aria-label={t("adm.fin.kpi.title", { month: shownRange?.from === shownRange?.to ? shownRange?.from : `${shownRange?.from} → ${shownRange?.to}` })} data-testid="acc-strip-wrap">
+          <div className="acc-bar">
+            <span className="fin-kpi-m"><Icon name="calendar" size={12} /> {t("adm.fin.kpi.month", { month: shownRange?.from === shownRange?.to ? shownRange?.from : `${shownRange?.from} → ${shownRange?.to}` })}{pnl?.period?.partial && pnl.period.label_days ? ` · ${t("adm.f21.partial", { n: pnl.period.label_days })}` : ""}</span>
+            {shownRange && <PnlPeriodPicker value={shownRange} onChange={setRange} supported={periodOk} cur={cur} />}
+          </div>
+          {cards.length > 0 ? (
+            <ul className="acc-strip" data-testid="acc-strip">
+              {cards.map((c) => (
+                <li key={c.k} className="acc-cell">
+                  <button type="button" className={`acc-card ${c.tone || ""}`} aria-haspopup="dialog" onClick={() => openBrk(c.tab, c.line || null)} data-testid={`acc-card-${c.k}`} data-tab={c.tab}>
+                    <small>{t(cardLabelKey[c.k])}</small>
+                    <b>{cardValue(c)}</b>
+                    {c.pct != null ? <em>{`${Math.round(c.pct * 10) / 10} %`}</em> : null}
+                    <span className="acc-open">{t("adm.brk.open")}</span>
+                  </button>
+                  <span className="acc-help"><HelpTip topic={c.help} {...helpOf(c.help)} full={helpOf(c.help).example && /Con tus cifras|With your figures/.test(helpOf(c.help).example) ? () => openBrk(c.tab, c.line || null) : undefined} /></span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="acc-strip" data-testid="acc-strip">
+              {["net_sales", "fixed_total", "contribution", "break_even", "result"].map((k) => (
+                <li key={k} className="acc-cell"><div className="acc-card" data-testid={`acc-card-${k}`}><small>{t(cardLabelKey[k])}</small><b>—</b><span className="acc-open">{t("adm.f21.strip.nodata")}</span></div></li>
+              ))}
+            </ul>
+          )}
+          {fsplit && (
+            <p className="acc-line" data-testid="acc-fixed-line">
+              <b>{t("adm.f21.line.fixedOpen")}</b>{" "}
+              {t("adm.f21.line.salaries")} <b>{mo(fsplit.salaries / 100)}</b> <span className="op">+</span> {t("adm.f21.line.others")} <b>{mo(fsplit.others / 100)}</b> <span className="op">+</span> {t("adm.f21.line.shared")} <b>{mo(fsplit.shared / 100)}</b> <span className="op">=</span> {t("adm.f21.line.fixed")} <b>{mo(fsplit.total / 100)}</b>
+              {!fsplit.ok && <span className="acc-chip gap">{t("adm.f21.adjust")} {mo((cents(w.fixed) - fsplit.total) / 100)}</span>}
+            </p>
+          )}
+          {fsplit && fsplit.registered === false && (
+            <p className="acc-warn" role="note" data-testid="acc-salaries-warn">{salariesNotice(accounts?.salaries, null, { t, lang, period: periodName }) || t("adm.f21.salaries.none", { period: periodName })}<button type="button" className="acc-go" onClick={openFixed}>{t("adm.f21.salaries.register")}</button></p>
+          )}
+          {line && line.known && (
+            <p className="acc-line" data-testid="acc-line">
+              <b>{t("adm.f21.line.lead")}</b>{" "}
+              {line.parts.map((p) => <span key={p.k}>{p.sign ? <span className="op">{p.sign}</span> : null}{t(`adm.f21.line.${p.k}`)} <b>{mo(p.value)}</b>{" "}</span>)}
+              {line.gap !== 0 && <span className="acc-chip gap" data-testid="acc-line-gap">{t("adm.f21.adjust")} {mo(line.gap / 100)}</span>}
+            </p>
+          )}
+        </section>
       )}
       {finState !== "ok" && finState !== "loading" && (
         <div className="adm-login-err">{t(finState)} <button type="button" className="btn-xs" onClick={loadFin}>{t("adm.price.retry")}</button></div>
@@ -317,9 +402,9 @@ export default function RulesView({ me, sellers, go, params = null }) {
       {!fin && finState === "loading" && <div className="adm-src-note loading">{t("adm.fin.loading")}</div>}
       {fin && (
         <div className="fin-accs">
-          <CostsAccordions data={fin} scopeStore={scope === "all" ? null : scope} open={open} onToggle={toggleAcc} onSaved={onFinSaved} onError={onError} />
+          <CostsAccordions data={fin} scopeStore={scope === "all" ? null : scope} open={open} onToggle={toggleAcc} onSaved={onFinSaved} onError={onError} accounts={accounts} periodLabel={periodName} onLine={(l) => openBrk("costs", l)} />
           <FinAcc id="commissions" icon="sellers" title={t("adm.fin.acc.commissions")} help="fin.acc.commissions" count={fin.commissions.sellers.filter((x) => x.active).length}
-            total={focus ? focus.commissions : null} totalLabel={t("adm.fin.acc.thisMonth")} totalHelp="fin.commissionBase" open={open.has("commissions")} onToggle={toggleAcc}>
+            head={<AccTotals id="commissions" view={commView} periodLabel={periodName} onLine={(l) => openBrk("costs", l)} />} open={open.has("commissions")} onToggle={toggleAcc}>
             <CommissionsSection commissions={fin.commissions} stores={fin.stores} earned={pnl?.sellers || []} onSaved={onFinSaved} onError={onError} />
           </FinAcc>
           <FinAcc id="adjust" icon="percent" title={t("adm.fin.acc.adjust")} help="fin.acc.adjust" open={open.has("adjust")} onToggle={toggleAcc}>

@@ -97,6 +97,9 @@ export const AUDIT_ACTIONS = [
   "affiliate.payout_retry",
   "affiliate.payout_resolve",
   "affiliate.stripe_event",
+  // F20 · access log of the panel (lib/access-log.ts): who signed in, and the typed email of a failed attempt. NEVER the password.
+  "auth.login_ok",
+  "auth.login_fail",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

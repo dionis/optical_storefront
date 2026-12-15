@@ -46,7 +46,7 @@ export default {
       ] },
       { id: "tienda", title: "Lo que hace esta tienda", paras: [
         "Esta tienda **no crea cookies propias**: guarda lo que necesita en el almacenamiento de tu navegador, y todo está explicado en las tarjetas de arriba.",
-        "En esta versión del sitio no cargamos herramientas de analítica ni de publicidad de terceros. El contador de visitas se queda en tu navegador y no se envía a ningún sitio.",
+        "En esta versión del sitio no cargamos herramientas de analítica ni de publicidad de terceros. El contador de visitas se queda en tu navegador y no se envía a ningún sitio. Aparte, la tienda cuenta en su propio servidor, de forma anónima, las páginas vistas y algunos pasos de la compra (ver un producto, añadir al carrito, empezar el pago, buscar): no usa cookies ni identificadores en tu navegador, no guarda tu dirección IP y no incluye tu nombre, tu receta ni lo que escribes. Si tu navegador tiene activado «No rastrear» o Global Privacy Control, no se envía nada.",
         "Los datos de pago nunca se guardan en tu navegador.",
       ] },
       { id: "terceros", title: "Servicios externos", type: "parties", paras: [
@@ -107,7 +107,7 @@ export default {
       ] },
       { id: "tienda", title: "What this store does", paras: [
         "This store **does not create its own cookies**: it keeps what it needs in your browser's storage, and everything is explained in the cards above.",
-        "In this version of the site we do not load third-party analytics or advertising tools. The visit counter stays in your browser and is not sent anywhere.",
+        "In this version of the site we do not load third-party analytics or advertising tools. The visit counter stays in your browser and is not sent anywhere. Separately, the store counts on its own server, anonymously, page views and a few shopping steps (viewing a product, adding to the cart, starting checkout, searching): it uses no cookies or identifiers in your browser, does not store your IP address and never includes your name, your prescription or anything you type. If your browser has “Do Not Track” or Global Privacy Control turned on, nothing is sent.",
         "Payment data is never saved in your browser.",
       ] },
       { id: "terceros", title: "Outside services", type: "parties", paras: [

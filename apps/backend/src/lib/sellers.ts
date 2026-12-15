@@ -304,8 +304,18 @@ export function resolveReferralOrigin(preferred?: string | null): string {
   return (
     allowedStorefrontOrigin(preferred) ??
     allowedStorefrontOrigin(process.env.REFERRAL_STOREFRONT_URL) ??
-    defaultStorefrontOrigin()
+    shortestOrigin(defaultStorefrontOrigin())
   );
+}
+
+/**
+ * Affiliate links must stay short: when the default storefront origin is `https://www.x` and the bare `https://x` is also an
+ * allowed storefront origin, the bare one is used. An explicit preference (per seller or `REFERRAL_STOREFRONT_URL`) always wins.
+ */
+export function shortestOrigin(origin: string): string {
+  const bare = origin.replace(/^(https?:\/\/)www\./i, "$1");
+  if (bare === origin) return origin;
+  return allowedStorefrontOrigin(bare) ?? origin;
 }
 
 export function sellerLinks(
@@ -633,7 +643,7 @@ export interface SellerStatRow {
   units: number;
   /** Revenue over orders; 0 without orders. */
   avg_ticket: number;
-  /** Gross profit of those orders (lib/sales-insights.ts); null when the caller may not see it. */
+  /** Contribution of those orders (F21: the cascade's, lib/sales-insights.ts → cascadeCents); null when the caller may not see it. */
   profit: number | null;
   /** Profit over orders; null with the profit. */
   avg_profit: number | null;
@@ -874,7 +884,7 @@ export function statsDayFilter(range: { from?: string | null; to?: string | null
   return { from: day(range.from, "2000-01-01"), to: day(range.to, tomorrow), stores: store ? [store] : null };
 }
 
-/** Gross profit per order id, in dollars (the route passes lib/sales-insights.ts orderEconomics; sellers.ts does not import it: costing.ts already imports this file). */
+/** Contribution (cascade) per order id, in dollars (the route passes lib/sales-insights.ts orderEconomics; sellers.ts does not import it: costing.ts already imports this file). */
 export type ProfitLoader = (filter: AnalyticsFilter, orderIds: string[]) => Promise<Map<string, { profit: number }>>;
 
 /**
@@ -887,7 +897,7 @@ export type ProfitLoader = (filter: AnalyticsFilter, orderIds: string[]) => Prom
  * Executive attributed their sales. `store`: one establishment's till sales,
  * or "web" for the online store; empty = everything. With `profitLoader`
  * (only when the caller may see profit, insightAccess) each seller gets the
- * gross profit of their orders, from the same rules as the Executive.
+ * contribution of their orders (the cascade's), from the same rules as the Executive.
  * `truncated` only past `MAX_SELLER_STAT_ORDERS` sales in the period.
  */
 export async function sellerStats(

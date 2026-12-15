@@ -1,3 +1,4 @@
+import { cascadeCents } from "../src/lib/cascade-core";
 import type { CostRule } from "../src/lib/costing";
 import { isAllowedForRestrictedRole } from "../src/lib/staff-roles";
 import {
@@ -66,9 +67,10 @@ const ZERO: Figures = { sales: 0, net: 0, tax: 0, cost: 0, fee: 0, commission: 0
 const NO_LABELS = { store: () => null, sellerName: () => null };
 
 describe("lineEconomics", () => {
-  it("net minus materials, recorded fee and commission; rent and the target stay out", () => {
+  it("F21: profit is the cascade's contribution: net − materials − fee − commission − the owner's % rules (the 10 % item here); the target stays out", () => {
     const [e] = lineEconomics([line()], ctx());
-    expect(e).toMatchObject({ net: 10000, cost: 3500, fee: 250, commission: 1000, profit: 5250, paid: 8000, balance: 2800, missing_cost: false });
+    expect(e).toMatchObject({ net: 10000, cost: 3500, fee: 250, commission: 1000, profit: 4250, paid: 8000, balance: 2800, missing_cost: false });
+    expect(e.profit).toBe(cascadeCents(e.wf!).contribution);
   });
 
   it("a web order pays the gateway rules", () => {
@@ -365,8 +367,9 @@ describe("redactInsights", () => {
 
   it("whoever holds the privilege sees everything", () => {
     const d = redactInsights(data(), { profit: true, commission: true });
-    expect(d.totals.profit).toBe(52.5);
-    expect(d.totals.margin_pct).toBe(52.5);
+    expect(d.totals.profit).toBe(42.5);
+    expect(d.totals.margin_pct).toBe(42.5);
+    expect(d.totals.profit).toBe(d.totals.waterfall!.contribution);
   });
 });
 

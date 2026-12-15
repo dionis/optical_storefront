@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { trackView } from "../admin/analytics.js";
+import { track } from "../data/telemetry.js";
 import { useCatalog, recommendedCases } from "../data/catalogStore.js";
 import CaseCard from "../components/CaseCard.jsx";
 import Reviews from "../components/Reviews.jsx";
@@ -17,6 +18,7 @@ export default function CaseDetail() {
   const { caseBySlug } = useCatalog();
   const item = caseBySlug[slug];
   useEffect(() => { if (item) try { trackView(); } catch {} }, [slug]);
+  useEffect(() => { if (item?.slug) track("product_view", { handle: item.slug }); }, [item?.slug]);
   const [active, setActive] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [added, setAdded] = useState(false);
@@ -41,7 +43,7 @@ export default function CaseDetail() {
       const r = await offReq.buyOrRequest(
         { kind: "case", slug: item.slug, title: item.name, sku: item.sku, color: color?.name || "", qty: 1,
           shown_price: item.price, variant_id: color?.variantId || null, image: color?.image },
-        () => addVariant(color.variantId));
+        () => addVariant(color.variantId, 1, { handle: item.slug }));
       if (r === "full") { toast({ tone: "error", message: t("offline.fullToast") }); return; }
       if (r === "request") toast({ tone: "success", message: t("offline.addedToast") });
       setAdded(true);

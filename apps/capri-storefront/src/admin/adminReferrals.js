@@ -106,7 +106,7 @@ export function readAffiliateSettings(res) {
  */
 export function promoterLinks(p, origins = []) {
   if (!p) return { link: "", byChannel: {} };
-  const origin = String(p.storefront_origin || origins[0] || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
+  const origin = String(p.storefront_origin || shortOrigin(origins) || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
   const link = p.link || `${origin}/r/${p.code}`;
   const given = p.links_by_channel && typeof p.links_by_channel === "object" ? p.links_by_channel : {};
   const byChannel = Object.fromEntries(CHANNELS.map((c) => [c, given[c] || `${link.replace(/\/$/, "")}/${c}`]));
@@ -115,8 +115,18 @@ export function promoterLinks(p, origins = []) {
 
 /** Origen público de la tienda para el enlace de afiliados (`<origen>/afiliados`). */
 export function affiliatesUrl(origins = []) {
-  const origin = String(origins[0] || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
+  const origin = String(shortOrigin(origins) || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "");
   return `${origin}/afiliados`;
+}
+
+/**
+ * El origen más corto de la tienda: si la lista trae `https://www.x` y también `https://x`, gana el segundo (enlaces sencillos,
+ * la misma regla que aplica el servidor a los enlaces de cada promotor).
+ */
+export function shortOrigin(origins = []) {
+  const first = String(origins[0] || "");
+  const bare = first.replace(/^(https?:\/\/)www\./i, "$1");
+  return bare !== first && origins.includes(bare) ? bare : first;
 }
 
 /** Mensaje para enviar el enlace al promotor: `wa.me` (a su celular) y `mailto:` (a su correo). */
