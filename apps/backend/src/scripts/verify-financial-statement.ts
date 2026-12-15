@@ -45,12 +45,15 @@ export default async function run({ container }: ExecArgs): Promise<void> {
       // Net sales are the goods; the delivery charged on web orders is revenue of its own.
       eq(`${month} ${s.code} net sales`, c(s.net_sales), st.revenue.pos + st.revenue.web);
       eq(`${month} ${s.code} delivery charged`, c(s.shipping_income), st.revenue.shipping);
-      eq(`${month} ${s.code} material cost`, c(s.cogs), st.cogs.total);
-      eq(`${month} ${s.code} payment fees`, c(s.payment_fees), st.opex.card_fees);
+      // F21: the store result is the CASCADE's (manual material cost, the fee of each sale, the percentage rules); the statement carries it in `memo`.
+      eq(`${month} ${s.code} material cost (cascade)`, c(s.cogs), st.memo.cogs);
+      eq(`${month} ${s.code} payment fees (cascade)`, c(s.payment_fees), st.memo.result_bridge.fee_timing + st.opex.card_fees);
       eq(`${month} ${s.code} commissions`, c(s.commissions), st.opex.commissions);
       eq(`${month} ${s.code} fixed + shared`, c(s.fixed_total), st.memo.fixed_total);
       eq(`${month} ${s.code} contribution`, c(s.contribution), st.memo.contribution);
-      eq(`${month} ${s.code} result = net income`, c(s.result), st.net_income);
+      eq(`${month} ${s.code} result (cascade) = statement memo.result`, c(s.result), st.memo.result);
+      const b = st.memo.result_bridge;
+      eq(`${month} ${s.code} IRS net income = result + bridge`, st.net_income, st.memo.result + b.percent_rules + b.manual_material_cost + b.fee_timing + b.commission_diff + b.revenue_diff);
     }
     const doc = buildStatement(loaded.ledger, "month", [
       ...loaded.shownStores.map((s) => ({ id: s.id, code: s.code, name: s.name, color: null, kind: "store" as const })),
@@ -67,7 +70,7 @@ export default async function run({ container }: ExecArgs): Promise<void> {
     eq(`${month} consolidated sales tax = Ejecutivo.tax`, c(ex.totals.tax), all.sales_tax);
     const storesResult = pnl.stores.reduce((a, s) => a + c(s.result), 0);
     const web = doc.statements[month][WEB_ENTITY];
-    eq(`${month} consolidated net income = Σ store results + web`, storesResult + web.net_income, all.net_income);
+    eq(`${month} consolidated result (cascade) = Σ store results + web`, storesResult + web.memo.result, all.memo.result);
   }
   logger.info(`[finance] ${checks} checks, ${diffs} differences`);
   if (diffs) process.exitCode = 1;

@@ -5,6 +5,7 @@ import {
   bucketSum,
   ledgerOf,
   percentRulesCents,
+  pnlInputOf,
   monthsBetween,
   periodKeyOf,
   statementDollars,
@@ -231,16 +232,23 @@ describe("ledgerOf + statementOf: identities", () => {
     }
   });
 
-  it("each store's column = its store result (computePnl over the same ledger), to the cent", () => {
+  it("each store's column = its store result (computePnl over the cascade of the same ledger), to the cent; the IRS net income is bridged to it", () => {
     for (const lm of ledger) {
       for (const id of ["est_1", "est_2"]) {
         const e = lm.entities.get(id)!;
-        const p = computePnl({ net_sales: e.net_sales, cogs: e.cogs.total, payment_fees: e.payment_fees, commissions: e.commissions, variable_manual: bucketSum(e, "variable"), fixed: bucketSum(e, "fixed"), shared: bucketSum(e, "shared"), percent_rules: percentRulesCents([e]) });
+        // F21: the store result is the cascade's (percentage rules, manual material cost and the fee of each sale included).
+        const p = computePnl(pnlInputOf([e]));
         const s = statementOf([e]);
-        expect(s.net_income).toBe(p.result);
+        expect(s.memo.result).toBe(p.result);
         expect(s.memo.contribution).toBe(p.contribution);
+        expect(s.memo.contribution_before_rules).toBe(p.contribution_before_rules);
         expect(s.memo.fixed_total).toBe(p.fixed_total);
         expect(s.memo.break_even).toBe(p.break_even);
+        // the statement's own net income (card fees by payment date, material cost by rules, no reserve) differs from the result by the bridge
+        const b = s.memo.result_bridge;
+        expect(s.net_income - (b.percent_rules + b.manual_material_cost + b.fee_timing + b.commission_diff + b.revenue_diff)).toBe(s.memo.result);
+        expect(b.revenue_diff).toBe(0);
+        expect(b.commission_diff).toBe(0);
       }
     }
   });
@@ -253,7 +261,7 @@ describe("ledgerOf + statementOf: identities", () => {
     expect(all.cogs.total).toBe(ex.cost);
     expect(all.opex.card_fees).toBe(ex.fee);
     expect(all.opex.commissions).toBe(ex.commission);
-    expect(all.memo.gross_contribution).toBe(ex.profit);
+    expect(all.memo.gross_contribution - all.memo.percent_rules).toBe(ex.profit); // F21: the Executive's profit is the cascade's contribution = revenue − cost − fees − commissions − the owner's % rules
     // the web order: gateway 2.9 % of $140 + $0.30, once per ORDER (two lines)
     expect(oct.entities.get(WEB_ENTITY)!.payment_fees).toBe(Math.round((14000 * 2.9) / 100) + 30);
   });

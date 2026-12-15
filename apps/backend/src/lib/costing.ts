@@ -41,7 +41,7 @@ import { isEnabled, loadCostToggles, type CostToggleRow } from "./store-cost-tog
  *                  profit target) applied to net_base
  *   commission   = the seller's % of net_base
  *   cost_total   = deductions + materials + percent + commission
- *   margin       = gross − cost_total (the owner's profit)
+ *   margin       = gross − cost_total: the COST SHEET's margin (F21: not the contribution/result; those come from lib/cascade-core.ts)
  *   target       = net_base × profit_target_pct — a goal, never a cost line
  *
  * Two layers:

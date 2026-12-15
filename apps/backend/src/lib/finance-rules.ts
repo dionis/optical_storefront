@@ -8,7 +8,7 @@ import { listSellers } from "./sellers";
 import { disabledIds, isEnabled, loadCostToggles, loadDefaultCommissionPct } from "./store-cost-toggle";
 import { isPerSaleRule, type StoredCostItem } from "./store-costs-import";
 import { normalizedMonthly, taxCategoryOf, type CostItemLike } from "./store-costs";
-import { monthPnl } from "./store-pnl";
+import { spanPnl, type MonthPnl } from "./store-pnl";
 import { resolveStoreSettings } from "./store-settings";
 import { tenant } from "./tenant";
 
@@ -47,8 +47,20 @@ export async function loadStoredItems(container: MedusaContainer): Promise<Store
   return rows.filter((r) => !r.deleted_at).map(storedItemOf);
 }
 
-export async function financeRules(container: MedusaContainer, storeId: string | null, storeIds: string[] | null) {
-  const month = localParts(new Date(), tenant().timezone).date.slice(0, 7);
+/** The month in progress, in the store's time zone (the default period of the screen). */
+export const currentMonthOf = (): string => localParts(new Date(), tenant().timezone).date.slice(0, 7);
+
+/** The `pnl` block of the answer: what the strip and the accordions' «cargado» read — the very object /admin/store-costs/pnl answers. */
+export function rulesPnlOf(pnl: MonthPnl): { month: string; period: MonthPnl["period"]; total: MonthPnl["total"]; stores: MonthPnl["stores"]; by_month: MonthPnl["by_month"] } {
+  return { month: pnl.month, period: pnl.period, total: pnl.total, stores: pnl.stores, by_month: pnl.by_month };
+}
+
+/**
+ * F21: `months` = the period the strip and the accordions' «charged» speak about (default: the month in progress, as before). A span
+ * is one ledger load; `month` in the answer is the LAST month of the span and `period` says what it covers.
+ */
+export async function financeRules(container: MedusaContainer, storeId: string | null, storeIds: string[] | null, months: string[] = [currentMonthOf()]) {
+  const month = months[months.length - 1];
   const [stores, items, rules, toggles, sellers, defaultPct, settings, pnl] = await Promise.all([
     listEstablishments(container),
     loadStoredItems(container),
@@ -57,7 +69,7 @@ export async function financeRules(container: MedusaContainer, storeId: string |
     listSellers(container).catch(() => []),
     loadDefaultCommissionPct(container),
     resolveStoreSettings(container),
-    monthPnl(container, month, storeIds),
+    spanPnl(container, months, storeIds),
   ]);
   const salesCount: Record<string, number> = Object.fromEntries(pnl.stores.map((s) => [s.establishment_id, s.sales_count]));
   const chainSales = pnl.stores.reduce((a, s) => a + s.sales_count, 0);
@@ -74,7 +86,8 @@ export async function financeRules(container: MedusaContainer, storeId: string |
       enabled: isEnabled(it.id, storeId, toggles, "cost"),
       // The «Mensual» column: what the frequency is worth in an average month;
       // a per-sale item × this month's sales of its store (of the chain when shared).
-      monthly: normalizedMonthly(it, it.per_sale ? (it.establishment_id ? salesCount[it.establishment_id] ?? 0 : chainSales) : null) / 100,
+      // (a span: the average month's sales, so «mensual» stays a month's figure)
+      monthly: normalizedMonthly(it, it.per_sale ? Math.round((it.establishment_id ? salesCount[it.establishment_id] ?? 0 : chainSales) / months.length) : null) / 100,
       // Who it charged THIS month and how much (the ledger's split of a shared
       // item; a per-sale item × each store's sales). Empty = nothing this month
       // (off, outside its dates, or no sales yet).
@@ -96,6 +109,7 @@ export async function financeRules(container: MedusaContainer, storeId: string |
     },
     taxes: { rate_pct: Math.round(settings.frame_tax_rate * 10000) / 100, source: settings.source },
     profit_target_pct: profitTargetPct(rules),
-    pnl: { month, total: pnl.total, stores: pnl.stores },
+    period: pnl.period,
+    pnl: rulesPnlOf(pnl),
   };
 }

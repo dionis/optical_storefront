@@ -79,36 +79,39 @@ describe("FC-3 · one break-even, three screens", () => {
     expect(c100(pnlMonth.total.break_even)).toBe(statementOf(ents).memo.break_even);
   });
 
-  it("is the cascade's: fixed costs ÷ ((contribution − percentage rules) ÷ revenue), unrounded", () => {
+  it("is the cascade's: fixed costs ÷ (contribution ÷ revenue), unrounded — and that contribution already counts the percentage rules (F21)", () => {
     const ent = ledger[1].entities.get(A)!;
     const st = statementOf([ent]);
     const revenue = st.revenue.total;
     const fixed = bucketSum(ent, "fixed") + bucketSum(ent, "shared");
     const rules = percentRulesCents([ent]);
     expect(rules).toBeGreaterThan(0); // the fixture has the «Reserva para devoluciones» rule
-    expect(st.memo.break_even).toBe(Math.round(fixed / ((st.memo.contribution - rules) / revenue)));
-    // and that contribution is the waterfall's (T18 line 7), the one the Estado mensual is built on
+    expect(st.memo.break_even).toBe(Math.round(fixed / (st.memo.contribution / revenue)));
+    // and that contribution is the waterfall's (T18 line 7), the one the Estado mensual is built on; before the rules it has its own name
     const wf = pnlMonth.stores.find((s) => s.establishment_id === A)!.waterfall;
-    expect(c100(wf.contribution)).toBe(st.memo.contribution - rules);
+    expect(c100(wf.contribution)).toBe(st.memo.contribution);
+    expect(st.memo.contribution_before_rules).toBe(st.memo.contribution + rules);
   });
 
-  it("BEFORE → AFTER on this ledger: only the break-even moved, and only by the percentage rule; the rest of the P&L is untouched", () => {
+  it("BEFORE → AFTER on this ledger (F21): the percentage rules now count in the contribution and the result as well as in the break-even; the fixed costs do not move", () => {
     for (const store of stores) {
       const ent = ledger[1].entities.get(store)!;
       const rules = percentRulesCents([ent]);
       const base = { net_sales: ent.net_sales, shipping_income: ent.shipping_income ?? 0, cogs: ent.cogs.total, payment_fees: ent.payment_fees, commissions: ent.commissions, variable_manual: bucketSum(ent, "variable"), fixed: bucketSum(ent, "fixed"), shared: bucketSum(ent, "shared") };
-      const before = computePnl(base); // what the screens received before F3 (no rule in the margin)
+      const before = computePnl(base); // what the screens received before F21 (no rule in the margin)
       const after = computePnl({ ...base, percent_rules: rules });
-      expect(after.contribution).toBe(before.contribution);
-      expect(after.result).toBe(before.result);
-      expect(after.contribution_pct).toBe(before.contribution_pct);
+      expect(rules).toBeGreaterThan(0);
+      expect(after.contribution).toBe(before.contribution - rules);
+      expect(after.result).toBe(before.result - rules);
+      expect(after.variable_total).toBe(before.variable_total + rules);
+      expect(after.contribution_before_rules).toBe(before.contribution);
+      expect(after.result_before_rules).toBe(before.result);
       expect(after.fixed_total).toBe(before.fixed_total);
       expect(after.break_even).toBeGreaterThan(before.break_even as number);
-      // printed once so the report can quote them (cents)
-      // eslint-disable-next-line no-console
-      console.log(`FC-3 before/after ${store}: break-even ${before.break_even} → ${after.break_even} (cents); percentage rules ${rules}`);
+      // the break-even is the same function over the figures the screen now shows
+      expect(after.break_even).toBe(breakEvenCents(after.fixed_total, after.contribution, after.net_sales + after.shipping_income));
       // without any percentage rule nothing moves at all
-      expect(computePnl({ ...base, percent_rules: 0 }).break_even).toBe(before.break_even);
+      expect(computePnl({ ...base, percent_rules: 0 })).toEqual(expect.objectContaining({ contribution: before.contribution, result: before.result, break_even: before.break_even }));
     }
   });
 });

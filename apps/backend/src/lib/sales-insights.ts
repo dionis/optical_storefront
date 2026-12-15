@@ -39,6 +39,7 @@ import { lensCellCostsKnown } from "./lens-cost";
 import { parseLensFinish } from "./lens-finish";
 import { applyFilter, previousPeriod, summaryOf, type AnalyticsFilter, type Breakdown, type SaleListRow, type Summary } from "./sales-analytics";
 import { hasPrivilege } from "./staff-profile";
+import { cascadeCents } from "./cascade-core";
 import { loadCostOverrides } from "./finance-waterfall-data";
 import { loadShippingByOrder } from "./financial-statement";
 import { commissionCents, gatewayFeeCents, gatewayOf, percentRuleCents, percentRulesOf, addParts, emptyParts, redactWaterfall, sumWaterfalls, waterfallDollars, allocate, type PercentRulePart, type Waterfall, type WaterfallParts } from "./finance-waterfall";
@@ -53,7 +54,7 @@ import { loadPerSaleItems } from "./finance-waterfall-data";
  * Sales panel: sales and profit over time (hour of day, day, ISO week, month,
  * year) and by store, seller, product or any other dimension of sale_fact.
  *
- * Profit here is gross profit, the store P&L's contribution before its manual
+ * Profit here is the cascade's contribution (F21: lib/cascade-core.ts), before the store P&L's manual
  * variable items (lib/store-pnl.ts), and it can be cut by hour or product
  * because each part belongs to a sale:
  *
@@ -411,7 +412,8 @@ export function lineEconomics(lines: InsightLine[], ctx: EconomicsContext): Line
       frame_skipped: material.skipped,
       frame_skipped_sales: countSale ? 1 : 0,
     };
-    return { wf, net, cost, fee, commission, profit: net - cost - fee - commission, paid: paidOf[i], balance: balanceOf[i], missing_cost: material.missing };
+    // F21: `profit` IS the cascade's contribution of the line (lib/cascade-core.ts), never a second arithmetic.
+    return { wf, net, cost, fee, commission, profit: cascadeCents(wf).contribution, paid: paidOf[i], balance: balanceOf[i], missing_cost: material.missing };
   });
 }
 
@@ -504,8 +506,10 @@ export interface Figures {
   avg_ticket: number;
   /**
    * T18 — the single account (lib/finance-waterfall.ts) over the same lines. `cost`, `fee`, `commission` and `profit`
-   * above are kept for compatibility and are OBSOLETE: `profit` is the contribution BEFORE the owner's percentage
-   * rules and the month's manual items; the fee of web orders there excludes delivery; a manual cost sheet is ignored.
+   * above are kept for compatibility. F21: `profit` is the cascade's contribution (cascadeCents) — the same figure as
+   * `waterfall.contribution` — before only the month's manual items and fixed costs. `cost`/`fee`/`commission` stay the
+   * line's own parts (materials / gateway fee / seller commission) and no longer add up to `net − profit` when the owner has
+   * % rules, a manual material cost or delivery.
    */
   waterfall?: Waterfall;
 }
@@ -591,6 +595,9 @@ function mergeTally(a: Tally, b: Tally): void {
   for (const o of b.orders) a.orders.add(o);
 }
 
+/** Contribution over the cascade's net (cents → %, one decimal). */
+const marginPct = (profitCents: number, netCents: number): number | null => (netCents > 0 ? Math.round((profitCents / netCents) * 1000) / 10 : null);
+
 function figures(t: Tally): Figures {
   const d = (v: number) => v / 100;
   const count = t.orders.size;
@@ -602,7 +609,7 @@ function figures(t: Tally): Figures {
     fee: d(t.fee),
     commission: d(t.commission),
     profit: d(t.profit),
-    margin_pct: t.net > 0 ? Math.round((t.profit / t.net) * 1000) / 10 : null,
+    margin_pct: marginPct(t.profit, t.wf.gross - t.wf.tax || t.net),
     paid: d(t.paid),
     balance: d(t.balance),
     count,
@@ -956,7 +963,7 @@ export function attachSaleEconomics(rows: SaleListRow[], econ: Map<string, SaleE
       fee: access.profit && e ? d(e.fee) : null,
       commission: access.commission && e ? d(e.commission) : null,
       profit,
-      margin_pct: access.profit && e && e.net > 0 ? Math.round((e.profit / e.net) * 1000) / 10 : null,
+      margin_pct: access.profit && e ? marginPct(e.profit, e.wf ? cascadeCents(e.wf).net || e.net : e.net) : null,
       missing_cost: access.profit && e ? e.missing_cost : null,
       waterfall: e ? redactWaterfall(waterfallDollars(e.wf ?? emptyParts(), { source: "sale_fact" }), access) : null,
       contribution: access.profit && e ? waterfallDollars(e.wf ?? emptyParts(), { source: "sale_fact" }).contribution : null,

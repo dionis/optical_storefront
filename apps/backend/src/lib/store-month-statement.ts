@@ -54,8 +54,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { COST_TYPES, type CostType } from "./costing";
 import { localParts } from "./alerts";
-import { emptyParts, type Waterfall } from "./finance-waterfall";
-import { bucketSum, cogsTypeOfConcept, lastDayOf, loadLedger, type CostCharge, type EntityMonth, type LedgerItem } from "./financial-statement";
+import { cascadeCents, type Waterfall } from "./finance-waterfall";
+import { accountPartsOf, bucketSum, cogsTypeOfConcept, lastDayOf, loadLedger, type CostCharge, type EntityMonth, type LedgerItem } from "./financial-statement";
 import { PosError } from "./pos-data";
 import { loadLateEntries, type LateEntries } from "./late-entries";
 import { isEnabled, type CostToggleRow } from "./store-cost-toggle";
@@ -578,15 +578,9 @@ interface Cents {
 }
 
 function centsOf(e: EntityMonth | null): Cents {
-  const p = e?.wf ?? emptyParts();
-  const net = p.gross - p.tax;
-  const rules = p.percent_rules.map((r) => ({ key: r.key, label: r.label, cents: r.cents }));
-  const manual = e ? bucketSum(e, "variable") : 0;
-  const variable = p.seller_commission + p.payment_fee + rules.reduce((s, r) => s + r.cents, 0) + manual;
-  const gross_profit = net - p.cogs;
-  const contribution = gross_profit - variable;
-  const fixed = e ? bucketSum(e, "fixed") + bucketSum(e, "shared") : 0;
-  return { gross: p.gross, tax: p.tax, net, cogs: p.cogs, gross_profit, seller_commission: p.seller_commission, payment_fee: p.payment_fee, rules, manual, variable, contribution, fixed, result: contribution - fixed, total_cost: p.cogs + variable + fixed };
+  // F21: the arithmetic is THE cascade's (`cascadeCents`, cascade-core.ts); this only arranges it for the document.
+  const k = cascadeCents(accountPartsOf(e ? [e] : []));
+  return { gross: k.gross, tax: k.tax, net: k.net, cogs: k.cogs, gross_profit: k.gross_profit, seller_commission: k.seller_commission, payment_fee: k.payment_fee, rules: k.rules, manual: k.manual, variable: k.variable, contribution: k.contribution, fixed: k.fixed ?? 0, result: k.result ?? 0, total_cost: k.total_cost ?? 0 };
 }
 
 const charged = (e: EntityMonth | null, bucket: CostCharge["bucket"][]): Map<string, number> => {

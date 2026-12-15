@@ -26,6 +26,8 @@
  *    (`taxCategoryOf`, the same map the migration used to backfill them).
  */
 
+import { cascadeCents } from "./cascade-core";
+
 export const COST_FREQUENCIES = ["daily", "weekly", "biweekly", "monthly", "quarterly", "annual", "one_time"] as const;
 export type CostFrequency = (typeof COST_FREQUENCIES)[number];
 
@@ -243,21 +245,29 @@ export interface PnlInput {
   fixed: number;
   shared: number;
   /**
-   * F3 · FC-3: the owner's percentage rules of the period (the «Reserva para devoluciones»…), cents. The cascade
-   * (T18 line 6) counts them as variable expenses, the P&L's own `variable_total`/`contribution`/`result` do not.
-   * They only enter the BREAK-EVEN, which is the cascade's (see `breakEvenCents`); no other figure moves. Absent = 0.
+   * The owner's percentage rules of the period (the «Reserva para devoluciones»…), cents. F21: they are variable expenses of
+   * the cascade (T18 line 6), so `variable_total`, `contribution`, `result` and the break-even all count them: ONE account.
+   * Absent = 0.
    */
   percent_rules?: number;
 }
 
 export interface Pnl extends PnlInput {
   shipping_income: number;
+  percent_rules: number;
+  /** Commission + payment fees + percentage rules + manual variable items (cascade line 6). */
   variable_total: number;
+  /** The cascade's contribution margin (line 7): income − cost of goods − variable_total. */
   contribution: number;
   contribution_pct: number | null;
+  /** The contribution BEFORE the percentage rules, under its own name (F21): `contribution + percent_rules`. */
+  contribution_before_rules: number;
   fixed_total: number;
+  /** The cascade's result (line 9): contribution − fixed_total. */
   result: number;
-  /** Sales needed to cover the fixed costs (shared part included) on the CASCADE's contribution margin (`breakEvenCents`); null when the margin is not positive. */
+  /** The result BEFORE the percentage rules (`result + percent_rules`). */
+  result_before_rules: number;
+  /** Sales needed to cover the fixed costs (shared part included) on the cascade's contribution margin (`breakEvenCents`); null when the margin is not positive. */
   break_even: number | null;
 }
 
@@ -282,25 +292,34 @@ export function breakEvenCents(fixed: number, contribution: number, revenue: num
   return cm !== null && cm > 0 ? Math.round(fixed / cm) : null;
 }
 
-/** Monthly result and break-even point = fixed ÷ contribution margin % (HU-96); the break-even is `breakEvenCents`. */
+/**
+ * Monthly result and break-even point = fixed ÷ contribution margin % (HU-96); the break-even is `breakEvenCents`.
+ * F21: the figures it is fed with are the cascade's (`pnlInputOf`, lib/financial-statement.ts), so contribution and result
+ * are the cascade's too — percentage rules included.
+ */
 export function computePnl(i: PnlInput): Pnl {
-  const variable_total = i.payment_fees + i.commissions + i.variable_manual;
-  // Income = what was sold + the delivery charged (the statement's revenue).
+  const percent_rules = i.percent_rules ?? 0;
   const shipping_income = i.shipping_income ?? 0;
-  const income = i.net_sales + shipping_income;
-  const contribution = income - i.cogs - variable_total;
-  const contribution_pct = income > 0 ? contribution / income : null;
+  // Income = what was sold + the delivery charged (the statement's revenue). The arithmetic is the cascade's, in cascade-core.ts.
+  const k = cascadeCents({
+    gross: i.net_sales + shipping_income, tax: 0, cogs: i.cogs, seller_commission: i.commissions, payment_fee: i.payment_fees,
+    percent_rules: percent_rules ? [{ key: "percent_rules", label: "percent_rules", cents: percent_rules }] : [], manual: i.variable_manual, fixed: i.fixed + i.shared,
+    per_sale: 0, exempt_own_frame: 0, exempt_no_frame: 0, frame_skipped: 0, frame_skipped_sales: 0,
+  });
   const fixed_total = i.fixed + i.shared;
+  const result = k.result ?? 0;
   return {
     ...i,
     shipping_income,
-    variable_total,
-    contribution,
-    contribution_pct: contribution_pct === null ? null : Math.round(contribution_pct * 1000) / 10,
+    percent_rules,
+    variable_total: k.variable,
+    contribution: k.contribution,
+    contribution_pct: k.net > 0 ? Math.round((k.contribution / k.net) * 1000) / 10 : null,
+    contribution_before_rules: k.contribution_before_rules,
     fixed_total,
-    result: contribution - fixed_total,
-    // The cascade's contribution margin (T18 line 7) = this one less the percentage rules: the same number the Estado mensual shows.
-    break_even: breakEvenCents(fixed_total, contribution - (i.percent_rules ?? 0), income),
+    result,
+    result_before_rules: result + percent_rules,
+    break_even: breakEvenCents(fixed_total, k.contribution, k.net),
   };
 }
 

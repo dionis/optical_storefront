@@ -27,10 +27,10 @@ import { listSellers } from "./sellers";
 import { profilesByUser } from "./staff-profile-data";
 import { isEnabled, loadCostToggles, loadDefaultCommissionPct, type CostToggleRow } from "./store-cost-toggle";
 import { STORE_FRAME_COST_SQL } from "./store-frame-cost";
-import { allocateShared, breakEvenCents, monthlyCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type TaxCategory } from "./store-costs";
+import { allocateShared, breakEvenCents, monthlyCharge, taxCategoryOf, TAX_CATEGORIES, type CostItemLike, type PnlInput, type TaxCategory } from "./store-costs";
 import { tenant } from "./tenant";
 import { perSaleFor, perSaleVerdict, PER_SALE_KEY_PREFIX } from "./store-per-sale";
-import { addParts, emptyParts, gatewayOf, orderParts, percentRulesOf, waterfallDollars, type Waterfall, type WaterfallParts } from "./finance-waterfall";
+import { addParts, cascadeCents, emptyParts, orderParts, percentRulesOf, sumParts, waterfallDollars, type Waterfall, type WaterfallParts } from "./finance-waterfall";
 import { loadCostOverrides } from "./finance-waterfall-data";
 
 /**
@@ -297,6 +297,19 @@ export interface OrderAcct {
   seller_commission: number;
   payment_fee: number;
   percent_rules: Array<{ key: string; label: string; cents: number }>;
+  /**
+   * F21 · what the breakdown's sales list needs (additive; absent in ledgers built before F21): the order as it was charged — goods with tax
+   * (`gross`), the delivery on top (`shipping`), tax, the cascade's cost of goods of the sale (manual cost and per-sale items in), who sold it
+   * (code only: no customer, no prescription data) and where it was booked.
+   */
+  order_id?: string;
+  entity?: string;
+  channel?: "pos" | "web";
+  gross?: number;
+  shipping?: number;
+  tax?: number;
+  cogs?: number;
+  seller_code?: string | null;
 }
 
 export interface LedgerMonth {
@@ -577,6 +590,14 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
           seller_commission: parts.seller_commission,
           payment_fee: parts.payment_fee,
           percent_rules: parts.percent_rules.map((r) => ({ key: r.key, label: r.label, cents: r.cents })),
+          order_id: first.order_id,
+          entity: ent.entity,
+          channel: first.channel === "web" ? "web" : "pos",
+          gross,
+          shipping,
+          tax: parts.tax,
+          cogs: parts.cogs,
+          seller_code: group.find((l) => l.seller_code)?.seller_code ?? null,
         };
       }
       for (const l of group) commissionFacts.push({ establishment_id: keyOf(l), seller_id: l.seller_id, seller_code: l.seller_code, net: l.total_cents - l.tax_cents });
@@ -622,21 +643,103 @@ export function ledgerOf(input: LedgerInput): LedgerMonth[] {
   return out;
 }
 
-/**
- * T18: the single account of one or more entity-months, in dollars: the orders' cascade (lib/finance-waterfall.ts)
- * plus the month's manual variable items and the fixed costs (shared share included).
- */
-/** The owner's percentage rules (Reserva para devoluciones…) of some entity months, in cents: what the cascade counts as variable and the statement's own contribution leaves out. */
+/** The owner's percentage rules (Reserva para devoluciones…) of some entity months, in cents: a variable expense of the cascade (line 6). */
 export function percentRulesCents(parts: ReadonlyArray<Pick<EntityMonth, "wf">>): number {
   return parts.reduce((s, e) => s + (e.wf?.percent_rules ?? []).reduce((a, r) => a + r.cents, 0), 0);
 }
 
-export function entityWaterfall(parts: readonly EntityMonth[]): Waterfall {
-  const sum = parts.reduce((a, e) => addParts(a, e.wf ?? emptyParts()), emptyParts());
+/**
+ * The cascade parts of an entity-month. A ledger entity always carries them (`wf`, set sale by sale); one built by hand with
+ * sales but no `wf` (older fixtures, a caller that adds figures itself) is read from its own figures, so it still has an
+ * account. An entity with no sales and no `wf` has none: its date-based payment fees are not part of the cascade.
+ */
+export function partsOf(e: Pick<EntityMonth, "wf" | "gross_sales" | "sales_tax" | "net_sales" | "sales_count" | "shipping_income" | "cogs" | "commissions" | "payment_fees">): WaterfallParts {
+  if (e.wf) return e.wf;
+  if (!(e.net_sales || e.gross_sales || e.sales_count || e.shipping_income)) return emptyParts();
+  return { ...emptyParts(), gross: e.gross_sales + (e.shipping_income ?? 0), tax: e.sales_tax, cogs: e.cogs.total, seller_commission: e.commissions, payment_fee: e.payment_fees, per_sale: e.cogs.per_sale };
+}
+
+/** The parts of some entity-months with the month's manual variable items and the fixed costs (shared share included) on them: THE input of the cascade. Cents. */
+export function accountPartsOf(parts: readonly EntityMonth[]): WaterfallParts {
+  const sum = sumParts(parts.map(partsOf));
   const manual = parts.reduce((s, e) => s + bucketSum(e, "variable"), 0);
   const fixed = parts.reduce((s, e) => s + bucketSum(e, "fixed") + bucketSum(e, "shared"), 0);
-  return waterfallDollars({ ...sum, manual, fixed }, { manualIncluded: true, source: "sale_fact" });
+  return { ...sum, manual, fixed };
 }
+
+/**
+ * T18: the single account of one or more entity-months, in dollars: the orders' cascade (lib/finance-waterfall.ts)
+ * plus the month's manual variable items and the fixed costs (shared share included).
+ */
+export function entityWaterfall(parts: readonly EntityMonth[]): Waterfall {
+  return waterfallDollars(accountPartsOf(parts), { manualIncluded: true, source: "sale_fact" });
+}
+
+/**
+ * F21 · the input of `computePnl` (Resultado por tienda, the Reglas strip, the breakdown) read FROM THE CASCADE of the entity-months,
+ * so that the P&L object, the cascade and the statement cannot say different things. Cents.
+ *   net_sales      goods net of tax (the cascade's net line less the delivery charged)
+ *   payment_fees   the fee of each SALE by its own formula (not by the month the payment was taken)
+ *   cogs           materials with the owner's manual material cost of the order
+ */
+export function pnlInputOf(parts: readonly EntityMonth[]): PnlInput {
+  const k = cascadeCents(accountPartsOf(parts));
+  const shipping = parts.reduce((s, e) => s + (e.shipping_income ?? 0), 0);
+  return {
+    net_sales: k.net - shipping,
+    shipping_income: shipping,
+    cogs: k.cogs,
+    payment_fees: k.payment_fee,
+    commissions: k.seller_commission,
+    variable_manual: k.manual,
+    fixed: parts.reduce((s, e) => s + bucketSum(e, "fixed"), 0),
+    shared: parts.reduce((s, e) => s + bucketSum(e, "shared"), 0),
+    percent_rules: k.rules_total,
+  };
+}
+
+const emptyEntity = (entity: string): EntityMonth => ({
+  entity, channel: "pos", net_sales: 0, sales_tax: 0, gross_sales: 0, sales_count: 0,
+  cogs: { frames: 0, lenses: 0, treatments: 0, per_order: 0, per_sale: 0, total: 0 }, payment_fees: 0, commissions: 0, costs: [],
+});
+
+/** Several entity-months (stores and/or months) as one. Pure; cents. A shared item's shares are added up under its id. */
+export function sumEntities(list: readonly (EntityMonth | undefined | null)[], entity = "sum"): EntityMonth {
+  const out = emptyEntity(entity);
+  let wf = emptyParts();
+  let hasWf = false;
+  for (const e of list) {
+    if (!e) continue;
+    out.net_sales += e.net_sales;
+    out.web_net_sales = (out.web_net_sales ?? 0) + (e.web_net_sales ?? (e.channel === "web" ? e.net_sales : 0));
+    out.taxable_net_sales = (out.taxable_net_sales ?? 0) + (e.taxable_net_sales ?? 0);
+    out.shipping_income = (out.shipping_income ?? 0) + (e.shipping_income ?? 0);
+    out.sales_tax += e.sales_tax;
+    out.gross_sales += e.gross_sales;
+    out.sales_count += e.sales_count;
+    for (const k of ["frames", "lenses", "treatments", "per_order", "per_sale", "total"] as const) out.cogs[k] += e.cogs[k] ?? 0;
+    out.payment_fees += e.payment_fees;
+    out.commissions += e.commissions;
+    out.costs.push(...e.costs);
+    out.undefined_lines = (out.undefined_lines ?? 0) + (e.undefined_lines ?? 0);
+    for (const [k, row] of Object.entries(e.cogs_lines ?? {})) {
+      const lines = (out.cogs_lines ??= {});
+      const cur = (lines[k] ??= { label: row.label, line: row.line, cents: 0, qty: 0, orders: 0 });
+      cur.cents += row.cents;
+      cur.qty = (cur.qty ?? 0) + (row.qty ?? 0);
+      cur.orders = (cur.orders ?? 0) + (row.orders ?? 0);
+    }
+    for (const [k, v] of Object.entries(e.per_sale_items ?? {})) {
+      const items = (out.per_sale_items ??= {});
+      items[k] = (items[k] ?? 0) + v;
+    }
+    if (e.wf) { wf = addParts(wf, e.wf); hasWf = true; }
+    if (e.orders) Object.assign((out.orders ??= {}), e.orders);
+  }
+  if (hasWf) out.wf = wf;
+  return out;
+}
+
 
 /** Σ of a cost bucket of an entity month. */
 export function bucketSum(e: Pick<EntityMonth, "costs">, bucket: CostCharge["bucket"]): number {
@@ -695,15 +798,34 @@ export interface Statement {
   opex: Record<Exclude<TaxCategory, "cost_of_goods">, number> & { card_fees: number; commissions: number; total: number };
   operating_income: number;
   net_income: number;
-  /** The store result's figures over the same span (cents), for the indicators and the reconciliation. */
+  /**
+   * F21: the cascade (T18) of the same entity-months, cents — THE account the panel shows (cost of goods with the owner's manual material
+   * cost, the fee of each sale, the percentage rules). `contribution`, `result` and `break_even` here are the cascade's; the IRS
+   * presentation above (`net_income`, card fees by payment date, material cost by rules) is bridged to it by `result_bridge`.
+   */
   memo: {
-    /** Ejecutivo's «ganancia»: revenue − material cost − payment fees − commissions. */
+    /** Ejecutivo's «ganancia»: revenue − material cost − payment fees − commissions (statement conventions, before any percentage rule). */
     gross_contribution: number;
-    /** The store result's contribution: the above − variable items (by hand and per sale). */
+    /** The cascade's net income (line 3) — the revenue. */
+    net: number;
+    /** The cascade's cost of goods (line 4), the owner's manual material cost included. */
+    cogs: number;
+    /** The cascade's gross profit (line 5). */
+    gross_profit: number;
+    /** The cascade's variable expenses (line 6): commission + fee of each sale + percentage rules + manual items. */
+    variable_total: number;
+    /** The percentage rules (the «Reserva para devoluciones»…) inside `variable_total`. */
+    percent_rules: number;
+    /** The cascade's contribution margin (line 7). CHANGED MEANING in F21: it used to be the figure BEFORE the percentage rules (now `contribution_before_rules`). */
     contribution: number;
+    contribution_before_rules: number;
     fixed_total: number;
     variable_items: number;
     per_sale_items: number;
+    /** The cascade's result (line 9) = contribution − fixed_total. */
+    result: number;
+    /** `net_income` − `result` = Σ of these (cents): why the IRS presentation and the cascade differ, line by line. */
+    result_bridge: { net_income: number; percent_rules: number; manual_material_cost: number; fee_timing: number; commission_diff: number; revenue_diff: number; result: number };
     /** Sales needed to cover the fixed costs (shared part included); null when the contribution margin is not positive. */
     break_even: number | null;
   };
@@ -749,7 +871,9 @@ export function statementOf(parts: readonly EntityMonth[]): Statement {
   const gross_profit = revenue - cogs.total_all;
   const operating_income = gross_profit - opex.total;
   const gross_contribution = revenue - cogs.total - opex.card_fees - opex.commissions;
-  const contribution = gross_contribution - variableItems;
+  // F21: the cascade of the same entity-months. The fixed and the manual items are the ones just summed from the cost charges.
+  const k = cascadeCents({ ...sumParts(parts.map(partsOf)), manual: variableItems, fixed });
+  const result = k.result ?? 0;
   return {
     revenue: { pos, web, shipping, total: revenue },
     sales_tax: tax,
@@ -766,19 +890,35 @@ export function statementOf(parts: readonly EntityMonth[]): Statement {
     net_income: operating_income,
     memo: {
       gross_contribution,
-      contribution,
+      net: k.net,
+      cogs: k.cogs,
+      gross_profit: k.gross_profit,
+      variable_total: k.variable,
+      percent_rules: k.rules_total,
+      contribution: k.contribution,
+      contribution_before_rules: k.contribution_before_rules,
       fixed_total: fixed,
       variable_items: variableItems,
       per_sale_items: cogs.per_sale,
+      result,
+      result_bridge: {
+        net_income: operating_income,
+        percent_rules: k.rules_total,
+        manual_material_cost: k.cogs - cogs.total,
+        fee_timing: k.payment_fee - opex.card_fees,
+        commission_diff: k.seller_commission - opex.commissions,
+        revenue_diff: revenue - k.net,
+        result,
+      },
       // The ONE break-even of the panel (store-costs.ts breakEvenCents: fixed ÷ the UNROUNDED contribution margin, docs/CONTABILIDAD.md §0),
-      // on the CASCADE's contribution (T18 line 7): the statement's own `contribution` above less the percentage rules (reserva…).
-      break_even: breakEvenCents(fixed, contribution - percentRulesCents(parts), revenue),
+      // on the cascade's contribution (T18 line 7).
+      break_even: breakEvenCents(fixed, k.contribution, k.net),
     },
     pct: {
       gross_margin: pct1(gross_profit, revenue),
       operating_margin: pct1(operating_income, revenue),
       net_margin: pct1(operating_income, revenue),
-      contribution_margin: pct1(contribution, revenue),
+      contribution_margin: pct1(k.contribution, k.net),
     },
   };
 }
@@ -799,7 +939,7 @@ export function statementDollars(s: Statement): Statement {
     opex: map(s.opex),
     operating_income: d(s.operating_income),
     net_income: d(s.net_income),
-    memo: { ...map({ gross_contribution: s.memo.gross_contribution, contribution: s.memo.contribution, fixed_total: s.memo.fixed_total, variable_items: s.memo.variable_items, per_sale_items: s.memo.per_sale_items }), break_even: s.memo.break_even === null ? null : d(s.memo.break_even) },
+    memo: { ...map({ gross_contribution: s.memo.gross_contribution, net: s.memo.net, cogs: s.memo.cogs, gross_profit: s.memo.gross_profit, variable_total: s.memo.variable_total, percent_rules: s.memo.percent_rules, contribution: s.memo.contribution, contribution_before_rules: s.memo.contribution_before_rules, fixed_total: s.memo.fixed_total, variable_items: s.memo.variable_items, per_sale_items: s.memo.per_sale_items, result: s.memo.result }), result_bridge: map(s.memo.result_bridge), break_even: s.memo.break_even === null ? null : d(s.memo.break_even) },
     pct: s.pct,
   };
 }
