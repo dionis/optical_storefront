@@ -337,7 +337,12 @@ export function buildSummaries(fv, view, tx) {
     else if (g.key === "cogs") phrase = t("adm.f23.sum.g.cogs", { n, pct: ofNet || "—" });
     else if (g.key === "fees") phrase = t("adm.f23.sum.g.fees", { n, pct: ofNet || "—" });
     else if (g.key === "rules") phrase = t("adm.f23.sum.g.rules", { n, pct: ofNet || "—" });
-    else if (g.key === "salaries") phrase = g.registered ? t("adm.f23.sum.g.salaries", { n: itemsN || n, pct: ofOut || "—" }) : t("adm.f23.sum.g.salariesNone");
+    else if (g.key === "salaries") {
+      // Con sueldos sólo en ALGUNAS tiendas se dice lo descontado y en cuáles faltan; «sin salarios registrados» a secas sólo cuando el subtotal es cero.
+      const lack = (Array.isArray(fv.salaries?.by_store) ? fv.salaries.by_store : []).filter((x) => x && x.registered === false).map((x) => x.code || x.id).filter(Boolean);
+      const some = t("adm.f23.sum.g.salaries", { n: itemsN || n, pct: ofOut || "—" });
+      phrase = g.registered ? some : (g.subtotal.cents || 0) > 0 ? `${some} · ${lack.length ? t("adm.f23b.sum.g.salariesLack", { stores: lack.join(", ") }) : t("adm.f23b.sum.g.salariesLackSome")}` : t("adm.f23.sum.g.salariesNone");
+    }
     else if (g.key === "fixed") phrase = t("adm.f23.sum.g.fixed", { n, pct: ofOut || "—" });
     else if (g.key === "manual") phrase = t("adm.f23.sum.g.manual", { n, pct: ofOut || "—" });
     else phrase = t("adm.f23.sum.g.other", { n, pct: ofOut || "—" });

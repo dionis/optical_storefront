@@ -196,3 +196,4 @@ Lo escribe el servidor (`SPEC-F19` §S7) y el panel solo lo pinta (`src/admin/Af
 - Si el servidor no entrega el equilibrio de una tienda en el Vector fiscal no se calcula: queda el enlace a la ventana de contabilidad. En la tira de «Resultado por tienda» (sólo la cifra del equilibrio) el faltante es la diferencia de las dos cifras que la pantalla ya muestra.
 - Nunca se muestra `contribution_before_rules` ni `result_before_rules`.
 - Aviso de salarios: `salaries.registered:false` del agregado significa «alguna tienda sin sueldos»; el detalle (tiendas y meses) sale de `by_store`.
+- Regla de pantalla: `registered:false` NO significa «cero sueldos». Si el total de salarios es mayor que cero, los sueldos registrados se listan y se restan como siempre, y el aviso nombra sólo las tiendas donde faltan; «no hay salarios / no se descuenta ningún sueldo» sólo se escribe cuando el importe de salarios es cero.

@@ -42,7 +42,7 @@ import FinancialStatement from "../FinancialStatement.jsx";
 import { TENANT } from "../../config/tenant.js";
 import PnlBreakdown from "../PnlBreakdown.jsx";
 import PnlPeriodPicker from "../PnlPeriodPicker.jsx";
-import { cents, accordionView, accountLine, fixedSplit, helpExample, operandsOf, stripCards, supportsPeriod } from "../accountingModel.js";
+import { cents, accordionView, accountLine, fixedSplit, helpExample, operandsOf, salariesNotice, stripCards, supportsPeriod } from "../accountingModel.js";
 import "../finance/finance.css";
 import "../pnl-account.css";
 import PriceImport from "../PriceImport.jsx";
@@ -385,7 +385,7 @@ export default function RulesView({ me, sellers, go, params = null }) {
             </p>
           )}
           {fsplit && fsplit.registered === false && (
-            <p className="acc-warn" role="note" data-testid="acc-salaries-warn">{t("adm.f21.salaries.none", { period: periodName })}<button type="button" className="acc-go" onClick={openFixed}>{t("adm.f21.salaries.register")}</button></p>
+            <p className="acc-warn" role="note" data-testid="acc-salaries-warn">{salariesNotice(accounts?.salaries, null, { t, lang, period: periodName }) || t("adm.f21.salaries.none", { period: periodName })}<button type="button" className="acc-go" onClick={openFixed}>{t("adm.f21.salaries.register")}</button></p>
           )}
           {line && line.known && (
             <p className="acc-line" data-testid="acc-line">

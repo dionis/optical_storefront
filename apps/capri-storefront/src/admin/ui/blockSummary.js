@@ -70,7 +70,8 @@ export function readBlock(root) {
     const m = [...tot.querySelectorAll(".ux-money")].pop();
     if (m) total = { text: clean(m.textContent), value: moneyValue(m.textContent) };
   }
-  const pager = root.querySelector('[data-testid="dm-pager"][data-total]');
+  // El total de la lista lo dice su paginador: el de las ventanas (`dm-pager`) o el de la tabla de datos (`dt-pager-range`).
+  const pager = root.querySelector('[data-testid="dm-pager"][data-total], .dt-pager-range[data-total]');
   const count = pager ? Number(pager.getAttribute("data-total")) : NaN;
   return Number.isFinite(count) ? { rows, total, count } : { rows, total };
 }

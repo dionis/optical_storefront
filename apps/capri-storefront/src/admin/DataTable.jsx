@@ -360,7 +360,7 @@ export default function DataTable({
   const errorBlock = error ? <div className="dt-state"><ErrorState error={error} onRetry={onRetry} stale={data.length > 0} compact={data.length > 0} /></div> : null;
   const pager = size && (!autoPaged || totalRows > Math.min(size, basePage)) ? (
     <div className="dt-extra adm-noprint">
-      <span className="dt-pager-range">{totalRows ? t("adm.ux.pageRange", { from: page * size + 1, to: Math.min(totalRows, page * size + size), total: totalRows }) : ""}</span>
+      <span className="dt-pager-range" data-total={totalRows || undefined}>{totalRows ? t("adm.ux.pageRange", { from: page * size + 1, to: Math.min(totalRows, page * size + size), total: totalRows }) : ""}</span>
       <span className="dt-pager">
         {sizeChoices && !phone && (
           <label>

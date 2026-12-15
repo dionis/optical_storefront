@@ -97,6 +97,9 @@ async function newServer(w, h) {
     const fig = await page.locator('[data-testid="dm-figure"]').innerText();
     const tt = await totalVal(page);
     check(`${tag}: pestaña ${tab}: Total = cifra (${fig})`, tt.n === 1 && tt.v === num(fig), `${fig} vs ${tt.raw}`);
+    // Ninguna clave de texto sin traducir a la vista (p. ej. «adm.f21.out.catalog_cogs»): el servidor manda ids que el diccionario debe conocer.
+    const rawKeys = ((await page.locator(".ux-scrim.modal").last().innerText()).match(/\badm\.[a-z0-9_]+(\.[A-Za-z0-9_]+)+/g) || []);
+    check(`${tag}: pestaña ${tab}: sin claves de texto a la vista`, rawKeys.length === 0, rawKeys.slice(0, 3).join(", "));
     check(`${tag}: pestaña ${tab}: sin filas de ajuste con datos coherentes (salvo el ajuste real del servidor)`, (await page.locator('tr[data-kind="adjust"]:not([data-row="fee:adjust"]):not([data-row="cogs:adjust"]):not([data-row="seller:adjust"])').count()) === 0, await page.locator('tr[data-kind="adjust"]').allInnerTexts());
   }
   // Costos: relación con acordeones
@@ -316,7 +319,7 @@ async function salaries(w, h) {
   reset21({ on: true, server: "new", salaries: "none" });
   ({ ctx, page, errs } = await open(w, h));
   const warn = await page.locator('[data-testid="acc-salaries-warn"]').innerText().catch(() => "");
-  check(`${tag}: sin salarios registrados: aviso «No hay salarios registrados en 2026-12: el resultado no descuenta sueldos»`, /No hay salarios registrados en 2026-12: el resultado no descuenta sueldos/.test(warn), warn);
+  check(`${tag}: sin salarios registrados: aviso «No hay salarios registrados en dic 2026: el resultado no descuenta sueldos»`, /No hay salarios registrados en dic 2026: el resultado no descuenta sueldos/.test(warn), warn);
   await page.screenshot({ path: `${SHOTS}/${tag}-1-aviso.png` });
   await page.locator('[data-testid="acc-salaries-warn"] button').click(); await settle(page, 500);
   check(`${tag}: el enlace abre el acordeón de costos fijos`, (await page.locator("#fin-acc-fixed").getAttribute("aria-expanded")) === "true");

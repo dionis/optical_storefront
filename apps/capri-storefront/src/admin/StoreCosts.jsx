@@ -62,6 +62,7 @@ import CostBreakdown from "./CostBreakdown.jsx";
 import { ReconcileBand, canSeeReconcile } from "./Reconcile.jsx";
 import { ActionBar, Chip, KpiRow, Money, PageHeader, Pct, Section, Skeleton, ErrorState, Waterfall, fmtAcc, fmtPct, cascadeRows } from "./ui/index.js";
 import PnlBreakdown from "./PnlBreakdown.jsx";
+import { todayYmd } from "./ui/dates.js";
 import ExplainFigure from "./ui/ExplainFigure.jsx";
 import { STORE_CELL_ROWS, storeCellExplain, whyBlockOf } from "./accountingModel.js";
 import { BREAKDOWN_TABS, tabOfRow } from "./pnlBreakdownModel.js";
@@ -366,7 +367,7 @@ export default function StoreCosts({ me, go = null }) {
         </>
       )}
       {brk && (
-        <PnlBreakdown month={month} storeId={brk.store} scopeLabel={brk.store ? storeName(brk.store) : scopeLabel} tab={brk.tab} paymentMethods={ctx?.payment_methods || []} stores={ctx?.stores?.length ? ctx.stores : null} cur={month} me={me}
+        <PnlBreakdown month={month} storeId={brk.store} scopeLabel={brk.store ? storeName(brk.store) : scopeLabel} tab={brk.tab} paymentMethods={ctx?.payment_methods || []} stores={ctx?.stores?.length ? ctx.stores : null} cur={todayYmd().slice(0, 7)} me={me}
           onClose={() => setBrk(null)} onGoSales={go ? () => { setBrk(null); go("possales"); } : null} />
       )}
 

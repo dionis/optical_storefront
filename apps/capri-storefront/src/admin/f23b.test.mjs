@@ -38,7 +38,7 @@ test("whyNegativeFromWaterfall: sin punto de equilibrio (value null) lo dice; el
   const w = A.whyNegativeFromWaterfall(W({ contribution: -20 }), { value: null, gap: null }, tx);
   assert.equal(w.gap, null);
   assert.equal(w.noBreakEven, true);
-  assert.match(A.whyBlockOf(w, t, m).gap, /no hay punto de equilibrio: cada venta deja menos de lo que cuesta/);
+  assert.match(A.whyBlockOf(w, t, m).gap, /no hay punto de equilibrio: las ventas no dejan nada/);
 });
 test("whyNegativeFromWaterfall: sólo la cifra del equilibrio (tira de la tienda) y positivos devuelven null", () => {
   const w = A.whyNegativeFromWaterfall(W(), 1632.65, tx);
@@ -243,4 +243,50 @@ test("partes del saldo: cada una con el signo con que entra en la resta", () => 
   const fv = fiscalVectorOf({ month: "2026-12" });
   const view = V.buildView(fv, { t, lang: "es", m: (c) => String(c), methodLabel: (c) => c });
   assert.deepEqual(V.partsOf(view, "balance").map((p) => p.sign), ["+", "−", "−"]);
+});
+
+test("sin ventas (forma real de una tienda sin movimiento): el porqué dice «no hubo ventas», no «cada venta deja menos»", () => {
+  const w = { net: 0, cogs: 0, contribution: 0, fixed: 472.37, result: -472.37, variable: {} };
+  const why = A.whyNegativeFromWaterfall(w, { value: null, gap: null, per_day_left: null }, { t });
+  const blk = A.whyBlockOf(why, t, (v) => `$${Number(v).toFixed(2)}`);
+  assert.equal(why.base, null);
+  assert.match(blk.gap, /No hubo ventas en el período/);
+  const w2 = { net: 100, cogs: 120, contribution: -20, fixed: 50, result: -70, variable: {} };
+  const blk2 = A.whyBlockOf(A.whyNegativeFromWaterfall(w2, { value: null, gap: null }, { t }), t, (v) => `$${v}`);
+  assert.match(blk2.gap, /no hay punto de equilibrio/);
+});
+
+test("pestaña Resultado con sueldos sólo en algunas tiendas: la fila Salarios no dice «no se descuenta ningún sueldo» cuando sí descuenta", () => {
+  reset21();
+  const b = breakdownOf({ month: "2026-12" });
+  const sal = { ...(b.salaries || {}), registered: false, missing_months: [], by_store: [{ code: "Op1", registered: false, missing_months: ["2026-12"], total: 0 }, { code: "Op2", registered: true, missing_months: [], total: 1500 }] };
+  const body = A.buildTab("result", { ...b, salaries: sal }, { t, lang: "es", m: (v) => String(v), pct: (v) => String(v), methodLabel: (c) => c, period: "2026-12", months: 1 });
+  const row = body.rows.find((r) => r.id === "fixed_salaries");
+  if (row && Number(row.value) > 0) assert.doesNotMatch(String(row.src || ""), /no se descuenta ningún sueldo/);
+  const warn = body.rows.find((r) => r.id === "salaries:none");
+  assert.match(String(warn?.label || ""), /Op1/);
+});
+
+test("resumen del grupo Salarios con sueldos sólo en algunas tiendas: dice lo descontado y dónde faltan, no «sin salarios registrados»", () => {
+  reset22();
+  const fv = fiscalVectorOf({ month: "2026-12" });
+  const g = fv.outflows.groups.find((x) => x.key === "salaries");
+  g.registered = false;
+  fv.salaries = { ...(fv.salaries || {}), registered: false, missing_months: [], by_store: [{ code: "Op1", registered: false, missing_months: ["2026-12"] }, { code: "Op2", registered: true, missing_months: [] }] };
+  const tx = { t, lang: "es", m: (c) => String(c), methodLabel: (c) => c };
+  const view = V.buildView(fv, tx);
+  const sum = V.buildSummaries(fv, view, tx).groups[view.outflows.groups.find((x) => x.key === "salaries").id];
+  if (g.subtotal_cents > 0) { assert.match(sum.text, /faltan en Op1/); assert.doesNotMatch(sum.text, /sin salarios registrados/); }
+  else assert.match(sum.text, /sin salarios registrados/);
+});
+
+test("pestaña Costos con sueldos sólo en algunas tiendas: el aviso Y los sueldos registrados se listan; lo listado suma los fijos propios", () => {
+  reset21();
+  const b = breakdownOf({ month: "2026-12" });
+  const sal = { ...(b.salaries || {}), registered: false, missing_months: [], by_store: [{ code: "Op1", registered: false, missing_months: ["2026-12"], total: 0 }, { code: "Op2", registered: true, missing_months: [], total: 1500 }] };
+  const rows = A.fixedRows({ ...b, salaries: sal }, { t, lang: "es", m: (v) => String(v), pct: (v) => String(v), methodLabel: (c) => c, period: "2026-12", months: 1 });
+  assert.ok(rows.some((r) => r.id === "salaries:none"), "aviso");
+  const hasWages = (b.items || []).some((i) => i.bucket === "fixed" && i.group === "salaries");
+  if (hasWages) assert.ok(rows.some((r) => r.id === "salaries"), "grupo Salarios visible");
+  assert.ok(!rows.some((r) => String(r.id).startsWith("fixed:own-adjust")), "sin ajuste: lo listado suma");
 });

@@ -445,7 +445,9 @@ export function fixedRows(b, tx) {
   const reg = salariesRegistered(b.salaries);
   if (reg === false) {
     rows.push(row("salaries:none", "warn", salariesNotice(b.salaries, null, tx) || t("adm.f21.salaries.none", { period: tx.period || "" }), null, { src: null, lvl: 1, line: "fixed", action: "fixed-accordion" }));
-  } else if (g.wages.length || g.taxes.length || hidden) {
+  }
+  // Los sueldos que SÍ están registrados se listan siempre, también cuando faltan en otras tiendas (el aviso de arriba dice en cuáles): nunca quedan fuera de la vista.
+  if (g.wages.length || g.taxes.length || hidden) {
     const wagesC = sumCents(g.wages.map((i) => i.charged)) + (hidden ? cents(b.salaries.total) : 0);
     const taxC = sumCents(g.taxes.map((i) => i.charged));
     rows.push(row("salaries", "group", t("adm.f21.salaries"), dollars(wagesC + taxC), { src: hidden ? t("adm.f21.salaries.hidden") : t("adm.f21.salaries.src", { n: g.wages.length + g.taxes.length }), lvl: 1, hidden }));
@@ -538,7 +540,7 @@ export function whyBlockOf(w, t, m) {
     title: t("adm.f23.why.title"),
     base: w.base ? t("adm.f23.why.base", { v: m(w.base / 100) }) : null,
     reasons: w.reasons.map((r) => ({ label: r.label, value: m(r.cents / 100), pct: r.pct })),
-    gap: w.gap ? t("adm.f23.why.gap", { v: m(w.gap.cents / 100), be: w.gap.breakEven !== null && w.gap.breakEven !== undefined ? m(w.gap.breakEven / 100) : "—" }) : w.noBreakEven ? t("adm.f23b.why.noBe") : null,
+    gap: w.gap ? t("adm.f23.why.gap", { v: m(w.gap.cents / 100), be: w.gap.breakEven !== null && w.gap.breakEven !== undefined ? m(w.gap.breakEven / 100) : "—" }) : w.noBreakEven ? t(w.base ? "adm.f23b.why.noBe" : "adm.f23b.why.noSales") : null,
   };
 }
 
@@ -684,7 +686,7 @@ export function buildTab(tab, b, tx) {
   } else if (tab === "result") {
     const fs = fixedSplit(b);
     const fixedParts = fs
-      ? [row("fixed_salaries", "head", t("adm.f21.salaries"), dollars(fs.salaries), { sign: "− ", src: fs.registered === false ? t("adm.f21.salaries.noneShort") : t("adm.f21.salaries.resultSrc") }),
+      ? [row("fixed_salaries", "head", t("adm.f21.salaries"), dollars(fs.salaries), { sign: "− ", src: fs.registered === false && !(fs.salaries > 0) ? t("adm.f21.salaries.noneShort") : t("adm.f21.salaries.resultSrc") }),
         ...(fs.payrollTaxes ? [row("fixed_salaries_tax", "line", t("adm.f21.salaries.payrollTaxes"), dollars(fs.payrollTaxes), { lvl: 2 })] : []),
         row("fixed_others", "head", t("adm.f21.fixed.others"), dollars(fs.others), { sign: "− " }),
         row("fixed_shared", "head", t("adm.wf.fixedShared"), dollars(fs.shared), { sign: "− " })]
