@@ -36,7 +36,7 @@
 // Lo usan: AdminDashboard.jsx, adminBoot.js
 // Regla: Cascada Ventas → Costo → Ganancia bruta → Margen; «Resultado» necesita fijos mensuales y NO sale aquí (está en
 //        Resultado por tienda y Estado mensual).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { adminGet } from "./adminApi.js";
 import { execQueries, WORK_TTL } from "./bootQueries.js";
@@ -47,11 +47,14 @@ import BacklogStrip from "./BacklogStrip.jsx";
 import { ReconcileBadge } from "./Reconcile.jsx";
 import AffiliateFailedAlert from "./AffiliateFailedAlert.jsx";
 import { useStoreFilter } from "./StoreFilter.jsx";
+import { monthsOfDates } from "./fiscalVectorModel.js";
+import Icon from "./icons.jsx";
 import { menuHandlers, useRegisterExport } from "./GlobalFilterBar.jsx";
 import { applyPeriodParams, autoSwitchPeriod, canAutoSwitchPeriod } from "./periodStore.js";
 import { paramsKey } from "./StoreOrders.jsx";
 import { allEntries, describe } from "./detail/registry.jsx";
 import useDetailContext, { tabsFor } from "./detail/useDetailContext.jsx";
+import { getStoreTimeZone } from "./ui/dates.js";
 import "./exec.css";
 
 /**
@@ -62,6 +65,9 @@ export const EXEC_TABS = ["stages", "trends", "costs", "sales", "overview", "det
 const SUB_SLUG = { stages: "pedidos", sales: "pedidos", detail: "pedidos", orders: "pedidos", trends: "tendencias", overview: "tendencias", costs: "costos" };
 /** Las ventanas que necesitan la lista de vendedores (tienda de cada uno y los que no vendieron). */
 const NEEDS_SELLERS = new Set(["vendedores", "tendencias", "costos"]);
+
+// F22 «Vector fiscal»: la ventana se carga solo al abrirla (no pesa en el Ejecutivo).
+const FiscalVector = lazy(() => import("./FiscalVector.jsx"));
 
 export { execQueries };
 
@@ -117,6 +123,7 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   // Todas las lecturas y cifras (insights, caja, ventas, etapas, «Ahora mismo», cuadre) salen del contexto común: las mismas que
   // abren las ventanas de las demás pantallas.
   const ex = useDetailContext({ me, go, goFull, goFromPanel, listParams, bodyRef, wantSellers: NEEDS_SELLERS.has(openSlug) });
+  const [fvOpen, setFvOpen] = useState(false);
   const { insQ, nowQ, tot, loading, failed, dim, noSales, sellerPanel, canRec, xlsx, report, meta, title, storeId, showProfit, refresh } = ex;
 
   // Período por defecto que cae en una ventana vacía: el día 1 de mes «Mes» es
@@ -127,6 +134,8 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
   // intento ANTES de sondear: ocurre una sola vez por sesión aunque el sondeo
   // falle, y cambiar el período vuelve a disparar este efecto sin bucle.
   const { from, to } = ex;
+  // Mes en curso (hora de la tienda) para los atajos del Vector fiscal.
+  const curMonth = useMemo(() => { try { return new Date().toLocaleDateString("en-CA", { timeZone: getStoreTimeZone() }).slice(0, 7); } catch { return String(to || "").slice(0, 7); } }, [to]);
   const emptyWindow = insQ.status === "ready" && (Number(tot.count) || 0) === 0;
   useEffect(() => {
     if (!emptyWindow || !canAutoSwitchPeriod()) return;
@@ -163,8 +172,9 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
         className="ex-h1"
         title={title}
         help={{ topic: showProfit ? "exec.overview" : "exec.overviewPlain" }}
-        actions={(canRec || tabs.includes("referrals")) ? (
+        actions={(canRec || tabs.includes("referrals") || showProfit) ? (
           <>
+            {showProfit ? <button type="button" className="ux-btn primary ex-fv-btn" onClick={() => setFvOpen(true)} data-testid="fv-open" title={t("adm.f22.btn.hint")}><Icon name="receipt" size={15} />{t("adm.f22.btn")}</button> : null}
             <AffiliateFailedAlert me={me} go={go} variant="chip" enabled={tabs.includes("referrals") && (sf.isAll || sf.isWeb)} />
             {canRec ? <ReconcileBadge me={me} onOpen={() => setD("cuadre")} /> : null}
           </>
@@ -189,6 +199,15 @@ export default function ExecutiveHub({ me, go, sub, onSub, params = null }) {
         </SectionCards>
       </div>
       {sellerPanel.panel}
+      {fvOpen && showProfit && (
+        <Suspense fallback={null}>
+          <FiscalVector
+            onClose={() => setFvOpen(false)} me={me}
+            range={monthsOfDates(from, to) || { from: curMonth, to: curMonth }} cur={curMonth}
+            storeId={sf.establishmentId || null} stores={sf.stores}
+          />
+        </Suspense>
+      )}
 
       {dm && (
         <DetailModal

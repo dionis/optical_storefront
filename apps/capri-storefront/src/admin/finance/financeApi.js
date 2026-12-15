@@ -13,6 +13,7 @@
 // Lo usan: FinancialStatement.jsx, FiscalReport.jsx, finance/RulesIO.jsx, finance/useDefaultCommission.js,
 //          pricing/CommissionsSection.jsx, pricing/CostsSection.jsx, pricing/RulesView.jsx
 import { adminFetch } from "../adminApi.js";
+import { periodParams } from "../accountingModel.js";
 
 /** La clave de un error del servidor: `reason` → adm.err.fin.<reason>. */
 export const errorKey = (e, fallback = "adm.err.fin.save_failed") => {
@@ -32,7 +33,7 @@ const call = async (path, options, fallback) => {
 };
 
 /** Todo lo de la vista en una lectura. `store` "all" = el maestro. */
-export const fetchFinanceRules = (store = "all") => call("/admin/finance/rules", { query: { store } }, "adm.err.fin.load_failed");
+export const fetchFinanceRules = (store = "all", period = null) => call("/admin/finance/rules", { query: { store, ...periodParams(period) } }, "adm.err.fin.load_failed");
 
 /**
  * Alta o edición de un costo de tienda (el registro completo: la ruta valida

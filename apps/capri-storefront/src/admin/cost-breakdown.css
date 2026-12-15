@@ -27,7 +27,7 @@
   .cb-table:not(.cb-cascade) td { display: flex; justify-content: space-between; gap: 8px; border: 0; text-align: right; }
   .cb-table:not(.cb-cascade) td[data-label]::before { content: attr(data-label); color: var(--adm-muted, #6b7280); text-align: left; }
 }
-@media print { body > *:not(.cb-wrap) { display: none !important; } .cb-backdrop { display: none; } .cb-panel { box-shadow: none; } }
+@media print { body:has(.cb-wrap) > *:not(.cb-wrap) { display: none !important; } .cb-backdrop { display: none; } .cb-panel { box-shadow: none; } }
 
 .cb-store { margin: 0 0 8px; font-size: var(--adm-fs-sm, 13px); }
 .cb-skipped { margin-top: 12px; font-size: var(--adm-fs-sm, 13px); }

@@ -343,7 +343,7 @@ export default function StoreCosts({ me, go = null }) {
         </>
       )}
       {brk && (
-        <PnlBreakdown month={month} storeId={brk.store} scopeLabel={brk.store ? storeName(brk.store) : scopeLabel} tab={brk.tab} paymentMethods={ctx?.payment_methods || []}
+        <PnlBreakdown month={month} storeId={brk.store} scopeLabel={brk.store ? storeName(brk.store) : scopeLabel} tab={brk.tab} paymentMethods={ctx?.payment_methods || []} stores={ctx?.stores?.length ? ctx.stores : null} cur={month} me={me}
           onClose={() => setBrk(null)} onGoSales={go ? () => { setBrk(null); go("possales"); } : null} />
       )}
 
