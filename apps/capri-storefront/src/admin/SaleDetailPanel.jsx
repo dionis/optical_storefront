@@ -32,6 +32,7 @@
 // Usa: CostBreakdown.jsx, MissingData.jsx, PaymentCorrection.jsx, PosCapture.jsx, PosFramePhoto.jsx, PosRx.jsx,
 //      SaleDocuments.jsx, StageBar.jsx, VisualAcuityCard.jsx y 10 más
 // Estilos: sale-date.css, sale-detail.css
+// F32: evolución de la receta (RxHistory.jsx: GET /admin/patients/:id), foto en grande y accesos a «Editar pedido».
 // Lo usan: CashReport.jsx, PosCash.jsx, PosSale.jsx, PosSales.jsx, StoreOrders.jsx, StoreStatement.jsx,
 //          ui/useLazySalePanel.jsx
 import VisualAcuityCard, { VisualAcuityView } from "./VisualAcuityCard.jsx";
@@ -52,6 +53,9 @@ import PaymentCorrection from "./PaymentCorrection.jsx";
 import { STORE_MARK_CSS, marksFor, storeMarkHtml } from "./print/storeMark.js";
 import SaleDocuments from "./SaleDocuments.jsx";
 import EditSaleWindow from "./EditSaleWindow.jsx";
+import Modal from "./ui/Modal.jsx";
+import { SaleRxHistory } from "./RxHistory.jsx";
+import { editTabBlock } from "./pos/editTabs.js";
 import { humanizeChange } from "./pos/correction.js";
 import { RxUseChip, RxUseLine, WorkingRxTable } from "./pos/RxUseNote.jsx";
 import PosFramePhoto from "./PosFramePhoto.jsx";
@@ -234,6 +238,18 @@ function SaleEditForm({ part = "data", sale, customer, address, rx, rxAllowed, s
         <button type="button" className="btn-sm" disabled={busy} onClick={onCancel}>{t("adm.sd.edit.cancel")}</button>
       </div>}
     </div>
+  );
+}
+
+/** F32: la foto de la montura al frente, con la ventana emergente del panel (fondo difuminado, Esc, clic fuera, foco). */
+function FramePhotoZoom({ photo, onClose }) {
+  const { t } = useLang();
+  const [src, setSrc] = useState(photo.src);
+  return (
+    <Modal open onClose={onClose} size="lg" className="sd-photo-modal" scrimClass="sd-photo-scrim" title={photo.title}
+      footer={<button type="button" className="ux-btn" data-autofocus onClick={onClose}>{t("adm.sd.close")}</button>}>
+      <img className="sd-photo-big" data-testid="frame-photo-big" src={src} alt={photo.title} onError={() => setSrc(photo.fallback)} />
+    </Modal>
   );
 }
 
@@ -438,6 +454,9 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   const [editTab, setEditTab] = useState(null);
   const [editSaved, setEditSaved] = useState(false);
   const loadedId = useRef(null);
+  // F32: foto de montura abierta en grande y cuántas veces se guardó la receta (para releer su evolución).
+  const [zoom, setZoom] = useState(null);
+  const [rxRev, setRxRev] = useState(0);
   const openEdit = (tab) => { setEditSaved(false); setMode(null); setEditTab(tab); };
   const [moveTo, setMoveTo] = useState("");
   const [del, setDel] = useState({ reason: "", note: "" });
@@ -511,6 +530,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   // Sin venta (ficha de pedido web, o cerrada): nada de la venta anterior se queda pintado.
   useEffect(() => { if (!saleId) { loadedId.current = null; setData(null); setDoc(null); setCustomer(null); setRxDoc(null); setState("idle"); setEditTab(null); } }, [saleId]);
   useEffect(() => { if (!open) { loadedId.current = null; setEditTab(null); } }, [open]);
+  useEffect(() => { setZoom(null); }, [open, givenSaleId, givenOrderId]);
 
   // Avanzar (o retroceder la nota de laboratorio): una de `next_stages`, confirmada; el servidor devuelve el pedido ya movido.
   const moveStage = async (stage) => {
@@ -608,7 +628,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   const afterEdit = () => { setEditSaved(true); setTick((n) => n + 1); setOTick((n) => n + 1); };
   const saveEdit = (patch) => run(
     () => updateSale(s.id, patch),
-    () => { afterEdit(); return t("adm.sd.edit.saved"); },
+    () => { afterEdit(); if (patch.prescription) setRxRev((n) => n + 1); return t("adm.sd.edit.saved"); },
   );
   const doMove = async () => {
     const target = (ctx?.stores || []).find((x) => x.id === moveTo);
@@ -669,6 +689,21 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   const canData = Boolean(perms.can_edit);
   const canLines = canData && (!who || who.is_admin !== false);
   const canEditSale = Boolean(s) && s.status !== "voided" && (canData || Boolean(data?.store_frame_cost?.can_edit));
+
+  // F32: accesos directos a «Editar pedido», con el mismo motivo de bloqueo que sus pestañas. Una venta anulada no se edita.
+  const editable = Boolean(s) && s.status !== "voided";
+  const editPerms = { canData, canLines, canCost: Boolean(data?.store_frame_cost?.can_edit), rxAllowed };
+  const editLink = (tab, label, icon, testid, cls) => {
+    const why = editTabBlock(tab, editPerms);
+    return (
+      <button type="button" className={`btn-xs adm-noprint ${cls}`} data-testid={testid} disabled={busy || Boolean(why)} title={why ? t(why) : undefined} onClick={() => openEdit(tab)}>
+        <Icon name={why ? "lock" : icon} size={13} /> {label}
+      </button>
+    );
+  };
+  // F32: la evolución va una sola vez, bajo la primera línea con receta.
+  const rxLines = lines.filter((l) => l.prescription_id);
+  const rxIds = new Set(rxLines.map((l) => l.prescription_id));
 
   // Pedido web (sin venta de caja): cabecera, cliente, artículos, importes y cobros salen del pedido.
   const o = orderMode ? order : null;
@@ -796,7 +831,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                   const lens = lensChipsOf(it.lens, lang);
                   return (
                     <div key={it.id || i} className="sd-line">
-                      <PosFramePhoto line={{ kind: "frame", image: it.thumbnail, title: it.title }} size="md" />
+                      <PosFramePhoto line={{ kind: "frame", image: it.thumbnail, title: it.title }} size="md" onZoom={setZoom} />
                       <div className="sd-line-info">
                         <div className="sd-line-title">{it.title}</div>
                         <div className="sd-line-sub">
@@ -938,11 +973,12 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                   const own = l.kind === "own_frame";
                   const lens = l.lens ? [bi(l.lens.design, lang), bi(l.lens.material, lang), bi(l.lens.photo, lang), bi(l.lens.ar, lang)].filter(Boolean) : [];
                   const rx = l.prescription_id ? rxFor(l) : null;
+                  const lineName = own ? t("adm.sd.ownFrame") : [l.frame?.brand && !String(l.title || "").toLowerCase().startsWith(String(l.frame.brand).toLowerCase()) ? l.frame.brand : null, l.title].filter(Boolean).join(" ");
                   return (
                     <div key={i} className="sd-line">
-                      <PosFramePhoto line={{ kind: l.kind, image: own ? null : l.image_url, photo: own ? l.image_url : null, title: l.title }} size="md" />
+                      <PosFramePhoto line={{ kind: l.kind, image: own ? null : l.image_url, photo: own ? l.image_url : null, title: l.title }} size="md" onZoom={setZoom} zoomTitle={lineName} />
                       <div className="sd-line-info">
-                        <div className="sd-line-title">{own ? t("adm.sd.ownFrame") : [l.frame?.brand && !String(l.title || "").toLowerCase().startsWith(String(l.frame.brand).toLowerCase()) ? l.frame.brand : null, l.title].filter(Boolean).join(" ")}</div>
+                        <div className="sd-line-title">{lineName}</div>
                         <div className="sd-line-sub">
                           {own ? (
                             <>
@@ -974,6 +1010,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                             const name = bilingual(w.name, lang);
                             return <span key={`${w.applies_to}-${k}`} className={`f24-warr-chip ${st === "expired" ? "expired" : ""}`} data-testid="sale-warranty" data-applies={w.applies_to} title={warrantyTitle(t, lang, w)}>{w.expires_on ? t(st === "expired" ? "adm.f26.warr.expired" : "adm.f26.warr.active", { name, date: warrantyDate(w.expires_on, lang) }) : name}</span>;
                           })}
+                          {editable && editLink("frame", t(l.lens?.ar ? "adm.f32.changeLens" : "adm.f32.addAr"), "edit", "sale-edit-lens", "sd-lens-go")}
                         </div>
                         {l.frame?.off_catalog && perms.can_edit && s.status !== "voided" && (
                           <StoreFramePhotoControl saleId={s.id} has={Boolean(l.image_url)}
@@ -990,7 +1027,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                             {rxDoc && !rx && <p className="sd-hint">{t("adm.pos.sum.noRx")}</p>}
                             {rx && (
                               <>
-                                <div className="sd-rx-head">{rx.rx_number && <span>{t("adm.sd.rxNumber")} <b>{rx.rx_number}</b></span>}{rx.seg_height != null && <span className="sd-muted">{t("adm.sd.rx.seg")}: {fmtRx(rx.seg_height, 2, false)}</span>}</div>
+                                <div className="sd-rx-head">{rx.rx_number && <span>{t("adm.sd.rxNumber")} <b>{rx.rx_number}</b></span>}{rx.seg_height != null && <span className="sd-muted">{t("adm.sd.rx.seg")}: {fmtRx(rx.seg_height, 2, false)}</span>}{editable && editLink("rx", t("adm.f32.editRx"), "eye", "sale-edit-rx", "sd-rx-go")}</div>
                                 <RxGrid rx={rx} />
                                 {/* F17: para qué se hacen los lentes y la graduación que se fabrica (la receta de arriba es la completa) */}
                                 <RxUseLine use={s.rx_use || "full"} multi={Boolean(rxDoc?.sale?.rx_multifocal)} />
@@ -998,9 +1035,10 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                                 <VisualAcuityView clinical={rx.clinical} />
                               </>
                             )}
+                            {s.customer_id && l === rxLines[0] && <SaleRxHistory key={s.id} customerId={s.customer_id} thisIds={rxIds} rev={rxRev} />}
                           </div>
                         )}
-                        {l.prescription_id && !rxAllowed && <p className="sd-hint">{t("adm.sd.rxHidden")}</p>}
+                        {l.prescription_id && !rxAllowed && <p className="sd-hint">{t("adm.sd.rxHidden")} {editable && editLink("rx", t("adm.f32.editRx"), "eye", "sale-edit-rx", "sd-rx-go")}</p>}
                       </div>
                     </div>
                   );
@@ -1200,7 +1238,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
     </div>,
     // Dentro del armazón (.adm-shell) para heredar los tokens del modo claro/oscuro y del tema de la tienda; el cajón es fixed, así que da igual dónde cuelgue.
     document.querySelector(".adm-shell") || document.body,
-  )}{editWindow}</>);
+  )}{editWindow}{zoom && <FramePhotoZoom key={zoom.src} photo={zoom} onClose={() => setZoom(null)} />}</>);
 }
 
 /**

@@ -25,6 +25,7 @@ import WarrantyOffer from "./pos/WarrantyOffer.jsx";
 import PosFramePhoto from "./PosFramePhoto.jsx";
 import SaleDocuments from "./SaleDocuments.jsx";
 import { frameLineFields } from "./PosFrameCard.jsx";
+import { editTabBlock } from "./pos/editTabs.js";
 import { EMPTY_OWN, OWN_SIZE, STORE_COST_MAX, STORE_PRICE_MAX, ownSizeBad, ownTitle, storeCostBad, storePriceBad } from "./pos/posSaleRules.js";
 import { bilingual, catalogFromContext, chosenIn, includedFor, offersFor, toggleWarranty } from "./pos/warranty.js";
 import { EMPTY_RX, fromRx, inferType } from "./rxRules.js";
@@ -67,13 +68,14 @@ export default function EditSaleWindow({ tab, setTab, onClose, sale, doc, ctx, d
   }, [sale.id, ids.join("|"), tick, again, mayPreview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fig = current?.cost?.before || null;
+  const perms = { canData, canLines, canCost, rxAllowed };
   const tabs = [
-    { key: "data", icon: "user", off: canData ? null : "adm.f27.why.data" },
-    { key: "frame", icon: "glasses", off: canLines ? null : "adm.f27.why.lines" },
-    ...(hasStoreFrame && frameCost ? [{ key: "cost", icon: "dollar", off: canCost || canLines ? null : "adm.f27.why.cost" }] : []),
-    { key: "rx", icon: "eye", off: canData && rxAllowed ? null : rxAllowed ? "adm.f27.why.data" : "adm.f27.why.rx" },
-    { key: "pay", icon: "wallet", off: canLines ? null : "adm.f27.why.pay" },
-  ];
+    { key: "data", icon: "user" },
+    { key: "frame", icon: "glasses" },
+    ...(hasStoreFrame && frameCost ? [{ key: "cost", icon: "dollar" }] : []),
+    { key: "rx", icon: "eye" },
+    { key: "pay", icon: "wallet" },
+  ].map((x) => ({ ...x, off: editTabBlock(x.key, perms) }));
   const active = tabs.find((x) => x.key === tab) || tabs[0];
   const box = useRef(null);
   // Tras guardar, arriba: ahí están el resumen recalculado y los botones de reimprimir.

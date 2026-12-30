@@ -18,6 +18,7 @@ import { hooks as HOOKS22 } from "./routes22.mjs";
 import { hooks as HOOKS24, s24, decorate24 } from "./routes24.mjs";
 import { hooks as HOOKS25, s25, activeCatalog } from "./routes25.mjs";
 import { hooks as HOOKS27 } from "./routes27.mjs";
+import { hooks as HOOKS32 } from "./routes32.mjs";
 export { install };
 const j = (b, s = 200) => ({ status: s, contentType: "application/json", body: JSON.stringify(b) });
 // F15: interruptor del contrato de F16 (servidor con las listas de desglose). MOCK_F16=1 (por omisión) → los campos nuevos viajan; MOCK_F16=0 → servidor sin
@@ -245,7 +246,7 @@ function respondBase(method, p, u) {
   const ex = EXTRA[p] || EXTRA[p + "?" + [...u.searchParams].map(([k, v]) => k + "=" + v).sort().join("&")];
   if (ex) return j(ex);
   f4.role = mode.role;
-  const hooks = [...HOOKS27, ...HOOKS25, ...HOOKS24, ...HOOKS22, ...HOOKS21, ...HOOKS20, ...HOOKS19, ...HOOKS18, ...HOOKS17, ...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
+  const hooks = [...HOOKS32, ...HOOKS27, ...HOOKS25, ...HOOKS24, ...HOOKS22, ...HOOKS21, ...HOOKS20, ...HOOKS19, ...HOOKS18, ...HOOKS17, ...HOOKS8, ...HOOKS7, ...HOOKS6, ...HOOKS5, ...HOOKS4, ...HOOKS3, ...HOOKS2];
   for (const h of hooks) { const r = h(method, p, q, u); if (r) return r; }
   return base21(method, p, u);
 }

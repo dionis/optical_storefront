@@ -1,0 +1,35 @@
+/* F32 · tarjetas de receta (RxHistory.jsx): Pacientes y la ficha de venta. Las reglas .pt-rx* venían de patients.css. */
+.pt-rx-list { display: flex; flex-direction: column; gap: 8px; }
+.pt-rx { border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg, 14px); padding: 8px 10px; background: var(--adm-surface); }
+.pt-rx.changed { border-color: var(--adm-amber); box-shadow: inset 3px 0 0 var(--adm-amber); }
+.pt-rx-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; font-size: var(--adm-fs-sm, 13px); }
+.pt-rx-kind { color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); }
+.pt-rx-chg { margin-left: auto; font-size: var(--adm-fs-xs, 12px); font-weight: 800; color: var(--adm-green-dark); }
+.pt-rx-chg.warn { color: var(--adm-amber-dark); }
+.pt-rx-table { width: 100%; max-width: 420px; border-collapse: collapse; font-size: var(--adm-fs-sm, 13px); font-variant-numeric: tabular-nums; }
+.pt-rx-table th, .pt-rx-table td { padding: 3px 6px; text-align: right; }
+.pt-rx-table thead th { font-size: var(--adm-fs-xs, 12px); color: var(--adm-muted); font-weight: 800; }
+.pt-rx-table tbody th { text-align: left; font-weight: 800; }
+.pt-rx-pd { color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); }
+
+/* Bloque «Evolución de la receta» de la ficha de venta. Sin scroll horizontal: columnas repartidas. */
+.sd-rxh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; margin-top: 4px; }
+.sd-rxh-title { font-size: var(--adm-fs-sm, 13px); }
+.sd-rxh .acc-body { padding: 6px 6px 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.sd-rxh .pt-rx { min-width: 0; padding: 7px 6px; }
+.sd-rxh-skel { height: 40px; }
+.sd-rxh .pt-rx.sd-rxh-mine { border-color: var(--adm-accent); }
+.sd-rxh-this { font-size: var(--adm-fs-xs, 12px); font-weight: 800; padding: 0 7px; border-radius: 999px; background: var(--adm-accent-soft); color: var(--adm-accent-ink); }
+.pt-rx-table.sd-rxh-table { max-width: none; table-layout: fixed; }
+.sd-rxh-table th, .sd-rxh-table td { padding: 3px 1px; white-space: nowrap; overflow: hidden; }
+.sd-rxh-table thead th:first-child, .sd-rxh-table tbody th { width: 24px; }
+/* «1.50 down» es el valor más largo: el prisma se lleva más ancho que las demás. */
+.sd-rxh-table thead th[data-col="prism"] { width: 23%; }
+/* Celda que cambió: fondo, negrita y subrayado (no solo color). */
+.sd-rxh-diff { background: var(--adm-amber-soft); color: var(--adm-amber-dark); font-weight: 800; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.sd-rxh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sd-rxh-table td { position: relative; }
+@media (max-width: 640px) { .sd-rxh-table th, .sd-rxh-table td { font-size: var(--adm-fs-xs, 12px); } }
+/* Con seis columnas en un teléfono, «PRISMA» no cabe a 12 px. */
+@media (max-width: 400px) { .sd-rxh .pt-rx-table thead th { font-size: 11px; letter-spacing: -.02em; padding-left: 0; padding-right: 0; } .sd-rxh .acc-body { padding-left: 3px; padding-right: 3px; } .sd-rxh .pt-rx { padding-left: 4px; padding-right: 4px; } }
+@media print { .sd-rxh { display: none !important; } }
