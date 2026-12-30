@@ -267,7 +267,8 @@ export const PRINT_CSS = `${BAND_CSS}
  * hasta ~13 mm del borde por donde sale la hoja y ~6 mm en los otros. En apaisado ese borde es un lado: 12 mm a los lados y 8 mm
  * arriba y abajo. La hoja doble mide 194 mm de alto: cabe en carta (215,9 − 16) y en A4 (210 − 16) sin depender de la escala.
  */
-const SAFE_LANDSCAPE_MARGIN = "8mm 12mm";
+// 30-dic-2026: la impresora de la tienda cortaba el lado derecho de la hoja doble: 20 mm a la derecha.
+const SAFE_LANDSCAPE_MARGIN = "8mm 20mm 8mm 12mm";
 export const DUO_PAGE_CSS = `@page{size:landscape;margin:${SAFE_LANDSCAPE_MARGIN}} html,body{width:100%;height:100%} body{overflow:hidden}`;
 /** La ficha doble puede ocupar varias hojas (una por línea con lentes): sin recortar el cuerpo. */
 const JOB_DUO_PAGE_CSS = `@page{size:landscape;margin:${SAFE_LANDSCAPE_MARGIN}}`;
@@ -726,7 +727,7 @@ export const PAGE_CSS_BY_KIND = { job: JOB_DUO_PAGE_CSS, receipt_duo: DUO_PAGE_C
 async function printHtml(title, body, extraCss = "") {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
-  frame.style.cssText = "position:fixed;left:-400mm;top:0;width:255mm;height:194mm;border:0;pointer-events:none";
+  frame.style.cssText = "position:fixed;left:-400mm;top:0;width:247mm;height:194mm;border:0;pointer-events:none";
   document.body.appendChild(frame);
   const d = frame.contentDocument;
   d.open();

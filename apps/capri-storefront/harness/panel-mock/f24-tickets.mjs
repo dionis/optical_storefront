@@ -31,7 +31,7 @@ const bundle = path.join(work, "docs.bundle.mjs");
 execFileSync(path.join(APP, "node_modules/.bin/esbuild"), [entry, "--bundle", "--format=esm", "--platform=node", `--outfile=${bundle}`, "--loader:.jsx=jsx", "--jsx=automatic", "--define:import.meta.env={}", "--log-level=error", "--banner:js=import{createRequire as __cr}from'module';const require=__cr(import.meta.url);"], { stdio: "inherit" });
 const M = await import(pathToFileURL(bundle).href + `?v=${Date.now()}`);
 
-const JOB_DUO_PAGE_CSS = "@page{size:letter landscape;margin:8mm 12mm}";
+const JOB_DUO_PAGE_CSS = "@page{size:letter landscape;margin:8mm 20mm 8mm 12mm}";
 const pageHtml = M.documentPageHtml || ((title, body, extra = "") => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${M.PRINT_CSS}${extra}</style></head><body>${body}</body></html>`);
 const KINDS = {
   job: { html: M.jobHtml, css: "", note: "ficha de laboratorio (carta vertical)" },
