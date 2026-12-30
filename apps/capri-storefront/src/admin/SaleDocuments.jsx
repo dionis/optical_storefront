@@ -155,7 +155,7 @@ export const PRINT_CSS = `${BAND_CSS}
   .rcpt.w58{width:50mm;padding:3mm 1mm;font-size:11px} .rcpt.w58 table{font-size:10.5px}
   .rcpt.w58 td:first-child{white-space:normal;overflow-wrap:break-word;padding-right:3px}
   .rcpt.w58 td.lp{width:auto;padding:2px 0 0} .rcpt.w58 .phw{width:32mm;margin:0 auto} .rcpt.w58 .ph{width:32mm;height:17mm}
-  .duo{display:flex;width:100%;height:194mm;overflow:hidden;font-size:10.5px;line-height:1.3}
+  .duo{display:flex;width:100%;height:190mm;overflow:hidden;font-size:10.5px;line-height:1.3}
   .duo .half{flex:1 1 0;min-width:0;height:100%;overflow:hidden;padding:0 4mm;display:flex;flex-direction:column}
   .duo .cut{flex:0 0 0;border-left:1.2px dashed #777;position:relative;margin:0 1mm}
   .duo .cut span{position:absolute;top:2mm;left:-6.5px;font-size:13px;line-height:1;color:#555;background:#fff;transform:rotate(90deg)}
@@ -207,7 +207,7 @@ export const PRINT_CSS = `${BAND_CSS}
   .duo .half.zoomed .wzone,.duo .half.zoomed .wfine,.duo .half.zoomed .wz-head,.duo .half.zoomed .wz-more,.duo .half.zoomed .ownbox{font-size:calc(7pt / var(--z, 1))}
   .duo .half.zoomed .pname{font-size:calc(13.4pt / var(--z, 1))}
   .duo .half.zoomed .lp{width:calc(35mm / var(--z, 1))} .duo .half.zoomed .phw{width:calc(33mm / var(--z, 1))} .duo .half.zoomed .ph{width:calc(33mm / var(--z, 1));height:calc(18.5mm / var(--z, 1))}
-  .jobduo{display:flex;width:100%;height:194mm;overflow:hidden;page-break-after:always}
+  .jobduo{display:flex;width:100%;height:190mm;overflow:hidden;page-break-after:always}
   .jobduo:last-child{page-break-after:auto}
   .jobduo .half{flex:1 1 0;min-width:0;height:100%;overflow:hidden}
   .jobduo .job{zoom:.66;max-width:none;padding:0 .12in;page-break-after:auto}
@@ -268,7 +268,10 @@ export const PRINT_CSS = `${BAND_CSS}
  * arriba y abajo. La hoja doble mide 194 mm de alto: cabe en carta (215,9 − 16) y en A4 (210 − 16) sin depender de la escala.
  */
 // 30-dic-2026: la impresora de la tienda cortaba el lado derecho de la hoja doble: 20 mm a la derecha.
-const SAFE_LANDSCAPE_MARGIN = "8mm 20mm 8mm 12mm";
+// Mismo día: también cortaba arriba: 14 mm arriba. La hoja baja a 188 mm para caber en carta (215,9 − 22) y A4 (210 − 22).
+// Foto del ticket impreso (30-dic): el borde cortado era el IZQUIERDO de la hoja apaisada (el de arriba al salir de la
+// impresora). 20 mm a ambos lados y 10 mm arriba y abajo; hoja de 190 mm: carta (215,9 − 20) y A4 (210 − 20).
+const SAFE_LANDSCAPE_MARGIN = "10mm 20mm";
 export const DUO_PAGE_CSS = `@page{size:landscape;margin:${SAFE_LANDSCAPE_MARGIN}} html,body{width:100%;height:100%} body{overflow:hidden}`;
 /** La ficha doble puede ocupar varias hojas (una por línea con lentes): sin recortar el cuerpo. */
 const JOB_DUO_PAGE_CSS = `@page{size:landscape;margin:${SAFE_LANDSCAPE_MARGIN}}`;
@@ -727,7 +730,7 @@ export const PAGE_CSS_BY_KIND = { job: JOB_DUO_PAGE_CSS, receipt_duo: DUO_PAGE_C
 async function printHtml(title, body, extraCss = "") {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
-  frame.style.cssText = "position:fixed;left:-400mm;top:0;width:247mm;height:194mm;border:0;pointer-events:none";
+  frame.style.cssText = "position:fixed;left:-400mm;top:0;width:239mm;height:190mm;border:0;pointer-events:none";
   document.body.appendChild(frame);
   const d = frame.contentDocument;
   d.open();

@@ -87,8 +87,8 @@ check("fotos: la que no responde se abandona a los 8 s", prepared.hang.url === n
 const PX = (mm) => Math.round(mm / 25.4 * 96);
 const FORMATS = {
   job: [["carta", { w: 215.9 - 20, h: 279.4 - 16, pdf: { format: "Letter" } }], ["a4", { w: 210 - 20, h: 297 - 16, pdf: { format: "A4" } }]],
-  job_duo: [["carta", { w: 279.4 - 32, h: 215.9 - 16, pdf: { format: "Letter", landscape: true } }], ["a4", { w: 297 - 32, h: 210 - 16, pdf: { format: "A4", landscape: true } }]],
-  receipt_duo: [["carta", { w: 279.4 - 32, h: 215.9 - 16, pdf: { format: "Letter", landscape: true } }], ["a4", { w: 297 - 32, h: 210 - 16, pdf: { format: "A4", landscape: true } }]],
+  job_duo: [["carta", { w: 279.4 - 40, h: 215.9 - 20, pdf: { format: "Letter", landscape: true } }], ["a4", { w: 297 - 40, h: 210 - 20, pdf: { format: "A4", landscape: true } }]],
+  receipt_duo: [["carta", { w: 279.4 - 40, h: 215.9 - 20, pdf: { format: "Letter", landscape: true } }], ["a4", { w: 297 - 40, h: 210 - 20, pdf: { format: "A4", landscape: true } }]],
   receipt: [["80mm", { w: 80, h: 250, roll: 80 }], ["58mm", { w: 58, h: 250, roll: 58 }]],
 };
 const SIZE_PT = { carta: { job: "612 x 792", job_duo: "792 x 612", receipt_duo: "792 x 612" }, a4: { job: "59[45](\\.\\d+)? x 84[12](\\.\\d+)?", job_duo: "84[12](\\.\\d+)? x 59[45](\\.\\d+)?", receipt_duo: "84[12](\\.\\d+)? x 59[45](\\.\\d+)?" } };
@@ -249,7 +249,7 @@ function verify(o, doc, m, r) {
   if (o.kind === "job_duo") check(`${T}: ficha ${o.worst ? "reducida como mucho al 58 %" : "a su tamaño (66 %)"}`, m.jobZoom.every((z) => (o.worst ? z >= 0.579 : z === 0.66)), m.jobZoom.join(","));
   check(`${T}: ningún solape entre cajas`, m.overlaps.length === 0, m.overlaps.slice(0, 4).join(" | "));
   check(`${T}: nada se corta ni se sale`, m.outside.length === 0 && m.over.every((v) => v <= 1) && m.wide <= 1, `${m.outside.slice(0, 4).join(" | ")} over=${m.over} wide=${m.wide}`);
-  if (o.kind === "receipt_duo") { fitSeen[`${o.fmt} ${o.worst ? "peor" : "normal"}`] ||= new Set(); m.fit.forEach((f) => fitSeen[`${o.fmt} ${o.worst ? "peor" : "normal"}`].add(f)); check(`${T}: ${o.worst ? "reducción de la media hoja ≤ 16 % (márgenes seguros de impresora; 20 mm a la derecha, 30-dic-2026)" : "no hubo que reducir la media hoja"}`, m.fit.every((f) => (o.worst ? !/z0\.[0-7]|z0\.8[0-3]/.test(f) : !/z/.test(f))), m.fit.join(",")); }
+  if (o.kind === "receipt_duo") { fitSeen[`${o.fmt} ${o.worst ? "peor" : "normal"}`] ||= new Set(); m.fit.forEach((f) => fitSeen[`${o.fmt} ${o.worst ? "peor" : "normal"}`].add(f)); check(`${T}: ${o.worst ? "reducción de la media hoja ≤ 20 % (márgenes de 20 mm a los lados, 30-dic-2026)" : "no hubo que reducir la media hoja"}`, m.fit.every((f) => (o.worst ? !/z0\.[0-7]/.test(f) : !/z/.test(f))), m.fit.join(",")); }
 }
 
 const kinds = Object.keys(FORMATS).filter((k) => !ONLY || ONLY.includes(k));

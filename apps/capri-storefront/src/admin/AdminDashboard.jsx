@@ -219,6 +219,18 @@ export default function AdminDashboard({ user, onLogout, me = null }) {
       .catch(() => {});
     return () => { alive = false; };
   }, [canSeeSetup]); // eslint-disable-line react-hooks/exhaustive-deps
+  // La insignia se pone al día sola (dueño, 30-dic-2026: marcaba 3 pendientes ya resueltos en otra pestaña): se relee al
+  // cambiar de pestaña, al volver a la ventana y cada 5 minutos. Solo lee; no mueve al dueño de pestaña.
+  useEffect(() => {
+    if (!canSeeSetup) return undefined;
+    let alive = true;
+    const read = () => fetchSetup().then((s) => { if (alive) onSetup(s); }).catch(() => {});
+    const onShow = () => { if (document.visibilityState === "visible") read(); };
+    read();
+    const id = setInterval(read, 300000);
+    document.addEventListener("visibilitychange", onShow);
+    return () => { alive = false; clearInterval(id); document.removeEventListener("visibilitychange", onShow); };
+  }, [canSeeSetup, nav.tab]); // eslint-disable-line react-hooks/exhaustive-deps
   // F19: pagos a afiliadas sin realizar (los mismos que el aviso rojo de Estado de tienda); solo para quien tiene Referidos.
   const { failed: failedAff } = useFailedPayouts(!demo && tabs.includes("referrals"));
   const badges = { ...(aiAttention ? { aiusage: aiAttention } : {}), ...(setupPending ? { setup: setupPending } : {}), ...(failedAff?.n ? { referrals: failedAff.n } : {}) };
