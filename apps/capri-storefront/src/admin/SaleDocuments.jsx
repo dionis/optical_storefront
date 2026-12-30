@@ -272,9 +272,15 @@ export const PRINT_CSS = `${BAND_CSS}
 // Foto del ticket impreso (30-dic): el borde cortado era el IZQUIERDO de la hoja apaisada (el de arriba al salir de la
 // impresora). 20 mm a ambos lados y 10 mm arriba y abajo; hoja de 190 mm: carta (215,9 − 20) y A4 (210 − 20).
 const SAFE_LANDSCAPE_MARGIN = "10mm 20mm";
-export const DUO_PAGE_CSS = `@page{size:landscape;margin:${SAFE_LANDSCAPE_MARGIN}} html,body{width:100%;height:100%} body{overflow:hidden}`;
+/**
+ * El papel va escrito en el documento (30-dic-2026): con solo «landscape» Chrome usaba el papel por defecto del controlador, y
+ * una impresora dejada en A4 con hojas carta corre todo 18 mm y corta un lado. «letter» por defecto (EE. UU.); otra clínica lo
+ * cambia con VITE_PRINT_PAPER=A4 sin tocar código.
+ */
+export const PRINT_PAPER = /^a4$/i.test(String(import.meta.env?.VITE_PRINT_PAPER ?? "")) ? "A4" : "letter";
+export const DUO_PAGE_CSS = `@page{size:${PRINT_PAPER} landscape;margin:${SAFE_LANDSCAPE_MARGIN}} html,body{width:100%;height:100%} body{overflow:hidden}`;
 /** La ficha doble puede ocupar varias hojas (una por línea con lentes): sin recortar el cuerpo. */
-const JOB_DUO_PAGE_CSS = `@page{size:landscape;margin:${SAFE_LANDSCAPE_MARGIN}}`;
+const JOB_DUO_PAGE_CSS = `@page{size:${PRINT_PAPER} landscape;margin:${SAFE_LANDSCAPE_MARGIN}}`;
 /** El rollo de una impresora térmica va sin márgenes de página (con 8 mm, el recibo de 72 mm no cabía en el papel). */
 export const ROLL_PAGE_CSS = `@page{margin:0}`;
 /** Ancho del rollo según cómo describió el dueño la impresora: 58 mm si lo dice; si no, 80 mm. */
