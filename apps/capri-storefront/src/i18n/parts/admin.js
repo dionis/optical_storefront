@@ -67,6 +67,7 @@ import f25PhotosNoticeWarranties from "./f25-photos-notice-warranties.js";
 import f26Warranties from "./f26-warranties.js";
 import f27CorrectSale from "./f27-correct-sale.js";
 import f32SaleDetail from "./f32-sale-detail.js";
+import f33Invoice from "./f33-invoice.js";
 import tenant from "./tenant.js";
 import saleAdmin from "./sale-admin.js";
 import wearing from "./wearing.js";
@@ -92,4 +93,4 @@ import storeMonthStatement from "./store-month-statement.js";
 import ux from "./ux.js";
 import shell from "./shell.js";
 
-export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5, ventaPedidosF6, comercialF7, adminF8, lateTicket, f11Switch, f11Scroll, f11bScroll, f12Detail, f13Detail, f13bDetail, f15Detail, f17RxUse, f18Affiliates, f19Payouts, f20WeeklyReport, f21Accounting, f22FiscalVector, f23AccountingPolish, f24TicketAgeWarranty, f25PhotosNoticeWarranties, f26Warranties, f27CorrectSale, f32SaleDetail];
+export const ADMIN_PARTS = [posFrame, posDocs, adminTheme, salesBoard, cashReport, statement, exec, screens, saleDetail, help, fit, roles, report, sellers, costs, pricing, catalogSync, aiUsage, period, backlog, search, catalog, team, storeOrders, lensFinish, posFlow, posRules, auth, pricingAcross, posOps, sessions, securityExtra, priceMatrix, posTablet, finance, patients, tenant, saleAdmin, wearing, frameModes, webChannel, operationLog, storeHoursPromos, posMissing, pnlBreakdown, financeReport, saleDate, visualAcuity, labSurcharges, repeatPatients, clinicalHistory, webShowcase, offlineRequests, costBreakdown, storeMonthStatement, ux, shell, financeF4, pnlBreakdownF5, cashF5, ventaPedidosF6, comercialF7, adminF8, lateTicket, f11Switch, f11Scroll, f11bScroll, f12Detail, f13Detail, f13bDetail, f15Detail, f17RxUse, f18Affiliates, f19Payouts, f20WeeklyReport, f21Accounting, f22FiscalVector, f23AccountingPolish, f24TicketAgeWarranty, f25PhotosNoticeWarranties, f26Warranties, f27CorrectSale, f32SaleDetail, f33Invoice];

@@ -1,0 +1,20 @@
+/* F33 · ventana «Invoice» de Estado de tienda (StoreInvoice.jsx). El papel no usa esta hoja: lleva la suya (storeInvoice.js). */
+.sinv { display: flex; flex-direction: column; gap: var(--adm-sp-3); min-width: 0; }
+.sinv-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sinv-label { font-size: var(--adm-fs-xs); color: var(--adm-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.sinv select, .sinv input[type="date"] { max-width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md); background: var(--adm-surface); color: var(--adm-ink); font: inherit; }
+.sinv-chips { display: flex; flex-wrap: wrap; gap: var(--adm-sp-2); }
+.sinv-chip { min-height: 34px; padding: 4px 14px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-ink); font: inherit; cursor: pointer; }
+.sinv-chip.on { background: var(--adm-ink); border-color: var(--adm-ink); color: var(--adm-surface); }
+.sinv-chip:focus-visible { outline: none; box-shadow: var(--adm-ring); }
+.sinv-range { display: flex; flex-wrap: wrap; gap: var(--adm-sp-2) var(--adm-sp-3); }
+.sinv-range label { display: flex; align-items: center; gap: 6px; }
+.sinv-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.sinv-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--adm-muted); font-size: var(--adm-fs-xs); }
+.sinv-note.bad { color: var(--adm-ink); font-weight: 600; }
+/* El papel se ve en blanco también en modo oscuro; si no cabe, se desplaza dentro de su caja. */
+.sinv-preview { display: block; width: 100%; height: 52vh; min-height: 260px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-md); background: #fff; }
+.sinv-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--adm-sp-2); width: 100%; }
+.sinv-foot button { display: inline-flex; align-items: center; gap: 6px; }
+@media (pointer: coarse) { .sinv-chip, .sinv select, .sinv input[type="date"], .sinv-check, .sinv-foot button { min-height: 44px; } }
+.ss-inv-btn { display: inline-flex; align-items: center; gap: 5px; }
