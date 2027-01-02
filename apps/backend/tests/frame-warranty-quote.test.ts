@@ -1,13 +1,14 @@
 /**
- * F24 · the paid frame warranty at the till (contract C2): cleanLines, the quote and what a discount / an approval / a promotion
+ * F24 · F26 · the warranties at the till (contract C2): cleanLines, the quote and what a discount / an approval / a promotion
  * are measured on. The data layer is stubbed like pos-lens-rules.test.ts.
  */
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { computeLensBreakdown } from "../src/lib/lens-quote";
 import { cleanLines, type PosLine } from "../src/lib/pos";
 import { PosError, quoteSale } from "../src/lib/pos-data";
-import { DEFAULT_FRAME_WARRANTY, discountBase } from "../src/lib/frame-warranty";
-import { getPosSettings } from "../src/lib/pos-settings";
+import { discountBase } from "../src/lib/frame-warranty";
+import { listWarranties } from "../src/lib/warranty-data";
+import { AR, FRAME, LENS, MAKER, warranty } from "./warranty-fixture";
 import { resolveStoreSettings } from "../src/lib/store-settings";
 import { loadProductMetadata } from "../src/lib/frame-specs";
 import { openRules, productPrices } from "../src/lib/store-pricing-data";
@@ -18,7 +19,7 @@ jest.mock("../src/lib/lens-quote", () => {
 });
 jest.mock("../src/lib/store-pricing-data", () => ({ openRules: jest.fn(async () => []), productPrices: jest.fn(async () => []) }));
 jest.mock("../src/lib/store-settings", () => ({ resolveStoreSettings: jest.fn(async () => ({ frame_tax_rate: 0 })) }));
-jest.mock("../src/lib/pos-settings", () => ({ getPosSettings: jest.fn() }));
+jest.mock("../src/lib/warranty-data", () => ({ listWarranties: jest.fn() }));
 jest.mock("../src/lib/frame-specs", () => ({
   loadProductMetadata: jest.fn(async () => new Map()),
   frameBrand: jest.fn(() => null),
@@ -27,7 +28,8 @@ jest.mock("../src/lib/frame-specs", () => ({
 jest.mock("../src/lib/store-assortment-data", () => ({ listAssortmentRules: jest.fn(async () => []), effectiveAssortmentRules: jest.fn(async () => []) }));
 
 const breakdown = computeLensBreakdown as jest.MockedFunction<typeof computeLensBreakdown>;
-const settingsOf = (over: Record<string, unknown> = {}) => ({ frame_warranty: { ...DEFAULT_FRAME_WARRANTY, ...over } });
+const catalogOf = (over: Parameters<typeof warranty>[0] = {}) => [warranty(over), AR, LENS];
+const F30 = { id: "poswar_frame", applies_to: "frame", name: FRAME.name, months: 12, price_cents: 3000, tax_cents: 0, included: false };
 
 function container(variants: unknown[] = []) {
   const registry: Record<string, unknown> = {
@@ -56,7 +58,7 @@ const storeLine = (over: Partial<PosLine> = {}, design = "sv"): PosLine => ({
 beforeEach(() => {
   jest.clearAllMocks();
   breakdown.mockResolvedValue(lens(6000) as never);
-  (getPosSettings as jest.Mock).mockResolvedValue(settingsOf());
+  (listWarranties as jest.Mock).mockResolvedValue(catalogOf());
   (resolveStoreSettings as jest.Mock).mockResolvedValue({ frame_tax_rate: 0 });
   (openRules as jest.Mock).mockResolvedValue([]);
 });
@@ -77,6 +79,15 @@ describe("cleanLines: the flag", () => {
     expect(cleanLines(raw({ kind: "own_frame", warranty: false }))).not.toEqual({ reason: "warranty_not_allowed" });
   });
 
+  it("warranty_ids: strings without repeats; they win over warranty: true", () => {
+    const lineOf = (over: Record<string, unknown>) => (cleanLines(raw(over)) as { lines: PosLine[] }).lines[0];
+    expect(lineOf({ warranty_ids: ["a", "b"], warranty: true })).toMatchObject({ warranty_ids: ["a", "b"] });
+    expect(lineOf({ warranty_ids: ["a"], warranty: true }).warranty).toBeUndefined();
+    expect(lineOf({ warranty_ids: [] }).warranty_ids).toBeUndefined();
+    expect((cleanLines(raw({ kind: "own_frame", warranty_ids: ["a"] })) as { lines: PosLine[] }).lines[0].warranty_ids).toEqual(["a"]);
+    for (const v of ["a", [1], [""], ["a", "a"], {}, Array.from({ length: 11 }, (_, i) => `w${i}`)]) expect(cleanLines(raw({ warranty_ids: v }))).toEqual({ reason: "bad_line" });
+  });
+
   it("anything but a boolean is a bad line", () => {
     for (const v of ["true", 1, {}, []]) expect(cleanLines(raw({ warranty: v }))).toEqual({ reason: "bad_line" });
   });
@@ -86,7 +97,7 @@ describe("quoteSale: the warranty is a flat extra on top of frame + lenses", () 
   it("list = frame + lenses + warranty; unit_price = discounted frame + lenses + warranty; frame and lenses untouched", async () => {
     const q = await quoteSale(container(), "est_1", [storeLine({ warranty: true })], 10);
     const l = q.lines[0];
-    expect(l.warranty).toEqual({ months: 12, price_cents: 3000, tax_cents: 0 });
+    expect(l.warranties).toEqual([F30]);
     expect(l.list).toBe(170); // 80 + 60 + 30
     expect(l.frame).toBe(72); // 80 − 10 %
     expect(l.lenses).toBe(54); // 60 − 10 %
@@ -114,31 +125,66 @@ describe("quoteSale: the warranty is a flat extra on top of frame + lenses", () 
     expect(Math.round((withW.discount_cents / base.list_cents) * 100)).toBe(10);
   });
 
-  it("not asked for: no warranty, nothing changes, and the setting is not even read", async () => {
+  it("not asked for: nothing changes, and there was something to offer", async () => {
     const q = await quoteSale(container(), "est_1", [storeLine()], 0);
-    expect(q.lines[0].warranty).toBeNull();
-    expect(q.warranty_cents).toBe(0);
-    expect(q.total_cents).toBe(14000);
-    expect(getPosSettings).not.toHaveBeenCalled();
+    expect(q.lines[0].warranties).toEqual([]);
+    expect([q.warranty_cents, q.warranty_offered, q.total_cents]).toEqual([0, true, 14000]);
   });
 
-  it("the setting's price and months are what is quoted; price 0 is a warranty at no charge", async () => {
-    (getPosSettings as jest.Mock).mockResolvedValue(settingsOf({ price_cents: 4500, months: 24 }));
-    const q = await quoteSale(container(), "est_1", [storeLine({ warranty: true })]);
-    expect(q.lines[0].warranty).toEqual({ months: 24, price_cents: 4500, tax_cents: 0 });
+  it("the catalog cannot be read: the sale does not go on (the included ones would be lost)", async () => {
+    (listWarranties as jest.Mock).mockRejectedValue(new Error("down"));
+    await expect(quoteSale(container(), "est_1", [storeLine()])).rejects.toThrow("down");
+  });
+
+  it("warranty_offered: false when the store has nothing to SELL for these lines (included ones are not an offer)", async () => {
+    (listWarranties as jest.Mock).mockResolvedValue([warranty({ establishment_ids: ["est_2"] }), AR, warranty({ ...MAKER, applies_to: "frame" })]);
+    const q = await quoteSale(container(), "est_1", [storeLine()]); // no coating
+    expect(q.warranty_offered).toBe(false);
+    expect(q.lines[0].warranties).toMatchObject([{ id: "poswar_maker", included: true, price_cents: 0 }]);
+    expect([q.warranty_cents, q.total_cents, q.discount_cents]).toEqual([0, 14000, 0]);
+  });
+
+  it("the catalog's price and months are what is quoted", async () => {
+    (listWarranties as jest.Mock).mockResolvedValue(catalogOf({ price_cents: 4500, months: 24 }));
+    const q = await quoteSale(container(), "est_1", [storeLine({ warranty_ids: ["poswar_frame"] })]);
+    expect(q.lines[0].warranties).toEqual([{ ...F30, months: 24, price_cents: 4500 }]);
     expect(q.total_cents).toBe(14000 + 4500);
-    (getPosSettings as jest.Mock).mockResolvedValue(settingsOf({ price_cents: 0 }));
-    const free = await quoteSale(container(), "est_1", [storeLine({ warranty: true })]);
-    expect(free.lines[0].warranty).toEqual({ months: 12, price_cents: 0, tax_cents: 0 });
-    expect(free.warranty_cents).toBe(0);
-    expect(free.total_cents).toBe(14000);
   });
 
-  it("with the switch off: 422 warranty_disabled", async () => {
-    (getPosSettings as jest.Mock).mockResolvedValue(settingsOf({ enabled: false }));
-    const attempt = quoteSale(container(), "est_1", [storeLine({ warranty: true })]);
-    await expect(attempt).rejects.toBeInstanceOf(PosError);
-    await expect(attempt).rejects.toMatchObject({ reason: "warranty_disabled", status: 422 });
+  it("an included one and three paid ones on a line: the money is the paid ones, never discounted", async () => {
+    (listWarranties as jest.Mock).mockResolvedValue([...catalogOf(), warranty({ ...MAKER, applies_to: "frame" })]);
+    const coated = storeLine({ warranty_ids: ["poswar_lens", "poswar_ar", "poswar_frame"] });
+    coated.selection.ar_code = "crystal";
+    const plain = storeLine();
+    plain.selection.ar_code = "crystal";
+    const without = await quoteSale(container(), "est_1", [plain], 10);
+    const q = await quoteSale(container(), "est_1", [coated], 10);
+    expect(q.lines[0].warranties.map((w) => w.id)).toEqual(["poswar_maker", "poswar_frame", "poswar_ar", "poswar_lens"]);
+    expect(q.warranty_cents).toBe(6500);
+    expect(q.total_cents - without.total_cents).toBe(6500);
+    expect(q.discount_cents).toBe(without.discount_cents);
+    expect(discountBase(q)).toEqual({ list_cents: without.list_cents, total_cents: without.total_cents });
+    expect(Object.keys(q.warranty_terms!)).toEqual(["poswar_maker", "poswar_frame", "poswar_ar", "poswar_lens"]);
+  });
+
+  it("on the customer's own frame: AR and lenses warranties", async () => {
+    const own: PosLine = { ...storeLine({ warranty_ids: ["poswar_ar", "poswar_lens"] }), kind: "own_frame", frame_price_cents: null };
+    own.selection.ar_code = "crystal";
+    const q = await quoteSale(container(), "est_1", [own]);
+    expect([q.warranty_cents, q.total_cents]).toEqual([3500, 6000 + 3500]);
+  });
+
+  it("422 per rule: not found or hidden, not in this store, not for this line", async () => {
+    const attempt = (ids: string[]) => quoteSale(container(), "est_1", [storeLine({ warranty_ids: ids })]);
+    const first = attempt(["nope"]);
+    await expect(first).rejects.toBeInstanceOf(PosError);
+    await expect(first).rejects.toMatchObject({ reason: "warranty_not_found", status: 422 });
+    await expect(attempt(["poswar_ar"])).rejects.toMatchObject({ reason: "warranty_not_allowed", status: 422 }); // no coating
+    (listWarranties as jest.Mock).mockResolvedValue(catalogOf({ is_active: false }));
+    await expect(attempt(["poswar_frame"])).rejects.toMatchObject({ reason: "warranty_not_found" });
+    (listWarranties as jest.Mock).mockResolvedValue(catalogOf({ establishment_ids: ["est_2"] }));
+    await expect(attempt(["poswar_frame"])).rejects.toMatchObject({ reason: "warranty_not_in_store" });
+    await expect(quoteSale(container(), "est_1", [storeLine({ warranty: true })])).rejects.toMatchObject({ reason: "warranty_not_in_store" });
   });
 
   it("the customer's own frame (even if cleanLines was skipped): 422 warranty_not_allowed", async () => {
@@ -155,7 +201,7 @@ describe("quoteSale: the warranty is a flat extra on top of frame + lenses", () 
     await expect(quoteSale(container(variant("prod_1")), "est_1", [catalog])).rejects.toMatchObject({ reason: "warranty_not_allowed" });
     (loadProductMetadata as jest.Mock).mockResolvedValue(new Map([["prod_1", {}]]));
     const q = await quoteSale(container(variant("prod_1")), "est_1", [catalog], 10);
-    expect(q.lines[0]).toMatchObject({ list: 130, frame: 90, lenses: 0, unit_price: 120, warranty: { price_cents: 3000 } });
+    expect(q.lines[0]).toMatchObject({ list: 130, frame: 90, lenses: 0, unit_price: 120, warranties: [{ price_cents: 3000 }] });
     expect(q.discount_cents).toBe(1000);
   });
 });
@@ -168,18 +214,18 @@ describe("quoteSale: tax on the warranty only when the store says so", () => {
     const q = await quoteSale(container(), "est_1", [storeLine({ warranty: true }, "frame-only")]);
     const l = q.lines[0];
     expect(l.tax_amount).toBe(6.6); // 8.25 % of the $80 frame, not of the warranty
-    expect(l.warranty).toEqual({ months: 12, price_cents: 3000, tax_cents: 0 });
+    expect(l.warranties).toEqual([F30]);
     expect(l.unit_price).toBe(116.6);
     expect(q.tax_cents).toBe(660);
     expect(q.discount_cents).toBe(0);
   });
 
   it("taxable: the warranty's tax (same rate, rounded once) is in warranty.tax_cents and in the line's tax_amount", async () => {
-    (getPosSettings as jest.Mock).mockResolvedValue(settingsOf({ taxable: true }));
+    (listWarranties as jest.Mock).mockResolvedValue(catalogOf({ taxable: true }));
     breakdown.mockResolvedValue(lens(0) as never);
     const q = await quoteSale(container(), "est_1", [storeLine({ warranty: true }, "frame-only")], 10);
     const l = q.lines[0];
-    expect(l.warranty).toEqual({ months: 12, price_cents: 3000, tax_cents: 248 });
+    expect(l.warranties).toEqual([{ ...F30, tax_cents: 248 }]);
     expect(l.tax_amount).toBe(8.42); // 8.25 % of the discounted $72 frame (5.94) + the warranty's 2.48
     expect(Math.round(l.unit_price * 100)).toBe(7200 + 842 + 3000);
     expect(q.tax_cents).toBe(Math.round(l.tax_amount * 100));
@@ -189,7 +235,7 @@ describe("quoteSale: tax on the warranty only when the store says so", () => {
   });
 
   it("lenses (no tax on them) with a taxable warranty: the tax is the warranty's alone", async () => {
-    (getPosSettings as jest.Mock).mockResolvedValue(settingsOf({ taxable: true }));
+    (listWarranties as jest.Mock).mockResolvedValue(catalogOf({ taxable: true }));
     const q = await quoteSale(container(), "est_1", [storeLine({ warranty: true })]);
     expect(q.lines[0].tax_amount).toBe(2.48);
     expect(q.tax_cents).toBe(248);

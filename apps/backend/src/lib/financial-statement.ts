@@ -355,6 +355,8 @@ export interface LedgerFact {
   /** F24 · the frame warranty inside `total_cents` (cents, no tax) and the tax it carries inside `tax_cents` (lib/frame-warranty.ts). */
   warranty_cents?: number;
   warranty_tax_cents?: number;
+  /** F25 · the warranty money with no tax on a line whose other warranty has it. */
+  warranty_untaxed_cents?: number;
 }
 
 export interface LedgerItem extends CostItemLike {
@@ -1084,7 +1086,7 @@ export async function loadShippingByOrder(pg: Knex, orderIds: string[]): Promise
  * online store (lib/online-store.ts): the web's orders are its sales, so they
  * come with it, `web` or not.
  */
-export async function loadLedger(container: MedusaContainer, months: string[], storeIds: string[] | null, opts: { web?: boolean; collectOrders?: boolean } = {}): Promise<LoadedLedger> {
+export async function loadLedger(container: MedusaContainer, months: string[], storeIds: string[] | null, opts: { web?: boolean; collectOrders?: boolean; factsOverride?: { orderId: string; facts: LedgerFact[] } } = {}): Promise<LoadedLedger> {
   const pg = pgOf(container);
   const tz = tenant().timezone;
   const web = Boolean(opts.web);
@@ -1107,7 +1109,7 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     })
     .where("sold_date_local", ">=", first)
     .where("sold_date_local", "<=", last)
-    .select("order_id", "sale_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents", "warranty_cents", "warranty_tax_cents", "category", pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`))) as Array<Record<string, unknown>>;
+    .select("order_id", "sale_id", "channel", "establishment_id", "seller_id", "seller_code", "product_id", "sku", "qty", "total_cents", "tax_cents", "lens_design", "lens_material", "lens_photo", "lens_ar", "lens_finish", "sold_date_local", "lab_surcharge_cents", "warranty_cents", "warranty_tax_cents", "warranty_untaxed_cents", "category", pg.raw(`${STORE_FRAME_COST_SQL} AS store_frame_cost_cents`))) as Array<Record<string, unknown>>;
   const lines: LedgerFact[] = facts.map((f) => ({
     order_id: String(f.order_id),
     sale_id: (f.sale_id as string | null) ?? null,
@@ -1131,7 +1133,12 @@ export async function loadLedger(container: MedusaContainer, months: string[], s
     category: (f.category as string | null) ?? null,
     warranty_cents: Number(f.warranty_cents) || 0,
     warranty_tax_cents: Number(f.warranty_tax_cents) || 0,
+    warranty_untaxed_cents: Number(f.warranty_untaxed_cents) || 0,
   }));
+
+  // «What would it be» (a correction's preview, lib/sale-lines-correction-data.ts): one order's lines replaced in memory.
+  const swap = opts.factsOverride;
+  if (swap) lines.splice(0, lines.length, ...lines.filter((l) => l.order_id !== swap.orderId), ...swap.facts);
 
   // Delivery charged on the web's orders (the order's shipping lines of its
   // current version). A read that fails leaves it out rather than failing the books.

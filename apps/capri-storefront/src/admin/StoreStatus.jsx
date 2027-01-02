@@ -44,6 +44,7 @@ import SortTh from "./SortTh.jsx";
 import { Chip, Delta, EmptyState, ErrorState, KpiRow, Money, PageHeader, Section, Skeleton, addDaysYmd, detailContext, todayYmd, useAdminQuery } from "./ui/index.js";
 import { useDetail } from "./detail/DetailHost.jsx";
 import AffiliateFailedAlert from "./AffiliateFailedAlert.jsx";
+import StoreInvoice from "./StoreInvoice.jsx";
 import { BODY } from "./detail/registry.jsx";
 import { listSpec } from "./detail/StatKpi.jsx";
 import { fmtMoney } from "./ui/format.js";
@@ -70,27 +71,37 @@ export default function StoreStatus({ go, tabs = [], me }) {
   const { sf, ids, many } = useShownStores(me);
   // Con varias tiendas a la vista no hay UN reporte que exportar: barra apagada (un solo useRegisterExport activo por pantalla).
   useRegisterExport(null);
+  // F33 · «Invoice»: la ventana vive aquí para que no se cierre cuando el estado de la tienda se vuelve a leer.
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const physical = sf.stores.filter((s) => !s.online && s.id !== sf.online?.id);
+  const invoiceBtn = (
+    <button type="button" className="btn-xs ss-inv-btn" onClick={() => setInvoiceOpen(true)} aria-haspopup="dialog" data-testid="ss-invoice">
+      <Icon name="sheet" size={13} /> {t("adm.f33.button")}
+    </button>
+  );
+  const invoice = <StoreInvoice open={invoiceOpen} onClose={() => setInvoiceOpen(false)} stores={physical} storeId={many ? "" : ids[0]} me={me} />;
   // F13b: si la lista de tiendas FALLÓ no es «sin tienda asignada»: error con «Reintentar» (vuelve a pedir la lista).
   // F19: «Pagos a afiliados sin realizar» es de la tienda en línea y de «todas»; solo lo ve quien tiene Referidos.
   const alert = <AffiliateFailedAlert me={me} go={go} enabled={tabs.includes("referrals") && (sf.isAll || sf.isWeb)} />;
   if (!ids.length && sf.storesFailed) return <div className="adm-section"><ErrorState onRetry={retryStores} title={t("adm.ss.loadFailed")} /></div>;
   if (!ids.length) return <div className="adm-section">{alert}<EmptyState icon="store" title={t("adm.pos.noStores")} /></div>;
-  if (!many) return <div className="adm-section ss">{alert}<StoreStatusOne id={ids[0]} go={go} tabs={tabs} me={me} solo /></div>;
+  if (!many) return <div className="adm-section ss">{alert}<StoreStatusOne id={ids[0]} go={go} tabs={tabs} me={me} solo invoiceBtn={invoiceBtn} />{invoice}</div>;
   return (
     <div className="adm-section ss ss-many">
       {alert}
-      <PageHeader title={t("adm.tab.storestatus")} subtitle={t("adm.ss.sub")} help={{ topic: "storestatus.what" }}
+      <PageHeader title={t("adm.tab.storestatus")} subtitle={t("adm.ss.sub")} help={{ topic: "storestatus.what" }} actions={invoiceBtn}
         meta={<Chip label={<Icon name="store" size={12} />} value={sf.isWeb ? t("adm.ss.webNote") : t("adm.theme.allStores")} />} />
       <p className="ss-export-note adm-noprint"><Icon name="info" size={13} /> {t("adm.ss.manyNote")}</p>
       <div className="ss-blocks">
         {ids.map((id, i) => <StoreStatusOne key={id} id={id} go={go} tabs={tabs} me={me} first={i === 0} />)}
       </div>
+      {invoice}
     </div>
   );
 }
 
 /** El estado de UNA tienda. `solo`: es la única a la vista (lleva cabecera de pantalla y exporta). */
-function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
+function StoreStatusOne({ id, go, tabs, me, solo = false, first = false, invoiceBtn = null }) {
   const { t, lang } = useLang();
   const { setStoreId, store: globalStore, stores: allStores } = useStoreFilter(me);
   const q = useAdminQuery("/admin/store-status", { params: { store: id }, ttl: TTL });
@@ -424,7 +435,7 @@ function StoreStatusOne({ id, go, tabs, me, solo = false, first = false }) {
       <div className="ss-one" ref={bodyRef}>
         <PageHeader title={t("adm.tab.storestatus")} subtitle={t("adm.ss.sub")} help={{ topic: "storestatus.what" }}
           meta={<Chip label={<Icon name="store" size={12} />} value={storeLabel} />}
-          actions={<button type="button" className="btn-xs" onClick={() => q.refresh()} disabled={q.refreshing} aria-label={t("adm.my.refresh")} title={t("adm.my.refresh")}><Icon name="refresh" size={13} /></button>} />
+          actions={<>{invoiceBtn}<button type="button" className="btn-xs" onClick={() => q.refresh()} disabled={q.refreshing} aria-label={t("adm.my.refresh")} title={t("adm.my.refresh")}><Icon name="refresh" size={13} /></button></>} />
         {body}
       </div>
     );

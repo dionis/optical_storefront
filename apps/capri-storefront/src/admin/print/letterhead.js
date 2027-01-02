@@ -21,7 +21,8 @@ import { TENANT } from "../../config/tenant.js";
 import { getSession } from "../adminApi.js";
 import { posContext } from "../posApi.js";
 import { fetchTenantProfile } from "../adminTenant.js";
-import { BAND_CSS, normalizeColor, thinBandHtml } from "./docBand.js";
+import { normalizeColor } from "./docBand.js";
+import { STORE_MARK_CSS, marksFor, storeMarkHtml } from "./storeMark.js";
 
 export const esc = (s) => String(s ?? "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
 
@@ -135,7 +136,8 @@ export function storesOf({ ctx = null, fv = null, storeId = null } = {}) {
  * @param {string} p.title Título del documento.
  * @param {string} [p.subtitle]
  * @param {Array<[string,string]>} [p.items] Pares «etiqueta, valor» (período, zona horaria, emitido…); los vacíos se omiten.
- * @param {Array<{code?:string,name?:string,address?:string,phone?:string,color?:string|null}>} [p.stores] Tiendas incluidas (con UNA sola y su color, el informe lleva la franja fina de F24).
+ * @param {Array<{id?:string,code?:string,name?:string,address?:string,phone?:string,color?:string|null}>} [p.stores] Tiendas incluidas: una sola lleva arriba su franja
+ *   de color; varias, una tira de fichas con el color de cada una bajo el membrete (F26). Sin tiendas, la(s) del filtro del panel.
  * @param {(k:string, p?:object)=>string} p.t
  */
 export function letterheadHtml({ logo, business, title, subtitle = "", items = [], stores = [], t }) {
@@ -148,16 +150,18 @@ export function letterheadHtml({ logo, business, title, subtitle = "", items = [
     ? `<div class="lh2-stores"><b>${esc(storesLabel)}:</b><ul>${stores.map((x) => `<li>${esc(storeFull(x))}</li>`).join("")}</ul></div>`
     : `<div class="lh2-stores"><b>${esc(storesLabel)}:</b> ${esc(stores.map(storeName).join(", "))} (${stores.length})</div>`;
   const all = items.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
-  // F24: un informe de UNA sola tienda lleva arriba la franja fina (4 mm) con el color de esa tienda; con varias tiendas no cambia nada.
-  const band = stores.length === 1 ? thinBandHtml(stores[0].color) : "";
+  // F26: el color de la(s) tienda(s) siempre sale: franja arriba (una) o tira bajo el membrete (varias).
+  const marks = marksFor(stores.length ? stores : undefined);
+  const band = marks.length === 1 ? storeMarkHtml(marks) : "";
+  const strip = marks.length > 1 ? storeMarkHtml(marks) : "";
   return `${band}<header class="lh2">
 <div class="lh2-top"><div class="lh2-brand">${logo ? `<img class="lh2-logo" src="${esc(logo)}" alt="">` : ""}<div class="lh2-name"><h1>${esc(business.name)}</h1>${business.legal ? `<p class="lh2-legal">${esc(business.legal)}</p>` : ""}${business.address ? `<p class="lh2-c">${esc(business.address)}</p>` : ""}${contact.length ? `<p class="lh2-c">${contact.map(esc).join(" · ")}</p>` : ""}</div></div>
 <div class="lh2-doc"><h2>${esc(title)}</h2>${subtitle ? `<p>${esc(subtitle)}</p>` : ""}</div></div>
 ${storesHtml}${all.length ? `<dl class="lh2-meta">${all.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
-</header>`;
+</header>${strip}`;
 }
 
-export const LETTERHEAD_CSS = `${BAND_CSS}
+export const LETTERHEAD_CSS = `${STORE_MARK_CSS}
 .lh2{border-bottom:2.5pt solid #1F2A44;padding-bottom:6pt;margin-bottom:6pt}
 .lh2-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16pt}
 .lh2-brand{display:flex;align-items:center;gap:10pt;min-width:0}

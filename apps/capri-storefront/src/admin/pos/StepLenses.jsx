@@ -20,7 +20,7 @@ import { RxUseLabel } from "./LensPicker.jsx";
  * bifocal/progresivo?: receta multifocal Y uso «completa») y `rxUse`. El contexto, los
  * datos y las reglas están en la cabecera de este archivo.
  */
-export default function StepLenses({ lines, setLines, catalog, rxNew, noRx, pendingRx, multi, rxUse = "full" }) {
+export default function StepLenses({ lines, setLines, catalog, rxNew, noRx, pendingRx, multi, rxUse = "full", warranties = [], money = null }) {
   const { t } = useLang();
   // F17: sin que lo mande PosSale (otra pantalla que reutilice el paso), se deduce de la receta como siempre.
   const offerMulti = multi ?? rxNew?.type === "multifocal";
@@ -37,7 +37,7 @@ export default function StepLenses({ lines, setLines, catalog, rxNew, noRx, pend
             <b>{l.kind === "frame" ? `${l.title} · ${l.variant_title || ""}` : `${t(l.kind === "store_frame" ? "adm.pos.store.tag" : "adm.pos.own.tag")} · ${l.title || l.description}`}</b>
           </div>
           {l.kind === "own_frame" && !noRx && <LensPresets line={l} catalog={catalog} rxForm={rxNew} multi={offerMulti} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />}
-          <LensPicker line={l} catalog={catalog} rxForm={rxNew} multi={offerMulti} noRx={noRx} rxPending={pendingRx} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />
+          <LensPicker line={l} catalog={catalog} rxForm={rxNew} multi={offerMulti} noRx={noRx} rxPending={pendingRx} warranties={warranties} money={money} onChange={(nl) => setLines((ls) => ls.map((x) => (x.key === l.key ? nl : x)))} />
         </li>
       ))}
       {!noRx && !pendingRx && offerMulti && num(rxNew.seg_height) === null && <div className="adm-demo-banner">{t("adm.pos.lens.needSeg")}</div>}

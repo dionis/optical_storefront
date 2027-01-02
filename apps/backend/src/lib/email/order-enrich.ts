@@ -7,6 +7,7 @@
  */
 import type { Knex } from "@mikro-orm/knex";
 import { publicAssetBase } from "../image-url";
+import { imageRefUrl } from "../photo-url";
 import type { EmailLocale } from "./copy";
 import {
   frameSizeNotation,
@@ -171,10 +172,13 @@ function localizeSpecs(raw: RawFrameSpecs | null, locale: EmailLocale): FrameSpe
 // The base lives in lib/image-url.ts now (the panel's routes use it too).
 const assetBase = (): string => publicAssetBase();
 
-/** URL pública de una foto de producto, redimensionada (JPEG) para correo. */
-export function productImageUrl(key: string | null | undefined, width = 480): string | null {
-  if (!key) return null;
-  const url = /^https?:\/\//i.test(key) ? key : `${assetBase()}/${key.replace(/^\//, "")}`;
+/**
+ * URL pública de una foto de producto, redimensionada (JPEG) para correo. F25: nunca una URL rota: null si la clave no sirve o
+ * la base no está configurada (lib/photo-url.ts). `root` (la base) solo se pasa distinta de la configurada en pruebas y documentos.
+ */
+export function productImageUrl(key: string | null | undefined, width = 480, root: string = assetBase()): string | null {
+  const url = imageRefUrl(key, root).url;
+  if (!url) return null;
   if (!url.includes("/storage/v1/object/public/")) return url;
   const base = url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/");
   return `${base}${base.includes("?") ? "&" : "?"}width=${width}&resize=contain&quality=80`;

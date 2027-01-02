@@ -51,6 +51,8 @@ export const SaleFact = model.define("sale_fact", {
   warranty_cents: model.number().default(0),
   /** F24: the tax that warranty carries (0 unless the store declares it taxable); already inside tax_cents. */
   warranty_tax_cents: model.number().default(0),
+  /** F25: the part of `warranty_cents` with no tax while another part of it has (frame and AR declared differently); else 0. */
+  warranty_untaxed_cents: model.number().default(0),
   total_cents: model.number(),
   payment_methods: model.json().nullable(),
   status: model.enum(["active", "voided"]).default("active"),

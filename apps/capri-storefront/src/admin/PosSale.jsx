@@ -68,7 +68,7 @@ import {
   emailKey, finishFor, isMulti, maxPower, num, ownSizeBad, ownTitle, phoneComplete, phoneKey,
   read, rxFilled, saleNeedsBirth, storeCostBad, storePriceBad, withSuggestedAmounts, write,
 } from "./pos/posSaleRules.js";
-import { warrantyEligible, warrantySetting } from "./pos/warranty.js";
+import { apiWarranty, catalogFromContext, chosenIn, ownNoticeSetting, toggleWarranty } from "./pos/warranty.js";
 import { useKeyboardInset } from "./pos/useKeyboardInset.js";
 import { effectiveRxUse, rxUseSetting, wantsMultifocalLens } from "./pos/rxUse.js";
 import PosHead from "./pos/PosHead.jsx";
@@ -95,6 +95,10 @@ export { lensPresets } from "./pos/LensPicker.jsx";
  * Pantalla de pestaña `pos` (Nueva venta). Props: me. El contexto, los datos y las reglas están en la cabecera
  * de este archivo. F10: `params.late` y `go` (ver la cabecera).
  */
+/** Códigos 422 de garantías (F26 y los de F24, que sigue en producción). */
+const WARRANTY_ERR = /adm\.err\.pos\.warranty_(disabled|not_allowed|not_found|not_in_store)$/;
+const dropWarranties = (ls) => (ls.some((l) => l.warranty_ids?.length) ? ls.map((l) => ({ ...l, warranty_ids: [] })) : ls);
+
 export default function PosSale({ me, params = null, go = null }) {
   const { t, lang } = useLang();
   const { toast, dialog, confirm } = useFeedback();
@@ -403,7 +407,16 @@ export default function PosSale({ me, params = null, go = null }) {
     }
   };
 
-  const apiLines = () => lines.map((l) => ({ kind: l.kind, variant_id: l.variant_id, selection: l.selection, description: l.description || null, photo: l.photo || null, ...(l.kind === "own_frame" ? { own_frame: l.own_frame || null } : {}), ...(l.kind === "store_frame" ? { store_frame: { ...(l.own_frame || {}), price: l.store_price, cost: l.store_cost } } : {}), ...(l.warranty && warrantyEligible(l) ? { warranty: true } : {}) }));
+  // F26: las garantías que ofrece la tienda (catálogo del contexto; con el servidor de F24, su único ajuste de montura).
+  const warrantyList = useMemo(() => catalogFromContext(ctx, store?.id), [ctx, store?.id]);
+  // Si la línea deja de poder llevar una garantía (se quitó el antirreflejo, se cambió de tienda…), se quita: el cliente la vuelve a decidir.
+  useEffect(() => {
+    if (!ctx) return;
+    const keep = (l) => (l.warranty_ids || []).filter((id) => chosenIn(warrantyList, l).some((w) => w.id === id));
+    if (lines.some((l) => keep(l).length !== (l.warranty_ids || []).length)) setLines((ls) => ls.map((l) => ({ ...l, warranty_ids: keep(l) })));
+  }, [lines, warrantyList]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const apiLines = () => lines.map((l) => ({ kind: l.kind, variant_id: l.variant_id, selection: l.selection, description: l.description || null, photo: l.photo || null, ...(l.kind === "own_frame" ? { own_frame: l.own_frame || null } : {}), ...(l.kind === "store_frame" ? { store_frame: { ...(l.own_frame || {}), price: l.store_price, cost: l.store_cost } } : {}), ...apiWarranty(warrantyList, l) }));
   const wornBody = () => (wears && !noRx ? {
     rx: toRx(rxWorn),
     worn_source: worn.source,
@@ -449,8 +462,8 @@ export default function PosSale({ me, params = null, go = null }) {
         .catch((err) => {
           if (seq !== quoteSeq.current) return; // respuesta vieja: ya hay otra en camino
           setQStatus("error");
-          // F24: si el servidor ya no admite la garantía (la tienda la apagó, o la línea no puede llevarla) se quita de las líneas: nunca se queda pegada.
-          if (/adm\.err\.pos\.warranty_(disabled|not_allowed)$/.test(err.message)) setLines((ls) => (ls.some((l) => l.warranty) ? ls.map((l) => (l.warranty ? { ...l, warranty: false } : l)) : ls));
+          // Si el servidor ya no admite una garantía (la ocultaron, no es de esta tienda o la línea no puede llevarla) se quita: nunca se queda pegada.
+          if (WARRANTY_ERR.test(err.message)) setLines(dropWarranties);
           // Se avisa donde el precio es lo que se mira (Lentes en adelante) y una sola vez por motivo:
           // en Montura una línea a medio elegir todavía no es un error de nadie.
           if (step >= RX_FROM && quoteErr.current !== err.message) toast({ tone: "error", title: t(err.message) });
@@ -515,9 +528,9 @@ export default function PosSale({ me, params = null, go = null }) {
   // más abajo dejaba `m` en zona muerta temporal y la pantalla entera
   // reventaba (ReferenceError) justo al elegir el color de la montura.
   const m = (v) => money(v, "usd", lang);
-  // F24 «Garantía de montura»: el ajuste del servidor (null = servidor anterior a F24: no se ofrece nada). Apagada por omisión en cada línea.
-  const warrantyCfg = warrantySetting(ctx?.frame_warranty);
-  const setWarranty = (key, on) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, warranty: Boolean(on) } : l)));
+  // F25: el aviso de montura del cliente que se le lee al cliente. F26: el interruptor de cada garantía.
+  const ownNotice = ownNoticeSetting(ctx?.own_frame_notice);
+  const setWarranty = (key, id, on) => setLines((ls) => ls.map((l) => (l.key === key ? toggleWarranty(l, id, on) : l)));
   // La montura que se está vendiendo, siempre a la vista en los pasos siguientes.
   const frameCards = lines.filter((l) => l.kind === "frame").map((l) => <PosFrameCard key={l.key} frame={l} money={m} compact />);
   const wornSummary = wornReady ? `${t("adm.pos.rx.od")} ${fmtEye(rxWorn.od)} · ${t("adm.pos.rx.os")} ${fmtEye(rxWorn.os)}` : t("adm.pos.worn.missing");
@@ -764,7 +777,7 @@ export default function PosSale({ me, params = null, go = null }) {
           .catch(() => { setWearSaved("failed"); toast({ tone: "error", title: t("adm.wear.saleNoPhoto") }); });
       }
     } catch (err) {
-      if (/adm\.err\.pos\.warranty_(disabled|not_allowed)$/.test(err.message)) setLines((ls) => ls.map((l) => (l.warranty ? { ...l, warranty: false } : l)));
+      if (WARRANTY_ERR.test(err.message)) setLines(dropWarranties);
       toast({ tone: "error", title: t(err.message) });
     } finally { setBusy(false); }
   };
@@ -819,7 +832,7 @@ export default function PosSale({ me, params = null, go = null }) {
         )}
 
         {stepName === "frame" && (
-          <StepFrame lines={lines} setLines={setLines} frameMode={frameMode} setFrameMode={setFrameMode} ownTried={ownTried} setOwnTried={setOwnTried} store={store} m={m} addFrame={addFrame} setFrameListOpen={setFrameListOpen} viewFrame={viewFrame} own={own} setOwn={setOwn} nameBad={nameBad} priceBad={priceBad} costBad={costBad} addOwn={addOwn} onOwnPhoto={onOwnPhoto} />
+          <StepFrame ownNotice={ownNotice} lines={lines} setLines={setLines} frameMode={frameMode} setFrameMode={setFrameMode} ownTried={ownTried} setOwnTried={setOwnTried} store={store} m={m} addFrame={addFrame} setFrameListOpen={setFrameListOpen} viewFrame={viewFrame} own={own} setOwn={setOwn} nameBad={nameBad} priceBad={priceBad} costBad={costBad} addOwn={addOwn} onOwnPhoto={onOwnPhoto} />
         )}
 
         {stepName === "rx" && (
@@ -827,11 +840,11 @@ export default function PosSale({ me, params = null, go = null }) {
         )}
 
         {stepName === "lenses" && (
-          <StepLenses lines={lines} setLines={setLines} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} multi={multiLens} rxUse={rxUseEff} />
+          <StepLenses lines={lines} setLines={setLines} warranties={warrantyList} money={m} catalog={catalog} rxNew={rxNew} noRx={noRx} pendingRx={pendingRx} multi={multiLens} rxUse={rxUseEff} />
         )}
 
         {stepName === "price" && (
-          <StepPrice lines={lines} warranty={warrantyCfg} onWarranty={setWarranty} frameCards={frameCards} q={q} qStatus={qStatus} store={store} promoId={promoId} setPromoId={setPromoId} promoRef={promoRef} setPromoRef={setPromoRef} promo={promo} promoWaitsRef={promoWaitsRef} custInfo={custInfo} discount={discount} setDiscount={setDiscount} ctx={ctx} m={m} busy={busy} askApproval={askApproval} approval={approval} reason={reason} setReason={setReason} />
+          <StepPrice lines={lines} warranties={warrantyList} onWarranty={setWarranty} frameCards={frameCards} q={q} qStatus={qStatus} store={store} promoId={promoId} setPromoId={setPromoId} promoRef={promoRef} setPromoRef={setPromoRef} promo={promo} promoWaitsRef={promoWaitsRef} custInfo={custInfo} discount={discount} setDiscount={setDiscount} ctx={ctx} m={m} busy={busy} askApproval={askApproval} approval={approval} reason={reason} setReason={setReason} />
         )}
 
         {stepName === "payment" && q && (

@@ -5,7 +5,7 @@ import { ordersView } from "./accountingModel.js";
 import { normalizeColor, contrastRatio, bestInk, bandHtml, thinBandHtml, haloColor, bandStyle, PLATE_BG, PLATE_INK } from "./print/docBand.js";
 import { birthRule, customerProblems } from "../data/fieldRules.js";
 import { saleNeedsBirth } from "./pos/posSaleRules.js";
-import { warrantySetting, warrantyOffered, warrantyEligible, fillWarrantyText, warrantyDate, warrantyStatus, splitQuote, warrantyDraftProblems, warrantyDraftBody, DEFAULT_WARRANTY } from "./pos/warranty.js";
+import { lineAllows, fillWarrantyText, warrantyDate, warrantyStatus, splitQuote, DEFAULT_WARRANTY_TEXT } from "./pos/warranty.js";
 import { patientAge, ageOrMissing, birthWithAge } from "./pos/age.js";
 
 test("normalizeColor: #RRGGBB en mayúsculas, 3 dígitos se expanden, lo demás es null", () => {
@@ -46,22 +46,15 @@ test("birthRule / customerProblems: obligatoria con lentes (mensaje propio), opc
   assert.equal(customerProblems(c, { lenient: true, requireBirth: true }).birth_date, "val.birthLens");
   assert.equal(customerProblems({ ...c, birth_date: "1979-03-12" }, { lenient: true, requireBirth: true }).birth_date, undefined);
 });
-test("warrantySetting: undefined = servidor anterior (null); faltantes y fuera de rango caen al valor por omisión", () => {
-  assert.equal(warrantySetting(undefined), null);
-  assert.deepEqual(warrantySetting(null), DEFAULT_WARRANTY);
-  const s = warrantySetting({ enabled: false, price_cents: 5000, months: 99, text: { es: "x".repeat(401) } });
-  assert.equal(s.enabled, false); assert.equal(s.price_cents, 5000); assert.equal(s.months, 12); assert.equal(s.text.es, DEFAULT_WARRANTY.text.es);
-  assert.equal(warrantyOffered(null), false); assert.equal(warrantyOffered(s), false); assert.equal(warrantyOffered(DEFAULT_WARRANTY), true);
-});
-test("warrantyEligible: montura de catálogo y de tienda sí; la del cliente no", () => {
-  assert.equal(warrantyEligible({ kind: "frame" }), true); assert.equal(warrantyEligible({ kind: "store_frame" }), true);
-  assert.equal(warrantyEligible({ kind: "own_frame" }), false); assert.equal(warrantyEligible({ kind: "frame", is_case: true }), false); assert.equal(warrantyEligible(null), false);
+test("garantía de montura: montura de catálogo y de tienda sí; la del cliente y un estuche no", () => {
+  assert.equal(lineAllows("frame", { kind: "frame" }), true); assert.equal(lineAllows("frame", { kind: "store_frame" }), true);
+  assert.equal(lineAllows("frame", { kind: "own_frame" }), false); assert.equal(lineAllows("frame", { kind: "frame", is_case: true }), false); assert.equal(lineAllows("frame", null), false);
 });
 test("fillWarrantyText / warrantyDate: marcadores, fechas es/en y llaves desconocidas intactas", () => {
   const v = { months: 12, price_cents: 3000, expires_on: "2027-12-20" };
   assert.equal(warrantyDate("2027-12-20", "es"), "20 dic 2027"); assert.equal(warrantyDate("2027-12-20", "en"), "Dec 20, 2027"); assert.equal(warrantyDate("mal", "es"), "mal");
   assert.equal(fillWarrantyText("{months} m · {price} · {expires} · {otro}", v, "es"), "12 m · $30.00 · 20 dic 2027 · {otro}");
-  assert.match(fillWarrantyText(DEFAULT_WARRANTY.text.en, v, "en"), /^12-month frame warranty, paid \(\$30\.00\)\. Valid until Dec 20, 2027\./);
+  assert.match(fillWarrantyText(DEFAULT_WARRANTY_TEXT.en, v, "en"), /^12-month frame warranty, paid \(\$30\.00\)\. Valid until Dec 20, 2027\./);
   assert.equal(fillWarrantyText(undefined, v, "es"), "");
 });
 test("warrantyStatus: vigente hasta el día de vencimiento incluido", () => {
@@ -72,7 +65,7 @@ test("splitQuote: separa la garantía de la lista sin recalcular; el descuento s
   const quote = { list_cents: 31500, discount_cents: 2850, tax_cents: 0, total_cents: 28650, total: 286.5, warranty_cents: 3000,
     lines: [{ list: 315, frame: 108, lenses: 148.5, tax_amount: 0, unit_price: 286.5, warranty: { months: 12, price_cents: 3000, tax_cents: 0 } }] };
   const s = splitQuote(quote);
-  assert.equal(s.warrantyCents, 3000); assert.equal(s.months, 12); assert.equal(s.listWithoutCents, 28500);
+  assert.equal(s.warrantyCents, 3000); assert.equal(s.rows[0].months, 12); assert.equal(s.listWithoutCents, 28500);
   assert.equal(s.lines[0].listCents, 28500); assert.equal(s.lines[0].totalCents, 25650);
   // la suma de lo que se muestra = el total
   assert.equal(s.lines[0].totalCents + s.lines[0].priceCents + s.lines[0].taxCents, 28650);
@@ -84,16 +77,6 @@ test("splitQuote: separa la garantía de la lista sin recalcular; el descuento s
   const n = splitQuote({ list_cents: 5097, tax_cents: 0, lines: [{ list: 50.97, tax_amount: 0, unit_price: 50.97 }] });
   assert.equal(n.warrantyCents, 0); assert.equal(n.listWithoutCents, 5097); assert.equal(n.lines[0].totalCents, 5097);
   assert.equal(splitQuote(null).warrantyCents, 0);
-});
-test("borrador de la garantía: límites 0–1000 $, 1–60 meses, texto ≤ 400; cuerpo en centavos enteros", () => {
-  const ok = { enabled: true, price: "30.00", months: "12", taxable: false, es: "a", en: "b" };
-  assert.ok(Object.values(warrantyDraftProblems(ok)).every((x) => x === null));
-  assert.deepEqual(warrantyDraftBody(ok), { enabled: true, price_cents: 3000, months: 12, taxable: false, text: { es: "a", en: "b" } });
-  assert.equal(warrantyDraftBody({ ...ok, price: "19.99" }).price_cents, 1999);
-  assert.ok(warrantyDraftProblems({ ...ok, price: "1000.01" }).price); assert.equal(warrantyDraftProblems({ ...ok, price: "1000" }).price, null); assert.equal(warrantyDraftProblems({ ...ok, price: "0" }).price, null);
-  assert.ok(warrantyDraftProblems({ ...ok, price: "" }).price);
-  assert.ok(warrantyDraftProblems({ ...ok, months: "0" }).months); assert.ok(warrantyDraftProblems({ ...ok, months: "61" }).months); assert.ok(warrantyDraftProblems({ ...ok, months: "1.5" }).months);
-  assert.ok(warrantyDraftProblems({ ...ok, es: "x".repeat(401) }).es); assert.ok(warrantyDraftProblems({ ...ok, en: "  " }).en);
 });
 test("edad: años cumplidos, «Edad no registrada» sin fecha, fecha futura o ilegible", () => {
   const today = new Date("2026-12-20T12:00:00");

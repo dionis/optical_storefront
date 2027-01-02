@@ -202,3 +202,19 @@ Contrato: `SPEC-F21-desglose-contable.md` Parte P; el servidor (Parte S) está e
 - **Configuración → Punto de venta → Límites y recargos → «Garantía de montura»:** encender/apagar, precio (0 a $1,000.00), meses (1 a 60), si lleva impuesto propio (pregunta al contador) y el texto en español e inglés con vista previa y marcadores `{months}`, `{price}`, `{expires}`. Los límites repiten los del servidor.
 - **Contabilidad y Vector fiscal:** «Garantías de montura» como renglón de Entradas (`fv.inflow.warranty`, explicación `fv.f.warranty`), columna «Garantías» en «Ventas una a una» y fila en Ventas; todo con texto en español e inglés (ninguna clave a la vista).
 - **Archivos:** `print/docBand.js` (nuevo), `SaleDocuments.jsx`, `print/letterhead.js`, `pos/warranty.js`, `pos/age.js`, `pos/WarrantyOffer.jsx`, `WarrantyConfig.jsx`, `f24-ticket-age-warranty.css`, `i18n/parts/f24-ticket-age-warranty.js` (todo nuevo), `PosSale.jsx`, `pos/StepCustomer.jsx`, `pos/StepPrice.jsx`, `PosSaleSummary.jsx`, `Patients.jsx`, `SaleDetailPanel.jsx`, `PosConfig.jsx`, `fiscalVectorModel.js`, `accountingModel.js`, `data/fieldRules.js`, `pos/posSaleRules.js`.
+
+## F25 y F26 · Fotos en los tickets, aviso de montura del cliente, catálogo de garantías y color en todo lo impreso (26-dic-2026)
+- Tickets de venta, laboratorio y recibo: foto de la montura (catálogo o tomada en la tienda); si no carga, «Sin foto» y el documento sale igual.
+- Montura del cliente: recuadro de aviso en todos los documentos de la venta (texto editable en Punto de venta → Límites).
+- Garantías: pestaña nueva en Productos y precios (de pago o incluidas, por tienda, texto de hasta 240 caracteres). Al vender, una palomita por garantía que aplica; las incluidas salen solas. Cada documento lleva el recuadro «Garantías».
+- Nombre del paciente en grande y edad siempre visible (o «no registrada»).
+- Todo lo que se imprime marca la tienda: franja de color si es una; fichas de color de cada una si son varias.
+- Sustituye la garantía de montura única de F24 (las ventas F24 se siguen imprimiendo).
+
+## F27 · «Editar pedido»: corregir montura, lentes, garantías, costo y precio (26-dic-2026)
+
+- En la ficha de una venta hay un solo botón, «Editar pedido». Sustituye a «Corregir datos», «Corregir pagos» y «Corregir la receta».
+- Una ventana con cinco secciones: Paciente y fechas, Montura y lentes, Costo y precio, Receta y Pagos. Cada una se guarda por separado.
+- Arriba, el pedido como está ahora (total, pagado, saldo y, con permiso de costos, costo, ganancia y margen). Se recalcula al guardar y aparecen los botones para reimprimir.
+- Antes de guardar artículos se ve antes → después, con la diferencia en grande y motivo obligatorio. Corregir solo el costo no pide motivo.
+- La ficha muestra el historial de correcciones; los tickets reimpresos dicen «Corregido el FECHA»; el estado mensual lista las correcciones hechas después de terminar el mes.

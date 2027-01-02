@@ -34,6 +34,7 @@ import HelpTip from "./HelpTip.jsx";
 import { money } from "./adminOrders.js";
 import { printHtml } from "./exportUtils.js";
 import { DUO_PAGE_CSS, PRINT_CSS } from "./SaleDocuments.jsx";
+import { marksFor, storeMarkHtml } from "./print/storeMark.js";
 import { approveCashSession, closeCashSession, fetchCashDocument } from "./posApi.js";
 import { CashOverlay, catLabelOf } from "./CashMovementPanel.jsx";
 import { closeFigures, orDash } from "./cashModel.js";
@@ -183,6 +184,7 @@ function cashCopyHtml(doc, t, lang, copyKey) {
   const diffSign = (c) => `${c < 0 ? "−" : c > 0 ? "+" : ""}${m(Math.abs(c))}`;
   const rows = doc.movements.map((x) => `<tr><td>${esc(time(x.created_at))}</td><td>${esc(x.terminal_code || "—")}</td><td>${esc(catLabelOf(t, x.category))}${x.note && !x.sale_id ? ` · ${esc(x.note)}` : ""}</td><td>${x.sale_id ? esc(x.note || "") : ""}</td><td>${who(x.by, null)}</td><td class="r">${x.kind === "in" ? "+" : "−"}${m(x.amount_cents)}</td></tr>`).join("");
   return `<div class="half">
+    ${storeMarkHtml(marksFor(doc.store))}
     <div class="dh">
       <div><b>${esc(doc.business.name)} · ${esc(doc.store.name)}</b><small>${esc([doc.store.address, doc.store.phone].filter(Boolean).join(" · "))}</small></div>
       <div style="text-align:right"><div class="no">${esc(t(close ? "adm.cash.doc.close" : "adm.cash.doc.open"))}</div><small>${esc(when(close ? s.closed_at : s.opened_at))}</small><small>${esc(t("adm.cash.doc.generated", { date: when(doc.generated_at) }))}</small></div>

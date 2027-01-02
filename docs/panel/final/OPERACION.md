@@ -94,3 +94,19 @@ Si el cliente trae receta multifocal pero quiere lentes solo para ver de lejos o
 - **Color en el ticket:** la franja de arriba es el color de la tienda que lo emite; sirve para reconocerlo al archivarlo. Si una tienda no tiene color, la franja es negra. Se imprime el color siempre, también en el rollo térmico de 80 mm: una térmica monocromática lo muestra en tonos de gris o negro (el código, en su placa blanca, se lee igual); una impresora a color o el PDF muestran el color real.
 - **Si el color no sale:** en el cuadro de impresión del navegador, activar «Gráficos de fondo»; aun apagado, el borde de la franja conserva el color.
 - **Contabilidad:** la garantía de montura cuenta como venta del mes en que se vende. Si el contador decide diferirla, es decisión suya; en el sistema NO se difiere nada.
+
+## Garantías y avisos (F25/F26)
+- Antes de publicar el panel nuevo, el servidor F26 debe estar publicado y su migración corrida (el panel lee el catálogo en cada venta).
+- Configurar en Productos y precios → Garantías: la de montura (sembrada), la del fabricante (incluida, 6 meses) y, si se quiere, la de antirreflejo (no se siembra).
+- Si un ticket debe salir con el color de una tienda y sale otro, revise el color en Tiendas → Editar.
+
+## Corregir un pedido ya registrado (F27)
+
+1. Abra la venta y pulse «Editar pedido».
+2. Elija la sección, cambie lo necesario y lea la comparación antes → después.
+3. Elija el motivo y guarde. Si el laboratorio ya tiene la orden, marque la confirmación y reimprima la ficha.
+4. Los pagos no se mueven solos: si queda saldo a favor del cliente, devuélvalo en la sección Pagos; si falta, cóbrelo.
+
+La venta conserva número, fecha y mes: las cifras de ese mes cambian. No se agregan ni se quitan artículos enteros; para eso se anula y se registra de nuevo.
+
+Publicación: primero el servidor (con la migración `CreatePos2SaleCorrection`), después el panel. Antes de producción, haga una corrección de prueba en una copia de la base.

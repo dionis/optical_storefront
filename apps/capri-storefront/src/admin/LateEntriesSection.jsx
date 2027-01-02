@@ -58,7 +58,30 @@ export default function LateEntriesSection({ data, onOpenSale, scopeName = "", s
       </Section>
     );
   }
+  // F27: correcciones de artículos hechas en un mes posterior al de la venta (el servidor manda la lista solo si hay alguna).
+  const corrected = data.corrected?.length ? (
+    <Section title={t("adm.f27.late.title")} icon="edit" collapsible defaultOpen flush>
+      <div className="sms-late-fixes" data-testid="late-corrected">
+        <table>
+          <thead><tr>{["ticket", "sold", "corrected", "who", "before", "after"].map((k) => <th key={k} scope="col">{t(`adm.f27.late.${k}`)}</th>)}</tr></thead>
+          <tbody>
+            {data.corrected.map((c, i) => (
+              <tr key={`${c.sale_id}-${i}`}>
+                <td data-l={t("adm.f27.late.ticket")}><button type="button" className="sms-link" onClick={() => onOpenSale?.(c.sale_id)}>{c.number}</button></td>
+                <td data-l={t("adm.f27.late.sold")}>{c.sold_date_local}</td>
+                <td data-l={t("adm.f27.late.corrected")}>{c.corrected_date_local}</td>
+                <td data-l={t("adm.f27.late.who")}>{c.corrected_by_name || "—"}</td>
+                <td data-l={t("adm.f27.late.before")}>{m(c.before_total_cents)}</td>
+                <td data-l={t("adm.f27.late.after")}>{m(c.after_total_cents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Section>
+  ) : null;
   if (!data.count && !data.items.length) {
+    if (corrected) return corrected;
     return (
       // F15 (C): sin entradas posteriores no hay nada que abrir: una sola línea (antes, una sección plegable de 50 px con la misma frase adentro).
       <p className="sms-late-none" data-testid="late-none"><Icon name="clock" size={14} /> <b>{t("adm.late.title")}</b> · <span className="sms-late-line">{t("adm.late.none")}</span></p>
@@ -75,12 +98,13 @@ export default function LateEntriesSection({ data, onOpenSale, scopeName = "", s
     landscape: true, lang, t,
     filename: `entradas-posteriores-${span?.from || ""}${span?.to && span.to !== span.from ? `_${span.to}` : ""}`,
   });
-  return (
+  return (<>
     <Section title={t("adm.late.title")} icon="clock" collapsible defaultOpen flush summary={<span className="sms-late-line" data-testid="late-summary">{summary}</span>}>
       <p className="sms-late-note">{t("adm.late.note")}{data.voided_count ? ` ${tPlural(t, "adm.late.voided", data.voided_count)}` : ""}{data.items.length < data.count + data.voided_count ? ` ${t("adm.late.cut", { n: data.items.length })}` : ""}</p>
       <DataTable id="late-entries" cols={cols} columns={columns} rows={rows} rowKey="id" totals={totals} totalsLabel={t("adm.tbl.total")} defaultSort={{ key: "recorded_at", dir: "desc" }}
         rowClass={(r) => (r.voided ? "muted" : "")} dense pageSize={25} pageSizes={[25, 50, 100]} cards emptyText={t("adm.late.none")}
         right={<ExportMenu title={t("adm.late.title")} name="entradas-posteriores" report={report} />} />
     </Section>
-  );
+    {corrected}
+  </>);
 }

@@ -31,6 +31,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { isDemoLogin } from "./adminAuth.js";
 import { adminGet } from "./adminApi.js";
 import { peek } from "./adminCache.js";
+import { setStoreDirectory } from "./print/storeMark.js";
 import { ONLINE_STORE_COLOR, storeInk } from "./adminStores.js";
 import { posContext } from "./posApi.js";
 
@@ -55,8 +56,15 @@ let snapshot = { stores: [], assigned: null, loaded: false, forUser: null, faile
 let loading = null;
 let lastLoad = { isAdmin: true, userId: null };
 const listeners = new Set();
-const emit = () => { for (const fn of listeners) fn(); };
+const emit = () => { publishStores(); for (const fn of listeners) fn(); };
 const subscribeStores = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+/** F26: lo que se imprime marca las tiendas con su color; aquí se publica la lista para print/storeMark.js (sin pedir nada más). */
+function publishStores() {
+  const colored = snapshot.stores.map((s) => ({ ...s, color: s.color || defaultColorForStore(s.name) }));
+  const web = webStoreOf(colored);
+  setStoreDirectory(colored, { ...web, id: web.establishment_id || web.id, kind: "online" });
+}
+
 const getStoresSnapshot = () => snapshot;
 
 /** Lo que la caché ya tenga, sin esperar: evita el primer render en blanco. */
@@ -340,3 +348,6 @@ export function useStoreTheme(me, { tab } = {}) {
     return { theme, storeTheme, store, stores, multi: !isAdmin && !store && stores.length > 1, operational, failed: Boolean(data.failed) };
   }, [data, hint, picks, isAdmin, tab]);
 }
+
+// Lo sembrado desde la caché al cargar el módulo también cuenta para lo que se imprima (va al final: usa lo definido arriba).
+publishStores();

@@ -689,3 +689,18 @@ La ventana del Vector fiscal ahora es una franja de 5 tarjetas pulsables más ac
 - **Configuración → Punto de venta → Límites y recargos:** tarjeta «Garantía de montura».
 - **Contabilidad / Vector fiscal:** renglón «Garantías de montura» en Entradas; columna «Garantías» en Ventas una a una.
 - **Tickets (PDF e impresión):** franja de color arriba con el código en una placa blanca; edad; garantía en letra pequeña.
+
+## Garantías (Productos y precios → Garantías) · F26
+Lista con nombre, tipo (incluida / de pago), a qué se aplica, precio, meses, impuesto, tiendas y visible. «+ Garantía» abre el formulario con contador de caracteres y vista previa de hoja y de rollo. Una incluida no lleva precio. Ocultar deja de ofrecerla; las ventas hechas no cambian.
+
+## Ficha de venta → «Editar pedido» (F27)
+
+| Sección | Qué se cambia | Quién |
+|---|---|---|
+| Paciente y fechas | datos del paciente, entrega, fecha prometida, nota | quien puede corregir la venta |
+| Montura y lentes | montura (catálogo, tienda o cliente), lentes, fotocromático, antirreflejo, garantías | dueño o superadministrador |
+| Costo y precio | montura de la tienda fuera de catálogo: costo y precio de venta, con ganancia antes → después | costo: «Gestionar costos»; precio: dueño o superadministrador |
+| Receta | graduación y agudeza visual | quien puede ver y corregir la receta |
+| Pagos | la lista de pagos como debió quedar | dueño o superadministrador |
+
+Lo que el rol no puede tocar se ve con candado y el motivo. Una venta anulada no tiene botón.

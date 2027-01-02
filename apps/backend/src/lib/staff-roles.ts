@@ -200,7 +200,7 @@ const RESTRICTED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // "Cerrar sesión en todos mis equipos": any role, only on oneself.
   { method: "DELETE", path: /^\/admin\/team\/me\/sessions$/ },
   // lens-matrix: the price list the till picks lenses from (store prices, never costs; lib/lens-matrix.ts).
-  { method: "GET", path: /^\/admin\/pos\/(context|products|sales|customers|settings|terminals|discount-approvals|insurance-claims|lens-matrix)$/ },
+  { method: "GET", path: /^\/admin\/pos\/(context|products|sales|customers|settings|terminals|discount-approvals|insurance-claims|lens-matrix|warranties)$/ },
   { method: "POST", path: /^\/admin\/pos\/(quote|sales|discount-approvals|terminals|prescriptions\/ocr)$/ },
   { method: "GET", path: /^\/admin\/pos\/(sales|customers|discount-approvals)\/[^/]+$/ },
   // Correcting a sale's details: the route lets in the person who made it and anyone above their role (lib/sale-permissions.ts).
@@ -281,6 +281,8 @@ const PRIVILEGED_ALLOWED: ReadonlyArray<{ method: string; path: RegExp; privileg
   { method: "POST", path: /^\/admin\/pricing\/frames\/(cost|band)$/, privilege: "costs.manage" },
   // What the shop paid for the store frame of a sale (T09): the route also checks costs.manage and lib/sale-permissions.ts saleEditDenied.
   { method: "POST", path: /^\/admin\/pos\/sales\/[^/]+\/store-frame-cost$/, privilege: "costs.manage" },
+  // F27: correcting a sale's articles is the owner's and superadmins'; «Gestionar costos» reaches it for the frame's cost alone (the route checks).
+  { method: "POST", path: /^\/admin\/pos\/sales\/[^/]+\/lines(\/preview)?$/, privilege: "costs.manage" },
   // Online-store referral promoters: authorized team members with `referrals.manage`
   // can manage promoters, photos, links and view stats/activity; payouts stay admin / payments.manage.
   { method: "GET", path: /^\/admin\/referrals(\/stats|\/(?!payouts$)[^/]+(\/activity)?)?$/, privilege: "referrals.manage" },

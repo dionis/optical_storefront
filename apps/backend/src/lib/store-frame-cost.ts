@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { cleanStoreFrameCost } from "./pos";
+import { writeSaleLine } from "./sale-line-write";
 
 /**
  * What the shop paid for a store frame that is not in the catalog (T09).
@@ -88,12 +89,12 @@ export async function setSaleStoreFrameCost(
   const line = await storeFrameLine(pg, sale.order_id);
   if (!line) return { reason: "no_store_frame", status: 404 };
   const previous = storeFrameCostCents(line.metadata);
-  // Both rows, as the photo does: Medusa's order_item keeps its own copy of the
-  // line's metadata and `query.graph` reads that one first.
-  const setCost = `metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{store_frame}', COALESCE(metadata->'store_frame', '{}'::jsonb) || jsonb_build_object('cost_cents', ?::bigint), true), updated_at = now()`;
+  // The one place that rewrites a sold line (lib/sale-line-write.ts), on the metadata as it is under the lock.
   await pg.transaction(async (trx) => {
-    await trx.raw(`UPDATE order_line_item SET ${setCost} WHERE id = ?`, [clean.cost_cents, line.id]);
-    await trx.raw(`UPDATE order_item SET ${setCost} WHERE item_id = ? AND order_id = ? AND metadata IS NOT NULL`, [clean.cost_cents, line.id, sale.order_id]);
+    const now = (await trx("order_line_item").where({ id: line.id }).forUpdate().first("metadata")) as { metadata: Record<string, unknown> | null } | undefined;
+    const metadata = now?.metadata ?? line.metadata ?? {};
+    const sf = metadata.store_frame as Record<string, unknown> | null | undefined;
+    await writeSaleLine(trx, { orderId: sale.order_id!, lineId: line.id, metadata: { ...metadata, store_frame: { ...(sf ?? {}), cost_cents: clean.cost_cents } }, now: new Date() });
   });
   return { cost_cents: clean.cost_cents, previous_cents: previous };
 }

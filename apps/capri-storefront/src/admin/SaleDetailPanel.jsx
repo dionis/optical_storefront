@@ -32,6 +32,7 @@
 // Usa: CostBreakdown.jsx, MissingData.jsx, PaymentCorrection.jsx, PosCapture.jsx, PosFramePhoto.jsx, PosRx.jsx,
 //      SaleDocuments.jsx, StageBar.jsx, VisualAcuityCard.jsx y 10 más
 // Estilos: sale-date.css, sale-detail.css
+// F32: evolución de la receta (RxHistory.jsx: GET /admin/patients/:id), foto en grande y accesos a «Editar pedido».
 // Lo usan: CashReport.jsx, PosCash.jsx, PosSale.jsx, PosSales.jsx, StoreOrders.jsx, StoreStatement.jsx,
 //          ui/useLazySalePanel.jsx
 import VisualAcuityCard, { VisualAcuityView } from "./VisualAcuityCard.jsx";
@@ -49,7 +50,13 @@ import PosCapture from "./PosCapture.jsx";
 import RxForm from "./PosRx.jsx";
 import { EMPTY_RX, fromRx, hasRxErrors, inferType, num, toRx, validateRx } from "./rxRules.js";
 import PaymentCorrection from "./PaymentCorrection.jsx";
+import { STORE_MARK_CSS, marksFor, storeMarkHtml } from "./print/storeMark.js";
 import SaleDocuments from "./SaleDocuments.jsx";
+import EditSaleWindow from "./EditSaleWindow.jsx";
+import Modal from "./ui/Modal.jsx";
+import { SaleRxHistory } from "./RxHistory.jsx";
+import { editTabBlock } from "./pos/editTabs.js";
+import { humanizeChange } from "./pos/correction.js";
 import { RxUseChip, RxUseLine, WorkingRxTable } from "./pos/RxUseNote.jsx";
 import PosFramePhoto from "./PosFramePhoto.jsx";
 import { WearingPhotoPanel } from "./WearingPhoto.jsx";
@@ -57,8 +64,9 @@ import { StageChip, STAGE_ICON, STAGE_INDEX, nextForward, stageLabel } from "./S
 import { DESIGNS, MATERIALS, PHOTO, AR_OPTIONS, L } from "../data/lensPricing.js";
 import CostBreakdown from "./CostBreakdown.jsx";
 import { ageOrMissing, ageYearsText, patientAge } from "./pos/age.js";
-import { warrantyDate, warrantyStatus } from "./pos/warranty.js";
-import { monthsText } from "./pos/WarrantyOffer.jsx";
+import { bilingual, docLineWarranties, warrantyDate, warrantyStatus } from "./pos/warranty.js";
+import { warrantyZoneHtml } from "./SaleDocuments.jsx";
+import { monthsText, warrantyTitle } from "./pos/WarrantyOffer.jsx";
 import { todayIn } from "./SaleDateCard.jsx";
 import "./f24-ticket-age-warranty.css";
 import "./sale-detail.css";
@@ -122,7 +130,7 @@ function RxGrid({ rx }) {
  * servidor vuelve a validar todo con las reglas de la caja y nunca toca
  * artículos, precios ni cobros.
  */
-function SaleEditForm({ sale, customer, address, rx, rxAllowed, startWithRx = false, rxMulti = false, busy, onSave, onCancel }) {
+function SaleEditForm({ part = "data", sale, customer, address, rx, rxAllowed, startWithRx = false, rxMulti = false, busy, onSave, onCancel }) {
   // «Graduación pendiente» (backend lib/rx-pending.ts): la receta se escribe aquí por primera vez.
   const rxPending = sale.rx_pending === true && !rx;
   const { t } = useLang();
@@ -137,6 +145,7 @@ function SaleEditForm({ sale, customer, address, rx, rxAllowed, startWithRx = fa
   const [promised, setPromised] = useState(sale.promised_on || "");
   const [note, setNote] = useState(sale.internal_note || "");
   const [rxOpen, setRxOpen] = useState(startWithRx);
+  const isRx = part === "rx";
   // Pendiente: el formulario arranca en el tipo del lente vendido (un progresivo pide la adición).
   const initRx = useMemo(() => (rx ? fromRx(rx) : rxPending ? { ...EMPTY_RX, type: rxMulti ? "multifocal" : "sv", od: { ...EMPTY_RX.od }, os: { ...EMPTY_RX.os } } : null), [rx, rxPending, rxMulti]);
   const [rxForm, setRxForm] = useState(initRx);
@@ -179,8 +188,8 @@ function SaleEditForm({ sale, customer, address, rx, rxAllowed, startWithRx = fa
   return (
     <div className="sd-edit adm-noprint">
       <p className="sd-edit-title">{t("adm.sd.edit.title")}</p>
-      <p className="sd-hint">{t("adm.sd.edit.hint")}</p>
-      {customer ? (
+      {!isRx && <p className="sd-hint">{t("adm.sd.edit.hint")}</p>}
+      {isRx ? null : customer ? (
         <fieldset className="sd-edit-group">
           <legend>{t("adm.sd.edit.customer")}</legend>
           <div className="sd-edit-grid">
@@ -197,7 +206,7 @@ function SaleEditForm({ sale, customer, address, rx, rxAllowed, startWithRx = fa
           <small className="sd-hint">{t("adm.sd.edit.customerHint")}</small>
         </fieldset>
       ) : sale.customer_id ? <p className="sd-hint">{t("adm.sd.edit.loading")}</p> : null}
-      <div className="sd-edit-grid">
+      {!isRx && <><div className="sd-edit-grid">
         <label className="sd-edit-field"><span>{t("adm.sd.edit.delivery")}</span>
           <select value={delivery} onChange={(e) => setDelivery(e.target.value)} aria-label={t("adm.sd.edit.delivery")} disabled={busy}>
             <option value="pickup">{t("adm.sd.delivery.pickup")}</option>
@@ -208,8 +217,9 @@ function SaleEditForm({ sale, customer, address, rx, rxAllowed, startWithRx = fa
       </div>
       <label className="sd-edit-field"><span>{t("adm.sd.edit.note")}</span>
         <textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("adm.sd.edit.notePh")} aria-label={t("adm.sd.edit.note")} disabled={busy} />
-      </label>
-      {rxAllowed && initRx && (
+      </label></>}
+      {isRx && !initRx && <p className="sd-empty">{t("adm.f27.noRxToEdit")}</p>}
+      {isRx && rxAllowed && initRx && (
         <fieldset className="sd-edit-group">
           <legend>{t(rxPending ? "adm.sd.edit.rxAdd" : "adm.sd.edit.rx")}</legend>
           {!rxOpen ? (
@@ -223,11 +233,23 @@ function SaleEditForm({ sale, customer, address, rx, rxAllowed, startWithRx = fa
           )}
         </fieldset>
       )}
-      <div className="sd-void-row">
+      {!(isRx && !initRx) && <div className="sd-void-row">
         <button type="button" className="btn-sm primary" disabled={busy || !changes} onClick={save}><Icon name="check" size={14} /> {t("adm.sd.edit.save")}</button>
         <button type="button" className="btn-sm" disabled={busy} onClick={onCancel}>{t("adm.sd.edit.cancel")}</button>
-      </div>
+      </div>}
     </div>
+  );
+}
+
+/** F32: la foto de la montura al frente, con la ventana emergente del panel (fondo difuminado, Esc, clic fuera, foco). */
+function FramePhotoZoom({ photo, onClose }) {
+  const { t } = useLang();
+  const [src, setSrc] = useState(photo.src);
+  return (
+    <Modal open onClose={onClose} size="lg" className="sd-photo-modal" scrimClass="sd-photo-scrim" title={photo.title}
+      footer={<button type="button" className="ux-btn" data-autofocus onClick={onClose}>{t("adm.sd.close")}</button>}>
+      <img className="sd-photo-big" data-testid="frame-photo-big" src={src} alt={photo.title} onError={() => setSrc(photo.fallback)} />
+    </Modal>
   );
 }
 
@@ -426,12 +448,16 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   const [busy, setBusy] = useState(false);
   const [pay, setPay] = useState({ method_code: "", amount: "", details: {} });
   const [voiding, setVoiding] = useState({ open: false, reason: "", note: "" });
-  // Después de la venta: "edit" (corregir datos), "move" (otra tienda) o "delete"; solo uno abierto a la vez.
+  // Después de la venta: "move" (otra tienda) o "delete"; solo uno abierto a la vez.
   const [mode, setMode] = useState(null);
-  // «Corregir pagos» (dueño, 15-nov-2026): abre el editor de los pagos de la venta.
-  const [fixPay, setFixPay] = useState(false);
-  // «Corregir la receta» junto a la receta abre el formulario ya con la receta desplegada.
-  const [editRx, setEditRx] = useState(false);
+  // F27 «Editar pedido»: la sección abierta (null = ventana cerrada) y si ya se guardó algo en ella.
+  const [editTab, setEditTab] = useState(null);
+  const [editSaved, setEditSaved] = useState(false);
+  const loadedId = useRef(null);
+  // F32: foto de montura abierta en grande y cuántas veces se guardó la receta (para releer su evolución).
+  const [zoom, setZoom] = useState(null);
+  const [rxRev, setRxRev] = useState(0);
+  const openEdit = (tab) => { setEditSaved(false); setMode(null); setEditTab(tab); };
   const [moveTo, setMoveTo] = useState("");
   const [del, setDel] = useState({ reason: "", note: "" });
   const [tick, setTick] = useState(0);
@@ -459,11 +485,16 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
     // Se espera al contexto (una vez por sesión): decide qué rol tiene quien mira y, con él, si se pide la receta.
     if (!open || !saleId || !ctx) return undefined;
     let on = true;
-    setState("loading");
-    setData(null); setDoc(null); setCustomer(null); setRxDoc(null);
+    // Releer la MISMA venta (tras guardar) no la borra de la pantalla: la ventana «Editar pedido» sigue abierta con lo nuevo.
+    if (loadedId.current !== saleId) {
+      loadedId.current = saleId;
+      setState("loading");
+      setData(null); setDoc(null); setCustomer(null); setRxDoc(null);
+      setEditTab(null);
+    }
     setPay({ method_code: "", amount: "", details: {} });
     setVoiding({ open: false, reason: "", note: "" });
-    setMode(null); setMoveTo(""); setDel({ reason: "", note: "" }); setFixPay(false);
+    setMode(null); setMoveTo(""); setDel({ reason: "", note: "" });
     Promise.all([fetchSale(saleId), fetchSaleDocument(saleId, "receipt").then((r) => r.document).catch(() => null)])
       .then(([d, dc]) => {
         if (!on) return;
@@ -497,7 +528,9 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   }, [open, orderIdToLoad, tick, oTick, Boolean(data), canReadBoard]);
   useEffect(() => { if (!open) { setOrder(null); setOrderState("idle"); } }, [open]);
   // Sin venta (ficha de pedido web, o cerrada): nada de la venta anterior se queda pintado.
-  useEffect(() => { if (!saleId) { setData(null); setDoc(null); setCustomer(null); setRxDoc(null); setState("idle"); } }, [saleId]);
+  useEffect(() => { if (!saleId) { loadedId.current = null; setData(null); setDoc(null); setCustomer(null); setRxDoc(null); setState("idle"); setEditTab(null); } }, [saleId]);
+  useEffect(() => { if (!open) { loadedId.current = null; setEditTab(null); } }, [open]);
+  useEffect(() => { setZoom(null); }, [open, givenSaleId, givenOrderId]);
 
   // Avanzar (o retroceder la nota de laboratorio): una de `next_stages`, confirmada; el servidor devuelve el pedido ya movido.
   const moveStage = async (stage) => {
@@ -592,9 +625,10 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
     (r) => { setVoiding({ open: false, reason: "", note: "" }); return r.requested ? t("adm.pos.sales.voidRequested") : t("adm.pos.sales.voided"); },
   );
 
+  const afterEdit = () => { setEditSaved(true); setTick((n) => n + 1); setOTick((n) => n + 1); };
   const saveEdit = (patch) => run(
     () => updateSale(s.id, patch),
-    () => { setMode(null); setTick((n) => n + 1); return t("adm.sd.edit.saved"); },
+    () => { afterEdit(); if (patch.prescription) setRxRev((n) => n + 1); return t("adm.sd.edit.saved"); },
   );
   const doMove = async () => {
     const target = (ctx?.stores || []).find((x) => x.id === moveTo);
@@ -651,6 +685,25 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
   // Lo que el servidor dice que esta persona puede hacer con la venta (lib/sale-permissions.ts); cada ruta lo vuelve a comprobar.
   const perms = data?.permissions || {};
   const moveTargets = (ctx?.stores || []).filter((x) => s && x.id !== s.establishment_id);
+  // F27: los artículos y los pagos los corrige solo dueño/superadmin (así lo exige el servidor); el costo, «Gestionar costos».
+  const canData = Boolean(perms.can_edit);
+  const canLines = canData && (!who || who.is_admin !== false);
+  const canEditSale = Boolean(s) && s.status !== "voided" && (canData || Boolean(data?.store_frame_cost?.can_edit));
+
+  // F32: accesos directos a «Editar pedido», con el mismo motivo de bloqueo que sus pestañas. Una venta anulada no se edita.
+  const editable = Boolean(s) && s.status !== "voided";
+  const editPerms = { canData, canLines, canCost: Boolean(data?.store_frame_cost?.can_edit), rxAllowed };
+  const editLink = (tab, label, icon, testid, cls) => {
+    const why = editTabBlock(tab, editPerms);
+    return (
+      <button type="button" className={`btn-xs adm-noprint ${cls}`} data-testid={testid} disabled={busy || Boolean(why)} title={why ? t(why) : undefined} onClick={() => openEdit(tab)}>
+        <Icon name={why ? "lock" : icon} size={13} /> {label}
+      </button>
+    );
+  };
+  // F32: la evolución va una sola vez, bajo la primera línea con receta.
+  const rxLines = lines.filter((l) => l.prescription_id);
+  const rxIds = new Set(rxLines.map((l) => l.prescription_id));
 
   // Pedido web (sin venta de caja): cabecera, cliente, artículos, importes y cobros salen del pedido.
   const o = orderMode ? order : null;
@@ -669,11 +722,52 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
     </Section>
   );
 
-  return createPortal(
+  // Color y nombre salen de donde los de los tickets: el documento de la venta y, si no lo trae, la ficha de la tienda. Un pedido web no tiene tienda.
+  const printStore = s
+    ? (doc?.store || store ? { code: doc?.store?.code || store?.code, name: doc?.store?.name || store?.name, color: doc?.store?.color || store?.color || null } : null)
+    : oStoreLabel ? { code: oStoreLabel.code, name: oStoreLabel.name, color: oStoreLabel.color || null } : null;
+
+  // F27: los formularios de siempre (datos, receta y pagos), ahora como secciones de la ventana «Editar pedido».
+  const editForm = (part) => (
+    <SaleEditForm key={part} part={part} sale={s} customer={customer} address={order?.shipping_address || null}
+      rx={(rxDoc?.tickets || []).find((tk) => tk.rx)?.rx || null} rxAllowed={rxAllowed} startWithRx={part === "rx"}
+      rxMulti={lines.some((l) => l.lens && l.lens.category && l.lens.category !== "sv")} busy={busy} onSave={saveEdit} onCancel={() => setEditTab(null)} />
+  );
+  const editWindow = editTab && s && canEditSale ? (
+    <EditSaleWindow
+      tab={editTab} setTab={setEditTab} onClose={() => setEditTab(null)} sale={s} doc={doc} ctx={ctx} detailLines={data?.lines || []}
+      frameCost={data?.store_frame_cost || null} rx={(rxDoc?.tickets || []).find((tk) => tk.rx)?.rx || null}
+      canLines={canLines} canData={canData} rxAllowed={rxAllowed} tick={tick} saved={editSaved}
+      printer={terminal?.printer ?? doc?.terminal?.printer ?? null}
+      onSaved={() => { afterEdit(); onChanged?.(); }}
+      renderData={() => editForm("data")}
+      renderRx={() => editForm("rx")}
+      renderPay={() => (
+        <PaymentCorrection
+          key={(s.payments || []).map((p) => `${p.id}:${p.amount}`).join()}
+          sale={s}
+          methods={ctx?.payment_methods || []}
+          storeMethods={store?.payment_methods || null}
+          storeLabel={store ? store.code : ""}
+          onCancel={() => setEditTab(null)}
+          onDone={(r) => { if (r?.sale) setData((d) => ({ ...d, sale: r.sale })); afterEdit(); onChanged?.(); }}
+        />
+      )}
+    />
+  ) : null;
+
+  return (<>{createPortal(
     <div className="sd-root" role="presentation" onKeyDown={onKey}>
       <div className="sd-backdrop" onClick={onClose} aria-hidden="true" />
       <aside className="sd-panel" role="dialog" aria-modal="true" aria-label={`${orderMode ? t("adm.sd.order.title") : t("adm.sd.title")} ${headNumber}`} tabIndex={-1} ref={panelRef}>
         <header className="sd-head">
+          {/* F25: la ficha IMPRESA empieza con la franja de color de su tienda, como los tickets (en pantalla no se ve). */}
+          {printStore && (
+            <>
+              <style>{STORE_MARK_CSS}</style>
+              <div className="sd-printband" dangerouslySetInnerHTML={{ __html: storeMarkHtml(marksFor(printStore)) }} />
+            </>
+          )}
           <div className="sd-head-row">
             <div style={{ minWidth: 0 }}>
               <p className="sd-kicker">{orderMode ? t("adm.sd.order.title") : t("adm.sd.title")}</p>
@@ -720,7 +814,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
               {stageSection}
 
               <Section icon="user" title={t("adm.sd.sec.customer")}>
-                {o.customer?.name ? <div className="sd-name">{o.customer.name}</div> : <p className="sd-empty">{t("adm.sd.noCustomer")}</p>}
+                {o.customer?.name ? <div className="sd-name" data-patient-name>{o.customer.name}</div> : <p className="sd-empty">{t("adm.sd.noCustomer")}</p>}
                 <dl className="sd-kv">
                   {o.customer?.phone && <><dt>{t("adm.sd.phone")}</dt><dd><a href={`tel:${o.customer.phone}`}>{o.customer.phone}</a></dd></>}
                   {o.customer?.email && <><dt>{t("adm.sd.email")}</dt><dd><a href={`mailto:${o.customer.email}`}>{o.customer.email}</a></dd></>}
@@ -737,7 +831,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                   const lens = lensChipsOf(it.lens, lang);
                   return (
                     <div key={it.id || i} className="sd-line">
-                      <PosFramePhoto line={{ kind: "frame", image: it.thumbnail, title: it.title }} size="md" />
+                      <PosFramePhoto line={{ kind: "frame", image: it.thumbnail, title: it.title }} size="md" onZoom={setZoom} />
                       <div className="sd-line-info">
                         <div className="sd-line-title">{it.title}</div>
                         <div className="sd-line-sub">
@@ -831,37 +925,29 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
               {s.rx_pending && s.status !== "voided" && (
                 <div className="sd-banner warn sd-rx-pending">
                   <span><b>{t("adm.pos.rx.pending")}</b> · {t("adm.sd.rxPending.body")}</span>
-                  {perms.can_edit && rxAllowed && mode !== "edit" && (
-                    <button type="button" className="btn-sm primary" onClick={() => { setEditRx(true); setMode("edit"); }}><Icon name="eye" size={14} /> {t("adm.sd.edit.rxAdd")}</button>
+                  {perms.can_edit && rxAllowed && (
+                    <button type="button" className="btn-sm primary" onClick={() => openEdit("rx")}><Icon name="eye" size={14} /> {t("adm.sd.edit.rxAdd")}</button>
                   )}
                 </div>
               )}
               {/* Registrada con datos pendientes (backend lib/pos.ts saleMissing): qué falta y cómo completarlo.
                   La receta pendiente tiene su propio aviso arriba; el anticipo se cobra en Pagos. */}
-              {s.status !== "voided" && mode !== "edit" && (() => {
+              {s.status !== "voided" && (() => {
                 const shown = (s.missing || []).filter((k) => k !== "prescription");
                 const data = shown.filter((k) => ["first_name", "last_name", "phone", "address"].includes(k));
-                return <MissingData missing={shown} compact onComplete={perms.can_edit && data.length ? () => { setEditRx(false); setMode("edit"); } : null} completeLabel={t("adm.pos.missing.completeData")} />;
+                return <MissingData missing={shown} compact onComplete={perms.can_edit && data.length ? () => openEdit("data") : null} completeLabel={t("adm.pos.missing.completeData")} />;
               })()}
-              {mode === "edit" && (
-                <SaleEditForm
-                  sale={s}
-                  customer={customer}
-                  address={order?.shipping_address || null}
-                  rx={(rxDoc?.tickets || []).find((tk) => tk.rx)?.rx || null}
-                  rxAllowed={rxAllowed}
-                  startWithRx={editRx}
-                  rxMulti={lines.some((l) => l.lens && l.lens.category && l.lens.category !== "sv")}
-                  busy={busy}
-                  onSave={saveEdit}
-                  onCancel={() => setMode(null)}
-                />
-              )}
               {s.status === "voided" && <div className="sd-banner bad">{t("adm.pos.sales.voidedAt", { date: fmt(s.voided_at, lang), reason: t(`adm.pos.void.${s.void_reason}`) })}{s.void_note ? <><br /><small>{t("adm.pos.sales.voidNote", { note: s.void_note })}</small></> : null}</div>}
               {stageSection}
 
               <Section icon="user" title={t("adm.sd.sec.customer")}>
-                {custName ? <div className="sd-name">{custName}</div> : <p className="sd-empty">{t("adm.sd.noCustomer")}</p>}
+                {custName ? (
+                  <div className="sd-patient">
+                    <div className="sd-name" data-patient-name>{custName}</div>
+                    {/* F26: en la ficha impresa, la edad al lado del nombre como en la orden de laboratorio. */}
+                    <span className={`sd-name-age f24-age ${doc?.customer?.age == null && patientAge(customer?.birth_date) === null ? "missing" : ""}`}>{doc?.customer?.age != null ? ageYearsText(t, doc.customer.age) : ageOrMissing(t, customer?.birth_date)}</span>
+                  </div>
+                ) : <p className="sd-empty">{t("adm.sd.noCustomer")}</p>}
                 <dl className="sd-kv">
                   {custPhone && <><dt>{t("adm.sd.phone")}</dt><dd><a href={`tel:${custPhone}`}>{custPhone}</a></dd></>}
                   {customer?.email && <><dt>{t("adm.sd.email")}</dt><dd><a href={`mailto:${customer.email}`}>{customer.email}</a></dd></>}
@@ -887,11 +973,12 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                   const own = l.kind === "own_frame";
                   const lens = l.lens ? [bi(l.lens.design, lang), bi(l.lens.material, lang), bi(l.lens.photo, lang), bi(l.lens.ar, lang)].filter(Boolean) : [];
                   const rx = l.prescription_id ? rxFor(l) : null;
+                  const lineName = own ? t("adm.sd.ownFrame") : [l.frame?.brand && !String(l.title || "").toLowerCase().startsWith(String(l.frame.brand).toLowerCase()) ? l.frame.brand : null, l.title].filter(Boolean).join(" ");
                   return (
                     <div key={i} className="sd-line">
-                      <PosFramePhoto line={{ kind: l.kind, image: own ? null : l.image_url, photo: own ? l.image_url : null, title: l.title }} size="md" />
+                      <PosFramePhoto line={{ kind: l.kind, image: own ? null : l.image_url, photo: own ? l.image_url : null, title: l.title }} size="md" onZoom={setZoom} zoomTitle={lineName} />
                       <div className="sd-line-info">
-                        <div className="sd-line-title">{own ? t("adm.sd.ownFrame") : [l.frame?.brand && !String(l.title || "").toLowerCase().startsWith(String(l.frame.brand).toLowerCase()) ? l.frame.brand : null, l.title].filter(Boolean).join(" ")}</div>
+                        <div className="sd-line-title">{lineName}</div>
                         <div className="sd-line-sub">
                           {own ? (
                             <>
@@ -917,49 +1004,63 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                           {lens.length ? lens.map((x) => <span key={x} className="adm-chip neutral">{x}</span>) : <span className="adm-chip neutral">{t("adm.sd.frameOnly")}</span>}
                           <span className={`adm-chip ${l.prescription_id ? "ok" : "neutral"}`}>{l.prescription_id ? t("adm.sd.rxYes") : t("adm.sd.rxNo")}</span>
                           {l.prescription_id && <RxUseChip use={s.rx_use || "full"} />}
-                          {/* F24: garantía de montura — vigente hasta / vencida el */}
-                          {l.warranty && (() => {
-                            const st = warrantyStatus(l.warranty.expires_on, todayIn(ctx?.timezone));
-                            const when = warrantyDate(l.warranty.expires_on, lang);
-                            return <span className={`f24-warr-chip ${st === "expired" ? "expired" : ""}`} data-testid="sale-warranty" title={monthsText(t, "adm.f24.pos.warrantyRow", l.warranty.months)}>{t(st === "expired" ? "adm.f24.warr.expired" : "adm.f24.warr.active", { date: when })}</span>;
-                          })()}
+                          {/* F26: cada garantía de la línea (la de montura, la del antirreflejo, las incluidas…): vigente hasta / vencida el */}
+                          {docLineWarranties(l).map((w, k) => {
+                            const st = warrantyStatus(w.expires_on, todayIn(ctx?.timezone));
+                            const name = bilingual(w.name, lang);
+                            return <span key={`${w.applies_to}-${k}`} className={`f24-warr-chip ${st === "expired" ? "expired" : ""}`} data-testid="sale-warranty" data-applies={w.applies_to} title={warrantyTitle(t, lang, w)}>{w.expires_on ? t(st === "expired" ? "adm.f26.warr.expired" : "adm.f26.warr.active", { name, date: warrantyDate(w.expires_on, lang) }) : name}</span>;
+                          })}
+                          {editable && editLink("frame", t(l.lens?.ar ? "adm.f32.changeLens" : "adm.f32.addAr"), "edit", "sale-edit-lens", "sd-lens-go")}
                         </div>
                         {l.frame?.off_catalog && perms.can_edit && s.status !== "voided" && (
                           <StoreFramePhotoControl saleId={s.id} has={Boolean(l.image_url)}
                             onSaved={(url) => setDoc((d) => (d ? { ...d, lines: d.lines.map((x, j) => (j === i ? { ...x, image_url: url } : x)) } : d))} />
                         )}
                         {l.frame?.off_catalog && data?.store_frame_cost && (
-                          <StoreFrameCostControl saleId={s.id} cost={data.store_frame_cost}
+                          <StoreFrameCostControl saleId={s.id} cost={{ ...data.store_frame_cost, can_edit: false }}
                             onSaved={(cents) => { setData((d) => (d ? { ...d, store_frame_cost: { ...d.store_frame_cost, cost_cents: cents } } : d)); onChanged?.(); }} />
                         )}
-                        <div className="sd-line-price">{l.frame_price > 0 || l.lens_price > 0 ? <>{t("adm.pos.sum.frame")} {m(l.frame_price)} · {t("adm.sd.lenses")} {m(l.lens_price)}</> : l.warranty ? m(l.unit_price - (l.warranty.price || 0) - (l.warranty.tax || 0)) : m(l.unit_price)}{l.warranty && <> · {monthsText(t, "adm.f24.pos.warrantyRow", l.warranty.months)} {m(l.warranty.price || 0)}</>}</div>
+                        <div className="sd-line-price">{l.frame_price > 0 || l.lens_price > 0 ? <>{t("adm.pos.sum.frame")} {m(l.frame_price)} · {t("adm.sd.lenses")} {m(l.lens_price)}</> : m(l.unit_price - docLineWarranties(l).reduce((sum, w) => sum + (w.price || 0) + (w.tax || 0), 0))}{docLineWarranties(l).filter((w) => !w.included).map((w, k) => <span key={k}> · {warrantyTitle(t, lang, w)} {m(w.price)}</span>)}</div>
                         {l.prescription_id && rxAllowed && (
                           <div className="sd-rx">
                             {!rxDoc && <p className="sd-hint">{t("adm.sd.rxLoading")}</p>}
                             {rxDoc && !rx && <p className="sd-hint">{t("adm.pos.sum.noRx")}</p>}
                             {rx && (
                               <>
-                                <div className="sd-rx-head">{rx.rx_number && <span>{t("adm.sd.rxNumber")} <b>{rx.rx_number}</b></span>}{rx.seg_height != null && <span className="sd-muted">{t("adm.sd.rx.seg")}: {fmtRx(rx.seg_height, 2, false)}</span>}</div>
+                                <div className="sd-rx-head">{rx.rx_number && <span>{t("adm.sd.rxNumber")} <b>{rx.rx_number}</b></span>}{rx.seg_height != null && <span className="sd-muted">{t("adm.sd.rx.seg")}: {fmtRx(rx.seg_height, 2, false)}</span>}{editable && editLink("rx", t("adm.f32.editRx"), "eye", "sale-edit-rx", "sd-rx-go")}</div>
                                 <RxGrid rx={rx} />
                                 {/* F17: para qué se hacen los lentes y la graduación que se fabrica (la receta de arriba es la completa) */}
                                 <RxUseLine use={s.rx_use || "full"} multi={Boolean(rxDoc?.sale?.rx_multifocal)} />
                                 <WorkingRxTable rx={rx} use={s.rx_use || "full"} work={(rxDoc?.tickets || []).find((tk) => tk.working_rx)?.working_rx || null} />
                                 <VisualAcuityView clinical={rx.clinical} />
-                                {perms.can_edit && mode !== "edit" && (
-                                  <button type="button" className="btn-sm sd-rx-edit adm-noprint" disabled={busy} onClick={() => { setEditRx(true); setMode("edit"); panelRef.current?.querySelector(".sd-body")?.scrollTo({ top: 0, behavior: "smooth" }); }}>
-                                    <Icon name="edit" size={13} /> {t("adm.sd.edit.rxEdit")}
-                                  </button>
-                                )}
                               </>
                             )}
+                            {s.customer_id && l === rxLines[0] && <SaleRxHistory key={s.id} customerId={s.customer_id} thisIds={rxIds} rev={rxRev} />}
                           </div>
                         )}
-                        {l.prescription_id && !rxAllowed && <p className="sd-hint">{t("adm.sd.rxHidden")}</p>}
+                        {l.prescription_id && !rxAllowed && <p className="sd-hint">{t("adm.sd.rxHidden")} {editable && editLink("rx", t("adm.f32.editRx"), "eye", "sale-edit-rx", "sd-rx-go")}</p>}
                       </div>
                     </div>
                   );
                 })}
               </Section>
+
+              {/* F26: la zona fija «Garantías», la misma de los tickets (en pantalla y en la ficha impresa). */}
+              {doc && lines.length > 0 && <div className="sd-card sd-warranty-zone" data-testid="sale-warranty-zone" dangerouslySetInnerHTML={{ __html: warrantyZoneHtml(doc, lines, lang, t) }} />}
+
+              {(data?.corrections || []).length > 0 && (
+                <Section icon="history" title={t("adm.f27.history")}>
+                  <ol className="es-history" data-testid="sale-corrections">
+                    {data.corrections.map((c, i) => (
+                      <li key={i}>
+                        <p><b>{fmt(c.at, lang)}</b> · {c.by?.name || c.by || "—"} · {t(`adm.f27.reason.${c.reason}`)}{c.note ? ` · ${c.note}` : ""}</p>
+                        <p className="sd-muted">{t("adm.sd.total")}: {m(c.before_total)} → {m(c.after_total)}</p>
+                        <ul>{(c.changes || []).map((x, k) => <li key={k}>{humanizeChange(x[lang] || x.es, { DESIGNS, MATERIALS, PHOTO, AR: AR_OPTIONS }, lang)}</li>)}</ul>
+                      </li>
+                    ))}
+                  </ol>
+                </Section>
+              )}
 
               <Section icon="dollar" title={t("adm.sd.sec.amounts")}>
                 <dl className="sd-totals">
@@ -1005,22 +1106,6 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
                       ))}
                     </tbody>
                   </table>
-                )}
-                {perms.can_edit && s.status !== "voided" && !fixPay && (
-                  <div className="sd-payfix-open adm-noprint">
-                    <button type="button" className="btn-sm" onClick={() => setFixPay(true)}><Icon name="edit" size={13} /> {t("adm.sd.payfix.open")}</button>
-                    <small className="sd-hint">{t("adm.sd.payfix.openHint")}</small>
-                  </div>
-                )}
-                {fixPay && (
-                  <PaymentCorrection
-                    sale={s}
-                    methods={ctx?.payment_methods || []}
-                    storeMethods={store?.payment_methods || null}
-                    storeLabel={store ? store.code : ""}
-                    onCancel={() => setFixPay(false)}
-                    onDone={(r) => { setFixPay(false); if (r?.sale) setData((d) => ({ ...d, sale: r.sale })); setTick((n) => n + 1); setOTick((n) => n + 1); onChanged?.(); }}
-                  />
                 )}
                 {data.insurance_claims?.length > 0 && (
                   <p className="sd-hint">{t("adm.sd.claims")}: {data.insurance_claims.map((c) => `${c.payer_name}: ${m(c.covered)} · ${t(`adm.pos.claims.status.${c.status}`)}`).join(" — ")}</p>
@@ -1084,8 +1169,8 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
           {canDeliver && (
             <button type="button" className={`btn-sm ${canCollectDeliver ? "" : "primary"}`} disabled={busy || s.balance > 0} title={s.balance > 0 ? t("adm.err.pos.balance_due") : undefined} onClick={deliver}><Icon name="hand" size={14} /> {t("adm.sd.act.deliver")}</button>
           )}
-          {perms.can_edit && (
-            <button type="button" className="btn-sm" disabled={busy} aria-pressed={mode === "edit"} onClick={() => { setEditRx(false); setMode((m0) => (m0 === "edit" ? null : "edit")); panelRef.current?.querySelector(".sd-body")?.scrollTo({ top: 0, behavior: "smooth" }); }}><Icon name="edit" size={14} /> {t("adm.sd.act.edit")}</button>
+          {canEditSale && (
+            <button type="button" className="btn-sm" data-testid="edit-sale-open" disabled={busy} onClick={() => openEdit(canData ? "data" : "cost")}><Icon name="edit" size={14} /> {t("adm.f27.button")}</button>
           )}
           {perms.can_move && moveTargets.length > 0 && (
             <button type="button" className="btn-sm" disabled={busy} aria-pressed={mode === "move"} onClick={() => setMode((m0) => (m0 === "move" ? null : "move"))}><Icon name="store" size={14} /> {t("adm.sd.act.move")}</button>
@@ -1153,7 +1238,7 @@ export default function SaleDetailPanel({ saleId: givenSaleId, orderId: givenOrd
     </div>,
     // Dentro del armazón (.adm-shell) para heredar los tokens del modo claro/oscuro y del tema de la tienda; el cajón es fixed, así que da igual dónde cuelgue.
     document.querySelector(".adm-shell") || document.body,
-  );
+  )}{editWindow}{zoom && <FramePhotoZoom key={zoom.src} photo={zoom} onClose={() => setZoom(null)} />}</>);
 }
 
 /**

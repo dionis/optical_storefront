@@ -153,7 +153,7 @@ export default function CashReport({ ctx, me }) {
     const details = [...(ref.current?.querySelectorAll("details") || [])];
     const was = details.map((d) => d.open);
     details.forEach((d) => { d.open = true; });
-    printElement(ref.current, title, `${scopeText} · ${periodText}`);
+    printElement(ref.current, { title, meta: `${scopeText} · ${periodText}`, stores: storeId || "all" });
     details.forEach((d, i) => { d.open = was[i]; });
   };
   const onXlsx = () => {

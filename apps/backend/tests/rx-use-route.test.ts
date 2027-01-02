@@ -10,6 +10,7 @@ import { recordAudit } from "../src/lib/audit";
  * F17: lo que hace el servidor con `rx_use` al registrar una venta del mostrador: lo valida (400 invalid_rx_use),
  * lo normaliza, lo manda a guardar y a las reglas de lentes; el ajuste de la tienda lo puede apagar.
  */
+jest.mock("../src/lib/warranty-data", () => ({ listWarranties: jest.fn(async () => []) }));
 jest.mock("../src/lib/alerts-data", () => ({ emitAlert: jest.fn() }));
 jest.mock("../src/lib/pos-after-sale", () => ({ runAfterSale: jest.fn() }));
 jest.mock("../src/lib/audit", () => ({ recordAudit: jest.fn(async () => undefined) }));

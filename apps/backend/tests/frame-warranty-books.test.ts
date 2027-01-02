@@ -8,7 +8,7 @@ import { listOf, type DvSale } from "../src/lib/discounts-voids";
 import { renderReceiptEmail } from "../src/lib/email/pos-emails";
 import { entityWaterfall, ledgerOf, type EntityMonth, type LedgerFact } from "../src/lib/financial-statement";
 import { buildFiscalVector, type FiscalVector } from "../src/lib/fiscal-vector";
-import { DEFAULT_FRAME_WARRANTY, warrantyText } from "../src/lib/frame-warranty";
+import { DEFAULT_WARRANTY_TEXT, warrantiesOf, warrantyNotes } from "../src/lib/frame-warranty";
 import { assembleBreakdown, feesByMethod } from "../src/lib/pnl-breakdown";
 import { docLineWarranty, type SaleDocument } from "../src/lib/pos-documents";
 import { buildSales, statementTotals } from "../src/lib/pos-statement";
@@ -245,17 +245,14 @@ describe("S3 · descuentos: el % y el importe se miden sobre montura + lentes", 
 describe("S5 · el documento: la garantía de la línea y la letra pequeña", () => {
   const stored = { months: 12, price_cents: 3000, tax_cents: 0, starts_on: "2026-12-20", expires_on: "2027-12-20" };
 
-  it("docLineWarranty reads the stored one in dollars (price and tax), nothing for a missing or broken one", () => {
-    expect(docLineWarranty(stored)).toEqual({ months: 12, price: 30, tax: 0, expires_on: "2027-12-20" });
-    expect(docLineWarranty({ ...stored, tax_cents: 248 })).toEqual({ months: 12, price: 30, tax: 2.48, expires_on: "2027-12-20" });
-    for (const bad of [null, undefined, {}, "x", { months: 12 }]) expect(docLineWarranty(bad)).toBeNull();
-  });
-
-  it("the small print: both languages, filled; nothing without a warranty", () => {
-    const t = warrantyText(DEFAULT_FRAME_WARRANTY, [{ months: 12, price_cents: 3000, expires_on: "2027-12-20" }])!;
-    expect(t.es).toBe("Garantía de 12 meses sobre la montura, pagada ($30.00). Vigente hasta el 20 dic 2027. Incluye mantenimiento y cambio según las condiciones de la tienda; no cubre pérdida ni daño intencional.");
-    expect(t.en).toContain("12-month frame warranty, paid ($30.00). Valid until Dec 20, 2027.");
-    expect(warrantyText(DEFAULT_FRAME_WARRANTY, [])).toBeNull();
+  it("an F24 line reads as one frame warranty in dollars, with its small print in both languages", () => {
+    const [w] = warrantiesOf({ warranty: stored });
+    expect(docLineWarranty(w)).toEqual({ applies_to: "frame", name: { es: "Garantía de montura", en: "Frame warranty" }, months: 12, price: 30, tax: 0, included: false, expires_on: "2027-12-20" });
+    expect(docLineWarranty({ ...w, tax_cents: 248 })).toMatchObject({ price: 30, tax: 2.48 });
+    const [note] = warrantyNotes([w]);
+    expect(note.text.es).toBe("Garantía de 12 meses sobre la montura, pagada ($30.00). Vigente hasta el 20 dic 2027. Incluye mantenimiento y cambio según las condiciones de la tienda; no cubre pérdida ni daño intencional.");
+    expect(note.text.en).toContain("12-month frame warranty, paid ($30.00). Valid until Dec 20, 2027.");
+    expect(DEFAULT_WARRANTY_TEXT.es).toContain("{months}");
   });
 
   const doc = (over: Partial<SaleDocument> = {}, line: Record<string, unknown> = {}) =>
@@ -268,8 +265,9 @@ describe("S5 · el documento: la garantía de la línea y la letra pequeña", ()
       customer: { name: "Dionis Nota", phone: null, age: 47 },
       tracking_url: "https://x/my-orders",
       print: { count: 0, reprint: false, first_at: null },
-      warranty_text: { es: "Garantía de 12 meses sobre la montura, pagada ($30.00). Vigente hasta el 20 dic 2027.", en: "12-month frame warranty, paid ($30.00). Valid until Dec 20, 2027." },
-      lines: [{ kind: "frame", title: "Di Caprio 407", variant_title: "Negro", sku: "DC407", list: 170, unit_price: 156, tax_amount: 0, frame_price: 72, lens_price: 54, design_code: "sv", lens: null, handling: "frame_supplied", frame: { brand: "Di Caprio", model: "407", material: null, eye_size: 52, bridge: 18 }, own_frame: null, prescription_id: null, promo: null, warranty: { months: 12, price: 30, tax: 0, expires_on: "2027-12-20" }, ...line }],
+      warranty_notes: [{ name: { es: "Garantía de montura", en: "Frame warranty" }, text: { es: "Garantía de 12 meses sobre la montura, pagada ($30.00). Vigente hasta el 20 dic 2027.", en: "12-month frame warranty, paid ($30.00). Valid until Dec 20, 2027." } }],
+      warranty_offered: true,
+      lines: [{ kind: "frame", title: "Di Caprio 407", variant_title: "Negro", sku: "DC407", list: 170, unit_price: 156, tax_amount: 0, frame_price: 72, lens_price: 54, design_code: "sv", lens: null, handling: "frame_supplied", frame: { brand: "Di Caprio", model: "407", material: null, eye_size: 52, bridge: 18 }, own_frame: null, prescription_id: null, promo: null, warranties: [{ applies_to: "frame", name: { es: "Garantía de montura", en: "Frame warranty" }, months: 12, price: 30, tax: 0, included: false, expires_on: "2027-12-20" }], ...line }],
       totals: { list: 170, discount: 14, discount_pct: 10, tax: 0, total: 156, paid: 156, insurance: 0, balance: 0 },
       payments: [],
       ...over,
@@ -289,17 +287,39 @@ describe("S5 · el documento: la garantía de la línea y la letra pequeña", ()
     expect(en.html).not.toContain("Garantía de 12 meses");
   });
 
-  it("without a warranty the email is what it was: no row, no small print", () => {
-    const plain = renderReceiptEmail(doc({ warranty_text: null }, { warranty: null, list: 140 }), "es");
-    expect(plain.html).not.toContain("Garantía");
-    expect(plain.text).not.toContain("Garantía");
-    expect(plain.html).toContain("$140.00");
+  it("without a warranty the block still prints: not purchased, or none offered", () => {
+    const plain = (warranty_offered: boolean | null) => renderReceiptEmail(doc({ warranty_notes: [], warranty_offered }, { warranties: [], list: 140 }), "es");
+    for (const body of [plain(true).html, plain(true).text]) expect(body).toContain("Garantías: no contratadas");
+    for (const offered of [false, null]) {
+      expect(plain(offered).text).toContain("Sin garantías");
+      expect(plain(offered).html).not.toContain("no contratadas");
+    }
+    expect(plain(true).html).toContain("$140.00");
   });
 
-  it("an older document (no warranty fields at all) renders as before", () => {
+  it("the block says what was bought and until when", () => {
+    expect(renderReceiptEmail(doc(), "es").text).toContain("✓ Garantía de montura · 12 meses · vigente hasta 20 dic 2027");
+    expect(renderReceiptEmail(doc(), "en").text).toContain("✓ Frame warranty · 12 months · valid until Dec 20, 2027");
+  });
+
+  it("an included warranty: listed in the block, never a price row; the paid one is said not to have been bought", () => {
+    const maker = { applies_to: "catalog_frame", name: { es: "Garantía del fabricante", en: "Manufacturer warranty" }, months: 6, price: 0, tax: 0, included: true, expires_on: "2027-06-20" };
+    const only = (warranty_offered: boolean) => renderReceiptEmail(doc({ warranty_notes: [], warranty_offered }, { warranties: [maker], list: 140 }), "es");
+    expect(only(true).text).toContain("Incluida · Garantía del fabricante · 6 meses · vigente hasta 20 jun 2027");
+    expect(only(true).text).toContain("Garantía adicional: no contratada");
+    expect(only(true).text).not.toContain("Garantía del fabricante · 6 meses:");
+    expect(only(false).text).not.toContain("no contratada");
+    expect(only(false).text).not.toContain("Sin garantías");
+    const both = renderReceiptEmail(doc({ warranty_offered: true }, { warranties: [maker, { ...maker, applies_to: "frame", name: { es: "Extra", en: "Extra" }, months: 12, price: 30, included: false }] }), "es").text;
+    expect(both.indexOf("Incluida ·")).toBeLessThan(both.indexOf("✓ Extra"));
+    expect(both).not.toContain("no contratada");
+  });
+
+  it("an older document (no warranty fields at all) renders", () => {
     const old = doc();
-    delete (old as { warranty_text?: unknown }).warranty_text;
-    delete (old.lines![0] as { warranty?: unknown }).warranty;
+    delete (old as { warranty_notes?: unknown }).warranty_notes;
+    delete (old as { warranty_offered?: unknown }).warranty_offered;
+    delete (old.lines![0] as { warranties?: unknown }).warranties;
     expect(() => renderReceiptEmail(old, "es")).not.toThrow();
   });
 

@@ -10,14 +10,15 @@
 // ── Mapa del módulo (FD · 6-dic-2026) ──
 // Usa: HelpTip.jsx, adminPromotions.js, icons.jsx, pos/OpticalChange.jsx, pricing/promo.js, i18n/LanguageContext.jsx
 // Lo usan: PosSale.jsx
+import { Fragment } from "react";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
 import OpticalChange from "./OpticalChange.jsx";
 import { promoOf } from "../pricing/promo.js";
 import { promoEffect } from "../adminPromotions.js";
-import WarrantyOffer, { monthsText } from "./WarrantyOffer.jsx";
-import { splitQuote, warrantyEligible, warrantyOffered } from "./warranty.js";
+import WarrantyOffer, { monthsText, warrantyTitle } from "./WarrantyOffer.jsx";
+import { bilingual, includedFor, offersFor, splitQuote } from "./warranty.js";
 
 /**
  * Componente React `StepPrice`. Props: frameCards, q, qStatus, store, promoId, setPromoId, promoRef,
@@ -26,10 +27,9 @@ import { splitQuote, warrantyEligible, warrantyOffered } from "./warranty.js";
  * F24: `lines` (las del asistente), `warranty` (el ajuste «Garantía de montura» o null) y `onWarranty(key, on)`: el interruptor de la garantía
  * y su renglón propio en la tabla y en los totales (la garantía no lleva descuento: la lista de la cotización la trae dentro y aquí se separa).
  */
-export default function StepPrice({ lines = [], warranty = null, onWarranty = () => {}, frameCards, q, qStatus, store, promoId, setPromoId, promoRef, setPromoRef, promo, promoWaitsRef, custInfo, discount, setDiscount, ctx, m, busy, askApproval, approval, reason, setReason }) {
-  const { t } = useLang();
+export default function StepPrice({ lines = [], warranties = [], onWarranty = () => {}, frameCards, q, qStatus, store, promoId, setPromoId, promoRef, setPromoRef, promo, promoWaitsRef, custInfo, discount, setDiscount, ctx, m, busy, askApproval, approval, reason, setReason }) {
+  const { t, lang } = useLang();
   const sp = q ? splitQuote(q.quote) : null;
-  const warrLabel = (months) => monthsText(t, "adm.f24.pos.warrantyRow", months);
   return (
     <>
       {frameCards}
@@ -49,21 +49,25 @@ export default function StepPrice({ lines = [], warranty = null, onWarranty = ()
                     <td data-label={t("adm.pos.price.tax")}>{sl.taxAmountCents ? m(sl.taxAmountCents / 100) : "—"}</td>
                     <td data-label={t("adm.pos.price.total")}><b>{m(sl.totalCents / 100)}</b></td>
                   </tr>,
-                  sl.priceCents > 0 && (
-                    <tr key={`${i}-w`} className="pos-warr-row" data-testid="quote-warranty-row">
-                      <td data-label={t("adm.pos.price.item")}>{warrLabel(sl.months)}</td>
-                      <td data-label={t("adm.pos.price.list")}>{m(sl.priceCents / 100)}</td>
-                      <td data-label={t("adm.pos.price.tax")}>{sl.taxCents ? m(sl.taxCents / 100) : "—"}</td>
-                      <td data-label={t("adm.pos.price.total")}><b>{m((sl.priceCents + sl.taxCents) / 100)}</b></td>
+                  ...sl.items.map((w, k) => (
+                    <tr key={`${i}-w${k}`} className="pos-warr-row" data-testid="quote-warranty-row">
+                      <td data-label={t("adm.pos.price.item")}>{warrantyTitle(t, lang, w)}</td>
+                      <td data-label={t("adm.pos.price.list")}>{m(w.priceCents / 100)}</td>
+                      <td data-label={t("adm.pos.price.tax")}>{w.taxCents ? m(w.taxCents / 100) : "—"}</td>
+                      <td data-label={t("adm.pos.price.total")}><b>{m((w.priceCents + w.taxCents) / 100)}</b></td>
                     </tr>
-                  ),
+                  )),
                 ];
               })}
             </tbody>
           </table>
-          {warrantyOffered(warranty) && lines.filter(warrantyEligible).map((l) => (
-            <WarrantyOffer key={l.key} setting={warranty} on={Boolean(l.warranty)} onChange={(v) => onWarranty(l.key, v)} money={m} label={l.title || ""} />
-          ))}
+          {/* F26: las incluidas (gratis) no se ofrecen: se dicen. */}
+          {lines.flatMap((l) => includedFor(warranties, l).map((w) => (
+            <p key={`${l.key}-${w.id}`} className="pos-warranty-inc" data-testid="warranty-included">{t("adm.f26.pos.included", { name: bilingual(w.name, lang), months: monthsText(t, "adm.f24.pos.warrantyMonths", w.months) })}</p>
+          )))}
+          {lines.flatMap((l) => offersFor(warranties, l, "frame").map((w) => (
+            <WarrantyOffer key={`${l.key}-${w.id}`} warranty={w} on={(l.warranty_ids || []).includes(w.id)} onChange={(v) => onWarranty(l.key, w.id, v)} money={m} label={l.title || ""} />
+          )))}
           {(store?.promotions || []).length > 0 && (
             <div className="pos-promo">
               <label><span><Icon name="tag" size={12} /> {t("adm.promo.pos.label")}</span>
@@ -95,7 +99,7 @@ export default function StepPrice({ lines = [], warranty = null, onWarranty = ()
             <dt>{t("adm.pos.price.listTotal")}</dt><dd>{m(sp.listWithoutCents / 100)}</dd>
             {q.quote.discount_cents > 0 && <><dt>{q.discount_source === "promotion" && q.promotion ? t("adm.promo.pos.line", { name: q.promotion.name, n: q.quote.discount_pct }) : t("adm.pos.price.discountAmt", { n: q.quote.discount_pct })}</dt><dd>−{m(q.quote.discount_cents / 100)}</dd></>}
             {q.promotion && !q.promotion.pct && <><dt>{t("adm.promo.pos.included", { name: q.promotion.name })}</dt><dd>{q.promotion.value_cents ? m(q.promotion.value_cents / 100) : "✓"}</dd></>}
-            {sp.warrantyCents > 0 && <><dt>{warrLabel(sp.months)}</dt><dd data-testid="quote-warranty-total">+{m(sp.warrantyCents / 100)}</dd></>}
+            {sp.rows.map((r) => <Fragment key={r.id}><dt>{warrantyTitle(t, lang, r)}{r.count > 1 ? ` × ${r.count}` : ""}</dt><dd data-testid="quote-warranty-total">+{m(r.cents / 100)}</dd></Fragment>)}
             {q.quote.tax_cents > 0 && <><dt>{t("adm.pos.price.tax")}</dt><dd>{m(q.quote.tax_cents / 100)}</dd></>}
             <dt className="big">{t("adm.pos.price.total")}</dt><dd className="big">{m(q.quote.total)}</dd>
           </dl>

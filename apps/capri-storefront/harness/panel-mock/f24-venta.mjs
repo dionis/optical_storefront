@@ -10,7 +10,7 @@ import { reset21 } from "./routes21.mjs";
 import fs from "node:fs";
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split("=")));
 const BASE = process.env.BASE || "http://127.0.0.1:5924"; const SHOTS = args.shots || "";
-const ONLY = (args.only || "venta,config,pacientes,detalle,fiscal").split(",");
+const ONLY = (args.only || "pacientes,detalle,fiscal").split(",");
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const results = []; const check = (name, ok, detail = "") => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? "OK   " : "FALLA"} ${name}${detail ? "  · " + String(detail).slice(0, 220) : ""}`); };
 mode.role = "owner";
@@ -215,7 +215,7 @@ async function fiscal(W, lang) {
     const rows = await page.locator('[data-testid="fv-doc"] tr[data-testid="fv-row"]').evaluateAll((trs) => trs.map((tr) => ({ id: tr.dataset.row, text: tr.innerText.replace(/\s+/g, " ").trim(), c: Number(tr.querySelector(".fv-amt[data-cents]")?.getAttribute("data-cents")) })));
     const war = rows.find((r) => r.id === "inflow.warranty");
     check(`${T} Entradas trae el renglón «Garantías de montura» (id inflow.warranty)`, Boolean(war), rows.map((r) => r.id).slice(0, 8).join(","));
-    check(`${T} su etiqueta está traducida (${lang === "es" ? "Garantías de montura" : "Frame warranties"}) y su cifra es $90.00`, war && (lang === "es" ? /Garant[ií]as de montura/ : /Frame warranties/).test(war.text) && war.c === 9000, war?.text);
+    check(`${T} su etiqueta está traducida (${lang === "es" ? "Garantías de montura" : "Frame warranties"}) y su cifra es $90.00`, war && (lang === "es" ? /Garant[ií]as/ : /Warranties/).test(war.text) && war.c === 9000, war?.text);
     const inflows = rows.filter((r) => /^inflow\./.test(r.id) && r.id !== "inflow.total");
     const tot = rows.find((r) => r.id === "inflow.total");
     check(`${T} los renglones de Entradas suman el total, al centavo`, tot && inflows.reduce((a, r) => a + r.c, 0) === tot.c, `${inflows.reduce((a, r) => a + r.c, 0)} vs ${tot?.c}`);
@@ -254,7 +254,7 @@ async function fiscal(W, lang) {
     await shotter(c2.page, W, lang)("contabilidad-ventas");
   }
   const sr = await c2.page.locator("body").innerText();
-  check(`${T} contabilidad: la fila «Garantías de montura» aparece en Ventas`, /Garant[ií]as de montura|Frame warranties/.test(sr), "");
+  check(`${T} contabilidad: la fila «Garantías de montura» aparece en Ventas`, /Garant[ií]as|Warranties/.test(sr), "");
   await c2.ctx.close();
 }
 

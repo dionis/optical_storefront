@@ -17,6 +17,8 @@ import { FRAME_ONLY, PHOTO_COLORS, arGroupFor } from "../../data/lensPricing.js"
 import Icon from "../icons.jsx";
 import HelpTip from "../HelpTip.jsx";
 import { finishFor, isMulti, maxPower } from "./posSaleRules.js";
+import WarrantyOffer from "./WarrantyOffer.jsx";
+import { offersFor, toggleWarranty } from "./warranty.js";
 import "../f17-rx-use.css";
 
 /**
@@ -77,7 +79,7 @@ export function LensPresets({ line, onChange, catalog, rxForm, multi = isMulti(r
 }
 
 /** Diseño, material y tratamientos de una línea, con las mismas reglas que el asistente web. */
-export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = false, multi = isMulti(rxForm) }) {
+export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = false, multi = isMulti(rxForm), warranties = [], money = null }) {
   const { t, lang } = useLang();
   const { DESIGNS, MATERIALS, BASE_MATERIALS, PHOTO, AR, FINISHES } = catalog;
   const L = (o) => (o ? o[lang] ?? o.es : "");
@@ -169,6 +171,10 @@ export function LensPicker({ line, onChange, catalog, rxForm, noRx, rxPending = 
               {ars.map((a) => <option key={a.id} value={a.id}>{L(a.label)}</option>)}
             </select>
           </label>
+          {/* F26: las garantías del antirreflejo, junto al antirreflejo elegido; las de lentes, junto a los lentes. */}
+          {money && [...offersFor(warranties, line, "ar"), ...offersFor(warranties, line, "lenses")].map((w) => (
+            <WarrantyOffer key={w.id} warranty={w} on={(line.warranty_ids || []).includes(w.id)} onChange={(v) => onChange(toggleWarranty(line, w.id, v))} money={money} />
+          ))}
         </>
       )}
       {sel.design_code !== "frame-only" && recommended && <small className="muted">{t("adm.pos.lens.recommended", { m: L(recommended.label) })}</small>}

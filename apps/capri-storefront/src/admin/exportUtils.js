@@ -11,6 +11,8 @@
 // Lo usan: CashClosePanel.jsx, CashReport.jsx, Costs.jsx, FinancialStatement.jsx, FiscalReport.jsx, GlobalFilterBar.jsx,
 //          ReportDoc.jsx, StoreAccounts.jsx y 3 más
 
+import { STORE_MARK_CSS, hasStoreMark, marksFor, storeMarkHtml } from "./print/storeMark.js";
+
 const esc = (v) => {
   const s = v == null ? "" : String(v);
   return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -69,6 +71,8 @@ function ensurePrintStyle() {
     @media print {
       body.adm-printing > *:not(#adm-print-root) { display: none !important; }
       #adm-print-root { display: block !important; padding: 12mm; font-family: "Inter", system-ui, sans-serif; color: #17191f; }
+      /* Las filas que entran con animación en pantalla arrancarían de nuevo al clonarse y saldrían en blanco en el papel. */
+      #adm-print-root *, #adm-print-root *::before, #adm-print-root *::after { animation: none !important; transition: none !important; }
       #adm-print-root .adm-print-title { font-family: "Fraunces", Georgia, serif; font-size: 20pt; margin: 0 0 2mm; }
       #adm-print-root .adm-print-meta { font-size: 9pt; color: #5b6472; margin: 0 0 6mm; }
       #adm-print-root .adm-card, #adm-print-root .cost-kpi, #adm-print-root .cx-kpi { box-shadow: none !important; break-inside: avoid; animation: none !important; transform: none !important; }
@@ -90,6 +94,7 @@ function ensurePrintStyle() {
  * `docTitle` sustituye `document.title` mientras dura la impresión (es lo que
  * el navegador escribe en su encabezado, en vez del título de la tienda);
  * `landscape` fuerza carta apaisada. Ambos se deshacen al terminar.
+ * F26: arriba va el color de la(s) tienda(s) (`stores`, ver print/storeMark.js; sin decirlo, la del filtro del panel).
  */
 export function printElement(el, titleOrOpts, meta = "") {
   if (!el) return;
@@ -100,6 +105,8 @@ export function printElement(el, titleOrOpts, meta = "") {
   let root = document.getElementById("adm-print-root");
   if (!root) { root = document.createElement("div"); root.id = "adm-print-root"; document.body.appendChild(root); }
   root.innerHTML = "";
+  const mark = storeMarkHtml(marksFor(opts.stores));
+  if (mark) root.innerHTML = `<style>${STORE_MARK_CSS}</style>${mark}`;
   const h = document.createElement("h1"); h.className = "adm-print-title"; h.textContent = title || document.title; root.appendChild(h);
   const m = document.createElement("p"); m.className = "adm-print-meta"; m.textContent = `${metaText ? metaText + " · " : ""}${new Date().toLocaleString()}`; root.appendChild(m);
   const clone = el.cloneNode(true);
@@ -123,15 +130,24 @@ export function printElement(el, titleOrOpts, meta = "") {
   setTimeout(() => { window.print(); setTimeout(done, 1500); }, 60);
 }
 
+/** El cuerpo y la hoja de un documento con su marca de tienda (si ya la trae, o no hay tiendas que marcar, tal cual). */
+export function markedDocument({ html, css = "", stores }) {
+  if (stores === false || hasStoreMark(html)) return { html, css };
+  const mark = storeMarkHtml(marksFor(stores));
+  return mark ? { html: mark + html, css: `${css}${STORE_MARK_CSS}` } : { html, css };
+}
+
 /**
  * Imprime un documento HTML completo en un iframe aislado: ni el CSS del panel
  * ni sus reglas @page lo tocan, y el encabezado del navegador lleva `title`
  * (el iframe es el documento que se imprime). `html` es el cuerpo, `css` la
  * hoja que se incrusta tal cual (ReportDoc + report.css). Se retira solo al
  * acabar; si el navegador no avisa (`afterprint`), a los 60 s.
+ * F26: si el cuerpo no trae ya la franja o la tira de tiendas, se le pone arriba (`stores`, ver print/storeMark.js; `false` = ninguna).
  */
-export function printHtml({ html, css = "", title = "", lang = "es" }) {
-  if (!html) return;
+export function printHtml({ html: body, css: sheet = "", title = "", lang = "es", stores }) {
+  if (!body) return;
+  const { html, css } = markedDocument({ html: body, css: sheet, stores });
   const prev = document.getElementById("adm-print-frame");
   prev?.remove();
   const frame = document.createElement("iframe");

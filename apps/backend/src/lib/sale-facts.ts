@@ -1,3 +1,4 @@
+import { metadataWarrantyMoney } from "./frame-warranty";
 import { surchargeFor } from "./lab-surcharge";
 import { getPosSettings } from "./pos-settings";
 import type { Logger, MedusaContainer } from "@medusajs/framework/types";
@@ -68,10 +69,12 @@ export function factFromLine(item: Record<string, unknown>, productMeta: Record<
   // A store frame off the catalog: a sold frame with no product; brand and model as typed.
   const offCat = (md.kind === "store-frame" ? md.store_frame ?? null : null) as { brand?: string | null; model?: string | null; description?: string | null } | null;
   const withLenses = Boolean(sel.design_code) && sel.design_code !== "frame-only";
-  // F24 (lib/frame-warranty.ts): the warranty is INSIDE list, total and tax; frame_cents and lenses_cents stay the frame's and the lenses'.
-  const warranty = (md.warranty ?? null) as { price_cents?: unknown; tax_cents?: unknown } | null;
-  const warrantyCents = Math.max(0, Math.round(Number(warranty?.price_cents) || 0)) * qty;
-  const warrantyTaxCents = Math.max(0, Math.round(Number(warranty?.tax_cents) || 0)) * qty;
+  // F24 · F26 (lib/frame-warranty.ts): the warranties are INSIDE list, total and tax; frame_cents and lenses_cents stay the frame's
+  // and the lenses'. All add up to one «Garantías»; `untaxed` is the price of those with no tax when another one has it.
+  const sold = metadataWarrantyMoney(md);
+  const warrantyCents = sold.reduce((s, w) => s + w.price_cents * qty, 0);
+  const warrantyTaxCents = sold.reduce((s, w) => s + w.tax_cents * qty, 0);
+  const warrantyUntaxedCents = warrantyTaxCents > 0 ? sold.reduce((s, w) => s + (w.tax_cents > 0 ? 0 : w.price_cents * qty), 0) : 0;
   return {
     order_id: ctx.orderId,
     line_item_id: String(item.id),
@@ -103,6 +106,7 @@ export function factFromLine(item: Record<string, unknown>, productMeta: Record<
     lenses_cents: cents(md.lens_addon) * qty,
     warranty_cents: warrantyCents,
     warranty_tax_cents: warrantyTaxCents,
+    warranty_untaxed_cents: warrantyUntaxedCents,
     // A high power's lab surcharge, once per lens job (lib/lab-surcharge.ts).
     lab_surcharge_cents: withLenses && md.prescription_id ? ctx.surchargeByRx?.get(String(md.prescription_id)) ?? 0 : 0,
     total_cents: total,
@@ -118,7 +122,7 @@ export function factFromLine(item: Record<string, unknown>, productMeta: Record<
  * with the owner's current rules (lib/lab-surcharge.ts). Read when the order is
  * projected: at the sale, and again when the sale's prescription is corrected.
  */
-async function surchargesOf(container: MedusaContainer, items: Array<Record<string, unknown>>): Promise<Map<string, number>> {
+export async function surchargesOf(container: MedusaContainer, items: Array<Record<string, unknown>>): Promise<Map<string, number>> {
   const ids = [...new Set(items.map((i) => String(((i.metadata ?? {}) as Record<string, unknown>).prescription_id ?? "")).filter(Boolean))];
   const out = new Map<string, number>();
   if (!ids.length) return out;
@@ -135,6 +139,44 @@ async function surchargesOf(container: MedusaContainer, items: Array<Record<stri
   return out;
 }
 
+/** The order as the projection reads it. */
+export interface ProjectedOrder {
+  id: string;
+  created_at: string;
+  customer_id?: string | null;
+  metadata?: Record<string, unknown> | null;
+  status?: string;
+}
+
+/** Who sold, where and when: everything of a line's fact that is not the line itself. */
+export async function contextOfOrder(container: MedusaContainer, order: ProjectedOrder): Promise<LineContext> {
+  const md = order.metadata ?? {};
+  const pos = container.resolve<PosModuleService>(POS_MODULE);
+  const saleId = (md.pos_sale_id as string | undefined) ?? null;
+  // By the stamped id, else by the order itself: a sale whose stamp on the
+  // order failed (pos-data.ts stampOrder is best-effort) is still a till
+  // sale, and without this it was projected as a web order of no store.
+  const [sale] = saleId ? await pos.listPosSales({ id: saleId }, { take: 1 }) : await pos.listPosSales({ order_id: order.id } as never, { take: 1 });
+  const payments = sale ? await pos.listPosSalePayments({ sale_id: sale.id }, { take: 100 }) : [];
+  const isPos = md.source === "pos" || Boolean(sale);
+  return {
+    orderId: order.id,
+    channel: isPos ? "pos" : "web",
+    saleId: sale?.id ?? null,
+    saleNumber: sale?.number ?? null,
+    establishmentId: isPos ? ((md.establishment_id as string | undefined) ?? sale?.establishment_id ?? null) : null,
+    terminalId: (md.terminal_id as string | undefined) ?? sale?.terminal_id ?? null,
+    sellerId: isPos ? ((md.seller_id as string | undefined) ?? sale?.seller_id ?? null) : null,
+    // A web sale from a seller's referral link carries the code on the order.
+    sellerCode: sale?.seller_code ?? normalizeSellerCodeLoose(md.seller_code),
+    customerId: order.customer_id ?? null,
+    paymentMethods: [...new Set(payments.filter((p) => p.kind !== "refund").map((p) => p.method_code))],
+    soldAt: saleInstantOf(order.created_at, (sale as { created_at?: string | Date | null } | undefined)?.created_at ?? null),
+    status: sale?.status === "voided" || order.status === "canceled" ? "voided" : "active",
+    tz: tenant().timezone,
+  };
+}
+
 /** (Re)writes the facts of one order. Idempotent: an order's rows are replaced. */
 export async function projectOrder(container: MedusaContainer, orderId: string): Promise<number> {
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER);
@@ -145,33 +187,9 @@ export async function projectOrder(container: MedusaContainer, orderId: string):
       fields: ["id", "created_at", "customer_id", "metadata", "status", "items.*"],
       filters: { id: orderId },
     });
-    const order = data[0] as { id: string; created_at: string; customer_id?: string | null; metadata?: Record<string, unknown> | null; status?: string; items?: Array<Record<string, unknown>> } | undefined;
+    const order = data[0] as (ProjectedOrder & { items?: Array<Record<string, unknown>> }) | undefined;
     if (!order) return 0;
-    const md = order.metadata ?? {};
-    const pos = container.resolve<PosModuleService>(POS_MODULE);
-    const saleId = (md.pos_sale_id as string | undefined) ?? null;
-    // By the stamped id, else by the order itself: a sale whose stamp on the
-    // order failed (pos-data.ts stampOrder is best-effort) is still a till
-    // sale, and without this it was projected as a web order of no store.
-    const [sale] = saleId ? await pos.listPosSales({ id: saleId }, { take: 1 }) : await pos.listPosSales({ order_id: order.id } as never, { take: 1 });
-    const payments = sale ? await pos.listPosSalePayments({ sale_id: sale.id }, { take: 100 }) : [];
-    const isPos = md.source === "pos" || Boolean(sale);
-    const ctx: LineContext = {
-      orderId: order.id,
-      channel: isPos ? "pos" : "web",
-      saleId: sale?.id ?? null,
-      saleNumber: sale?.number ?? null,
-      establishmentId: isPos ? ((md.establishment_id as string | undefined) ?? sale?.establishment_id ?? null) : null,
-      terminalId: (md.terminal_id as string | undefined) ?? sale?.terminal_id ?? null,
-      sellerId: isPos ? ((md.seller_id as string | undefined) ?? sale?.seller_id ?? null) : null,
-      // A web sale from a seller's referral link carries the code on the order.
-      sellerCode: sale?.seller_code ?? normalizeSellerCodeLoose(md.seller_code),
-      customerId: order.customer_id ?? null,
-      paymentMethods: [...new Set(payments.filter((p) => p.kind !== "refund").map((p) => p.method_code))],
-      soldAt: saleInstantOf(order.created_at, (sale as { created_at?: string | Date | null } | undefined)?.created_at ?? null),
-      status: sale?.status === "voided" || order.status === "canceled" ? "voided" : "active",
-      tz: tenant().timezone,
-    };
+    const ctx = await contextOfOrder(container, order);
     const items = order.items ?? [];
     ctx.surchargeByRx = await surchargesOf(container, items).catch(() => new Map<string, number>());
     const meta = await loadProductMetadata(container.resolve<Knex>(ContainerRegistrationKeys.PG_CONNECTION), items.map((i) => String(i.product_id ?? "")).filter(Boolean));

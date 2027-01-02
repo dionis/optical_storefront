@@ -25,8 +25,10 @@ import { FRAME_MODES, OWN_SIZE, STORE_COST_MAX, STORE_PRICE_MAX, ownSizeBad, sto
  * m, addFrame, setFrameListOpen, viewFrame, own, setOwn, nameBad, priceBad, costBad, addOwn, onOwnPhoto. El
  * contexto, los datos y las reglas están en la cabecera de este archivo.
  */
-export default function StepFrame({ lines, setLines, frameMode, setFrameMode, ownTried, setOwnTried, store, m, addFrame, setFrameListOpen, viewFrame, own, setOwn, nameBad, priceBad, costBad, addOwn, onOwnPhoto }) {
-  const { t } = useLang();
+export default function StepFrame({ ownNotice = null, lines, setLines, frameMode, setFrameMode, ownTried, setOwnTried, store, m, addFrame, setFrameListOpen, viewFrame, own, setOwn, nameBad, priceBad, costBad, addOwn, onOwnPhoto }) {
+  const { t, lang } = useLang();
+  // F25: con montura del cliente, el vendedor le lee el aviso (el mismo que sale en todos los documentos).
+  const showNotice = ownNotice && (lines.length ? lines.some((l) => l.kind === "own_frame") : frameMode === "own");
   return (
     <>
       {/* Una sola montura por venta: del inventario o la del cliente. Elegida una, las dos vías se cierran hasta quitarla. */}
@@ -99,6 +101,13 @@ export default function StepFrame({ lines, setLines, frameMode, setFrameMode, ow
           )}
         </>
       ) : <small className="muted">{t("adm.pos.frame.onlyOne")}</small>}
+      {showNotice && (
+        <aside className="pos-own-notice" data-testid="own-frame-notice" role="note">
+          <b><Icon name="alert" size={14} /> {t("adm.f25.doc.ownTitle")}</b>
+          <small>{t("adm.f25.pos.ownNoticeHint")}</small>
+          <p>{ownNotice.text[lang] || ownNotice.text.es}</p>
+        </aside>
+      )}
       <ul className="pos-lines">
         {lines.map((l) => l.kind === "frame" ? (
           <li key={l.key} className="pos-line-card">

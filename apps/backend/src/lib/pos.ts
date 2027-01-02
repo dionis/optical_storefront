@@ -8,6 +8,7 @@
 import { cleanClinical, type Clinical } from "./visual-acuity";
 import { FIELD_LIMITS, isValidEmail, isValidName, isValidPhone, isValidUsZip } from "./field-rules";
 import { parseLensFinish, type LensFinish } from "./lens-finish";
+import { WARRANTIES_PER_LINE_MAX } from "./frame-warranty";
 
 /** `Op2-000147`: the store's code and its own six-digit sequence. */
 export function saleNumber(storeCode: string, seq: number): string {
@@ -364,7 +365,9 @@ export interface PosLineInput {
    * and `cost` (what the shop paid for it, dollars; 0 is valid, absent = unknown).
    */
   store_frame?: unknown;
-  /** F24 (lib/frame-warranty.ts): the patient pays the extra for the frame warranty. Only a boolean; only on a store frame. */
+  /** F26 (lib/frame-warranty.ts): ids of the catalog warranties bought on this line, without repeats. */
+  warranty_ids?: unknown;
+  /** The F24 form: `true` = the store's first active frame warranty (ignored when `warranty_ids` is sent). */
   warranty?: unknown;
 }
 
@@ -456,14 +459,14 @@ export function cleanStoreFrameCost(raw: unknown): { cost_cents: number | null }
  * client did not send it). Reasons: `bad_store_frame` (sizes),
  * `store_frame_needs_name`, `bad_store_frame_price`, `bad_store_frame_cost`. Pure.
  */
-export function cleanStoreFrame(raw: unknown): { specs: OwnFrameSpecs; price_cents: number; cost_cents: number | null } | { reason: string } {
+export function cleanStoreFrame(raw: unknown, minPrice: number = STORE_FRAME_PRICE.min): { specs: OwnFrameSpecs; price_cents: number; cost_cents: number | null } | { reason: string } {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return { reason: "store_frame_needs_name" };
   const specs = cleanOwnFrame(raw);
   if ("reason" in specs) return { reason: "bad_store_frame" };
   if (!specs.specs || (!specs.specs.brand && !specs.specs.model)) return { reason: "store_frame_needs_name" };
   const o = raw as Record<string, unknown>;
   const p = typeof o["price"] === "number" ? o["price"] : Number(String(o["price"] ?? "").replace(/[$,\s]/g, ""));
-  if (!Number.isFinite(p) || p < STORE_FRAME_PRICE.min || p > STORE_FRAME_PRICE.max) return { reason: "bad_store_frame_price" };
+  if (!Number.isFinite(p) || p < minPrice || p > STORE_FRAME_PRICE.max) return { reason: "bad_store_frame_price" };
   const cost = cleanStoreFrameCost(o["cost"]);
   if ("reason" in cost) return cost;
   return { specs: specs.specs, price_cents: Math.round(p * 100), cost_cents: cost.cost_cents };
@@ -484,7 +487,9 @@ export interface PosLine {
   frame_price_cents?: number | null;
   /** Store frame off the catalog: what the shop paid for it, in cents; null = not defined (never 0 by default). */
   frame_cost_cents?: number | null;
-  /** F24: the warranty was asked for (lib/frame-warranty.ts); the quote prices it, or refuses it (`warranty_not_allowed`, `warranty_disabled`). */
+  /** F26: the warranties asked for; the quote prices them or refuses (`warranty_not_found`, `…_not_in_store`, `…_not_allowed`). */
+  warranty_ids?: string[];
+  /** F24 form, only set without `warranty_ids`. */
   warranty?: boolean;
 }
 
@@ -497,7 +502,8 @@ const code = (v: unknown): string | null => {
   return /^[a-z0-9.-]+$/i.test(s) ? s : null;
 };
 
-export function cleanLines(input: unknown): { reason: string } | { lines: PosLine[] } {
+/** `minStorePrice`: a sale needs a price; a correction may set it to 0 (a gifted frame, F27). */
+export function cleanLines(input: unknown, opts: { minStorePrice?: number } = {}): { reason: string } | { lines: PosLine[] } {
   if (!Array.isArray(input) || input.length === 0) return { reason: "no_lines" };
   if (input.length > MAX_LINES) return { reason: "too_many_lines" };
   const lines: PosLine[] = [];
@@ -510,13 +516,15 @@ export function cleanLines(input: unknown): { reason: string } | { lines: PosLin
     if (kind === "frame" && !variant_id) return { reason: "bad_line" };
     // F24: the warranty is of the store's frame; a frame the customer brought has none to sell (a case is refused when it is priced).
     if (raw.warranty !== undefined && raw.warranty !== null && typeof raw.warranty !== "boolean") return { reason: "bad_line" };
-    if (kind === "own_frame" && raw.warranty === true) return { reason: "warranty_not_allowed" };
-    // A frame the customer brought only makes sense with lenses for it.
+    const ids = raw.warranty_ids ?? null;
+    if (ids !== null && (!Array.isArray(ids) || ids.length > WARRANTIES_PER_LINE_MAX || !ids.every((v) => typeof v === "string" && v.trim()) || new Set(ids).size !== ids.length)) return { reason: "bad_line" };
+    // The F24 form is the frame warranty, which the customer's own frame never carries.
+    if (ids === null && kind === "own_frame" && raw.warranty === true) return { reason: "warranty_not_allowed" };
     if (kind === "own_frame" && design_code === "frame-only") return { reason: "own_frame_needs_lenses" };
     const photo = typeof raw.photo === "string" && raw.photo.startsWith("data:image/") ? raw.photo : null;
     const own = kind === "own_frame" ? cleanOwnFrame(raw.own_frame) : { specs: null };
     if ("reason" in own) return own;
-    const store = kind === "store_frame" ? cleanStoreFrame(raw.store_frame) : null;
+    const store = kind === "store_frame" ? cleanStoreFrame(raw.store_frame, opts.minStorePrice) : null;
     if (store && "reason" in store) return store;
     const typed = kind === "own_frame" || kind === "store_frame";
     const specs = store ? store.specs : own.specs;
@@ -540,7 +548,7 @@ export function cleanLines(input: unknown): { reason: string } | { lines: PosLin
       own_frame: typed ? specs : null,
       frame_price_cents: store ? store.price_cents : null,
       frame_cost_cents: store ? store.cost_cents : null,
-      ...(raw.warranty === true ? { warranty: true } : {}),
+      ...(Array.isArray(ids) ? (ids.length ? { warranty_ids: ids as string[] } : {}) : raw.warranty === true ? { warranty: true } : {}),
     });
   }
   return { lines };

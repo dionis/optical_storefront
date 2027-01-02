@@ -72,7 +72,7 @@ export default {
     "adm.sd.act.delete": "Eliminar",
 
     "adm.sd.edit.title": "Corregir los datos de la venta",
-    "adm.sd.edit.hint": "Aquí no cambian los artículos ni los precios (un error de precio se resuelve anulando la venta). Los pagos se corrigen en Pagos → «Corregir pagos».",
+    "adm.sd.edit.hint": "La montura, los lentes, el precio y los pagos se corrigen en las otras secciones de esta ventana.",
     "adm.sd.edit.customer": "Paciente",
     "adm.sd.edit.customerHint": "Corrige la ficha del paciente: el cambio se ve también en sus otras ventas.",
     "adm.sd.edit.firstName": "Nombre",
@@ -212,7 +212,7 @@ export default {
     "adm.sd.act.delete": "Delete",
 
     "adm.sd.edit.title": "Correct the sale's details",
-    "adm.sd.edit.hint": "Items and prices don't change here (fix a price mistake by voiding the sale). Payments are corrected under Payments → «Correct payments».",
+    "adm.sd.edit.hint": "The frame, lenses, price and payments are corrected in the other sections of this window.",
     "adm.sd.edit.customer": "Customer",
     "adm.sd.edit.customerHint": "This corrects the customer's record: the change also shows on their other sales.",
     "adm.sd.edit.firstName": "First name",

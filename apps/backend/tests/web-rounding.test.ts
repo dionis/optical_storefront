@@ -13,6 +13,7 @@ import { applyWebPrices, productsOfBody, webLensParts, webLinePrice, webProductP
  * T12 — the online shop's prices end in .00 / .50 (5-dic-2026). Rounding lives
  * ONLY in the web layer; the till keeps its exact cents.
  */
+jest.mock("../src/lib/warranty-data", () => ({ listWarranties: jest.fn(async () => []) }));
 jest.mock("../src/lib/lens-quote", () => {
   const actual = jest.requireActual("../src/lib/lens-quote");
   return { ...actual, computeLensBreakdown: jest.fn() };

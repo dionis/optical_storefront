@@ -233,7 +233,9 @@ export default function FinancialStatement({ initialStore = null, onClose }) {
 table{width:100%;border-collapse:collapse}th{background:#1F2A44;color:#fff;padding:5px 6px;text-align:right;font-size:9.5px}th.c{text-align:left}td{padding:3px 6px;text-align:right;border-bottom:1px solid #E5E7EB;font-variant-numeric:tabular-nums;white-space:nowrap}td.c{text-align:left;white-space:normal}
 tr.sec td{background:#E8ECF4;color:#1F2A44;font-weight:800;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding-top:6px}tr.b td{font-weight:700}tr.band td{background:#F3F4F6}tr.fin td{background:#FFF7DB;border-top:2px solid #1F2A44;border-bottom:3px double #1F2A44}tr.lv2 td.c{padding-left:16px}td.tl{color:#6B7280;text-align:center;font-size:9px}
 footer{margin-top:12px;color:#6B7280;font-size:9px}footer p{margin:2px 0}.sign{display:flex;gap:40px;margin-top:28px}.sign span{flex:1;border-top:1px solid #9CA3AF;padding-top:4px}`;
-    printHtml({ html, css, title: `${t("adm.fin.st.title")} · ${periodText}`, lang });
+    // F26: el color de la tienda del estado (o la tira de todas en el consolidado).
+    const stores = layout === "entities" || ent?.kind === "total" ? "all" : ent?.kind === "web" ? "web" : ent;
+    printHtml({ html, css, title: `${t("adm.fin.st.title")} · ${periodText}`, lang, stores });
   };
 
   const changePreset = (p) => { setPreset(p); if (p !== "custom") setRange(presetRange(p)); };

@@ -300,7 +300,7 @@ export const READ_TTL = new Map([
 ]);
 const ttlOf = (path) => READ_TTL.get(String(path).split("?")[0]) || 0;
 /** POST que solo calcula (no escribe nada): no vacía la caché. */
-const READ_ONLY_POST = /^\/admin\/pos\/quote(\?|$)/;
+const READ_ONLY_POST = /^\/admin\/pos\/(quote|sales\/[^/?]+\/lines\/preview)(\?|$)/;
 
 /**
  * Llamada autenticada contra `/admin/*` (misma firma de siempre).

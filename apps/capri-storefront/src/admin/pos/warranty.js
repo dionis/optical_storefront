@@ -1,85 +1,177 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// pos/warranty.js — la GARANTÍA DE MONTURA (F24 · P3): funciones puras del panel, sin React ni red.
+// pos/warranty.js — el CATÁLOGO DE GARANTÍAS en el panel (F26): funciones puras, sin React ni red.
 //
-// El dueño cobra un extra (por omisión $30) por 12 meses de garantía sobre la montura. El servidor la cotiza y la guarda
-// (apps/backend src/lib/frame-warranty.ts; contrato C1/C2 de SPEC-F24); el panel solo la ofrece, la muestra como renglón propio y
-// edita el ajuste. Todos los importes del panel salen del servidor: aquí NO se calcula ningún precio de venta, solo se reparte lo que
-// la cotización ya trae (la garantía no lleva descuento: «lista» = montura + lentes + garantía).
-//
-// Contrato (C1): ajuste `frame_warranty` = { enabled, price_cents, months, taxable, text: { es, en } }.
-//   Marcadores del texto: {months}, {price}, {expires}. Límites: precio 0–100000 centavos, meses 1–60, texto ≤ 400.
-// ── Mapa del módulo (F24) ──
+// El dueño define sus garantías en «Productos y precios → Garantías» (nombre, a qué aplica, precio, meses, impuesto, tiendas, texto del ticket).
+// El servidor las cotiza y guarda una foto fija en la línea (contrato C1–C3 de SPEC-F26); aquí solo se ofrecen, se reparten en renglones y se
+// NORMALIZA lo que llega en las dos formas: la de F26 (`warranties[]`, `warranty_notes[]`, `warranty_offered`) y la de F24 que sigue en
+// producción (`line.warranty`, `warranty_text`, `context.frame_warranty`). Los importes salen siempre del servidor.
+// ── Mapa del módulo (F26) ──
 // Usa: nada (puro)
-// Lo usan: PosSale.jsx, PosSaleSummary.jsx, pos/StepPrice.jsx, PosConfig.jsx, SaleDetailPanel.jsx, Patients.jsx, adminF24.test.mjs
+// Lo usan: PosSale.jsx, PosSaleSummary.jsx, pos/StepPrice.jsx, pos/LensPicker.jsx, pos/WarrantyOffer.jsx, SaleDocuments.jsx,
+//          SaleDetailPanel.jsx, pricing/WarrantiesSection.jsx, Patients.jsx, adminF24/F25/F26 test
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const WARRANTY_PRICE_MAX_CENTS = 100000;
 export const WARRANTY_MONTHS_MIN = 1;
 export const WARRANTY_MONTHS_MAX = 60;
-export const WARRANTY_TEXT_MAX = 400;
+export const WARRANTY_NAME_MAX = 40;
+export const WARRANTY_TEXT_MAX = 240;
 export const WARRANTY_MARKERS = ["{months}", "{price}", "{expires}"];
+export const APPLIES_TO = ["frame", "ar", "lenses"];
+/** Las incluidas (gratis, del fabricante) admiten además «solo monturas del catálogo». */
+export const APPLIES_TO_INCLUDED = ["catalog_frame", ...APPLIES_TO];
+/** Notas completas que caben en el bloque fijo del ticket; las demás se resumen en una línea. */
+export const DOC_NOTES_MAX = 2;
 
-/** Textos por omisión (los mismos del servidor, lib/frame-warranty.ts): solo para la vista previa y para «Restablecer». */
+/** La garantía de montura de F24 (texto y nombre por defecto, los del servidor). */
+export const LEGACY_ID = "legacy-frame";
+export const DEFAULT_WARRANTY_NAME = { es: "Garantía de montura", en: "Frame warranty" };
 export const DEFAULT_WARRANTY_TEXT = {
   es: "Garantía de {months} meses sobre la montura, pagada ({price}). Vigente hasta el {expires}. Incluye mantenimiento y cambio según las condiciones de la tienda; no cubre pérdida ni daño intencional.",
   en: "{months}-month frame warranty, paid ({price}). Valid until {expires}. Includes maintenance and replacement under the store's terms; loss and intentional damage are not covered.",
 };
-export const DEFAULT_WARRANTY = { enabled: true, price_cents: 3000, months: 12, taxable: false, text: { ...DEFAULT_WARRANTY_TEXT } };
 
-const intIn = (v, min, max) => {
-  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
-  return typeof n === "number" && Number.isInteger(n) && n >= min && n <= max ? n : null;
+/** El AVISO DE MONTURA DEL CLIENTE (`own_frame_notice` = { text: { es, en } }, ≤ 500) es un texto fijo del negocio (F25). */
+export const NOTICE_TEXT_MAX = 500;
+export const DEFAULT_OWN_NOTICE = {
+  es: "Montura del cliente: nuestro equipo es profesional y trabaja con el mayor cuidado; normalmente no ocurre ningún problema, pero puede pasar, sobre todo con monturas usadas. La óptica no asume responsabilidad material por la montura que trae el cliente, ni por roturas, defectos o daños que ya tenga o que se produzcan durante el montaje.",
+  en: "Customer's own frame: our team is professional and works with the greatest care; problems are rare, but they can happen, especially with used frames. The store assumes no material liability for the frame the customer brings, or for breakage, defects or damage it already has or that occurs during mounting.",
 };
-const textOf = (v, fallback) => (typeof v === "string" && v.trim() && v.length <= WARRANTY_TEXT_MAX ? v : fallback);
+
+/** El texto del aviso como lo usa el panel; `undefined` = servidor anterior a F25 (no se enseña nada). */
+export function ownNoticeSetting(raw) {
+  if (raw === undefined) return null;
+  const t = raw?.text && typeof raw.text === "object" ? raw.text : {};
+  const pick = (v, fallback) => (typeof v === "string" && v.trim() && v.length <= NOTICE_TEXT_MAX ? v : fallback);
+  return { text: { es: pick(t.es, DEFAULT_OWN_NOTICE.es), en: pick(t.en, DEFAULT_OWN_NOTICE.en) } };
+}
+
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const int = (v) => Math.round(num(v));
+export const bilingual = (v, lang) => (v && typeof v === "object" ? v[lang] || v.es || v.en || "" : String(v ?? ""));
 
 /**
- * El ajuste que manda el servidor (`context.frame_warranty`, `settings.frame_warranty`) como lo usa el panel. `undefined` (un servidor
- * anterior a F24) = la función no existe: devuelve null y el panel no ofrece nada. Cualquier campo que falte cae a su valor por omisión.
+ * Lo que la tienda ofrece: `context.warranties` (F26, ya filtradas por tienda y ordenadas) o, con el servidor de F24, su único ajuste de montura
+ * convertido en una entrada. Sin ninguna de las dos cosas: lista vacía (no se ofrece nada).
  */
-export function warrantySetting(raw) {
-  if (raw === undefined) return null;
-  const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const t = r.text && typeof r.text === "object" ? r.text : {};
-  return {
-    enabled: typeof r.enabled === "boolean" ? r.enabled : DEFAULT_WARRANTY.enabled,
-    price_cents: intIn(r.price_cents, 0, WARRANTY_PRICE_MAX_CENTS) ?? DEFAULT_WARRANTY.price_cents,
-    months: intIn(r.months, WARRANTY_MONTHS_MIN, WARRANTY_MONTHS_MAX) ?? DEFAULT_WARRANTY.months,
-    taxable: typeof r.taxable === "boolean" ? r.taxable : DEFAULT_WARRANTY.taxable,
-    text: { es: textOf(t.es, DEFAULT_WARRANTY_TEXT.es), en: textOf(t.en, DEFAULT_WARRANTY_TEXT.en) },
-  };
+export function catalogFromContext(ctx, storeId = null) {
+  const here = (w) => !storeId || !Array.isArray(w.establishment_ids) || w.establishment_ids.includes(storeId);
+  if (Array.isArray(ctx?.warranties)) return ctx.warranties.filter((w) => w && w.id && w.is_active !== false && APPLIES_TO_INCLUDED.includes(w.applies_to) && here(w));
+  const f = ctx?.frame_warranty;
+  if (!f || f.enabled === false) return [];
+  return [{ id: LEGACY_ID, applies_to: "frame", name: DEFAULT_WARRANTY_NAME, price_cents: int(f.price_cents ?? 3000), months: int(f.months ?? 12), taxable: f.taxable === true }];
 }
 
-/** ¿Se ofrece la garantía en la venta? Ajuste presente y encendido. */
-export const warrantyOffered = (setting) => Boolean(setting && setting.enabled);
+/** ¿Esta línea (del asistente) puede llevar una garantía de este tipo? */
+export function lineAllows(appliesTo, line) {
+  if (!line) return false;
+  const sel = line.selection || {};
+  const lenses = Boolean(sel.design_code) && sel.design_code !== "frame-only";
+  if (appliesTo === "frame") return (line.kind === "frame" || line.kind === "store_frame") && !line.is_case;
+  if (appliesTo === "catalog_frame") return line.kind === "frame" && !line.is_case;
+  if (appliesTo === "ar") return lenses && Boolean(sel.ar_code);
+  return appliesTo === "lenses" && lenses;
+}
+/** Lo que se OFRECE (palomita): solo las de pago. */
+export const offersFor = (catalog, line, appliesTo) => (catalog || []).filter((w) => !w.included && w.applies_to === appliesTo && lineAllows(appliesTo, line));
+/** Las incluidas que el servidor adjunta solas a esta línea (solo para enseñarlas). */
+export const includedFor = (catalog, line) => (catalog || []).filter((w) => w.included && lineAllows(w.applies_to, line));
+/** Las elegidas en la línea que siguen existiendo en el catálogo y que la línea todavía puede llevar, en el orden del catálogo. */
+export const chosenIn = (catalog, line) => (catalog || []).filter((w) => !w.included && (line?.warranty_ids || []).includes(w.id) && lineAllows(w.applies_to, line));
+export function toggleWarranty(line, id, on) {
+  const rest = (line.warranty_ids || []).filter((x) => x !== id);
+  return { ...line, warranty_ids: on ? [...rest, id] : rest };
+}
+/** Lo que se manda por línea en la cotización y la venta. Con el servidor de F24: `warranty: true`. */
+export function apiWarranty(catalog, line) {
+  const chosen = chosenIn(catalog, line);
+  if (!chosen.length) return {};
+  return chosen.some((w) => w.id === LEGACY_ID) ? { warranty: true } : { warranty_ids: chosen.map((w) => w.id) };
+}
 
-/** ¿Esta línea puede llevar garantía? Solo la montura del catálogo y la de la tienda fuera de catálogo (no la del cliente, no un estuche). */
-export const warrantyEligible = (line) => Boolean(line) && (line.kind === "frame" || line.kind === "store_frame") && !line.is_case;
+/** Las garantías de una línea COTIZADA, en cualquiera de las dos formas. */
+export function quotedWarranties(ql) {
+  const list = Array.isArray(ql?.warranties) ? ql.warranties : ql?.warranty ? [{ id: LEGACY_ID, applies_to: "frame", name: DEFAULT_WARRANTY_NAME, ...ql.warranty }] : [];
+  return list.map((w) => ({ id: w.id, applies_to: w.applies_to, name: w.name || DEFAULT_WARRANTY_NAME, included: w.included === true, months: int(w.months), priceCents: int(w.price_cents), taxCents: int(w.tax_cents) }));
+}
 
-/** Mensajes de error del ajuste al editarlo: claves de i18n o null. */
+/** Las garantías de una línea de DOCUMENTO o de detalle de venta (importes en dólares), en cualquiera de las dos formas. */
+export function docLineWarranties(line) {
+  const list = Array.isArray(line?.warranties) ? line.warranties : line?.warranty ? [{ applies_to: "frame", name: DEFAULT_WARRANTY_NAME, ...line.warranty }] : [];
+  return list.map((w) => ({ applies_to: w.applies_to || "frame", name: w.name || DEFAULT_WARRANTY_NAME, included: w.included === true, months: int(w.months), price: num(w.price ?? num(w.price_cents) / 100), tax: num(w.tax ?? num(w.tax_cents) / 100), expires_on: w.expires_on || null }));
+}
+/** Las notas (letra pequeña, ya resueltas al vender) del documento. */
+export function docWarrantyNotes(doc) {
+  if (Array.isArray(doc?.warranty_notes)) return doc.warranty_notes.filter((n) => n && n.text);
+  return doc?.warranty_text ? [{ name: DEFAULT_WARRANTY_NAME, text: doc.warranty_text }] : [];
+}
+/** Una entrada por garantía distinta (la misma en dos líneas se junta y suma), con su nota si la hay. */
+export function docWarrantyEntries(lines, notes = []) {
+  const out = new Map();
+  for (const l of lines || []) {
+    for (const w of docLineWarranties(l)) {
+      const k = [w.applies_to, bilingual(w.name, "es"), w.months, w.expires_on, w.included].join("|");
+      const e = out.get(k);
+      if (e) { e.price += w.price; e.tax += w.tax; e.count += 1; } else out.set(k, { ...w, count: 1 });
+    }
+  }
+  const used = new Set();
+  // Las incluidas van primero (dueño, 26-dic).
+  return [...out.values()].sort((a, b) => Number(b.included) - Number(a.included)).map((e) => {
+    const note = notes.find((n) => !used.has(n) && bilingual(n.name, "es") === bilingual(e.name, "es"));
+    if (note) used.add(note);
+    return { ...e, note: note ? note.text : null };
+  });
+}
+
+/** El borrador del formulario de la pestaña (dólares y texto). */
+export const warrantyDraftOf = (w, lang = "es") => (w
+  ? { included: w.included === true, name_es: w.name?.es || "", name_en: w.name?.en || "", applies_to: w.applies_to, price: (int(w.price_cents) / 100).toFixed(2), months: String(w.months), taxable: Boolean(w.taxable), es: w.text?.es || "", en: w.text?.en || "", all_stores: !w.establishment_ids, establishment_ids: w.establishment_ids || [], is_active: w.is_active !== false }
+  : { included: false, name_es: "", name_en: "", applies_to: "frame", price: "", months: "12", taxable: false, es: "", en: "", all_stores: true, establishment_ids: [], is_active: true });
+
+const priceCentsOf = (v) => {
+  const s = String(v ?? "").replace(/[$,\s]/g, "");
+  const n = Number(s);
+  return s && Number.isFinite(n) ? Math.round(n * 100) : null;
+};
+/** Errores del borrador: { campo: clave de i18n }. Vacío = se puede guardar. */
 export function warrantyDraftProblems(d) {
-  const price = Number(String(d.price ?? "").replace(/[$,\s]/g, ""));
-  const cents = Math.round(price * 100);
+  const out = {};
+  // Basta escribirlo en un idioma (dueño, 29-dic-2026): el otro lleva las mismas palabras hasta que se traduzca.
+  const noName = !String(d.name_es ?? "").trim() && !String(d.name_en ?? "").trim();
+  for (const k of ["name_es", "name_en"]) {
+    const v = String(d[k] ?? "").trim();
+    if ((noName && k === "name_es") || v.length > WARRANTY_NAME_MAX) out[k] = "adm.f26.err.name";
+  }
+  // Una incluida no se cobra: su precio es $0 y el campo queda bloqueado.
+  if (!d.included) {
+    const cents = priceCentsOf(d.price);
+    if (cents === null || cents < 0 || cents > WARRANTY_PRICE_MAX_CENTS) out.price = "adm.f24.cfg.errPrice";
+    else if (d.is_active && cents === 0) out.price = "adm.err.pos.warranty_price_required";
+  }
   const months = Number(d.months);
-  return {
-    price: !String(d.price ?? "").trim() || !Number.isFinite(price) || price < 0 || cents > WARRANTY_PRICE_MAX_CENTS ? "adm.f24.cfg.errPrice" : null,
-    months: !Number.isInteger(months) || months < WARRANTY_MONTHS_MIN || months > WARRANTY_MONTHS_MAX ? "adm.f24.cfg.errMonths" : null,
-    es: !String(d.es ?? "").trim() || String(d.es).length > WARRANTY_TEXT_MAX ? "adm.f24.cfg.errText" : null,
-    en: !String(d.en ?? "").trim() || String(d.en).length > WARRANTY_TEXT_MAX ? "adm.f24.cfg.errText" : null,
-  };
+  if (!Number.isInteger(months) || months < WARRANTY_MONTHS_MIN || months > WARRANTY_MONTHS_MAX) out.months = "adm.f24.cfg.errMonths";
+  const noText = !String(d.es ?? "").trim() && !String(d.en ?? "").trim();
+  for (const k of ["es", "en"]) {
+    const v = String(d[k] ?? "").trim();
+    if (noText && k === "es") out[k] = "adm.f26.err.textRequired";
+    else if (v.length > WARRANTY_TEXT_MAX) out[k] = "adm.err.pos.warranty_text_too_long";
+  }
+  if (!d.all_stores && !d.establishment_ids.length) out.stores = "adm.f26.err.stores";
+  if (!(d.included ? APPLIES_TO_INCLUDED : APPLIES_TO).includes(d.applies_to)) out.applies_to = "adm.f26.err.applies";
+  return out;
 }
-
-/** El borrador del formulario (dólares y texto) → el cuerpo que se guarda (centavos enteros). Solo se llama con el borrador válido. */
-export function warrantyDraftBody(d) {
-  return {
-    enabled: Boolean(d.enabled),
-    price_cents: Math.round(Number(String(d.price).replace(/[$,\s]/g, "")) * 100),
-    months: Number(d.months),
-    taxable: Boolean(d.taxable),
-    text: { es: String(d.es).trim(), en: String(d.en).trim() },
-  };
-}
-/** El ajuste del servidor → el borrador del formulario. */
-export const warrantyDraftOf = (s) => ({ enabled: s.enabled, price: (s.price_cents / 100).toFixed(2), months: String(s.months), taxable: s.taxable, es: s.text.es, en: s.text.en });
+export const warrantyDraftBody = (d) => ({
+  name: { es: String(d.name_es).trim() || String(d.name_en).trim(), en: String(d.name_en).trim() || String(d.name_es).trim() },
+  applies_to: d.applies_to,
+  included: Boolean(d.included),
+  price_cents: d.included ? 0 : priceCentsOf(d.price),
+  months: Number(d.months),
+  taxable: Boolean(d.taxable),
+  text: { es: String(d.es).trim() || String(d.en).trim(), en: String(d.en).trim() || String(d.es).trim() },
+  establishment_ids: d.all_stores ? null : d.establishment_ids,
+  is_active: Boolean(d.is_active),
+});
 
 const MONTHS = {
   es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
@@ -107,36 +199,23 @@ export function warrantyStatus(expiresOn, today) {
 const cents = (dollars) => Math.round((Number(dollars) || 0) * 100);
 
 /**
- * Lo que la cotización dice de la garantía, repartido para enseñarlo como renglón propio.
- * La línea cotizada trae `list` y `unit_price` con la garantía DENTRO (lista = montura + lentes + garantía); aquí se separa para pintar la línea
- * sin ella y la garantía aparte. Nada se recalcula: son restas de centavos de lo que el servidor mandó.
- * @returns {{ warrantyCents:number, taxCents:number, months:number|null, lines:Array<{ index:number, months:number, priceCents:number, taxCents:number, listCents:number, taxAmountCents:number, totalCents:number }>, listWithoutCents:number }}
+ * La cotización repartida para enseñar cada garantía como renglón propio. La línea cotizada trae `list` y `unit_price` con las garantías
+ * DENTRO; aquí se separan. Nada se recalcula: son restas de centavos de lo que el servidor mandó.
  */
 export function splitQuote(quote) {
-  const qls = Array.isArray(quote?.lines) ? quote.lines : [];
-  const lines = qls.map((l, index) => {
-    const w = l.warranty || null;
-    const wp = w ? Math.round(Number(w.price_cents) || 0) : 0;
-    const wt = w ? Math.round(Number(w.tax_cents) || 0) : 0;
-    return {
-      index,
-      months: w ? Number(w.months) || 0 : 0,
-      priceCents: wp,
-      taxCents: wt,
-      // la línea SIN la garantía (lo que antes era la línea entera)
-      listCents: cents(l.list) - wp,
-      taxAmountCents: cents(l.tax_amount) - wt,
-      totalCents: cents(l.unit_price) - wp - wt,
-    };
+  const lines = (Array.isArray(quote?.lines) ? quote.lines : []).map((l, index) => {
+    const items = quotedWarranties(l).filter((w) => !w.included); // las incluidas son gratis: sin renglón de precio
+    const price = items.reduce((s, w) => s + w.priceCents, 0);
+    const tax = items.reduce((s, w) => s + w.taxCents, 0);
+    return { index, items, priceCents: price, taxCents: tax, listCents: cents(l.list) - price, taxAmountCents: cents(l.tax_amount) - tax, totalCents: cents(l.unit_price) - price - tax };
   });
   const sum = lines.reduce((s, l) => s + l.priceCents, 0);
-  const warrantyCents = Number.isFinite(Number(quote?.warranty_cents)) && quote?.warranty_cents != null ? Math.round(Number(quote.warranty_cents)) : sum;
-  const month = lines.find((l) => l.priceCents > 0 || l.months > 0)?.months ?? null;
-  return {
-    warrantyCents,
-    taxCents: lines.reduce((s, l) => s + l.taxCents, 0),
-    months: month || null,
-    lines,
-    listWithoutCents: Math.round(Number(quote?.list_cents) || 0) - warrantyCents,
-  };
+  const warrantyCents = quote?.warranty_cents != null && Number.isFinite(Number(quote.warranty_cents)) ? Math.round(Number(quote.warranty_cents)) : sum;
+  const rows = new Map();
+  for (const l of lines) for (const w of l.items) {
+    if (w.included) continue; // gratis: no hace renglón de precio
+    const r = rows.get(w.id);
+    if (r) { r.cents += w.priceCents; r.count += 1; } else rows.set(w.id, { id: w.id, name: w.name, months: w.months, cents: w.priceCents, count: 1 });
+  }
+  return { warrantyCents, taxCents: lines.reduce((s, l) => s + l.taxCents, 0), lines, rows: [...rows.values()], listWithoutCents: Math.round(Number(quote?.list_cents) || 0) - warrantyCents };
 }

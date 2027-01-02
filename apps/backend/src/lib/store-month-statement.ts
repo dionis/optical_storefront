@@ -57,7 +57,7 @@ import { localParts } from "./alerts";
 import { cascadeCents, type Waterfall } from "./finance-waterfall";
 import { accountPartsOf, bucketSum, cogsTypeOfConcept, lastDayOf, loadLedger, type CostCharge, type EntityMonth, type LedgerItem } from "./financial-statement";
 import { PosError } from "./pos-data";
-import { loadLateEntries, type LateEntries } from "./late-entries";
+import { loadLateEntries, withLateCorrections, type LateEntries } from "./late-entries";
 import { isEnabled, type CostToggleRow } from "./store-cost-toggle";
 import { loadPeriod, sumEntities, type PeriodData } from "./store-period";
 import { allocateShared, breakEvenCents, COST_CATEGORIES, inValidity, MONTHLY_FACTOR, monthlyCharge, spreadCents, type CostFrequency } from "./store-costs";
@@ -801,7 +801,9 @@ export async function storeStatement(container: MedusaContainer, args: { store: 
   const P = await loadPeriod(container, args);
   const doc = statementOfPeriod(P);
   // F10: the trail of entries after the month ended, over the SAME stores the statement covers (consolidated = all of them).
-  const late = await loadLateEntries(container, { from: P.months[0], to: P.months[P.months.length - 1], storeIds: P.stores.map((x) => x.id) }).catch(() => null);
+  const span = { from: P.months[0], to: P.months[P.months.length - 1], storeIds: P.stores.map((x) => x.id) };
+  // F27: with the corrections of articles made after the month.
+  const late = await loadLateEntries(container, span).then((l) => withLateCorrections(container, span, l)).catch(() => null);
   const online = P.loaded.onlineStoreId;
   let affiliates: AffiliateStatement | null | undefined;
   if (online && P.stores.some((x) => x.id === online)) {

@@ -613,3 +613,22 @@ export async function fetchLensMaterials() {
 
 /** ¿La respuesta de un DELETE dice que se archivó (descontinuado/inactivo) en vez de borrarse? */
 export const wasArchived = (res) => Boolean(res && (res.archived === true || res.result === "archived" || res.status === "archived" || (res.deleted === false && res.archived !== false)));
+
+/* ── F26 · Catálogo de garantías (/admin/pos/warranties; dueño y superadmin, el servidor lo comprueba) ──
+   Los errores viajan como `adm.err.pos.<motivo>` (el servidor usa los motivos del punto de venta). Toda escritura vacía las lecturas
+   cacheadas (adminFetch), así que la siguiente venta ya ve el catálogo nuevo. */
+const WARRANTIES_PATH = "/admin/pos/warranties";
+const warrantyCall = async (path, opts, fallback) => {
+  try {
+    return await adminFetch(path, opts);
+  } catch (e) {
+    const r = e?.reason || e?.payload?.reason;
+    throw new Error(r ? `adm.err.pos.${r}` : fallback);
+  }
+};
+/** Todas, también las ocultas. */
+export const fetchWarranties = () => warrantyCall(WARRANTIES_PATH, { query: { all: "1" } }, "adm.f26.tab.loadError");
+export const createWarranty = (body) => warrantyCall(WARRANTIES_PATH, { method: "POST", body }, "adm.f26.tab.saveError");
+/** Solo viaja lo que cambia (mostrar/ocultar, orden, o la garantía entera). */
+export const updateWarranty = (id, body) => warrantyCall(`${WARRANTIES_PATH}/${seg(id)}`, { method: "POST", body }, "adm.f26.tab.saveError");
+export const deleteWarranty = (id) => warrantyCall(`${WARRANTIES_PATH}/${seg(id)}`, { method: "DELETE" }, "adm.f26.tab.saveError");

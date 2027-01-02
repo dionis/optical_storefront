@@ -1,3 +1,4 @@
+import { correctionMark } from "./sale-corrections";
 import type { AppliedPromotion } from "./promotions";
 import type { StoreHours } from "./store-hours";
 import type { INotificationModuleService, Logger, MedusaContainer } from "@medusajs/framework/types";
@@ -6,7 +7,8 @@ import type { Knex } from "@mikro-orm/knex";
 import { listAudit, recordAudit } from "./audit";
 import { resolveEmailLocale, type EmailLocale } from "./email/copy";
 import type { PrescriptionForEmail } from "./email/order-confirmation";
-import { productImageUrl } from "./email/order-enrich";
+import { catalogPhoto, takenPhoto, type ImageSource, type PhotoReason, type PhotoResult } from "./doc-photo";
+import { publicAssetBase } from "./image-url";
 import { loadOrderImages } from "./email/order-images";
 import { renderReceiptEmail } from "./email/pos-emails";
 import { listEstablishments } from "./establishments";
@@ -16,10 +18,12 @@ import { storefrontOrigin } from "./order-access";
 import { getSale, listPaymentMethods, listTerminals, PosError, type SaleRow } from "./pos-data";
 import { loadPrescriptionRecords } from "./prescription-read";
 import { isRxUse, workingRx, type RxUse, type WorkingRx } from "./rx-use";
-import { promoLinePct } from "./price-matrix";
+import { metadataSaysCase, promoLinePct } from "./price-matrix";
 import { localParts } from "./alerts";
 import { ageOn } from "./patient-age";
-import { normalizeWarrantySetting, storedWarrantyOf, warrantyText, type FrameWarrantySetting } from "./frame-warranty";
+import { includedForEarlierLine, warrantiesOf, warrantyNotes, type Bi, type StoredWarranty, type WarrantyAppliesTo, type WarrantyNote } from "./frame-warranty";
+import { listWarranties } from "./warranty-data";
+import { normalizeOwnFrameNotice } from "./own-frame-notice";
 import { getPosSettings } from "./pos-settings";
 import { normalizeColor } from "./store-color";
 import { presignPrescriptionUrl } from "./s3";
@@ -75,12 +79,16 @@ export interface DocLine {
   lens_price: number;
   quantity: number;
   /**
-   * Photo of the frame: the public catalog photo (resized) for a store frame; for
-   * the customer's own frame, a short-lived presigned URL, only when the caller
-   * asked for photo URLs (prints). Null when there is none — the panel draws a
-   * placeholder. The email ignores it unless detailed.
+   * Photo of the frame (F25, lib/doc-photo.ts): an absolute https URL or null, never a broken one. Catalog frame: the sold
+   * colour, else the product's thumbnail, else its first image. Store frame off the catalog and the customer's own frame:
+   * the photo taken at the store (public URL, or a short-lived signed link only when the caller asked for photo URLs,
+   * i.e. prints). The e-mail ignores it unless detailed.
    */
   image_url?: string | null;
+  /** F25: where `image_url` comes from, for the caption; null when there is no photo. */
+  image_source: ImageSource | null;
+  /** F25: only for the owner / superadmin with `?debug=photos`, and only on a line without a photo: why. No keys, no links. */
+  photo_debug?: { source: ImageSource; reason: PhotoReason };
   design_code: string | null;
   /**
    * `design` already carries the finish word where it matters — "Visión
@@ -109,12 +117,14 @@ export interface DocLine {
     temple?: number | null;
   } | null;
   prescription_id: string | null;
+  /** F26: the order line's id (the sale detail's `lines[].line_item_id`). */
+  line_item_id: string;
   /**
-   * F24 (lib/frame-warranty.ts): the paid frame warranty on this line, in the document's unit (dollars), or null. `list`, `unit_price` and
-   * `tax_amount` ALREADY include it (`frame_price` and `lens_price` do not): print it as its own row under the line, with
-   * `warranty_text` in the small print, and show the line's price as `list − warranty.price`.
+   * F26 (lib/frame-warranty.ts): the paid warranties of this line, in the document's unit (dollars); [] without any. `list`,
+   * `unit_price` and `tax_amount` ALREADY include them (`frame_price` and `lens_price` do not): show the line's price as
+   * `list − Σ price` and one row per warranty.
    */
-  warranty: DocLineWarranty | null;
+  warranties: DocLineWarranty[];
   /**
    * The owner's promotion on this line («Productos y precios», sale line
    * metadata `promo`): `list` above is already the reduced price; `before` is
@@ -126,18 +136,19 @@ export interface DocLine {
 }
 
 export interface DocLineWarranty {
+  applies_to: WarrantyAppliesTo;
+  name: Bi;
   months: number;
   price: number;
   tax: number;
+  /** Comes with the product at no charge: listed in the warranties block, never a price row. */
+  included: boolean;
   /** `YYYY-MM-DD`, the store's calendar. */
   expires_on: string;
 }
 
-/** The warranty as stored on the order line (`metadata.warranty`), in the document's unit (dollars); null when absent or meaningless. Pure. */
-export function docLineWarranty(raw: unknown): DocLineWarranty | null {
-  const w = storedWarrantyOf(raw);
-  return w ? { months: w.months, price: w.price_cents / 100, tax: w.tax_cents / 100, expires_on: w.expires_on } : null;
-}
+/** A stored warranty in the document's unit (dollars). Pure. */
+export const docLineWarranty = (w: StoredWarranty): DocLineWarranty => ({ applies_to: w.applies_to, name: { ...w.name }, months: w.months, price: w.price_cents / 100, tax: w.tax_cents / 100, included: w.included, expires_on: w.expires_on });
 
 export interface DocLinePromo {
   before: number;
@@ -197,11 +208,14 @@ export interface SaleDocument {
    * Only the integer: the birth date never goes into a document.
    */
   customer: { name: string; phone: string | null; age: number | null };
-  /**
-   * F24: the small print of the frame warranty, both languages, with the markers filled in (lib/frame-warranty.ts); null when no line
-   * has a warranty. Several lines: `{price}` is the sum and `{expires}` the date.
-   */
-  warranty_text: { es: string; en: string } | null;
+  /** F26: one note per warranty of the sale (a warranty on two lines: one note, with what both paid); [] without any. */
+  warranty_notes: WarrantyNote[];
+  /** F26: there was a warranty to offer when it was sold (to say «no contratada»); null on sales made before. */
+  warranty_offered: boolean | null;
+  /** F27: the articles were corrected after the sale («Corregido el FECHA»); null = never. */
+  correction: { count: number; last_at: string } | null;
+  /** F25: the disclaimer of the customer's own frame; present (not null) only when some line is one. */
+  own_frame_notice: { es: string; en: string } | null;
   tracking_url: string;
   print: { count: number; reprint: boolean; first_at: string | null };
   /** Receipt kinds only. */
@@ -257,18 +271,40 @@ async function terminalPrinter(pg: Knex, terminalId: string | null): Promise<str
   }
 }
 
-/** Catalog thumbnails by product id, for the frame photo on paper. Missing or unreadable: no photo. */
-async function productThumbnails(pg: Knex, productIds: string[]): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  const ids = [...new Set(productIds.filter(Boolean))];
-  if (!ids.length) return map;
-  try {
-    const rows = (await pg("product").whereIn("id", ids).select("id", "thumbnail")) as Array<Record<string, unknown>>;
-    for (const r of rows) if (r.thumbnail) map.set(String(r.id), String(r.thumbnail));
-  } catch {
-    // Without a photo the document shows the placeholder.
+interface CatalogPhotos {
+  thumbnail: Map<string, string>;
+  images: Map<string, string[]>;
+  variants: Map<string, { image: unknown; thumbnail: unknown }>;
+  failed: boolean;
+}
+
+/** What the catalog has to show the sold frames (lib/doc-photo.ts chooses). A read that fails leaves the others standing. */
+async function catalogPhotos(pg: Knex, productIds: string[], variantIds: string[]): Promise<CatalogPhotos> {
+  const out: CatalogPhotos = { thumbnail: new Map(), images: new Map(), variants: new Map(), failed: false };
+  const pids = [...new Set(productIds.filter(Boolean))];
+  const vids = [...new Set(variantIds.filter(Boolean))];
+  const read = async (ids: string[], run: () => PromiseLike<unknown>): Promise<Array<Record<string, unknown>>> => {
+    if (!ids.length) return [];
+    try {
+      return (await run()) as Array<Record<string, unknown>>;
+    } catch {
+      out.failed = true;
+      return [];
+    }
+  };
+  const [products, images, variants] = await Promise.all([
+    read(pids, () => pg("product").whereIn("id", pids).select("id", "thumbnail")),
+    read(pids, () => pg("image").whereIn("product_id", pids).whereNull("deleted_at").orderBy("rank").select("product_id", "url")),
+    read(vids, () => pg("product_variant").whereIn("id", vids).select("*")),
+  ]);
+  for (const r of products) if (r.thumbnail) out.thumbnail.set(String(r.id), String(r.thumbnail));
+  for (const r of images) {
+    if (!r.url) continue;
+    const id = String(r.product_id);
+    out.images.set(id, [...(out.images.get(id) ?? []), String(r.url)]);
   }
-  return map;
+  for (const r of variants) out.variants.set(String(r.id), { image: (r.metadata as Record<string, unknown> | null)?.["image"], thumbnail: r.thumbnail });
+  return out;
 }
 
 /**
@@ -290,7 +326,7 @@ export async function buildSaleDocument(
   container: MedusaContainer,
   saleId: string,
   kind: DocumentKind,
-  opts: { withPhotoUrls?: boolean; forEmail?: boolean } = {}
+  opts: { withPhotoUrls?: boolean; forEmail?: boolean; debugPhotos?: boolean } = {}
 ): Promise<SaleDocument> {
   const sale = await getSale(container, saleId);
   if (!sale) throw new PosError("sale_not_found", 404);
@@ -328,11 +364,25 @@ export async function buildSaleDocument(
     ars: items.map((i) => sel(i).ar_code).filter((v): v is string => Boolean(v)),
   });
   const productIds = items.map((i) => String(i.product_id ?? "")).filter(Boolean);
-  const [productMeta, thumbs] = await Promise.all([loadProductMetadata(pg, productIds), productThumbnails(pg, productIds)]);
+  const [productMeta, photos] = await Promise.all([loadProductMetadata(pg, productIds), catalogPhotos(pg, productIds, items.map((i) => String(i.variant_id ?? "")))]);
+  const assetBase = publicAssetBase();
 
   const lines: DocLine[] = [];
+  const soldWarranties: StoredWarranty[] = [];
+  // What comes included and is not frozen on the line (sold before the catalog, or before the owner added it) is read from the catalog.
+  const warrantyCatalog = await listWarranties(container).catch(() => []);
+  const soldOn = localParts(new Date(sale.created_at), tenant().timezone).date;
   for (const it of items) {
     const md = mdOf(it);
+    const stored = warrantiesOf(md);
+    const lineKind = md.kind === "own-frame" ? "own_frame" : md.kind === "store-frame" ? "store_frame" : "frame";
+    const lc = (md.lens_config ?? {}) as Record<string, string | null>;
+    const isCase = metadataSaysCase(it.product_id ? productMeta.get(String(it.product_id)) : undefined);
+    // A catalog frame is a line with its product; anything else without one gets nothing by default.
+    const comesWith = (lineKind === "frame" && !it.product_id ? [] : includedForEarlierLine(md, warrantyCatalog, sale.establishment_id, { kind: lineKind, isCase, design_code: lc.design_code, ar_code: lc.ar_code }, soldOn))
+      .filter((w) => !stored.some((x) => x.id === w.id));
+    const warranties = [...comesWith, ...stored];
+    soldWarranties.push(...warranties);
     const s = sel(it);
     const own = md.kind === "own-frame";
     // A store frame that is not in the catalog: sold (charged), described by the seller.
@@ -343,9 +393,33 @@ export async function buildSaleDocument(
     const n = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
     const ownFrame = (md.own_frame ?? null) as { description?: string | null; photo_key?: string | null; brand?: string | null; model?: string | null; color?: string | null; eye_size?: unknown; bridge?: unknown; temple?: unknown } | null;
     // The customer's own photo lives in the private bucket: a presigned link only when a print asked for it.
-    const ownPhotoUrl = own && opts.withPhotoUrls ? await presignPrescriptionUrl(ownFrame?.photo_key ?? null) : null;
-    // A store frame's photo is a public URL (lib/store-frame-photo.ts); sales recorded before kept a private key.
-    const offCatPhotoUrl = offCat ? productImageUrl(storeFrame?.photo_url ?? null) ?? (opts.withPhotoUrls ? await presignPrescriptionUrl(storeFrame?.photo_key ?? null) : null) : null;
+    const signing = opts.withPhotoUrls === true;
+    let photo: PhotoResult;
+    if (own) {
+      const signedUrl = signing ? await presignPrescriptionUrl(ownFrame?.photo_key ?? null) : null;
+      photo = takenPhoto({ source: "customer_photo", privateKey: ownFrame?.photo_key, signedUrl, signing }, assetBase);
+    } else if (offCat) {
+      // A store frame's photo is a public URL (lib/store-frame-photo.ts); sales recorded before kept a private key.
+      const open = takenPhoto({ source: "store_photo", publicUrl: storeFrame?.photo_url, signing }, assetBase);
+      const signedUrl = !open.url && signing ? await presignPrescriptionUrl(storeFrame?.photo_key ?? null) : null;
+      photo = open.url ? open : takenPhoto({ source: "store_photo", publicUrl: storeFrame?.photo_url, privateKey: storeFrame?.photo_key, signedUrl, signing }, assetBase);
+    } else {
+      const productId = it.product_id ? String(it.product_id) : null;
+      const variant = photos.variants.get(String(it.variant_id ?? ""));
+      photo = catalogPhoto(
+        {
+          productId,
+          variantImage: variant?.image,
+          variantThumbnail: variant?.thumbnail,
+          lineThumbnail: it.thumbnail,
+          productThumbnail: photos.thumbnail.get(productId ?? ""),
+          productImages: photos.images.get(productId ?? ""),
+          lookupFailed: photos.failed,
+        },
+        assetBase
+      );
+    }
+    const ownPhotoUrl = own ? photo.url : null;
     const list = Number(md.list_price ?? it.unit_price ?? 0);
     lines.push({
       kind: own ? "own_frame" : "frame",
@@ -358,7 +432,9 @@ export async function buildSaleDocument(
       frame_price: Number(md.frame_price ?? 0),
       lens_price: Number(md.lens_addon ?? 0),
       quantity: Math.max(1, Number(it.quantity ?? 1) || 1),
-      image_url: own ? ownPhotoUrl : offCat ? offCatPhotoUrl : productImageUrl((it.thumbnail as string | null) || thumbs.get(String(it.product_id ?? "")) || null),
+      image_url: photo.url,
+      image_source: photo.url ? photo.source : null,
+      ...(opts.debugPhotos && !photo.url && photo.reason ? { photo_debug: { source: photo.source, reason: photo.reason } } : {}),
       design_code: s.design_code ?? null,
       lens: withLenses
         ? (() => {
@@ -411,9 +487,10 @@ export async function buildSaleDocument(
           }
         : null,
       prescription_id: (md.prescription_id as string | null) ?? null,
-      warranty: docLineWarranty(md.warranty),
-      // The promotion compares the price of the frame and lenses before and after: without the warranty, which it never touches.
-      promo: docLinePromo(md.promo, Math.round((list - (docLineWarranty(md.warranty)?.price ?? 0)) * 100) / 100),
+      line_item_id: String(it.id ?? ""),
+      warranties: warranties.map(docLineWarranty),
+      // The promotion compares the price of the frame and lenses before and after: without the warranties, which it never touches.
+      promo: docLinePromo(md.promo, (Math.round(list * 100) - warranties.reduce((sum, w) => sum + w.price_cents, 0)) / 100),
     });
   }
 
@@ -426,10 +503,9 @@ export async function buildSaleDocument(
 
   // F24: the patient's age on the day of the sale (the store's calendar; a backdated sale's created_at is that day), integer only.
   const age = await patientAgeOnSale(pg, sale.customer_id, sale.created_at);
-  // F24: the small print of the warranty — only read when some line has one.
-  const warrantyLines = lines.filter((l) => l.warranty).map((l) => ({ months: l.warranty!.months, price_cents: Math.round(l.warranty!.price * 100), expires_on: l.warranty!.expires_on }));
-  let warrantySetting: FrameWarrantySetting = normalizeWarrantySetting(null);
-  if (warrantyLines.length) warrantySetting = await getPosSettings(container).then((x) => x.frame_warranty).catch(() => normalizeWarrantySetting(null));
+  // F25: the own-frame notice — the settings are only read when the sale needs it.
+  const hasOwnFrame = lines.some((l) => l.kind === "own_frame");
+  const ownNotice = hasOwnFrame ? ((await getPosSettings(container).catch(() => null))?.own_frame_notice ?? normalizeOwnFrameNotice(null)).text : null;
 
   const name = [order?.shipping_address?.first_name, order?.shipping_address?.last_name].filter(Boolean).join(" ");
   const t = tenant();
@@ -455,7 +531,10 @@ export async function buildSaleDocument(
       promotion: sale.promotion ?? null,
     },
     customer: { name, phone: order?.shipping_address?.phone ?? null, age },
-    warranty_text: warrantyLines.length ? warrantyText(warrantySetting, warrantyLines) : null,
+    warranty_notes: warrantyNotes(soldWarranties),
+    warranty_offered: sale.warranty_offered ?? null,
+    correction: await correctionMark(container, sale.id),
+    own_frame_notice: ownNotice ? { es: ownNotice.es, en: ownNotice.en } : null,
     // The QR on the receipt opens the existing order tracking — no personal data in it.
     tracking_url: `${storefrontOrigin()}/my-orders`,
     print: { count: prints.count, reprint: prints.count > 0, first_at: prints.first_at },

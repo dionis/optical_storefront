@@ -3,6 +3,7 @@
    Patients.jsx · SaleDetailPanel.jsx */
 
 /* ── Venta nueva: interruptor grande de la garantía ── */
+.pos-warranty-inc { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--adm-r-md, 10px); background: var(--adm-accent-soft, #eef3ff); font-weight: 700; font-size: var(--adm-fs-sm, 13px); }
 .pos-warranty { display: flex; align-items: center; gap: 14px; margin: 12px 0 4px; padding: 12px 14px; min-height: 64px; border: 2px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); background: var(--adm-surface); cursor: pointer; transition: border-color .2s var(--adm-ease), background .2s var(--adm-ease); }
 .pos-warranty:hover { border-color: var(--adm-accent-line, var(--adm-line)); }
 .pos-warranty:focus-within { outline: 3px solid var(--adm-accent-line, #8aa); outline-offset: 2px; }
@@ -20,6 +21,15 @@
 .pos-warr-row td { background: var(--adm-accent-soft, #f3f6ff); }
 .pos-warr-row td:first-child { padding-left: 22px; }
 .pos-run-warr { color: var(--adm-accent-ink); }
+
+/* ── F25: la palomita del antirreflejo en el paso Lentes, el aviso de montura del cliente y «Sin foto» ── */
+.pos-lens > .pos-warranty { grid-column: 1 / -1; margin: 0; }
+.pos-own-notice { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--adm-gold-dark, #8a6200); border-radius: var(--adm-r-md, 10px); background: var(--adm-amber-soft, #fff4d6); color: var(--adm-navy, inherit); }
+.pos-own-notice b { display: flex; align-items: center; gap: 6px; }
+.pos-own-notice small { display: block; color: var(--adm-muted); margin-top: 2px; }
+.pos-own-notice p { margin: 6px 0 0; line-height: 1.45; }
+.pos-frame-photo.noimg { flex-direction: column; gap: 2px; }
+.pos-frame-photo.noimg small { font-size: 10px; line-height: 1; color: var(--adm-muted); white-space: nowrap; }
 
 /* ── Edad del paciente ── */
 .f24-age { display: inline-block; padding: 1px 8px; border-radius: var(--adm-radius-pill, 999px); background: var(--adm-accent-soft); color: var(--adm-accent-ink); font-weight: 700; font-size: var(--adm-fs-sm, 13px); white-space: nowrap; }
@@ -42,3 +52,5 @@
 .f24-cfg .f24-cfg-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .f24-cfg .f24-cfg-markers { color: var(--adm-muted); font-size: var(--adm-fs-sm, 13px); }
 .f24-cfg .f24-cfg-markers code { padding: 0 4px; border-radius: 4px; background: var(--adm-surface-2, #eef0f4); }
+.f25-cfg-block + .f25-cfg-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--adm-line, #d4d8df); }
+.f25-cfg-block h4 { margin: 0; }

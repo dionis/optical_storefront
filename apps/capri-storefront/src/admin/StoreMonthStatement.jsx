@@ -188,7 +188,7 @@ export default function StoreMonthStatement({ me, go }) {
   const doPrint = useCallback(() => {
     if (!data) return;
     const { html, css } = printDoc(data, { t, m, lang, brand: TENANT.name });
-    printDocument({ html, css, lang, title: `${TENANT.name} — ${t("adm.sms.exp.title")} ${scopeName(data, t)} ${periodText(data, lang)}` });
+    printDocument({ html, css, lang, stores: data.meta.scope?.consolidated ? "all" : data.meta.store, title: `${TENANT.name} — ${t("adm.sms.exp.title")} ${scopeName(data, t)} ${periodText(data, lang)}` });
   }, [data, t, m, lang]);
   const fileKey = data ? `${data.meta.scope?.consolidated ? "consolidado" : data.meta.store.code}-${span.from === span.to ? span.from : `${span.from}_${span.to}`}` : "";
   const doCsv = useCallback(() => {

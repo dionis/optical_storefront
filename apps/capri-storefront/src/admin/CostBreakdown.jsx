@@ -23,6 +23,7 @@ import { fetchOrderCost, fetchCostSummary } from "./adminCosting.js";
 import { money } from "./adminOrders.js";
 import { Waterfall } from "./ui/index.js";
 import "./cost-breakdown.css";
+import { STORE_MARK_CSS, marksFor, storeMarkHtml } from "./print/storeMark.js";
 
 const TYPES = ["frame", "lens", "photo", "ar", "lab", "per_sale", "other"];
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -162,6 +163,9 @@ export function CostBreakdownModal({ orderId, from, to, store, seller, expected,
     <div className="cb-wrap">
       <div className="cb-backdrop" onClick={onClose} />
       <div className="cb-panel" role="dialog" aria-modal="true" aria-label={title || t("adm.cb.title")} data-testid="cost-breakdown">
+        {/* F26: al imprimir, arriba va el color de la tienda del desglose (o de todas); en pantalla no se ve. */}
+        <style>{STORE_MARK_CSS}</style>
+        <div className="cb-printmark" dangerouslySetInnerHTML={{ __html: storeMarkHtml(marksFor(store || undefined)) }} />
         <header className="cb-head">
           <div><h3>{title || t("adm.cb.title")}{shown ? ` · #${shown}` : ""}</h3><small>{t("adm.cb.sub")}</small></div>
           <div className="cb-actions">

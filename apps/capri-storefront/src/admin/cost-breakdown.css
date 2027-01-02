@@ -34,3 +34,5 @@
 .cb-skipped summary { cursor: pointer; }
 .cb-skipped ul { margin: 6px 0 0; padding-left: 18px; }
 .cb-back { margin: 0 0 8px; }
+.cb-printmark { display: none; }
+@media print { .cb-printmark { display: block; padding: 0 0 4px; } }

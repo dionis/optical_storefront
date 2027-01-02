@@ -155,7 +155,7 @@ function SalesStatement({ me }) {
       // En «Todas las tiendas» el servidor manda store.name = nombre del
       // backend (RUBI LENS por defecto): en el papel va el texto del panel.
       const meta = !data ? "" : data.store.kind === "all" ? t("adm.stmt.allStores") : `${data.store.code} · ${data.store.name}`;
-      printElement(ref.current, { title: `${t("adm.stmt.title")} ${data?.number || ""}`, meta, docTitle: `${TENANT.name} — ${t("adm.stmt.title")} ${data?.number || ""}`.trim() });
+      printElement(ref.current, { title: `${t("adm.stmt.title")} ${data?.number || ""}`, meta, docTitle: `${TENANT.name} — ${t("adm.stmt.title")} ${data?.number || ""}`.trim(), stores: !data || data.store.kind === "all" ? "all" : data.store.kind === "online" ? "web" : data.store });
       setPrinting(false);
     }, 50);
     return () => clearTimeout(id);

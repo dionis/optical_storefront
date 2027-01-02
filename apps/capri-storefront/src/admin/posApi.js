@@ -116,6 +116,10 @@ export const voidSale = (id, reason, note) => call(`/admin/pos/sales/${encodeURI
 // (filas con `id` se conservan o cambian, sin `id` se añaden, la que falta se quita), con motivo.
 export const correctPayments = (id, body) => call(`/admin/pos/sales/${encodeURIComponent(id)}/payments/correct`, { method: "POST", body }).then(after(SALE_READS));
 /** Llama a `POST /admin/pos/sales/:id`. Al terminar invalida las lecturas SALE_READS. */
+/** F27: la comparación antes → después de corregir los artículos. No guarda nada (por eso no invalida la caché). */
+export const previewLines = (id, body) => call(`/admin/pos/sales/${encodeURIComponent(id)}/lines/preview`, { method: "POST", body });
+/** F27: aplica lo que la vista previa mostró. Cambia las cifras de la venta y de su mes. */
+export const correctLines = (id, body) => call(`/admin/pos/sales/${encodeURIComponent(id)}/lines`, { method: "POST", body }).then(after(SALE_READS));
 export const updateSale = (id, patch) => call(`/admin/pos/sales/${encodeURIComponent(id)}`, { method: "POST", body: patch }).then(after(SALE_READS));
 /** Llama a `POST /admin/pos/sales/:id/delete`. Al terminar invalida las lecturas SALE_READS. */
 export const deleteSale = (id, reason, note) => call(`/admin/pos/sales/${encodeURIComponent(id)}/delete`, { method: "POST", body: { reason, note } }).then(after(SALE_READS));

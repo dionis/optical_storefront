@@ -18,13 +18,13 @@
 // Pantalla: pestaña `patients` (Pacientes) · grupo Comercial · dueño, superadmin, supervisor y encargado
 // Lee: GET /admin/patients, /admin/patients/:id (rutas detectadas en el código; las de lectura pasan por
 //      useAdminQuery/adminCache)
-// Usa: Accordion.jsx, DataTable.jsx, StoreFilter.jsx, VisualAcuityCard.jsx, adminOrders.js, icons.jsx, posApi.js,
+// Usa: Accordion.jsx, DataTable.jsx, StoreFilter.jsx, RxHistory.jsx, adminOrders.js, icons.jsx, posApi.js,
 //      ui/index.js, data/lensPricing.js y 1 más
 // Estilos: patients.css
 // Lo usan: AdminDashboard.jsx
 // Regla: Dato de salud: la receta se muestra solo con el permiso que ya existía y cada apertura queda en Auditoría
 //        (`patient.view`); no se exporta ni se imprime; nada de pacientes en localStorage/sessionStorage.
-import { VisualAcuityView } from "./VisualAcuityCard.jsx";
+import { RxHistoryList } from "./RxHistory.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import Accordion from "./Accordion.jsx";
@@ -47,8 +47,6 @@ const lensName = (list, code, lang) => {
   const x = (Array.isArray(list) ? list : []).find((i) => i.id === code);
   return x ? L(x.label, lang) : String(code);
 };
-/** Dioptrías con signo: +1.25 / −0.50 / — */
-const dpt = (v) => (v == null || v === "" ? "—" : `${Number(v) > 0 ? "+" : Number(v) < 0 ? "−" : ""}${Math.abs(Number(v)).toFixed(2)}`);
 const nameOf = (p) => [p?.first_name, p?.last_name].filter(Boolean).join(" ").trim();
 
 function TierBadge({ tier, lapsed, examOverdue = false, t }) {
@@ -67,18 +65,6 @@ function Tile({ label, value, hint, strong = false }) {
       <small>{label}</small>
       <b>{value}</b>
     </div>
-  );
-}
-
-function RxEye({ eye, side, t }) {
-  return (
-    <tr>
-      <th scope="row">{t(side === "od" ? "adm.pt.rx.od" : "adm.pt.rx.os")}</th>
-      <td>{dpt(eye?.sph)}</td>
-      <td>{dpt(eye?.cyl)}</td>
-      <td>{eye?.axis == null ? "—" : `${eye.axis}°`}</td>
-      <td>{dpt(eye?.add)}</td>
-    </tr>
   );
 }
 
@@ -218,31 +204,7 @@ function PatientFile({ id, stores, openSale, onBack }) {
           history.some((h) => h.change?.significant) ? { value: t("adm.pt.rxChanged"), tone: "warn" } : { value: t("adm.pt.rxStable"), tone: "good" },
         ] : []}>
         {!history.length ? <p className="pt-empty">{t("adm.pt.noRx")}</p> : (
-          <div className="pt-rx-list">
-            {history.map((h) => (
-              <div key={h.id} className={`pt-rx ${h.change?.significant ? "changed" : ""}`}>
-                <div className="pt-rx-head">
-                  <b>{h.rx_date ? shortDate(`${h.rx_date}T12:00:00Z`, lang) : shortDate(h.created_at, lang)}</b>
-                  <span className="pt-rx-kind">{t(h.kind === "worn" ? "adm.pt.rx.worn" : "adm.pt.rx.new")}{h.rx_number ? ` · ${h.rx_number}` : ""}</span>
-                  {h.change && (
-                    <span className={`pt-rx-chg ${h.change.significant ? "warn" : ""}`} title={t("adm.pt.rx.seHint")}>
-                      {h.change.significant ? t("adm.pt.rx.changed") : t("adm.pt.rx.noChange")}
-                      {h.change.max_se != null && ` · ${t("adm.pt.rx.se")} ${dpt(h.change.max_se)}`}
-                    </span>
-                  )}
-                </div>
-                <table className="pt-rx-table">
-                  <thead><tr><th scope="col" /><th scope="col">SPH</th><th scope="col">CYL</th><th scope="col">{t("adm.pt.rx.axis")}</th><th scope="col">ADD</th></tr></thead>
-                  <tbody>
-                    <RxEye eye={h.od} side="od" t={t} />
-                    <RxEye eye={h.os} side="os" t={t} />
-                  </tbody>
-                </table>
-                <VisualAcuityView clinical={h.clinical} />
-                {(h.pd || h.pd_od) && <small className="pt-rx-pd">{t("adm.pt.rx.pd")}: {h.pd ?? "—"}{h.pd_od ? ` (${h.pd_od} / ${h.pd_os ?? "—"})` : ""}{h.seg_height ? ` · ${t("adm.pt.rx.seg")} ${h.seg_height}` : ""}</small>}
-              </div>
-            ))}
-          </div>
+          <RxHistoryList entries={history} />
         )}
       </Accordion>
 

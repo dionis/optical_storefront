@@ -1,4 +1,6 @@
 import { maxBackdateDays } from "../../../../lib/sale-date";
+import { sellsIn, warrantiesForStore } from "../../../../lib/frame-warranty";
+import { listWarranties } from "../../../../lib/warranty-data";
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { listEstablishments } from "../../../../lib/establishments";
 import { acceptedAt, sellableStores, sellerTillProblem } from "../../../../lib/pos";
@@ -21,7 +23,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
   await posHandler(req, res, async () => {
     const scope = await posScope(req);
     const actorId = req.auth_context?.actor_id ?? null;
-    const [all, methods, settings] = await Promise.all([listEstablishments(req.scope), listPaymentMethods(req.scope), getPosSettings(req.scope)]);
+    const [all, methods, settings, catalog] = await Promise.all([listEstablishments(req.scope), listPaymentMethods(req.scope), getPosSettings(req.scope), listWarranties(req.scope)]);
     const counter = scope.role === "seller" && !scope.is_admin ? scope.seller ?? null : null;
     const sellerBlock = sellerTillProblem(scope, counter?.establishment_id ?? null, counter?.terminal_id ?? null);
     // T20: every store's tills and running promotions are read together (they were awaited one store at a time,
@@ -42,6 +44,8 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
           payment_methods: methods.filter((m) => acceptedAt(m, s.id)).map((m) => m.code),
           // Opening hours (lib/store-hours.ts): the till warns when a sale is rung up outside them.
           hours: s.hours,
+          // F26: the warranties this store sells (lib/frame-warranty.ts).
+          warranties: warrantiesForStore(catalog, s.id),
           // The promotions running in this store today (lib/promotions.ts): the seller picks one for the sale.
           promotions: promos.map((p) => ({
             id: p.id, name: p.name, description: p.description, kind: p.kind, pct: p.pct, buy_qty: p.buy_qty, get_qty: p.get_qty,
@@ -68,8 +72,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
       backdate_max_days: maxBackdateDays(scope.role, settings.backdate_limits),
       // F17 (lib/rx-use.ts): can lenses be made only for distance / near with a multifocal prescription, and what a multifocal sale starts with.
       rx_use: settings.rx_use,
-      // F24 (lib/frame-warranty.ts): the paid frame warranty — switch, price, months, tax and the ticket's small print; the till shows the switch with them.
-      frame_warranty: settings.frame_warranty,
+      // F26: the active warranties of the stores shown (each store also carries its own list above), in the catalog's order.
+      warranties: catalog.filter((w) => w.is_active && visible.some((s) => sellsIn(w, s.id))),
+      // F25: the notice the seller reads to a customer who brings their own frame.
+      own_frame_notice: settings.own_frame_notice,
     });
   });
 }

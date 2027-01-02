@@ -5,7 +5,7 @@ import { DEFAULT_THRESHOLDS, type Thresholds } from "./optical-change";
 import { normalizeSurcharges, surchargesDenied, type LabSurcharge } from "./lab-surcharge";
 import { backdateLimitsDenied, normalizeBackdateLimits, type BackdateLimits } from "./sale-date";
 import { normalizeRxUseSetting, rxUseSettingDenied, type RxUseSetting } from "./rx-use";
-import { normalizeWarrantySetting, warrantySettingDenied, type FrameWarrantySetting } from "./frame-warranty";
+import { normalizeOwnFrameNotice, ownFrameNoticeDenied, type OwnFrameNotice } from "./own-frame-notice";
 
 /**
  * Point-of-sale settings set by the owner or a superadmin (single row).
@@ -35,8 +35,8 @@ export interface PosSettings {
   backdate_limits: BackdateLimits;
   /** F17: lenses only for distance / near with a multifocal prescription (lib/rx-use.ts). */
   rx_use: RxUseSetting;
-  /** F24: the paid warranty on the frame (lib/frame-warranty.ts). */
-  frame_warranty: FrameWarrantySetting;
+  /** F25: the disclaimer of a frame the customer brought (lib/own-frame-notice.ts). */
+  own_frame_notice: OwnFrameNotice;
   updated_by: string | null;
 }
 
@@ -64,9 +64,9 @@ export function normalizeThresholds(raw: unknown): Thresholds {
 }
 
 /** Validation of an owner's edit; returns a reason code or null. */
-export function settingsDenied(body: { discount_limits?: unknown; optical_thresholds?: unknown; lab_surcharges?: unknown; backdate_limits?: unknown; rx_use?: unknown; frame_warranty?: unknown }): string | null {
-  if (body.frame_warranty !== undefined) {
-    const bad = warrantySettingDenied(body.frame_warranty);
+export function settingsDenied(body: { discount_limits?: unknown; optical_thresholds?: unknown; lab_surcharges?: unknown; backdate_limits?: unknown; rx_use?: unknown; own_frame_notice?: unknown }): string | null {
+  if (body.own_frame_notice !== undefined) {
+    const bad = ownFrameNoticeDenied(body.own_frame_notice);
     if (bad) return bad;
   }
   if (body.rx_use !== undefined) {
@@ -126,14 +126,14 @@ export async function getPosSettings(container: MedusaContainer): Promise<PosSet
     lab_surcharges: normalizeSurcharges((row as { lab_surcharges?: unknown } | undefined)?.lab_surcharges),
     backdate_limits: normalizeBackdateLimits((row as { backdate_limits?: unknown } | undefined)?.backdate_limits),
     rx_use: normalizeRxUseSetting((row as { rx_use?: unknown } | undefined)?.rx_use),
-    frame_warranty: normalizeWarrantySetting((row as { frame_warranty?: unknown } | undefined)?.frame_warranty),
+    own_frame_notice: normalizeOwnFrameNotice((row as { own_frame_notice?: unknown } | undefined)?.own_frame_notice),
     updated_by: (row?.updated_by as string | null) ?? null,
   };
 }
 
 export async function savePosSettings(
   container: MedusaContainer,
-  patch: { discount_limits?: unknown; optical_thresholds?: unknown; lab_surcharges?: unknown; backdate_limits?: unknown; rx_use?: unknown; frame_warranty?: unknown },
+  patch: { discount_limits?: unknown; optical_thresholds?: unknown; lab_surcharges?: unknown; backdate_limits?: unknown; rx_use?: unknown; own_frame_notice?: unknown },
   actorId: string | null
 ): Promise<{ before: PosSettings; after: PosSettings }> {
   const before = await getPosSettings(container);
@@ -143,7 +143,7 @@ export async function savePosSettings(
     lab_surcharges: patch.lab_surcharges !== undefined ? normalizeSurcharges(patch.lab_surcharges) : before.lab_surcharges,
     backdate_limits: patch.backdate_limits !== undefined ? normalizeBackdateLimits({ ...before.backdate_limits, ...(patch.backdate_limits as object) }) : before.backdate_limits,
     rx_use: patch.rx_use !== undefined ? normalizeRxUseSetting({ ...before.rx_use, ...(patch.rx_use as object) }) : before.rx_use,
-    frame_warranty: patch.frame_warranty !== undefined ? normalizeWarrantySetting({ ...before.frame_warranty, ...(patch.frame_warranty as object), text: { ...before.frame_warranty.text, ...((patch.frame_warranty as { text?: object }).text ?? {}) } }) : before.frame_warranty,
+    own_frame_notice: patch.own_frame_notice !== undefined ? normalizeOwnFrameNotice({ text: { ...before.own_frame_notice.text, ...((patch.own_frame_notice as { text?: object }).text ?? {}) } }) : before.own_frame_notice,
     updated_by: actorId,
   };
   const s = svc(container);
@@ -154,7 +154,7 @@ export async function savePosSettings(
     lab_surcharges: after.lab_surcharges as unknown as Record<string, unknown>,
     backdate_limits: after.backdate_limits as unknown as Record<string, unknown>,
     rx_use: after.rx_use as unknown as Record<string, unknown>,
-    frame_warranty: after.frame_warranty as unknown as Record<string, unknown>,
+    own_frame_notice: after.own_frame_notice as unknown as Record<string, unknown>,
     updated_by: actorId,
   };
   if (row) await s.updatePosSettings({ id: SETTING_ID, ...data });

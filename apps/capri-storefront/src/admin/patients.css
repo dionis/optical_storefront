@@ -71,18 +71,6 @@
 .pt-rxmark { margin-left: 6px; padding: 0 5px; border-radius: var(--adm-r-sm, 6px); background: var(--adm-accent-soft); color: var(--adm-accent-ink); font-size: var(--adm-fs-xs, 12px); font-weight: 800; }
 .pt-void { font-style: normal; font-size: var(--adm-fs-xs, 12px); font-weight: 800; color: var(--adm-red-dark); }
 
-.pt-rx-list { display: flex; flex-direction: column; gap: 8px; }
-.pt-rx { border: 1px solid var(--adm-line); border-radius: var(--adm-r-lg, 14px); padding: 8px 10px; background: var(--adm-surface); }
-.pt-rx.changed { border-color: var(--adm-amber); box-shadow: inset 3px 0 0 var(--adm-amber); }
-.pt-rx-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; font-size: var(--adm-fs-sm, 13px); }
-.pt-rx-kind { color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); }
-.pt-rx-chg { margin-left: auto; font-size: var(--adm-fs-xs, 12px); font-weight: 800; color: var(--adm-green-dark); }
-.pt-rx-chg.warn { color: var(--adm-amber-dark); }
-.pt-rx-table { width: 100%; max-width: 420px; border-collapse: collapse; font-size: var(--adm-fs-sm, 13px); font-variant-numeric: tabular-nums; }
-.pt-rx-table th, .pt-rx-table td { padding: 3px 6px; text-align: right; }
-.pt-rx-table thead th { font-size: var(--adm-fs-xs, 12px); color: var(--adm-muted); font-weight: 800; }
-.pt-rx-table tbody th { text-align: left; font-weight: 800; }
-.pt-rx-pd { color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); }
 .pt-exam { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--adm-fs-sm, 13px); }
 .pt-exam.overdue { color: var(--adm-red-dark); font-weight: 700; }
 .pt-privacy { display: flex; gap: 5px; align-items: center; margin: 0; font-size: var(--adm-fs-xs, 12px); color: var(--adm-muted); }

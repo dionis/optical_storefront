@@ -8,7 +8,7 @@
  *                       delivery, promised date, internal note. Never the
  *                       lines, prices or payments: the money stays as recorded
  *                       (balances go through «collect», mistakes through «void»).
- *  - saleLinesWarranty  F24: the paid frame warranty of each line of the sale, as stored (months, price, tax, starts_on,
+ *  - saleLinesWarranties F26: the warranties of each line of the sale, as stored (months, price, tax, starts_on,
  *                       expires_on), for the sale detail's «Garantía vigente hasta …». Read only: the warranty is never
  *                       edited after the sale (the money stays as recorded); voiding the sale voids it.
  *  - deleteSale         soft delete. The sale, its payments, cash-ledger lines
@@ -36,7 +36,8 @@ import type { Prescription } from "@eyewear/shared";
 import { POS_MODULE } from "../modules/pos";
 import type PosModuleService from "../modules/pos/service";
 import { recordAudit } from "./audit";
-import { storedWarrantyOf, type StoredWarranty } from "./frame-warranty";
+import { soldFrameListCents } from "./sale-lines-correction";
+import { LEGACY_WARRANTY_ID, SEEDED_FRAME_WARRANTY_ID, warrantiesOf, type Bi, type WarrantyAppliesTo } from "./frame-warranty";
 import type { EstablishmentRow } from "./establishments";
 import { loadProductMetadata } from "./frame-specs";
 import { syncOrderToSheet } from "./gsheet-sync";
@@ -185,7 +186,7 @@ async function orderForEdit(container: MedusaContainer, orderId: string): Promis
 }
 
 /** The lens designs and frame sizes of the sale's lines, for the same prescription checks as at the till. */
-async function rxChecksOf(container: MedusaContainer, items: NonNullable<OrderForEdit["items"]>): Promise<{ contexts: Array<{ usage_type?: string; eye_size?: number }>; designs: LensRxDesign[] }> {
+export async function rxChecksOf(container: MedusaContainer, items: NonNullable<OrderForEdit["items"]>): Promise<{ contexts: Array<{ usage_type?: string; eye_size?: number }>; designs: LensRxDesign[] }> {
   const pg = pgOf(container);
   const withLens = items.filter((i) => {
     const code = (i.metadata?.lens_config as { design_code?: string } | undefined)?.design_code;
@@ -472,17 +473,36 @@ export async function moveSale(container: MedusaContainer, sale: SaleRow, target
   return (await getSale(container, sale.id)) as SaleRow;
 }
 
+/** F26 · a sold warranty as the sale detail shows it. */
+export interface SaleLineWarranty {
+  /** Catalog id, to preselect it when the articles are corrected (an F24 sale's is the seeded frame warranty). */
+  id: string;
+  applies_to: WarrantyAppliesTo;
+  name: Bi;
+  months: number;
+  price_cents: number;
+  tax_cents: number;
+  included: boolean;
+  starts_on: string;
+  expires_on: string;
+}
+
 /**
- * F24 · the frame warranty of each line of a sale, in the shape it is stored (lib/frame-warranty.ts StoredWarranty), `null` for a
- * line without one. The sale detail shows «Garantía vigente hasta …» or «Garantía vencida el …» from `expires_on` (the store's
- * calendar). Read only; a sale with no order or no lines gives `[]`. Never throws.
+ * F24 · F26 · the warranties of each line of a sale, by line id (never by position), with their dates: the sale detail shows
+ * «Garantía vigente hasta …» / «Garantía vencida el …» from `expires_on` (the store's calendar). Read only; a sale with no order
+ * or no lines gives `[]`. Never throws.
  */
-export async function saleLinesWarranty(container: MedusaContainer, sale: { order_id: string | null }): Promise<Array<{ line_item_id: string; warranty: StoredWarranty | null }>> {
+export async function saleLinesWarranties(container: MedusaContainer, sale: { order_id: string | null }): Promise<Array<{ line_item_id: string; frame_price_cents?: number; warranties: SaleLineWarranty[] }>> {
   if (!sale.order_id) return [];
   try {
     const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["id", "items.id", "items.metadata"], filters: { id: sale.order_id } });
     const items = ((data[0] as { items?: Array<{ id: string; metadata?: Record<string, unknown> | null }> } | undefined)?.items ?? []).filter(Boolean);
-    return items.map((i) => ({ line_item_id: String(i.id), warranty: storedWarrantyOf(i.metadata?.["warranty"]) }));
+    return items.map((i) => ({
+      line_item_id: String(i.id),
+      // F27: the list price typed for a store frame off the catalog, to preload its correction.
+      ...(i.metadata?.kind === "store-frame" ? { frame_price_cents: soldFrameListCents({ metadata: i.metadata } as never) } : {}),
+      warranties: warrantiesOf(i.metadata).map(({ id, applies_to, name, months, price_cents, tax_cents, included, starts_on, expires_on }) => ({ id: id === LEGACY_WARRANTY_ID ? SEEDED_FRAME_WARRANTY_ID : id, applies_to, name, months, price_cents, tax_cents, included, starts_on, expires_on })),
+    }));
   } catch {
     return [];
   }

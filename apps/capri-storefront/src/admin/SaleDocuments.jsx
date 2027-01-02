@@ -9,8 +9,12 @@
 // llevan la foto de la montura: la del catálogo o la que trajo el cliente.
 // F24 (20-dic-2026): lo primero de TODA hoja es la franja con el color de la tienda y su código en grande (print/docBand.js; también en el rollo térmico: siempre el color
 // de la tienda, negro solo si no tiene; el código va en una placa blanca con texto negro y el nombre con halo); la ficha de laboratorio lleva la EDAD del paciente (o «Edad no registrada» en un recuadro que se note) y una marca
-// «Garantía 12 m» junto a la montura; los recibos llevan la edad en la línea del cliente y, con garantía, su renglón propio y la letra pequeña
-// (`doc.warranty_text`) en el espacio en blanco del pie. Nunca se imprime la fecha de nacimiento: solo la edad.
+// «Garantía 12 m» junto a la montura; los recibos llevan el nombre del paciente en grande con la edad al lado y, con garantía, su renglón propio. Nunca se imprime la fecha de nacimiento: solo la edad.
+// F25 (26-dic-2026): las fotos se descargan e incrustan ANTES de imprimir (print/docPhotos.js) y llevan pie según de dónde salen (catálogo,
+// tienda, cliente) o el icono con «Sin foto»; con montura del cliente, TODOS los documentos llevan el recuadro del aviso
+// (`doc.own_frame_notice`).
+// F26: las garantías vienen del catálogo (`line.warranties[]`, `doc.warranty_notes[]`; también la forma de F24) y TODO documento de venta lleva
+// la zona fija «Garantías» (contratadas con vigencia y letra pequeña, o «no contratadas»). Formatos: carta y A4 (ficha vertical, dobles apaisados) y rollo de 80 y 58 mm.
 // ── Mapa del módulo (FD · 6-dic-2026) ──
 // Escribe: POST /admin/pos/sales/:id/documents, POST /admin/pos/sales/:id/receipt (toda escritura invalida la caché por
 //          prefijo)
@@ -26,9 +30,11 @@ import { useFeedback } from "../components/Feedback.jsx";
 import Icon from "./icons.jsx";
 import { money } from "./adminOrders.js";
 import { adminFetch } from "./adminApi.js";
-import { resolveImageSized } from "../data/imageUrl.js";
+import { resolveImage } from "../data/imageUrl.js";
 import { promoOf } from "./pricing/promo.js";
 import { BAND_CSS, bandHtml } from "./print/docBand.js";
+import { docLinesOf, loadableUrl, preparePhotos } from "./print/docPhotos.js";
+import { DOC_NOTES_MAX, bilingual, docLineWarranties, docWarrantyEntries, docWarrantyNotes, warrantyDate } from "./pos/warranty.js";
 
 /** Una impresora de rollo (térmica) se reconoce por cómo la describió el dueño en el punto de venta. */
 export const isThermalPrinter = (printer) => /thermal|t[ée]rmic|roll|80\s?mm|58\s?mm/i.test(String(printer ?? ""));
@@ -73,20 +79,31 @@ function qrSvg(url) {
 // and the tax appear once, below (same rule as the e-mailed receipt,
 // backend lib/email/pos-emails.ts). The total does not change.
 const fmtDate = (v, lang) => (v ? new Date(v).toLocaleString(lang === "en" ? "en-US" : "es-US", { dateStyle: "medium", timeStyle: "short" }) : "—");
+const fmtDay = (v, lang) => (v ? new Date(v).toLocaleDateString(lang === "en" ? "en-US" : "es-US", { dateStyle: "short" }) : "—");
+/** F27: «Corregido el FECHA» de una venta cuyos artículos se corrigieron (`doc.correction`), o "". */
+export const correctedText = (doc, lang, t) => (doc?.correction?.last_at ? t("adm.f27.doc.corrected", { date: fmtDay(doc.correction.last_at, lang) }) : "");
 const fmtRx = (v, digits = 2, sign = true) => (v === null || v === undefined ? "—" : `${sign && Number(v) > 0 ? "+" : ""}${Number(v).toFixed(digits)}`);
 const bi = (o, lang) => (o ? o[lang] || o.es || "" : "");
 
 /** Icono de montura para la caja de foto cuando no hay imagen (no es copy: es un dibujo). */
 const FRAME_ICON = `<svg class="ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="14.5" r="4"/><circle cx="17.5" cy="14.5" r="4"/><path d="M10.5 14.5h3M2.5 13.5l2.5-6.5h3M21.5 13.5l-2.5-6.5h-3"/></svg>`;
 
+/** De dónde sale la foto («catalog» | «store_photo» | «customer_photo»); un servidor anterior a F25 no lo dice y se deduce de la línea. */
+export const photoSource = (l) => l?.image_source || (l?.kind === "own_frame" ? "customer_photo" : l?.frame?.off_catalog ? "store_photo" : "catalog");
+const SOURCE_KEY = { catalog: "adm.f25.doc.srcCatalog", store_photo: "adm.f25.doc.srcStore", customer_photo: "adm.f25.doc.srcCustomer" };
+
 /**
- * Caja con la foto de la montura (catálogo, o la que trajo el cliente por un
- * enlace prefirmado) o el icono de montura si no hay foto. `px` es el ancho que
- * se le pide al almacén; el tamaño impreso lo fija la clase CSS.
+ * Caja con la foto de la montura (ya incrustada por preparePhotos) y su pie, o el icono de montura con «Sin foto»: nunca una imagen rota
+ * ni un hueco. El tamaño impreso lo fija la clase CSS de cada documento (`object-fit: contain`: no se deforma).
  */
-export function photoBox(line, px, alt = "") {
-  const url = line?.image_url ? resolveImageSized(line.image_url, px) : "";
-  return `<div class="ph">${url ? `<img src="${esc(url)}" alt="${esc(alt)}"/>` : FRAME_ICON}</div>`;
+export function photoBox(line, t) {
+  const url = line?.image_url ? resolveImage(line.image_url) : "";
+  const ok = loadableUrl(url);
+  const source = photoSource(line);
+  return `<div class="phw" data-photo="${ok ? source : "none"}">`
+    + (ok ? `<div class="ph"><img src="${esc(url)}" alt="${esc(t(SOURCE_KEY[source] || SOURCE_KEY.catalog))}"/></div><div class="phc">${esc(t(SOURCE_KEY[source] || SOURCE_KEY.catalog))}</div>`
+      : `<div class="ph none">${FRAME_ICON}<span>${esc(t("adm.doc.rcpt.noPhoto"))}</span></div>`)
+    + `</div>`;
 }
 
 /**
@@ -103,7 +120,7 @@ export const PRINT_CSS = `${BAND_CSS}
   .jh b{font-size:16px} .jh small{display:block;color:#333}
   .ids{display:flex;gap:16px;font-size:13px;margin:6px 0} .ids b{font-size:15px}
   .reprint{border:2px solid #b00;color:#b00;font-weight:800;padding:2px 8px;display:inline-block;margin:4px 0}
-  .pt{font-size:20px;font-weight:800;margin:8px 0}
+  .pt{font-size:23px;font-weight:800;margin:8px 0}
   table{border-collapse:collapse;width:100%;font-size:12.5px} th,td{border:1px solid #999;padding:4px 6px;text-align:left}
   th{background:#eee} h4{margin:10px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
   .kv td:first-child{width:38%;color:#333;background:#f6f6f6}
@@ -119,15 +136,26 @@ export const PRINT_CSS = `${BAND_CSS}
   .ph{display:flex;align-items:center;justify-content:center;border:1px solid #bbb;background:#fff;overflow:hidden;flex:0 0 auto}
   .ph img{display:block;width:100%;height:100%;object-fit:contain}
   .ph .ico{width:55%;height:55%}
-  .job .ph{width:45mm;height:22mm;margin:4px 0 6px}
+  .ph.none{flex-direction:column;gap:.5mm}
+  .ph.none .ico{width:auto;height:55%}
+  .ph.none span{font-size:8pt;font-weight:700;color:#444;line-height:1}
+  .phc{font-size:7pt;line-height:1.15;color:#444;text-align:center;margin-top:.5mm}
+  .job .phw{width:58mm;margin:4px 0 6px}
+  .job .ph{width:58mm;height:30mm}
   .rcpt{width:72mm;margin:0 auto;padding:4mm 2mm;font-size:12px}
   .rcpt .c{text-align:center} .rcpt h2{font-size:15px;margin:2px 0}
   .rcpt table{font-size:11.5px} .rcpt td{border:0;padding:2px 0;vertical-align:top} .rcpt .r{text-align:right;white-space:nowrap} .rcpt td:first-child{white-space:nowrap;padding-right:6px} .rcpt td.r.wrap{white-space:normal;overflow-wrap:anywhere}
   .rcpt .tot td{font-weight:800;font-size:13px;border-top:1px solid #111}
   .rcpt hr{border:0;border-top:1px dashed #111;margin:6px 0}
   .rcpt .qr svg{width:28mm;height:28mm}
-  .rcpt .lp{width:30mm;padding-right:2mm} .rcpt .ph{width:28mm;height:14mm}
-  .duo{display:flex;width:100%;height:200mm;overflow:hidden;font-size:10.5px;line-height:1.3}
+  .rcpt .lp{width:31mm;padding-right:2mm} .rcpt td.lp{white-space:normal} .rcpt .ph{width:29mm;height:15.5mm} .rcpt .phw{width:29mm}
+  .rcpt .ph img{-webkit-filter:grayscale(1) contrast(1.25);filter:grayscale(1) contrast(1.25)}
+  .rcpt table{width:100%} .rcpt td{overflow-wrap:anywhere} .rcpt td.r{overflow-wrap:normal} .rcpt table.sums td:first-child{white-space:normal} .rcpt .wrow td:first-child{white-space:normal;overflow-wrap:normal}
+  .rcpt .bc svg{max-width:100%;height:auto}
+  .rcpt.w58{width:50mm;padding:3mm 1mm;font-size:11px} .rcpt.w58 table{font-size:10.5px}
+  .rcpt.w58 td:first-child{white-space:normal;overflow-wrap:break-word;padding-right:3px}
+  .rcpt.w58 td.lp{width:auto;padding:2px 0 0} .rcpt.w58 .phw{width:32mm;margin:0 auto} .rcpt.w58 .ph{width:32mm;height:17mm}
+  .duo{display:flex;width:100%;height:190mm;overflow:hidden;font-size:10.5px;line-height:1.3}
   .duo .half{flex:1 1 0;min-width:0;height:100%;overflow:hidden;padding:0 4mm;display:flex;flex-direction:column}
   .duo .cut{flex:0 0 0;border-left:1.2px dashed #777;position:relative;margin:0 1mm}
   .duo .cut span{position:absolute;top:2mm;left:-6.5px;font-size:13px;line-height:1;color:#555;background:#fff;transform:rotate(90deg)}
@@ -140,22 +168,56 @@ export const PRINT_CSS = `${BAND_CSS}
   .duo table{font-size:10px} .duo th,.duo td{border:0;border-bottom:1px solid #ddd;padding:2px 3px;vertical-align:top}
   .duo th{background:#f0f0f0;font-size:9px;text-transform:uppercase;letter-spacing:.03em}
   .duo .r{text-align:right;white-space:nowrap} .duo .c{text-align:center}
-  .duo .lp{width:32mm} .duo .ph{width:30mm;height:14mm}
-  .duo .sum{display:flex;gap:6mm;margin-top:4px;align-items:flex-start}
+  .duo .lp{width:35mm} .duo .ph{width:33mm;height:18.5mm} .duo .phw{width:33mm}
+  .duo .wrow td{font-size:9px;padding-top:1px;padding-bottom:1px}
+  .duo .sum{display:flex;gap:5mm;margin-top:3px;align-items:flex-start}
   .duo .sum>div{flex:1 1 0;min-width:0} .duo .sum table td{border-bottom:1px dotted #ccc}
   .duo .tot td{font-weight:800;font-size:11.5px;border-top:1px solid #111;border-bottom:0}
   .duo .due td{font-weight:900;font-size:12px;border:0}
-  .duo .foot{margin-top:auto;padding-top:4px;border-top:1px solid #999;display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
-  .duo .foot .qr svg{width:16mm;height:16mm} .duo .foot .bc svg{height:9mm;width:auto}
-  .duo .copy{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;text-align:center;margin-top:4px}
-  .duo .note{font-size:9px;color:#444;margin-top:3px}
-  .jobduo{display:flex;width:100%;height:200mm;overflow:hidden;page-break-after:always}
+  .duo .foot{margin-top:auto;padding-top:3px;border-top:1px solid #999;flex:0 0 auto}
+  .duo .foot>.ownbox{margin-bottom:1.2mm;font-size:7pt;line-height:1.16}
+  .duo .pline{justify-content:flex-start}
+  /* F26: la zona de garantías tiene su alto reservado (dos garantías con nota de 240 caracteres). */
+  .duo .wzone{min-height:22mm;margin-bottom:1.2mm;font-size:7.2pt;line-height:1.16}
+  .duo .codes{display:flex;align-items:flex-end;justify-content:space-between;gap:4mm}
+  .duo .codes .bc{flex:0 0 auto} .duo .codes .bc svg{display:block;height:9mm;width:auto}
+  .duo .codes .mid{flex:1 1 0;min-width:0;text-align:center}
+  .duo .codes .muted{font-size:8px;line-height:1.2}
+  .duo .codes .qr{flex:0 0 auto;width:22mm} .duo .codes .qr svg{width:15mm;height:15mm}
+  .duo .copy{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;text-align:center;margin-top:1mm}
+  .duo .note{font-size:8.5px;line-height:1.25;color:#333;margin-top:3px}
+  /* La letra secundaria (SKU, lente, fechas de pago) nunca más grande que la principal. */
+  .duo .muted{font-size:9px}
+  .duo .flags{display:flex;gap:4px;flex-wrap:wrap}
+  /* Si una venta muy larga no cabe en la media hoja, fitDocument aprieta el texto (nunca las fotos ni la letra pequeña de 7 pt). */
+  .duo .half.fit1 .muted{font-size:8.8px} .duo .half.fit1 table{font-size:9.3px} .duo .half.fit1 th,.duo .half.fit1 td{padding-top:1px;padding-bottom:1px}
+  .duo .half.fit1 .note{font-size:8px;line-height:1.18} .duo .half.fit1 .who{margin:2px 0;font-size:9.8px}
+  .duo .half.fit1 .dh small{font-size:8.8px} .duo .half.fit1 .reprint{margin:1px 0} .duo .half.fit1 .wfine,.duo .half.fit1 .wz-head,.duo .half.fit1 .ownbox{font-size:calc(7pt / var(--z, 1));line-height:1.14}
+  .duo .half.fit2 table{font-size:8.8px;line-height:1.16} .duo .half.fit2 .note{font-size:7.5px;line-height:1.12}
+  .duo .half.fit2 .muted{font-size:8.5px} .duo .half.fit2>.sband{height:10.5mm;margin-bottom:1mm} .duo .half.fit2>.sband .sb-code{font-size:20pt;padding:.6mm 2.2mm}
+  /* F26: con dos líneas, aviso y dos garantías, primero se juntan márgenes y códigos; la letra legal nunca baja de 7 pt. */
+  .duo .half.fit2 th,.duo .half.fit2 td{padding-top:0;padding-bottom:0}
+  .duo .half.fit2 .dh{padding-bottom:1px} .duo .half.fit2 .reprint{font-size:8.5px;padding:0 5px;margin:.5px 0;line-height:1.3}
+  .duo .half.fit2 .who{margin:1px 0;line-height:1.2} .duo .half.fit2 .pline{margin:.4mm 0} .duo .half.fit2 .sum{margin-top:1px;gap:4mm}
+  .duo .half.fit2 .sum>div:first-child{flex:1.35 1 0}
+  .duo .half.fit2 .ownbox{padding:.6mm 1.4mm;margin-bottom:.8mm} .duo .half.fit2 .ownbox b{display:inline;margin-right:1.5mm}
+  .duo .half.fit2 .wzone{padding:.5mm 1.4mm;margin-bottom:.8mm;line-height:1.12} .duo .half.fit2 .wz-list{gap:.2mm 3mm;margin-top:0}
+  .duo .half.fit2 .codes .bc svg{height:7.5mm} .duo .half.fit2 .codes .qr{width:21mm} .duo .half.fit2 .codes .qr svg{width:12mm;height:12mm}
+  .duo .half.fit2 .foot{padding-top:1px} .duo .half.fit2 .copy{margin-top:0} .duo .half.fit2 .note{margin-top:1px}
+  .duo .half.zoomed .wzone,.duo .half.zoomed .wfine,.duo .half.zoomed .wz-head,.duo .half.zoomed .wz-more,.duo .half.zoomed .ownbox{font-size:calc(7pt / var(--z, 1))}
+  .duo .half.zoomed .pname{font-size:calc(13.4pt / var(--z, 1))}
+  .duo .half.zoomed .lp{width:calc(35mm / var(--z, 1))} .duo .half.zoomed .phw{width:calc(33mm / var(--z, 1))} .duo .half.zoomed .ph{width:calc(33mm / var(--z, 1));height:calc(18.5mm / var(--z, 1))}
+  .jobduo{display:flex;width:100%;height:190mm;overflow:hidden;page-break-after:always}
   .jobduo:last-child{page-break-after:auto}
   .jobduo .half{flex:1 1 0;min-width:0;height:100%;overflow:hidden}
   .jobduo .job{zoom:.66;max-width:none;padding:0 .12in;page-break-after:auto}
   .jobduo .cut{flex:0 0 0;border-left:1.2px dashed #777;position:relative;margin:0 1mm}
   .jobduo .cut span{position:absolute;top:2mm;left:-6.5px;font-size:13px;line-height:1;color:#555;background:#fff;transform:rotate(90deg)}
   .jobduo .cut small{position:absolute;bottom:2mm;left:-4px;transform:rotate(-90deg);transform-origin:left top;white-space:nowrap;font-size:8px;color:#777;background:#fff}
+  /* F26: si la ficha no cabe en su media hoja (nombre, aviso y garantías al máximo) se juntan renglones y márgenes (fitDocument). */
+  .jobduo .half.fit1 .job table{font-size:11.5px} .jobduo .half.fit1 .job th,.jobduo .half.fit1 .job td{padding-top:1px;padding-bottom:1px}
+  .jobduo .half.fit1 .job h4{margin:4px 0 2px} .jobduo .half.fit1 .job .fold{margin-top:6px;padding-top:4px} .jobduo .half.fit1 .job .copy{margin-top:3px}
+  .jobduo .half.fit1 .job .rxuse{margin:3px 0;padding:2px 8px} .jobduo .half.fit1 .job .ownbox,.jobduo .half.fit1 .job .wzone{margin-top:3px} .jobduo .half.fit1 .job .muted{margin:2px 0}
   .job .copy{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;text-align:center;margin-top:10px}
   .job>.sband{margin:-.25in -.25in 3mm;width:calc(100% + .5in)}
   .pt{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -165,20 +227,64 @@ export const PRINT_CSS = `${BAND_CSS}
   .wmark{display:inline-block;margin-left:6px;padding:0 5px;border:1px solid #111;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;vertical-align:middle;white-space:nowrap}
   .wrow td{font-size:.92em}
   .wfine{font-size:7pt;line-height:1.18;color:#333}
+  .wzone{box-sizing:border-box;border:.25mm solid #777;border-radius:1.2mm;padding:.9mm 1.6mm;font-size:7.5pt;line-height:1.2;color:#111;overflow-wrap:break-word;break-inside:avoid}
+  .wzone .wz-title{display:block;text-transform:uppercase;letter-spacing:.05em}
+  .wz-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(48mm,1fr));gap:.8mm 4mm;margin-top:.4mm}
+  .wz-ico{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.35em;flex:none}
+  .wz-head{font-weight:700} .wz-item.wide{grid-column:1/-1} .wz-extra{margin-top:.5mm} .wz-more{margin-top:.6mm;font-size:7pt;font-style:italic}
+  .wzone.compact{display:flex;flex-wrap:wrap;align-items:baseline;gap:1mm 4mm;margin-top:6px}
+  .wzone.compact .wz-list{display:contents}
+  .pline{display:flex;align-items:center;justify-content:space-between;gap:1mm 3mm;margin:1.2mm 0}
+  .pname{flex:0 1 auto;font-weight:800;font-size:14pt;line-height:1.1;min-width:0;overflow-wrap:anywhere;color:#000}
+  .pline .age{font-size:11pt;padding:.4mm 2mm;border-width:.4mm}
+  .ownbox{border:.3mm solid #000;border-radius:1.2mm;padding:1mm 1.6mm;font-size:7.5pt;line-height:1.2;color:#111;overflow-wrap:break-word;break-inside:avoid}
+  .ownbox b{display:block;text-transform:uppercase;letter-spacing:.04em}
+  .rcpt .ownbox{margin-top:4px;text-align:left}
+  .job .ownbox{margin-top:6px}
   .rcpt .sband{margin:-4mm -2mm 2.5mm;width:calc(100% + 4mm)}
-  .rcpt .wfine{margin-top:4px;text-align:left}
+  .rcpt.w58 .sband{margin:-3mm -1mm 2mm;width:calc(100% + 2mm);gap:2mm;padding:0 2mm}
+  .rcpt.w58 .sband .sb-code{font-size:23pt;padding:.8mm 1.6mm} .rcpt.w58 .sband .sb-name{font-size:8.5pt}
+  .rcpt .wzone{margin-top:4px;text-align:left}
+  .rcpt .wz-list{display:block} .rcpt .wz-item+.wz-item{margin-top:1.2mm}
+  .rcpt .pline{justify-content:center;text-align:center;flex-direction:column;gap:1mm;margin:2mm 0 1mm}
+  .rcpt .pname{display:block;width:100%;font-size:14pt;text-align:center}
   .duo .sband{margin:0 -4mm 2mm;width:calc(100% + 8mm)}
-  .duo .foot.hasw .bc{flex:0 1 40%;min-width:0;text-align:left} .duo .foot.hasw .bc svg{display:block;max-width:100%} .duo .foot.hasw .bc .muted{font-size:9px;line-height:1.2}
-  .duo .foot .wfine{flex:1 1 0;min-width:0;align-self:center;padding:0 2mm}
   .jobduo .half>.sband{margin:0 0 2mm}
-  @page{margin:8mm}
+  .jobduo .job .phw{width:86mm} .jobduo .job .ph{width:86mm;height:44mm}
+  .jobduo .job .pt{font-size:22pt;line-height:1.1;margin:2px 0} .jobduo .job .age{font-size:18pt}
+  .jobduo .wzone.compact{font-size:11.4pt}
+  .jobduo .ownbox{font-size:11.4pt} .jobduo .phc{font-size:10.6pt} .jobduo .ph.none span{font-size:12pt}
+  @page{margin:6mm 10mm 10mm}
   @media print{.noprint{display:none}}
 `;
 
-/** Hoja carta apaisada para el recibo doble; se añade después del CSS común, así que su @page gana. */
-export const DUO_PAGE_CSS = `@page{size:letter landscape;margin:6mm} html,body{width:100%;height:100%} body{overflow:hidden}`;
+/**
+ * Hoja apaisada para el recibo doble; se añade después del CSS común, así que su @page gana. Sin tamaño de papel fijo: vale carta y A4
+ * (la media hoja mide 196 mm de alto, lo que cabe en las dos).
+ */
+/**
+ * Márgenes que ninguna impresora de oficina se come (dueño, 29-dic-2026: «le está comiendo un pedazo»): las de tinta no imprimen
+ * hasta ~13 mm del borde por donde sale la hoja y ~6 mm en los otros. En apaisado ese borde es un lado: 12 mm a los lados y 8 mm
+ * arriba y abajo. La hoja doble mide 194 mm de alto: cabe en carta (215,9 − 16) y en A4 (210 − 16) sin depender de la escala.
+ */
+// 30-dic-2026: la impresora de la tienda cortaba el lado derecho de la hoja doble: 20 mm a la derecha.
+// Mismo día: también cortaba arriba: 14 mm arriba. La hoja baja a 188 mm para caber en carta (215,9 − 22) y A4 (210 − 22).
+// Foto del ticket impreso (30-dic): el borde cortado era el IZQUIERDO de la hoja apaisada (el de arriba al salir de la
+// impresora). 20 mm a ambos lados y 10 mm arriba y abajo; hoja de 190 mm: carta (215,9 − 20) y A4 (210 − 20).
+const SAFE_LANDSCAPE_MARGIN = "10mm 20mm";
+/**
+ * El papel va escrito en el documento (30-dic-2026): con solo «landscape» Chrome usaba el papel por defecto del controlador, y
+ * una impresora dejada en A4 con hojas carta corre todo 18 mm y corta un lado. «letter» por defecto (EE. UU.); otra clínica lo
+ * cambia con VITE_PRINT_PAPER=A4 sin tocar código.
+ */
+export const PRINT_PAPER = /^a4$/i.test(String(import.meta.env?.VITE_PRINT_PAPER ?? "")) ? "A4" : "letter";
+export const DUO_PAGE_CSS = `@page{size:${PRINT_PAPER} landscape;margin:${SAFE_LANDSCAPE_MARGIN}} html,body{width:100%;height:100%} body{overflow:hidden}`;
 /** La ficha doble puede ocupar varias hojas (una por línea con lentes): sin recortar el cuerpo. */
-const JOB_DUO_PAGE_CSS = `@page{size:letter landscape;margin:6mm}`;
+const JOB_DUO_PAGE_CSS = `@page{size:${PRINT_PAPER} landscape;margin:${SAFE_LANDSCAPE_MARGIN}}`;
+/** El rollo de una impresora térmica va sin márgenes de página (con 8 mm, el recibo de 72 mm no cabía en el papel). */
+export const ROLL_PAGE_CSS = `@page{margin:0}`;
+/** Ancho del rollo según cómo describió el dueño la impresora: 58 mm si lo dice; si no, 80 mm. */
+export const rollWidth = (printer) => (/58\s?mm/i.test(String(printer ?? "")) ? 58 : 80);
 
 /**
  * F17: el aviso grande «LENTES SOLO PARA LEJOS / CERCA» (o «receta completa» si es multifocal) y, en la ficha de
@@ -205,19 +311,73 @@ const ageBoxHtml = (doc, t) => {
   // `null` = el paciente no tiene fecha de nacimiento; un documento de un servidor anterior a F24 no trae el campo y no se afirma nada.
   return n === null ? `<div class="age none" data-age="none">${esc(t("adm.f24.doc.ageMissing"))}</div>` : "";
 };
-/** F24: la edad en la línea del cliente de los recibos, discreta («· 47 años»); vacío si no hay dato. */
-const ageShort = (doc, t) => {
-  const n = doc.customer?.age;
-  return Number.isInteger(n) ? t(n === 1 ? "adm.f24.doc.ageShort1" : "adm.f24.doc.ageShort", { n }) : "";
+const centsOf = (v) => Math.round(Number(v || 0) * 100);
+/** F26: la línea SIN sus garantías (la lista de la línea las trae dentro; cada una sale como renglón propio). Centavos enteros. */
+const listWithout = (l) => {
+  const w = docLineWarranties(l);
+  return w.length ? (centsOf(l.list) - w.reduce((s, x) => s + centsOf(x.price), 0)) / 100 : l.list;
 };
-/** F24: la garantía de montura de una línea («Garantía de montura · 12 meses»), con la concordancia de 1 mes. */
-const warrantyLabel = (w, t) => t(w.months === 1 ? "adm.f24.doc.warranty1" : "adm.f24.doc.warranty", { m: w.months });
-/** F24: la línea SIN su garantía (la lista de la línea la trae dentro; la garantía sale como renglón propio). Centavos enteros, nunca decimales flotantes. */
-const listWithout = (l) => (l.warranty ? Math.round(Math.round(Number(l.list) * 100) - Math.round(Number(l.warranty.price) * 100)) / 100 : l.list);
-/** F24: la letra pequeña de la garantía en el idioma del ticket (el servidor ya sustituyó {months}, {price} y {expires}); vacío sin garantía. */
-const warrantyFine = (doc, lang) => {
-  const txt = doc.warranty_text ? doc.warranty_text[lang] || doc.warranty_text.es || "" : "";
-  return txt && (doc.lines || doc.tickets?.map((tk) => tk.line) || []).some((l) => l.warranty) ? `<div class="wfine" data-warranty-fine>${esc(txt)}</div>` : "";
+/** «12 meses» / «1 mes». */
+const monthsLabel = (n, t) => t(n === 1 ? "adm.f26.doc.month1" : "adm.f26.doc.months", { n });
+/** Los renglones de garantía de una línea (uno por garantía); `cells(label, price)` pone las celdas de cada documento. */
+const warrantyRows = (l, t, lang, m, cells) => docLineWarranties(l).filter((w) => !w.included) // las incluidas no hacen renglón de precio
+  .map((w) => `<tr class="wrow" data-warranty-row="${esc(w.applies_to)}">${cells(esc(`${bilingual(w.name, lang)} · ${monthsLabel(w.months, t)}`), m(w.price))}</tr>`).join("");
+
+/**
+ * F26 · P3: la zona fija «Garantías» de todos los documentos de venta. SIEMPRE está. Primero las incluidas («Incluida · …»), luego las
+ * contratadas («✓ Nombre · N meses · vigente hasta FECHA») y su letra pequeña (hasta `DOC_NOTES_MAX` notas, antes las de pago; las
+ * demás se resumen en un renglón); si se ofrecía una de pago y no se tomó, lo dice; sin ninguna, «no contratadas» o «Sin garantías».
+ * `compact` (ficha de laboratorio): solo nombres y vigencia.
+ */
+/**
+ * Un icono por tipo de garantía, de trazo negro (sale igual en térmica): escudo = del fabricante (montura de catálogo), gafas =
+ * montura, destello = antirreflejo, lente = lentes; triángulo = aviso de montura del cliente. Mide lo que la letra que acompaña.
+ */
+const WZ_ICON_PATHS = {
+  catalog_frame: '<path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.400-7-10V6z"/><path d="M9 12l2.200 2.200L15.200 10"/>',
+  frame: '<circle cx="7" cy="13" r="3.600"/><circle cx="17" cy="13" r="3.600"/><path d="M10.600 13h2.800M3.400 12l1.200-4M20.600 12l-1.200-4"/>',
+  ar: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18"/><circle cx="12" cy="12" r="2.200"/>',
+  lenses: '<circle cx="12" cy="12" r="8"/><path d="M8 12a4 4 0 014-4"/>',
+  notice: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.500M12 17.200v.300"/>',
+};
+export const warrantyIconHtml = (kind) => `<svg class="wz-ico" data-warranty-icon="${esc(kind in WZ_ICON_PATHS ? kind : "frame")}" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WZ_ICON_PATHS[kind] ?? WZ_ICON_PATHS.frame}</svg>`;
+
+export function warrantyZoneHtml(doc, lines, lang, t, { compact = false } = {}) {
+  const entries = docWarrantyEntries(lines, docWarrantyNotes(doc));
+  const paid = entries.filter((e) => !e.included);
+  const state = paid.length ? "taken" : entries.length ? "included" : doc.warranty_offered === true ? "none" : "nooffer";
+  const open = `<div class="wzone${compact ? " compact" : ""}" data-warranty-zone data-state="${state}">`;
+  if (!entries.length) return `${open}<b class="wz-title">${esc(t(state === "none" ? "adm.f26.doc.notTaken" : "adm.f26.doc.noWarranties"))}</b></div>`;
+  const head = (e) => {
+    const parts = [e.included ? t("adm.f26.doc.included") : "", bilingual(e.name, lang), monthsLabel(e.months, t),
+      e.expires_on ? t(e.included ? "adm.f26.doc.through" : "adm.f26.doc.until", { date: warrantyDate(e.expires_on, lang) }) : ""];
+    return `<div class="wz-head" data-warranty-entry="${esc(e.applies_to)}"${e.included ? " data-included" : ""}>${warrantyIconHtml(e.applies_to)}${e.included ? "" : "✓ "}${esc(parts.filter(Boolean).join(" · "))}${e.count > 1 ? ` (×${e.count})` : ""}</div>`;
+  };
+  const noted = new Set([...paid, ...entries.filter((e) => e.included)].filter((e) => e.note).slice(0, DOC_NOTES_MAX));
+  // Las que no llevan letra ocupan un renglón entero; las que sí, van en columnas.
+  const item = (e) => `<div class="wz-item${!compact && noted.has(e) ? "" : " wide"}">${head(e)}${!compact && noted.has(e) ? `<div class="wfine" data-warranty-fine="${esc(e.applies_to)}">${esc(bilingual(e.note, lang))}</div>` : ""}</div>`;
+  const more = entries.filter((e) => e.note && !noted.has(e)).length;
+  return `${open}<b class="wz-title">${esc(t("adm.f26.doc.zone"))}</b><div class="wz-list">${entries.map(item).join("")}</div>`
+    + (!compact && more > 0 ? `<div class="wz-more" data-warranty-more="${more}">${esc(t(more === 1 ? "adm.f26.doc.more1" : "adm.f26.doc.more", { n: more }))}</div>` : "")
+    + (!paid.length && doc.warranty_offered === true ? `<div class="wz-extra">${esc(t("adm.f26.doc.extraNotTaken"))}</div>` : "")
+    + `</div>`;
+}
+
+/** El nombre del paciente en grande con su edad al lado (dueño, 26-dic-2026: «como en la orden de laboratorio»). */
+const patientHtml = (doc, t) => (doc.customer.name
+  ? `<div class="pline"><span class="pname" data-patient-name>${esc(doc.customer.name)}</span>${ageBoxHtml(doc, t)}</div>`
+  : "");
+
+/**
+ * F25 · el aviso de montura del cliente: recuadro fino con su título. El texto es el del ajuste (`doc.own_frame_notice`, el servidor solo
+ * lo manda si alguna línea es montura del cliente); si ya empieza por el título («Montura del cliente: …») no se repite.
+ */
+const ownNoticeHtml = (doc, lang, t) => {
+  const raw = bi(doc.own_frame_notice, lang).trim();
+  if (!raw) return "";
+  const title = t("adm.f25.doc.ownTitle");
+  const rest = raw.toLowerCase().startsWith(`${title.toLowerCase()}:`) ? raw.slice(title.length + 1).trim() : raw;
+  return `<div class="ownbox" data-own-notice><b>${warrantyIconHtml("notice")}${esc(title)}</b>${esc(rest.charAt(0).toUpperCase() + rest.slice(1))}</div>`;
 };
 
 /**
@@ -235,11 +395,11 @@ export function jobHtml(doc, copyKey = null, { band = true } = {}) {
       <div><b>${esc(doc.business.name)}</b>
         <small>${esc([doc.store.address, doc.store.phone].filter(Boolean).join(" · "))}</small></div>
       <div style="text-align:right"><small>${esc(t("adm.doc.job.pos"))} <b>${esc(doc.terminal.code || "—")}</b></small>
-        <small>${esc(t("adm.doc.job.invoice"))} <b>${esc(doc.sale.number)}</b></small></div>
+        <small>${esc(t("adm.doc.job.invoice"))} <b>${esc(doc.sale.number)}</b>${correctedText(doc, lang, t) ? ` · <span data-corrected>${esc(correctedText(doc, lang, t))}</span>` : ""}</small></div>
     </div>
     ${doc.print.reprint ? `<div class="reprint">${esc(t("adm.doc.reprint", { date: fmtDate(new Date().toISOString(), lang) }))}</div>` : ""}
     ${doc.sale.status === "voided" ? `<div class="reprint">${esc(t("adm.doc.voided"))}</div>` : ""}
-    <div class="pt"><span class="nm">${esc(doc.customer.name || "—")}</span>${ageBoxHtml(doc, t)}</div>
+    <div class="pt"><span class="nm" data-patient-name>${esc(doc.customer.name || "—")}</span>${ageBoxHtml(doc, t)}</div>
     ${rxUseBanner(tk.rx_use || "full", doc.sale.rx_multifocal, t)}
     <table class="kv"><tbody>
       <tr><td>${esc(t("adm.doc.job.ordered"))}</td><td>${esc(fmtDate(doc.sale.created_at, lang))}</td></tr>
@@ -269,17 +429,17 @@ export function jobHtml(doc, copyKey = null, { band = true } = {}) {
           <tr><td>${esc(t("adm.doc.job.jobType"))}</td><td>${esc(t(`adm.doc.job.type.${tk.job_type}`))}${promoOf(l) ? ` <span class="muted">· ${esc(t("adm.pm.promoTag", { pct: promoOf(l).pct }))}</span>` : ""}</td></tr>
           <tr><td>Rx #</td><td>${esc(tk.rx?.rx_number || "—")}</td></tr>
           <tr><td>${esc(t("adm.doc.job.tray"))}</td><td><b>${esc(doc.sale.tray || "—")}</b></td></tr>
-          <tr><td>${esc(t("adm.doc.job.invoice"))}</td><td>${esc(doc.sale.number)}</td></tr>
+          <tr><td>${esc(t("adm.doc.job.invoice"))}</td><td>${esc(doc.sale.number)}${correctedText(doc, lang, t) ? `<br><small data-corrected>${esc(correctedText(doc, lang, t))}</small>` : ""}</td></tr>
         </tbody></table>
         <h4>${esc(t("adm.doc.job.lens"))}</h4><table class="kv"><tbody>
           <tr><td>${esc(t("adm.doc.job.material"))}</td><td>${esc(bi(l.lens?.material, lang) || "—")}</td></tr>
           <tr><td>${esc(t("adm.doc.job.style"))}</td><td>${esc(bi(l.lens?.design, lang) || "—")}</td></tr>
           ${/* Fotocromático = recuadro con color para que salte a la vista; en blanco cuando no lleva (dueño, 15-nov-2026). */ ""}
           <tr class="${l.lens?.photo ? "hl-photo" : ""}"><td>${esc(t("adm.doc.job.intrinsic"))}</td><td>${l.lens?.photo ? `<b>${esc(bi(l.lens.photo, lang))}</b>` : "—"}</td></tr>
-          <tr><td>${esc(t("adm.doc.job.coating"))}</td><td>${esc(bi(l.lens?.ar, lang) || "—")}</td></tr>
+          <tr><td>${esc(t("adm.doc.job.coating"))}</td><td>${esc(bi(l.lens?.ar, lang) || "—")}${docLineWarranties(l).filter((w) => w.applies_to === "ar" && !w.included).map((w) => `<span class="wmark" data-ar-mark>${esc(t("adm.f25.job.arWarranty", { m: w.months }))}</span>`).join("")}</td></tr>
         </tbody></table></div>
-        <div><h4>${esc(t("adm.doc.job.frame"))}${l.warranty ? `<span class="wmark" data-warranty-mark>${esc(t("adm.f24.job.warranty", { m: l.warranty.months }))}</span>` : ""}</h4>
-        ${photoBox(l, 480, l.image_url ? "" : t("adm.doc.rcpt.noPhoto"))}
+        <div><h4>${esc(t("adm.doc.job.frame"))}${docLineWarranties(l).filter((w) => w.applies_to === "frame" && !w.included).map((w) => `<span class="wmark" data-warranty-mark>${esc(t("adm.f24.job.warranty", { m: w.months }))}</span>`).join("")}</h4>
+        ${photoBox(l, t)}
         <table class="kv"><tbody>
           <tr><td>${esc(t("adm.doc.job.handling"))}</td><td><b>${esc(handling)}</b></td></tr>
           ${l.own_frame
@@ -291,7 +451,7 @@ export function jobHtml(doc, copyKey = null, { band = true } = {}) {
                    <tr><td>${esc(t("adm.doc.job.temple"))}</td><td>${esc(l.own_frame.temple ?? "—")}</td></tr>`
                 : ""}
                <tr><td>${esc(t("adm.doc.job.ownDesc"))}</td><td>${esc(l.own_frame.description || "—")}</td></tr>
-               <tr><td>${esc(t("adm.doc.job.photo"))}</td><td>${esc(l.own_frame.has_photo ? t("adm.doc.job.photoYes") : t("adm.doc.job.photoNo"))}</td></tr>`
+               ${loadableUrl(l.image_url) ? "" : `<tr><td>${esc(t("adm.doc.job.photo"))}</td><td>${esc(l.own_frame.has_photo ? t("adm.doc.job.photoYes") : t("adm.doc.job.photoNo"))}</td></tr>`}`
             : l.frame?.off_catalog
             ? `<tr><td>${esc(t("adm.doc.job.frameSource"))}</td><td><b>${esc(t("adm.pos.store.tag"))}</b></td></tr>
                <tr><td>${esc(t("adm.doc.job.maker"))}</td><td>${esc(l.frame.brand || "—")}</td></tr>
@@ -304,8 +464,11 @@ export function jobHtml(doc, copyKey = null, { band = true } = {}) {
                <tr><td>${esc(t("adm.doc.job.frameMaterial"))}</td><td>${esc(l.frame?.material || "—")}</td></tr>
                <tr><td>${esc(t("adm.doc.job.eye"))}</td><td>${esc(l.frame?.eye_size ?? "—")}</td></tr>
                <tr><td>${esc(t("adm.doc.job.bridge"))}</td><td>${esc(l.frame?.bridge ?? "—")}</td></tr>`}
-        </tbody></table></div>
+        </tbody></table>
+        </div>
       </div>
+      ${l.kind === "own_frame" ? ownNoticeHtml(doc, lang, t) : ""}
+      ${warrantyZoneHtml(doc, [l], lang, t, { compact: true })}
       <div class="fold">
         <div><div class="big">${esc(doc.store.code)} · ${esc(String(doc.sale.tray || "").split("-").pop() || "—")}</div>
           <div class="muted">${esc(t("adm.doc.job.fold"))} · ${esc(doc.sale.number)}</div></div>
@@ -355,15 +518,15 @@ const payMethod = (p, t, lang) => (p.method ? bi(p.method, lang) : t(`adm.pos.me
 const payKindKey = (p) => (p.kind === "refund" ? "adm.doc.rcpt.refund" : p.method_code === "insurance" ? "adm.doc.rcpt.insurance" : p.kind === "balance" ? "adm.doc.rcpt.balancePaid" : "adm.doc.rcpt.deposit");
 
 /** Recibo del cliente: rollo de 80 mm. Sin valores de receta (dato de salud). */
-export function receiptHtml(doc) {
+export function receiptHtml(doc, { width = rollWidth(doc.terminal?.printer) } = {}) {
   const lang = doc.terminal.receipt_locale === "en" ? "en" : "es";
   const t = tIn(lang);
   const m = (v) => money(v, "usd", lang);
   const tot = doc.totals;
   const method = (p) => payMethod(p, t, lang);
   const kindKey = payKindKey;
-  const age = ageShort(doc, t);
-  return `<section class="rcpt">
+  const narrow = width === 58;
+  return `<section class="rcpt${narrow ? " w58" : ""}" data-roll="${narrow ? 58 : 80}">
     ${bandHtml({ thermal: true, color: doc.store.color, store: doc.store })}
     <div class="c"><h2>${esc(doc.business.name)}</h2>
       <div>${esc([doc.store.address, doc.store.phone, doc.terminal.code].filter(Boolean).join(" · "))}</div></div>
@@ -371,23 +534,26 @@ export function receiptHtml(doc) {
     ${doc.sale.status === "voided" ? `<div class="c reprint">${esc(t("adm.doc.voided"))}</div>` : ""}
     <hr/>
     <table><tbody>
-      <tr><td>${esc(t("adm.doc.rcpt.sale"))}</td><td class="r"><b>${esc(doc.sale.number)}</b></td></tr>
+      <tr><td>${esc(t("adm.doc.rcpt.sale"))}</td><td class="r"><b>${esc(doc.sale.number)}</b>${correctedText(doc, lang, t) ? `<br><small data-corrected>${esc(correctedText(doc, lang, t))}</small>` : ""}</td></tr>
       <tr><td>${esc(t("adm.doc.rcpt.date"))}</td><td class="r">${esc(fmtDate(doc.sale.created_at, lang))}</td></tr>
       ${doc.sale.seller_code ? `<tr><td>${esc(t("adm.doc.rcpt.served"))}</td><td class="r">${esc(doc.sale.seller_code)}</td></tr>` : ""}
-      ${doc.customer.name ? `<tr><td>${esc(t("adm.doc.rcpt.customer"))}</td><td class="r wrap">${esc(doc.customer.name)}${age ? ` <span class="muted">· ${esc(age)}</span>` : ""}</td></tr>` : ""}
     </tbody></table>
+    ${patientHtml(doc, t)}
     ${rxUseBanner(doc.sale.rx_use || "full", doc.sale.rx_multifocal, t)}
     <hr/>
     <table><tbody>
       ${doc.lines.map((l) => {
         const lens = lineLens(l, t, lang);
         const qty = l.quantity > 1 ? ` ×${l.quantity}` : "";
-        return `<tr><td class="lp">${photoBox(l, 320, l.image_url ? "" : t("adm.doc.rcpt.noPhoto"))}</td>
-          <td>${esc(lineName(l, t))}${qty}${l.sku ? `<br/><span class="muted">${esc(l.sku)}</span>` : ""}${lens ? `<br/><span class="muted">${esc(lens)}</span>` : ""}${promoHtml(l, t, m)}</td>
-          <td class="r">${m(listWithout(l))}</td></tr>${l.warranty ? `<tr class="wrow" data-warranty-row><td></td><td>${esc(warrantyLabel(l.warranty, t))}</td><td class="r">${m(l.warranty.price)}</td></tr>` : ""}`;
+        const name = `${esc(lineName(l, t))}${qty}${l.sku ? `<br/><span class="muted">${esc(l.sku)}</span>` : ""}${lens ? `<br/><span class="muted">${esc(lens)}</span>` : ""}${promoHtml(l, t, m)}`;
+        // En 58 mm la foto va sola en su renglón: al lado no quedaría sitio para el nombre.
+        const item = narrow
+          ? `<tr><td class="lp" colspan="2">${photoBox(l, t)}</td></tr><tr><td>${name}</td><td class="r">${m(listWithout(l))}</td></tr>`
+          : `<tr><td class="lp">${photoBox(l, t)}</td><td>${name}</td><td class="r">${m(listWithout(l))}</td></tr>`;
+        return item + warrantyRows(l, t, lang, m, (label, price) => `<td${narrow ? "" : ' colspan="2"'}>${label}</td><td class="r">${price}</td>`);
       }).join("")}
     </tbody></table>
-    <table><tbody>
+    <table class="sums"><tbody>
       ${tot.discount > 0 || tot.tax > 0 ? `<tr><td>${esc(t("adm.doc.rcpt.subtotal"))}</td><td class="r">${m(tot.list)}</td></tr>` : ""}
       ${discountRows(doc, t, m)}
       ${tot.tax > 0 ? `<tr><td>${esc(t("adm.doc.rcpt.tax"))}</td><td class="r">${m(tot.tax)}</td></tr>` : ""}
@@ -400,11 +566,12 @@ export function receiptHtml(doc) {
       ${doc.sale.promised_on ? `<tr><td>${esc(t("adm.doc.rcpt.promised"))}</td><td class="r">${esc(doc.sale.promised_on)}</td></tr>` : ""}
       ${doc.sale.tray ? `<tr><td>${esc(t("adm.doc.rcpt.tray"))}</td><td class="r"><b>${esc(doc.sale.tray)}</b></td></tr>` : ""}
     </tbody></table>
-    <div class="c">${code128Svg(doc.sale.number, 36)}</div>
+    <div class="c bc">${code128Svg(doc.sale.number, 36)}</div>
     <div class="c qr">${qrSvg(doc.tracking_url)}<div class="muted">${esc(doc.sale.number)} · ${esc(t("adm.doc.rcpt.scan"))}</div></div>
     ${hoursHtml(doc, t, "muted")}
     ${doc.store.receipt_note ? `<hr/><div class="muted">${esc(doc.store.receipt_note)}</div>` : ""}
-    ${warrantyFine(doc, lang)}
+    ${ownNoticeHtml(doc, lang, t)}
+    ${warrantyZoneHtml(doc, doc.lines, lang, t)}
     <div class="muted c">${esc(t("adm.doc.rcpt.noRx"))}</div>
   </section>`;
 }
@@ -438,21 +605,21 @@ function duoCopyHtml(doc, t, lang, copyKey) {
   const tot = doc.totals;
   const method = (p) => payMethod(p, t, lang);
   const kv = (k, v) => (v ? `<tr><td>${esc(k)}</td><td class="r">${v}</td></tr>` : "");
-  const age = ageShort(doc, t);
   return `<div class="half">
     ${bandHtml({ color: doc.store.color, store: doc.store, size: "half" })}
     <div class="dh">
       <div><b>${esc(doc.business.name)}</b>
         <small>${esc([doc.store.address, doc.store.phone].filter(Boolean).join(" · "))}</small></div>
       <div style="text-align:right"><div class="no">${esc(doc.sale.number)}</div>
-        <small>${esc(fmtDate(doc.sale.created_at, lang))}</small>
+        <small>${esc(fmtDate(doc.sale.created_at, lang))}${correctedText(doc, lang, t) ? ` · <span data-corrected>${esc(correctedText(doc, lang, t))}</span>` : ""}</small>
         <small>${esc([doc.sale.seller_code ? `${t("adm.doc.rcpt.served")}: ${doc.sale.seller_code}` : "", doc.terminal.code ? `${t("adm.doc.job.pos")}: ${doc.terminal.code}` : ""].filter(Boolean).join(" · "))}</small></div>
     </div>
     ${doc.print.reprint ? `<div class="reprint">${esc(t("adm.doc.reprint", { date: fmtDate(new Date().toISOString(), lang) }))}</div>` : ""}
     ${doc.sale.status === "voided" ? `<div class="reprint">${esc(t("adm.doc.voided"))}</div>` : ""}
     ${rxUseBanner(doc.sale.rx_use || "full", doc.sale.rx_multifocal, t)}
+    ${patientHtml(doc, t)}
     <div class="who">
-      <div><b>${esc(t("adm.doc.rcpt.customer"))}:</b> ${esc(doc.customer.name || "—")}${age ? ` <span class="muted">· ${esc(age)}</span>` : ""}${doc.customer.phone ? ` · ${esc(t("adm.doc.rcpt.phone"))} ${esc(doc.customer.phone)}` : ""}</div>
+      <div>${doc.customer.phone ? `${esc(t("adm.doc.rcpt.phone"))} ${esc(doc.customer.phone)}` : ""}</div>
       <div><b>${esc(t("adm.doc.rcpt.delivery"))}:</b> ${esc(t(doc.sale.delivery === "ship" ? "adm.pos.pay.ship" : "adm.pos.pay.pickup"))}</div>
     </div>
     <table><thead><tr><th class="lp"></th><th>${esc(t("adm.doc.rcpt.item"))}</th><th class="c">${esc(t("adm.doc.rcpt.qty"))}</th><th class="r">${esc(t("adm.doc.rcpt.price"))}</th></tr></thead><tbody>
@@ -461,15 +628,15 @@ function duoCopyHtml(doc, t, lang, copyKey) {
         const brand = l.frame?.brand && !String(l.title || "").toLowerCase().startsWith(String(l.frame.brand).toLowerCase()) ? l.frame.brand : "";
         const specs = [brand, l.title, l.variant_title].filter(Boolean).join(" · ");
         const lens = lineLens(l, t, lang);
-        return `<tr><td class="lp">${photoBox(l, 320, l.image_url ? "" : t("adm.doc.rcpt.noPhoto"))}</td>
+        return `<tr><td class="lp">${photoBox(l, t)}</td>
           <td><b>${esc(l.kind === "own_frame" ? lineName(l, t) : specs || lineName(l, t))}</b>${l.sku ? ` <span class="muted">${esc(l.sku)}</span>` : ""}${lens ? `<div class="muted">${esc(lens)}</div>` : ""}${promoHtml(l, t, m)}</td>
-          <td class="c">${l.quantity}</td><td class="r">${m(listWithout(l))}</td></tr>${l.warranty ? `<tr class="wrow" data-warranty-row><td></td><td>${esc(warrantyLabel(l.warranty, t))}</td><td></td><td class="r">${m(l.warranty.price)}</td></tr>` : ""}`;
+          <td class="c">${l.quantity}</td><td class="r">${m(listWithout(l))}</td></tr>${warrantyRows(l, t, lang, m, (label, price) => `<td></td><td>${label}</td><td></td><td class="r">${price}</td>`)}`;
       }).join("")}
     </tbody></table>
     <div class="sum">
       <div><table><tbody>
         <tr><th colspan="2">${esc(t("adm.doc.rcpt.payments"))}</th></tr>
-        ${doc.payments.map((p) => `<tr><td>${esc(t(payKindKey(p)))} · ${esc(method(p))}${p.reference ? ` <span class="muted">${esc(t("adm.doc.rcpt.ref"))} ${esc(p.reference)}</span>` : ""}<br/><span class="muted">${esc(fmtDate(p.created_at, lang))}</span></td><td class="r">${m(p.amount)}</td></tr>`).join("")}
+        ${doc.payments.map((p) => `<tr><td>${esc(t(payKindKey(p)))} · ${esc(method(p))}${p.reference ? ` <span class="muted">${esc(t("adm.doc.rcpt.ref"))} ${esc(p.reference)}</span>` : ""} <span class="muted">· ${esc(fmtDay(p.created_at, lang))}</span></td><td class="r">${m(p.amount)}</td></tr>`).join("")}
         ${kv(t("adm.doc.rcpt.paid"), m(tot.paid))}
         ${tot.insurance > 0 ? kv(t("adm.doc.rcpt.insurance"), m(tot.insurance)) : ""}
         ${kv(t("adm.doc.rcpt.promised"), esc(doc.sale.promised_on || ""))}
@@ -481,16 +648,20 @@ function duoCopyHtml(doc, t, lang, copyKey) {
         ${tot.tax > 0 ? `<tr><td>${esc(t("adm.doc.rcpt.tax"))}</td><td class="r">${m(tot.tax)}</td></tr>` : ""}
         <tr class="tot"><td>${esc(t("adm.doc.rcpt.total"))}</td><td class="r">${m(tot.total)}</td></tr>
         <tr class="due"><td>${esc(t("adm.doc.rcpt.balance"))}</td><td class="r">${m(tot.balance)}</td></tr>
-      </tbody></table></div>
+      </tbody></table>
+        ${hoursHtml(doc, t, "note")}
+        ${doc.store.receipt_note ? `<div class="note">${esc(doc.store.receipt_note)}</div>` : ""}
+      </div>
     </div>
-    ${hoursHtml(doc, t, "note")}
-    ${doc.store.receipt_note ? `<div class="note">${esc(doc.store.receipt_note)}</div>` : ""}
-    ${(() => { const fine = warrantyFine(doc, lang); return `<div class="foot${fine ? " hasw" : ""}">
-      <div class="bc">${code128Svg(doc.sale.number, 30)}<div class="muted">${esc(t("adm.doc.rcpt.noRx"))}</div></div>
-      ${fine}`; })()}
-      <div class="qr c">${qrSvg(doc.tracking_url)}<div class="muted">${esc(t("adm.doc.rcpt.scan"))}</div></div>
-    </div>
-    <div class="copy">${esc(t(copyKey))}</div>
+    ${(() => {
+      return `<div class="foot">${ownNoticeHtml(doc, lang, t)}${warrantyZoneHtml(doc, doc.lines, lang, t)}
+      <div class="codes">
+        <div class="bc">${code128Svg(doc.sale.number, 30)}</div>
+        <div class="mid"><div class="muted">${esc(t("adm.doc.rcpt.noRx"))}</div><div class="copy">${esc(t(copyKey))}</div></div>
+        <div class="qr c">${qrSvg(doc.tracking_url)}<div class="muted">${esc(t("adm.doc.rcpt.scan"))}</div></div>
+      </div>
+    </div>`;
+    })()}
   </div>`;
 }
 
@@ -509,21 +680,52 @@ export function receiptDuoHtml(doc) {
   </section>`;
 }
 
-/** Espera a que carguen (o fallen) todas las imágenes del documento, con un tope: una foto a medias se imprime en blanco. */
+/** Espera a que carguen y se decodifiquen (o fallen) las imágenes del documento, con un tope. Ya van incrustadas: es casi inmediato. */
 function imagesSettled(doc, timeoutMs = 4000) {
-  const pending = [...doc.images].filter((img) => !img.complete);
-  if (!pending.length) return Promise.resolve();
   return Promise.race([
-    Promise.all(pending.map((img) => new Promise((resolve) => { img.addEventListener("load", resolve, { once: true }); img.addEventListener("error", resolve, { once: true }); }))),
+    Promise.all([...doc.images].map((img) => img.decode().catch(() => {}))),
     new Promise((resolve) => setTimeout(resolve, timeoutMs)),
   ]);
 }
 
 /**
- * Imprime en un iframe oculto: funciona aunque haya habido una petición antes
- * (sin bloqueo de ventanas). No llama a print() hasta que las fotos están
- * cargadas (o pasan 4 s). `extraCss` va después del CSS común (p. ej. el @page
- * apaisado del recibo doble).
+ * Red de seguridad del recibo doble: si una venta muy larga no cabe en la media hoja, se aprieta el texto por pasos (nunca las fotos);
+ * como último recurso se reduce la media hoja entera. Nada se corta. Autocontenida: las pruebas la ejecutan dentro de la página.
+ */
+export function fitDocument(d) {
+  d.querySelectorAll(".jobduo .half").forEach((half) => {
+    const over = () => half.scrollHeight > half.clientHeight + 1;
+    if (over()) half.classList.add("fit1");
+    for (let z = 0.64; over() && z >= 0.56; z -= 0.02) half.querySelector(".job").style.zoom = String(z);
+  });
+  // F26: en el rollo el nombre del paciente va lo más grande que quepa en un renglón (de 15 a 12 pt; dueño, 29-dic-2026: «un poquitico más pequeño»); si ni así, en dos renglones a 14 pt.
+  d.querySelectorAll(".rcpt .pname").forEach((el) => {
+    el.style.whiteSpace = "nowrap";
+    el.style.overflow = "hidden";
+    let pt = 15;
+    el.style.fontSize = `${pt}pt`;
+    while (el.scrollWidth > el.clientWidth && pt > 12) { pt -= 0.5; el.style.fontSize = `${pt}pt`; }
+    if (el.scrollWidth > el.clientWidth) {
+      el.style.whiteSpace = "normal";
+      pt = 14;
+      el.style.fontSize = `${pt}pt`;
+      const lines = () => el.offsetHeight / (pt * (96 / 72) * 1.1);
+      while (lines() > 2.3 && pt > 11) { pt -= 0.5; el.style.fontSize = `${pt}pt`; }
+    }
+    el.style.overflow = "";
+  });
+  // La altura no se toca al reducir: con `zoom`, el 100 % ya es el alto de la hoja (agrandarlo recortaba los códigos del pie).
+  d.querySelectorAll(".duo .half").forEach((half) => {
+    const over = () => half.scrollHeight > half.clientHeight + 1;
+    for (const level of ["fit1", "fit2"]) { if (over()) half.classList.add(level); }
+    for (let z = 0.96; over() && z >= 0.7; z -= 0.02) { half.classList.add("zoomed"); half.style.setProperty("--z", String(z)); half.style.zoom = String(z); }
+  });
+}
+
+/**
+ * Imprime en un iframe fuera de la vista: funciona aunque haya habido una petición antes (sin bloqueo de ventanas). No llama a print()
+ * hasta que las fotos están decodificadas. El iframe mide como una hoja carta apaisada para poder comprobar que todo cabe.
+ * `extraCss` va después del CSS común (p. ej. el @page apaisado del recibo doble).
  */
 /** La página completa que se imprime (el mismo texto que usan las pruebas de Playwright para sacar el PDF de cada documento). */
 export function documentPageHtml(title, body, extraCss = "") {
@@ -534,13 +736,14 @@ export const PAGE_CSS_BY_KIND = { job: JOB_DUO_PAGE_CSS, receipt_duo: DUO_PAGE_C
 async function printHtml(title, body, extraCss = "") {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
-  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  frame.style.cssText = "position:fixed;left:-400mm;top:0;width:239mm;height:190mm;border:0;pointer-events:none";
   document.body.appendChild(frame);
   const d = frame.contentDocument;
   d.open();
   d.write(documentPageHtml(title, body, extraCss));
   d.close();
   await imagesSettled(d);
+  fitDocument(d);
   await new Promise((resolve) => setTimeout(resolve, 100));
   frame.contentWindow.focus();
   frame.contentWindow.print();
@@ -571,7 +774,7 @@ function withLocalPhotos(doc, localPhotos) {
       if (!typed(l)) return l;
       const photo = photos[i++];
       if (l.image_url || !photo) return l;
-      return { ...l, image_url: photo, ...(l.own_frame ? { own_frame: { ...l.own_frame, has_photo: true } } : {}) };
+      return { ...l, image_url: photo, image_source: l.kind === "own_frame" ? "customer_photo" : "store_photo", ...(l.own_frame ? { own_frame: { ...l.own_frame, has_photo: true } } : {}) };
     });
   };
   return {
@@ -589,6 +792,7 @@ export default function SaleDocuments({ saleId, compact = false, printer = null,
   const { t } = useLang();
   const { toast } = useFeedback();
   const [busy, setBusy] = useState("");
+  const [preparing, setPreparing] = useState(false);
   const [photo, setPhoto] = useState(null);
   const [emailDetail, setEmailDetail] = useState(false);
   const thermal = isThermalPrinter(printer);
@@ -597,20 +801,27 @@ export default function SaleDocuments({ saleId, compact = false, printer = null,
     setBusy(kind);
     try {
       const { document: served } = await adminFetch(`/admin/pos/sales/${encodeURIComponent(saleId)}/documents`, { method: "POST", body: { kind } });
-      const doc = withLocalPhotos(served, localPhotos);
+      const local = withLocalPhotos(served, localPhotos);
       if (kind === "job") {
-        if (!doc.tickets?.length) { toast({ tone: "info", title: t("adm.doc.noLenses") }); return; }
-        const own = doc.tickets.find((tk) => tk.line.own_frame?.photo_url);
+        if (!local.tickets?.length) { toast({ tone: "info", title: t("adm.doc.noLenses") }); return; }
+        const own = local.tickets.find((tk) => tk.line.own_frame?.photo_url);
         setPhoto(own ? own.line.own_frame.photo_url : null);
+      }
+      // F25: las fotos se descargan e incrustan antes de abrir el diálogo (hasta 8 s; la que falle sale como «Sin foto»).
+      setPreparing(docLinesOf(local).some((l) => l.image_url));
+      const doc = await preparePhotos(local);
+      setPreparing(false);
+      if (kind === "job") {
         await printHtml(`${doc.sale.number} · job`, jobDuoHtml(doc), PAGE_CSS_BY_KIND.job);
       } else if (kind === "receipt_duo") {
         await printHtml(`${doc.sale.number} · receipt`, receiptDuoHtml(doc), PAGE_CSS_BY_KIND.receipt_duo);
       } else {
-        await printHtml(`${doc.sale.number} · receipt`, receiptHtml(doc));
+        const how = printer || doc.terminal?.printer;
+        await printHtml(`${doc.sale.number} · receipt`, receiptHtml(doc, { width: rollWidth(how) }), isThermalPrinter(how) ? ROLL_PAGE_CSS : "");
       }
     } catch (e) {
       toast({ tone: "error", title: t(e.reason ? `adm.err.pos.${e.reason}` : "adm.err.pos.generic") });
-    } finally { setBusy(""); }
+    } finally { setBusy(""); setPreparing(false); }
   };
 
   const receiptButtons = thermal
@@ -637,6 +848,7 @@ export default function SaleDocuments({ saleId, compact = false, printer = null,
       ))}
       <button type="button" className="btn-sm" disabled={Boolean(busy)} onClick={send}><Icon name="mail" size={14} /> {busy === "email" ? "…" : t("adm.doc.emailReceipt")}</button>
       <label className="pos-check" title={t("adm.pos.pay.notifyDetailOn")}><input type="checkbox" checked={emailDetail} disabled={Boolean(busy)} onChange={(e) => setEmailDetail(e.target.checked)} /> {t("adm.doc.emailDetail")}</label>
+      {preparing && <small className="pos-docs-note" role="status" data-testid="photos-preparing">{t("adm.f25.photos.preparing")}</small>}
       {rxPending && <small className="pos-docs-note">{t("adm.doc.jobRxPending")}</small>}
       {photo && <a className="btn-sm" href={photo} target="_blank" rel="noreferrer"><Icon name="camera" size={14} /> {t("adm.doc.ownPhoto")}</a>}
     </div>

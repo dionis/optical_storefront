@@ -20,6 +20,7 @@ import {
 import { checkPrescriptions, PosError, quoteSale, rxDesigns, type RxInput } from "../src/lib/pos-data";
 import type { PosLine } from "../src/lib/pos";
 
+jest.mock("../src/lib/warranty-data", () => ({ listWarranties: jest.fn(async () => []) }));
 jest.mock("../src/lib/lens-quote", () => {
   const actual = jest.requireActual("../src/lib/lens-quote");
   return { ...actual, computeLensBreakdown: jest.fn() };

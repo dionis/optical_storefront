@@ -1,0 +1,45 @@
+/* F26 · pestaña «Garantías» de Productos y precios. */
+.wc { display: flex; flex-direction: column; gap: 12px; }
+.wc-bar { display: flex; justify-content: flex-end; }
+.wc-empty { margin: 0; padding: 22px; text-align: center; color: var(--adm-muted); border: 1px dashed var(--adm-line-2); border-radius: var(--adm-r-md, 10px); }
+.wc-table { width: 100%; border-collapse: collapse; background: var(--adm-surface); border: 1px solid var(--adm-line); border-radius: var(--adm-r-md, 10px); font-size: var(--adm-fs-sm, 13px); }
+.wc-table th { text-align: left; font-size: var(--adm-fs-xs, 12px); text-transform: uppercase; letter-spacing: .03em; color: var(--adm-muted); padding: 9px 8px; border-bottom: 1px solid var(--adm-line); }
+.wc-table td { padding: 9px 8px; border-bottom: 1px solid var(--adm-line-2); vertical-align: middle; color: var(--adm-ink); }
+.wc-table tr:last-child td { border-bottom: 0; }
+.wc-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wc-table tr.off td:not(.wc-actions) > *, .wc-table tr.off td.num { opacity: .6; }
+.wc-type { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--adm-line); font-size: var(--adm-fs-xs, 12px); font-weight: 700; white-space: nowrap; }
+.wc-type.inc { background: var(--adm-accent-soft, transparent); border-color: var(--adm-accent, var(--adm-line)); }
+.wc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.wc-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid var(--adm-line); border-radius: 999px; font-size: var(--adm-fs-xs, 12px); font-weight: 700; white-space: nowrap; }
+.wc-chip i { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+.wc-state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.wc-actions { white-space: nowrap; text-align: right; }
+.wc-actions .btn-sm { margin-left: 4px; }
+.wc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.wc-check { display: flex; gap: 8px; align-items: flex-start; }
+.wc-check small { display: block; color: var(--adm-muted); font-weight: 400; }
+.wc-stores { border: 1px solid var(--adm-line-2); border-radius: var(--adm-r-md, 10px); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }
+.wc-stores legend { font-size: var(--adm-fs-xs, 12px); font-weight: 800; color: var(--adm-muted); text-transform: uppercase; letter-spacing: .03em; padding: 0 4px; }
+.wc-markers { margin: 0; color: var(--adm-muted); font-size: var(--adm-fs-sm, 13px); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wc-marker { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; padding: 2px 8px; border: 1px solid var(--adm-line); border-radius: 6px; background: var(--adm-surface-2, var(--adm-surface)); color: var(--adm-ink); cursor: pointer; }
+.wc-texts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px 14px; }
+.wc-count { text-align: right; color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); }
+.wc-count.full { color: var(--adm-red-dark); font-weight: 700; }
+.wc-previews { display: flex; flex-direction: column; gap: 6px; }
+.wc-prev-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.wc-prev-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.wc-prev-row figure { margin: 0; max-width: 100%; }
+.wc-prev-row figcaption { font-size: var(--adm-fs-xs, 12px); color: var(--adm-muted); margin-bottom: 3px; }
+/* El papel es blanco también en modo oscuro. */
+.wc-frame { display: block; max-width: 100%; border: 1px solid var(--adm-line); border-radius: 6px; background: #fff; color-scheme: light; }
+.wc-frame.sheet { width: 500px; }
+.wc-frame.roll { width: 290px; }
+@media (max-width: 900px) {
+  .wc-table, .wc-table tbody, .wc-table tr, .wc-table td { display: block; width: 100%; box-sizing: border-box; }
+  .wc-table thead { display: none; }
+  .wc-table tr { border-bottom: 1px solid var(--adm-line); padding: 8px 0; }
+  .wc-table td { border: 0; padding: 4px 12px; display: flex; justify-content: space-between; gap: 10px; text-align: right; }
+  .wc-table td::before { content: attr(data-label); color: var(--adm-muted); font-size: var(--adm-fs-xs, 12px); text-transform: uppercase; text-align: left; }
+  .wc-table td.wc-actions { justify-content: flex-end; flex-wrap: wrap; white-space: normal; }
+}

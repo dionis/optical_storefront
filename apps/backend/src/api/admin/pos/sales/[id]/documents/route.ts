@@ -15,6 +15,9 @@ import { posHandler, posScope, saleInScope } from "../../../../../../lib/pos-rou
  *        15 minutos (bucket privado); las del catálogo, con su URL pública.
  *
  * Cualquier rol, en las ventas de sus tiendas.
+ *
+ * F25 · diagnóstico: `GET …?kind=…&debug=photos` (solo dueño y superadmin) añade a cada línea sin foto
+ * `photo_debug: { source, reason }` (lib/doc-photo.ts), sin claves ni enlaces.
  */
 const kindOf = (v: unknown): DocumentKind => {
   if (isDocumentKind(v)) return v;
@@ -26,7 +29,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse):
     const scope = await posScope(req);
     const sale = await saleInScope(req, scope, String(req.params.id ?? ""));
     const kind = kindOf((req.query as Record<string, unknown>).kind);
-    res.json({ document: await buildSaleDocument(req.scope, sale.id, kind, { withPhotoUrls: true }) });
+    // F25: «why does the photo not show» — the owner / superadmin only; anyone else gets the document as always.
+    const debugPhotos = scope.is_admin && (req.query as Record<string, unknown>).debug === "photos";
+    res.json({ document: await buildSaleDocument(req.scope, sale.id, kind, { withPhotoUrls: true, debugPhotos }) });
   });
 }
 

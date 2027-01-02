@@ -3,6 +3,7 @@
 // antiguas «Productos» (catálogo por marca, surtido por tienda) y «Precios y
 // costos» en UNA pantalla, como pidió el dueño (contrato: docs/PRICE-MATRIX.md).
 //
+// F26: «Garantías» (pricing/WarrantiesSection.jsx) es el catálogo de garantías que se ofrecen (o se incluyen) en la venta.
 // Subpestañas, en `?sub=`: Monturas · Estuches · Lentes · Tratamientos son la
 // MATRIZ (pricing/PriceMatrix.jsx: artículo · costo · por tienda precio y
 // descuento); «Reglas y comisiones» guarda todo lo que NO es de un artículo y
@@ -43,9 +44,10 @@ import "./pricing.css";
 // Carga diferida por sub-vista: el servidor de archivos solo manda lo que el dueño abre.
 const PriceMatrix = lazy(() => import("./pricing/PriceMatrix.jsx"));
 const RulesView = lazy(() => import("./pricing/RulesView.jsx"));
+const WarrantiesSection = lazy(() => import("./pricing/WarrantiesSection.jsx"));
 
 /** Subpestañas, en el orden del dueño: los artículos primero, las reglas al final. */
-const TABS = ["frames", "cases", "lenses", "treatments", "rules"];
+const TABS = ["frames", "cases", "lenses", "treatments", "warranties", "rules"];
 /** `sub` de la pantalla vieja → la nueva (los enlaces de correos y de la hoja siguen sirviendo). */
 const LEGACY_SUB = { costs: "rules", sheets: "rules", commissions: "rules", band: "rules" };
 
@@ -72,6 +74,7 @@ export default function PricingPanel({ me = null, sellers = [], go, params = nul
     { key: "cases", icon: "case", label: t("adm.pm.sub.cases") },
     { key: "lenses", icon: "lens", label: t("adm.pm.sub.lenses") },
     { key: "treatments", icon: "drop", label: t("adm.pm.sub.treatments") },
+    { key: "warranties", icon: "security", label: t("adm.f26.tab.label") },
     { key: "rules", icon: "percent", label: t("adm.pm.sub.rules") },
   ];
   const intro = {
@@ -79,6 +82,7 @@ export default function PricingPanel({ me = null, sellers = [], go, params = nul
     cases: "adm.pm.intro.cases",
     lenses: "adm.pm.intro.lenses",
     treatments: "adm.pm.intro.treatments",
+    warranties: "adm.f26.tab.intro",
     rules: "adm.pm.intro.rules",
   }[view];
   // Maestro (todas las tiendas) o variación de la tienda elegida arriba: el dueño siempre ve CUÁL está tocando.
@@ -105,7 +109,9 @@ export default function PricingPanel({ me = null, sellers = [], go, params = nul
       </details>
       <TabPanel idBase="pm" value={view} current={view}>
         <Suspense fallback={<Skeleton kind="row" rows={6} />}>
-          {view === "rules" ? (
+          {view === "warranties" ? (
+            <WarrantiesSection />
+          ) : view === "rules" ? (
             <RulesView me={me} sellers={sellers} go={go} params={params} />
           ) : (
             <PriceMatrix

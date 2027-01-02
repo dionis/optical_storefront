@@ -237,3 +237,15 @@ button.sms-card:hover { border-color: var(--adm-accent-line); }
   .sms-block { margin-bottom: 6px; }
   .sms-late-none { margin-bottom: 6px; padding-block: 4px; }
 }
+
+/* F27 · correcciones hechas después de terminar el mes. */
+.sms-late-fixes { overflow-x: auto; padding: 0 12px 12px; }
+.sms-late-fixes table { width: 100%; border-collapse: collapse; font-size: var(--adm-fs-sm, 13px); }
+.sms-late-fixes th, .sms-late-fixes td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--adm-line-2); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .sms-late-fixes thead { display: none; }
+  .sms-late-fixes tr, .sms-late-fixes td { display: block; }
+  .sms-late-fixes tr { border-bottom: 1px solid var(--adm-line); padding: 6px 0; }
+  .sms-late-fixes td { display: flex; justify-content: space-between; gap: 8px; border: 0; padding: 2px 0; }
+  .sms-late-fixes td::before { content: attr(data-l); color: var(--adm-muted); font-weight: 600; }
+}

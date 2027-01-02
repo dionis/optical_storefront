@@ -76,6 +76,7 @@
 import { TENANT } from "../config/tenant.js";
 import { money } from "./adminOrders.js";
 import { downloadText, printHtml, rowsToCsv } from "./exportUtils.js";
+import { STORE_MARK_CSS, marksFor, storeMarkHtml } from "./print/storeMark.js";
 import { downloadXlsx } from "./exportXlsx.js";
 import { sortRows } from "./useSortable.js";
 import reportCss from "./report.css?inline";
@@ -560,8 +561,10 @@ export function reportHtml(spec) {
   const tablesHtml = tables.map((tb) => tableHtml(tb, lang, t)).join("");
   const foot = `<div class="rp-foot"><span><i class="rp-foot-dot"></i><b>${h(tenant)}</b> · ${h(spec.title || "")}${spec.period ? ` · ${h(dayText(spec.period.from, lang))} – ${h(dayText(spec.period.to, lang))}` : ""}</span><span>${h(tr("adm.rpt.generatedBy", { name: tenant }))} · ${h(generated)}</span></div>`;
   const style = `--rp-accent:${h(accent)};--rp-accent-ink:${ink}`;
+  // F26: el color de la tienda del reporte (o la tira de las del filtro), DENTRO de los márgenes de la hoja.
+  const mark = storeMarkHtml(marksFor(spec.stores ?? spec.store ?? undefined));
   // `share`: la versión que se socializa, con sus pocos retoques (report-share.css).
-  return `<div class="rp-doc ${spec.landscape === false ? "portrait" : ""} ${spec.audience === "share" ? "share" : ""}" style="${style}"><table class="rp-layout"><thead><tr><td></td></tr></thead><tbody><tr><td><div class="rp-body">${head}${kpiHtml}${sumHtml}${chartHtml}${tablesHtml}</div></td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table>${foot}</div>`;
+  return `<div class="rp-doc ${spec.landscape === false ? "portrait" : ""} ${spec.audience === "share" ? "share" : ""}" style="${style}"><table class="rp-layout"><thead><tr><td></td></tr></thead><tbody><tr><td><div class="rp-body">${mark}${head}${kpiHtml}${sumHtml}${chartHtml}${tablesHtml}</div></td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table>${foot}</div>`;
 }
 
 /** El reporte como elemento (para previsualizar o montar en pantalla). */
@@ -572,7 +575,7 @@ export function buildReport(spec) {
 }
 
 /** La hoja del reporte, tal como se incrusta en el iframe (las dos versiones). */
-export const REPORT_CSS = `${reportCss}\n${reportShareCss}`;
+export const REPORT_CSS = `${reportCss}\n${reportShareCss}\n${STORE_MARK_CSS}`;
 
 /** "Óptica El Rancho — Reporte de estado · Fry Family Clinic": lo que el navegador escribe en su encabezado y el nombre del PDF. */
 export const reportDocTitle = (spec) => `${spec.tenant || TENANT.name} — ${spec.title || ""}`.trim();
@@ -677,5 +680,6 @@ export function exportReport(kind, spec, audience = AUDIENCE) {
   const base = fileBase(spec);
   if (kind === "xlsx") return downloadXlsx(`${base}.xlsx`, reportSheets(spec));
   if (kind === "csv") return downloadText(`${base}.csv`, reportCsv(spec));
-  return printHtml({ html: reportHtml(spec), css: REPORT_CSS, title: reportDocTitle(spec), lang: spec.lang || "es" });
+  // F26: el papel lleva el color de la tienda del reporte; sin una sola, las del filtro (o `spec.stores`).
+  return printHtml({ html: reportHtml(spec), css: REPORT_CSS, title: reportDocTitle(spec), lang: spec.lang || "es", stores: spec.stores ?? spec.store ?? undefined });
 }

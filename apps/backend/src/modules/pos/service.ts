@@ -1,5 +1,5 @@
 import { MedusaService } from "@medusajs/framework/utils";
-import { CashMovement, CashSession, DiscountApproval, InsuranceClaim, PosPaymentMethod, PosSale, PosSalePayment, PosSetting, PosTerminal, PosTray } from "./models/index";
+import { CashMovement, CashSession, DiscountApproval, InsuranceClaim, PosPaymentMethod, PosSale, PosSalePayment, PosSetting, PosTerminal, PosTray, PosWarranty, PosSaleCorrection } from "./models/index";
 
 /**
  * CRUD only — the sale rules live in src/lib/pos.ts and the sale itself (cart,
@@ -12,6 +12,8 @@ export default class PosModuleService extends MedusaService({
   PosTerminal,
   PosTray,
   PosSetting,
+  PosWarranty,
+  PosSaleCorrection,
   InsuranceClaim,
   DiscountApproval,
   CashSession,

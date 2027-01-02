@@ -1,7 +1,7 @@
 import { knex } from "@mikro-orm/knex";
 import type { CostRule } from "../src/lib/costing";
 import { ledgerOf, type LedgerFact, type LedgerItem, type LoadedLedger } from "../src/lib/financial-statement";
-import { emptyLateEntries, lateCandidatesQuery, lateEntriesOf, loadLateEntries, LATE_ITEMS_MAX, type LateSaleInput } from "../src/lib/late-entries";
+import { emptyLateEntries, lateCandidatesQuery, lateEntriesOf, loadLateEntries, LATE_ITEMS_MAX, withLateCorrections, type LateSaleInput } from "../src/lib/late-entries";
 import { zonedInstant } from "../src/lib/sale-date";
 import { statementOfPeriod, storeStatement } from "../src/lib/store-month-statement";
 import * as period from "../src/lib/store-period";
@@ -271,5 +271,26 @@ describe("F10 · B4: late_entries no cambia ninguna cifra del estado", () => {
     const doc = await storeStatement(broken, { store: "all", from: "2026-11", to: "2026-11", scopeIds: null });
     expect(doc.late_entries).toBeNull();
     expect(doc.ok_reconciles).toBe(true);
+  });
+});
+
+describe("F27 · corrections of articles made in a later month", () => {
+  const rows = [
+    { sale_id: "s1", number: "Op1-1", sold_at: "2026-11-05T16:00:00Z", corrected_at: "2026-12-02T16:00:00Z", actor_id: null, before_total_cents: 14000, after_total_cents: 18000 },
+    // 30-Nov 23:30 in Texas: still November, not late.
+    { sale_id: "s2", number: "Op1-2", sold_at: "2026-11-05T16:00:00Z", corrected_at: "2026-12-01T05:30:00Z", actor_id: null, before_total_cents: 100, after_total_cents: 100 },
+  ];
+  const pg = () => {
+    const q: any = { join: () => q, whereNull: () => q, whereIn: () => q, orderBy: () => q, select: async () => rows };
+    return q;
+  };
+  const span = { from: "2026-11", to: "2026-11", storeIds: ["est_a"] };
+
+  it("listed as `corrected`, by the store's calendar; a failed read changes nothing", async () => {
+    const out = await withLateCorrections({ resolve: () => pg } as never, span, emptyLateEntries());
+    expect(out.corrected).toEqual([{ sale_id: "s1", number: "Op1-1", sold_date_local: "2026-11-05", corrected_date_local: "2026-12-02", corrected_by_name: null, before_total_cents: 14000, after_total_cents: 18000 }]);
+    expect(out.count).toBe(0);
+    const broken = { resolve: () => () => { throw new Error("no table"); } } as never;
+    expect(await withLateCorrections(broken, span, emptyLateEntries())).toEqual(emptyLateEntries());
   });
 });

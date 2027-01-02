@@ -89,6 +89,18 @@ export interface LateEntries {
   /** Voided late entries: listed in `items`, added to nothing. */
   voided_count: number;
   items: LateEntryItem[];
+  /** F27: articles of a sale of these months corrected in a later month (absent = none). They change no total here. */
+  corrected?: LateCorrection[];
+}
+
+export interface LateCorrection {
+  sale_id: string;
+  number: string;
+  sold_date_local: string;
+  corrected_date_local: string;
+  corrected_by_name: string | null;
+  before_total_cents: number;
+  after_total_cents: number;
 }
 
 export const emptyLateEntries = (): LateEntries => ({ count: 0, gross_cents: 0, net_cents: 0, voided_count: 0, items: [] });
@@ -232,4 +244,44 @@ export async function loadLateEntries(container: MedusaContainer, args: { from: 
     }),
     { from: args.from, to: args.to, tz, names },
   );
+}
+
+/**
+ * F27 · «Corregir montura y lentes» made in a later month (store calendar) than the sale's: added to the late entries as
+ * `corrected`. Informative: a read that fails leaves the entries as they were.
+ */
+export async function withLateCorrections(container: MedusaContainer, args: { from: string; to: string; storeIds: readonly string[] }, late: LateEntries): Promise<LateEntries> {
+  try {
+    const pg = pgOf(container);
+    const tz = tenant().timezone;
+    const rows = (await pg("pos_sale_correction as c")
+      .join("pos_sale as s", "s.id", "c.sale_id")
+      .whereNull("c.deleted_at")
+      .whereNull("s.deleted_at")
+      .whereIn("s.establishment_id", args.storeIds.length ? [...args.storeIds] : ["-"])
+      .orderBy("c.created_at", "desc")
+      .select("s.id as sale_id", "s.number", "s.created_at as sold_at", "c.created_at as corrected_at", "c.actor_id", "c.before_total_cents", "c.after_total_cents")) as Array<Record<string, unknown>>;
+    const day = (v: unknown) => localParts(new Date(v as string), tz).date;
+    const found = rows.filter((r) => {
+      if (!r.sold_at || !r.corrected_at) return false;
+      const month = day(r.sold_at).slice(0, 7);
+      return month >= args.from && month <= args.to && day(r.corrected_at).slice(0, 7) > month;
+    });
+    if (!found.length) return late;
+    const names = await staffNames(container, pg, [...new Set(found.map((r) => String(r.actor_id ?? "")).filter(Boolean))]);
+    return {
+      ...late,
+      corrected: found.slice(0, LATE_ITEMS_MAX).map((r) => ({
+        sale_id: String(r.sale_id),
+        number: String(r.number),
+        sold_date_local: day(r.sold_at),
+        corrected_date_local: day(r.corrected_at),
+        corrected_by_name: names.get(String(r.actor_id ?? "")) ?? null,
+        before_total_cents: Number(r.before_total_cents) || 0,
+        after_total_cents: Number(r.after_total_cents) || 0,
+      })),
+    };
+  } catch {
+    return late;
+  }
 }
